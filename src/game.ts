@@ -62,9 +62,9 @@ export function groupedTotal(game: Game) {
 }
 
 export function submitAnswer(game: Game, input: string): Game {
-  if (game.phase !== 'total') return game;
+  if (game.phase === 'finished') return game;
   if (!/^[0-9]+$/.test(input.trim())) return game;
   const expected = sum(game.tiles) + groupedTotal(game);
   if (Number(input) !== expected) return game;
-  return { ...game, phase: 'finished' };
+  return { ...game, selected: [], phase: 'finished' };
 }

@@ -52,7 +52,7 @@ body { margin: 0; }
   border-radius: 12px;
   min-height: 44px;
 }
-.game :is(button, summary, select, input, .bond-board, .frame-choices):focus-visible {
+.game :is(button, summary, select, input, .answer, .bond-board, .frame-choices):focus-visible {
   outline: 3px solid var(--game-focus);
   outline-offset: 2px;
 }
@@ -176,7 +176,7 @@ body { margin: 0; }
 }
 .actions button { padding: 6px 5px; font-size: .95rem; font-weight: 680; }
 .answer { text-align: center; margin: 8px auto 16px; }
-.answer[data-active=false] { visibility: hidden; }
+.answer-status { min-height: 1lh; }
 .answer label { display: block; font-weight: 740; margin: 0 0 6px; }
 .answer-row { display: flex; justify-content: center; gap: 8px; }
 .answer input { width: 7ch; text-align: center; font-size: 1.25rem; }
@@ -302,7 +302,7 @@ body { margin: 0; }
   to { opacity: 0; transform: translate(calc((var(--i) - 12) * 2px), 350px) rotate(290deg); }
 }
 
-@media (max-width: 660px) {
+@media (max-width: 720px) {
   .game { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
   .board { gap: 6px; }
   .game .tile { aspect-ratio: 1.28; }

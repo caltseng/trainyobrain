@@ -31,17 +31,18 @@ function App() {
   const [hint, setHint] = useState<number[]>([]);
   const [showCollected, setShowCollected] = useState(false);
   const [answer, setAnswer] = useState('');
+  const [incorrectAnswer, setIncorrectAnswer] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [storageWarning, setStorageWarning] = useState(profile.warning);
   const [audioWarning, setAudioWarning] = useState('');
   const [started, setStarted] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
-  const answerStart = useRef(0);
+  const answerStart = useRef<number | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const answerRef = useRef<HTMLInputElement>(null);
-  const newRef = useRef<HTMLButtonElement>(null);
+  const answerFormRef = useRef<HTMLFormElement>(null);
   const audio = useRef<AudioContext | null>(null);
-  const pendingFocus = useRef<'tile' | 'answer' | 'new' | null>(null);
+  const pendingFocus = useRef<'tile' | 'answer' | 'feedback' | 'advance' | null>(null);
 
   const selected = game.selected.map((index) => game.tiles[index]);
   const selectedSum = sum(selected);
@@ -57,18 +58,25 @@ function App() {
 
   useEffect(() => {
     if (!complete) return;
-    const timer = window.setTimeout(() => start(prefs, true), 900);
+    const timer = window.setTimeout(() => {
+      if (document.activeElement === answerFormRef.current) pendingFocus.current = 'advance';
+      start(prefs);
+    }, 900);
     return () => window.clearTimeout(timer);
   }, [complete, prefs]);
 
   useLayoutEffect(() => {
-    if (pendingFocus.current === 'tile')
-      focusGameControl(boardRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]'));
-    if (pendingFocus.current === 'answer') {
-      answerStart.current = performance.now();
-      focusGameControl(answerRef.current);
+    if (pendingFocus.current === 'tile' || pendingFocus.current === 'advance') {
+      const tile = boardRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]');
+      if (pendingFocus.current === 'tile') {
+        focusGameControl(tile);
+      } else if (tile) {
+        const { top, bottom } = tile.getBoundingClientRect();
+        if (top >= 0 && bottom <= window.innerHeight) tile.focus({ preventScroll: true });
+      }
     }
-    if (pendingFocus.current === 'new') focusGameControl(newRef.current);
+    if (pendingFocus.current === 'answer') focusGameControl(answerRef.current);
+    if (pendingFocus.current === 'feedback') answerFormRef.current?.focus({ preventScroll: true });
     pendingFocus.current = null;
   }, [game]);
 
@@ -90,6 +98,8 @@ function App() {
     setShowCollected(false);
     setFeedback('');
     setAnswer('');
+    setIncorrectAnswer(false);
+    answerStart.current = null;
     setStarted(null);
     setElapsed(0);
   }
@@ -139,17 +149,18 @@ function App() {
 
   function handleAnswer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (game.phase !== 'total') return;
+    if (complete) return;
     const next = submitAnswer(game, answer);
     if (next === game) {
-      setFeedback('Not quite. Try adding again.');
+      setIncorrectAnswer(true);
       answerRef.current?.select();
       return;
     }
     setGame(next);
     setAnswer('');
+    setIncorrectAnswer(false);
     const now = performance.now();
-    const answerTime = timeSince(answerStart.current, now);
+    const answerTime = timeSince(answerStart.current ?? now, now);
     const recordTime = (latest: Records) => recordAnswer(latest, prefs, 'total', answerTime);
     const quick = answerTime < 10000 ? ' ★ Quick answer!' : '';
     const duration = timeSince(started ?? now, now);
@@ -160,7 +171,7 @@ function App() {
     setFeedback(
       `Board solved in ${clock(duration)}!${personalBest} Final answer took ${secondsLabel(answerTime)}.${quick}`,
     );
-    pendingFocus.current = 'new';
+    pendingFocus.current = 'feedback';
     void chime([523, 659, 784]);
   }
 
@@ -230,7 +241,7 @@ function App() {
           />
           {complete && <Celebration />}
         </div>
-        <form className="answer" data-active={game.phase === 'total'} onSubmit={handleAnswer}>
+        <form className="answer" aria-label="Board total" ref={answerFormRef} tabIndex={-1} onSubmit={handleAnswer}>
           <label htmlFor="answer">Your total</label>
           <div className="answer-row">
             <input
@@ -240,14 +251,24 @@ function App() {
               autoComplete="off"
               maxLength={3}
               value={answer}
+              disabled={complete}
+              aria-invalid={incorrectAnswer}
+              onFocus={() => {
+                const now = performance.now();
+                answerStart.current ??= now;
+                if (started === null) setStarted(now);
+              }}
               onChange={(event) => {
                 setAnswer(event.target.value);
-                setFeedback('');
+                setIncorrectAnswer(false);
               }}
             />
-            <button type="submit" className="primary">
+            <button type="submit" className="primary" disabled={complete}>
               Check
             </button>
+          </div>
+          <div className="answer-status" role="status">
+            {incorrectAnswer && 'Not quite. Try adding again.'}
           </div>
         </form>
         <div className="actions" role="group" aria-label="Game actions">
@@ -288,13 +309,12 @@ function App() {
               setGame(undoGroup(game));
               setHint([]);
               setShowCollected(false);
-              setAnswer('');
               setFeedback('Last group put back.');
             }}
           >
             Undo
           </button>
-          <button type="button" className="primary" ref={newRef} onClick={() => start(prefs, true)}>
+          <button type="button" className="primary" onClick={() => start(prefs, true)}>
             New game
           </button>
         </div>
@@ -398,7 +418,7 @@ function App() {
             Pick tiles anywhere on the board to make {game.target}. Used tiles stay dimmed and share their group's color
             and label.
           </p>
-          <p>When no more groups fit, enter the total of the original board. A correct answer starts the next board.</p>
+          <p>Enter the total of the original board whenever you are ready. A correct answer starts the next board.</p>
           <p>
             Use Left and Right to move through all remaining tiles, or Up and Down to stay in a column. Press Space or
             Enter to pick. Hint clears your picks and outlines a group.

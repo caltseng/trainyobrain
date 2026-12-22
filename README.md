@@ -8,7 +8,7 @@ Keep the play area steady when selections, answer entry, feedback, and the next 
 
 ## Make 10!
 
-TrainYoBrain's first game is a number-bonds puzzle for ages 5–8. Pick tiles anywhere to make a ten, then type the original board's grand total when no more groups fit. Unused tiles have no group color. Used numbers stay dimmed in their original positions, disabled, with a matching group color and label; the bank retains each group's component numbers. No banked total or separate leftover-counting step is shown. The default is **Easy · Tens and Leftovers · Practice**. Perfect Tens starts with a board that can be used up completely, but both modes let you finish with whatever your choices leave. Advanced changes the group target to 20.
+TrainYoBrain's first game is a number-bonds puzzle for ages 5–8. Enter the original board's grand total whenever you're ready. You can group tiles into tens to help you add, but you don't have to. Unused tiles have no group color. Used numbers stay dimmed in their original positions, disabled, with a matching group color and label; the bank retains each group's component numbers. No banked total or separate leftover-counting step is shown. The default is **Easy · Tens and Leftovers · Practice**. Perfect Tens starts with a board that can be used up completely, but both modes let you finish with whatever your choices leave. Advanced changes the group target to 20.
 
 Play with taps or clicks, or use Left/Right to move through all remaining tiles, Up/Down to stay in a column, and Space/Enter to pick. Hint clears the current selection and outlines a group. Undo restores the latest group to its original slots, including while you are working on either answer. Changing the difficulty, board mode, or play style starts a new board.
 

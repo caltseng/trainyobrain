@@ -95,6 +95,18 @@ test('an empty board goes straight to the typed total, using the active target',
   assert.equal(submitAnswer(game, '40').phase, 'finished');
 });
 
+test('a total can be checked before or during grouping and still includes banked tiles', () => {
+  const start = createGame([8, 2, 7, 3, 5], 10);
+  assert.equal(submitAnswer(start, '25').phase, 'finished');
+
+  const partial = [0, 1, 2].reduce(selectTile, start);
+  assert.equal(partial.phase, 'grouping');
+  assert.equal(submitAnswer(partial, '15'), partial, 'the remaining tiles alone are not the total');
+  const finished = submitAnswer(partial, '25');
+  assert.equal(finished.phase, 'finished');
+  assert.deepEqual(finished.selected, []);
+});
+
 test('practice and challenge update the same bests, split by board settings and measured task', () => {
   const practice = recordBoard(initialRecords, initialPreferences, 3, 4000);
   const settings = { ...initialPreferences, timed: true };
