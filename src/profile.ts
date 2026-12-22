@@ -1,0 +1,108 @@
+import { levels, modes, type Level, type Mode } from './board.ts';
+import { keepBest, type BestTimes } from './timing.ts';
+
+const key = 'trainyobrain.make-10.v1';
+const splits = ['board', 'leftovers', 'total'] as const;
+type Split = (typeof splits)[number];
+
+export interface Preferences {
+  level: Level;
+  mode: Mode;
+  timed: boolean;
+  sound: boolean;
+}
+
+export const initialPreferences: Preferences = { level: 'easy', mode: 'leftovers', timed: false, sound: false };
+
+export interface Records {
+  boards: number;
+  groups: number;
+  best: BestTimes;
+}
+
+export const initialRecords: Records = { boards: 0, groups: 0, best: {} };
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isKey<T extends object>(value: unknown, choices: T): value is keyof T {
+  return typeof value === 'string' && Object.hasOwn(choices, value);
+}
+
+export function timeCategory(prefs: Pick<Preferences, 'level' | 'mode'>, split: Split) {
+  return `${prefs.level}:${prefs.mode}:${split}`;
+}
+
+export function readProfile() {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return { preferences: initialPreferences, records: initialRecords, warning: '' };
+    const data: unknown = JSON.parse(raw);
+    if (!isObject(data) || !isObject(data.preferences) || !isObject(data.records)) {
+      throw new Error('Invalid saved profile');
+    }
+    const { level, mode, timed, sound } = data.preferences;
+    const { boards, groups, best } = data.records;
+    if (
+      !isKey(level, levels) ||
+      !isKey(mode, modes) ||
+      typeof timed !== 'boolean' ||
+      typeof sound !== 'boolean' ||
+      !isCount(boards) ||
+      !isCount(groups) ||
+      !isObject(best)
+    ) {
+      throw new Error('Invalid saved preferences or records');
+    }
+    const times: Record<string, number> = {};
+    for (const [field, time] of Object.entries(best)) {
+      const [level, mode, split] = field.split(':');
+      if (
+        isKey(level, levels) &&
+        isKey(mode, modes) &&
+        splits.some((value) => value === split) &&
+        isCount(time) &&
+        time > 0
+      )
+        times[field] = time;
+    }
+    return { preferences: { level, mode, timed, sound }, records: { boards, groups, best: times }, warning: '' };
+  } catch {
+    return {
+      preferences: initialPreferences,
+      records: initialRecords,
+      warning: 'Saved progress could not be loaded.',
+    };
+  }
+}
+
+export function saveProfile(preferences: Preferences, records: Records) {
+  try {
+    localStorage.setItem(key, JSON.stringify({ preferences, records }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function recordBoard(records: Records, preferences: Preferences, groups: number, elapsed: number): Records {
+  return {
+    boards: records.boards + 1,
+    groups: records.groups + groups,
+    best: keepBest(records.best, timeCategory(preferences, 'board'), elapsed),
+  };
+}
+
+export function recordAnswer(
+  records: Records,
+  preferences: Preferences,
+  split: 'leftovers' | 'total',
+  elapsed: number,
+) {
+  return { ...records, best: keepBest(records.best, timeCategory(preferences, split), elapsed) };
+}
