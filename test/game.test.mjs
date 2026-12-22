@@ -100,7 +100,10 @@ test('a player can bank their own group of 20 using repeated values on distinct 
   const picks = [0, 2].reduce(selectTile, start);
   assert.deepEqual(picks.selected, [0, 2]);
   const banked = selectTile(picks, 3);
-  assert.deepEqual(banked.groups[0].map(({ value }) => value), [6, 6, 8]);
+  assert.deepEqual(
+    banked.groups[0].map(({ value }) => value),
+    [6, 6, 8],
+  );
   assert.equal(submitAnswer(banked, '34').phase, 'finished');
 });
 
