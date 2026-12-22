@@ -106,14 +106,24 @@ body { margin: 0; }
 }
 .equation strong { font-size: clamp(1.13rem, 3vw, 1.65rem); line-height: 1.15; }
 .equation p { margin: 4px 0 0; color: var(--game-muted); font-weight: 620; font-size: .88rem; }
-.equation[data-over=true] { border-color: var(--ct-error, #a14832); background: var(--game-peach); }
-.equation[data-over=true] p { color: var(--game-ink); }
 
 .board-wrap { position: relative; margin: 12px auto; }
 .board {
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: clamp(6px, 1.4vw, 11px);
+}
+.grid-sum-board {
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr)) clamp(28px, 10%, 60px);
+}
+.game .sum-note {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  align-self: center;
+  border-style: dashed;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 .game .tile {
   box-sizing: border-box;
@@ -304,6 +314,14 @@ body { margin: 0; }
   .board { gap: 6px; }
   .game .tile { aspect-ratio: 1.28; }
   .actions button { font-size: .9rem; }
+}
+
+@media (max-width: 360px) {
+  .grid-sum-board {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr)) 28px;
+    column-gap: 2px;
+  }
+  .game .sum-note { font-size: .75rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

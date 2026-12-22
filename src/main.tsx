@@ -27,6 +27,7 @@ function App() {
   const [prefs, setPrefs] = useState(profile.preferences);
   const [records, setRecords] = useState(profile.records);
   const [game, setGame] = useState(() => newBoard(prefs));
+  const [boardVersion, setBoardVersion] = useState(0);
   const [hint, setHint] = useState<number[]>([]);
   const [showCollected, setShowCollected] = useState(false);
   const [answer, setAnswer] = useState('');
@@ -84,6 +85,7 @@ function App() {
   function start(settings: Preferences, focusBoard = false) {
     if (focusBoard) pendingFocus.current = 'tile';
     setGame(newBoard(settings));
+    setBoardVersion((version) => version + 1);
     setPrefs(settings);
     setHint([]);
     setShowCollected(false);
@@ -190,17 +192,13 @@ function App() {
               ? 'Set your first best time!'
               : 'Find your fastest time. No time limit.'}
         </p>
-        <div className="equation" data-over={selectedSum > game.target} aria-live="polite">
+        <div className="equation" aria-live="polite">
           {game.phase === 'grouping' ? (
             <>
               <strong>
-                {selected.length ? `${selected.join(' + ')} = ${selectedSum}` : `Pick tiles to make ${game.target}`}
+                {selected.length ? `${selected.join(' + ')} = ${selectedSum}` : `Target: ${game.target}`}
               </strong>
-              <p>
-                {selectedSum > game.target
-                  ? 'A little too high. Tap a selected tile to take it back.'
-                  : feedback || '\u00a0'}
-              </p>
+              {feedback && <p>{feedback}</p>}
             </>
           ) : complete ? (
             <>
@@ -216,6 +214,7 @@ function App() {
         </div>
         <div className="board-wrap">
           <Board
+            key={boardVersion}
             game={game}
             size={levels[prefs.level].size}
             hint={hint}
@@ -299,7 +298,7 @@ function App() {
 
       <aside className="side">
         <section className="score card" aria-label="Progress">
-          <h2>{game.target === 10 ? 'Ten' : 'Twenty'} bank</h2>
+          <h2>Group bank</h2>
           <div className="tokens" role="list" aria-label="Completed groups">
             {game.groups.map((group, index) => (
               <div className="completed-group" role="listitem" data-color={index % 4} key={index}>
@@ -309,7 +308,7 @@ function App() {
                 </strong>
               </div>
             ))}
-            {!game.groups.length && <span className="bank-empty">Make a group to fill your bank.</span>}
+            {!game.groups.length && <span className="bank-empty">No groups yet.</span>}
           </div>
         </section>
 
@@ -395,7 +394,10 @@ function App() {
             Pick tiles anywhere on the board to make {game.target}. Used tiles stay dimmed and share their group's color
             and label.
           </p>
-          <p>When no more groups fit, enter the total of the original board. A correct answer starts the next board.</p>
+          <p>
+            Use the optional boxes on the right and bottom to jot down row and column sums. When no more groups fit,
+            enter the total of the original board. A correct answer starts the next board.
+          </p>
           <p>
             Use Left and Right to move through all remaining tiles, or Up and Down to stay in a column. Press Space or
             Enter to pick. Hint clears your picks and outlines a group.
@@ -411,7 +413,7 @@ const exercise = new URLSearchParams(location.search).get('game');
 const gameName = exercise === 'ten-frame' ? 'Ten Frame' : exercise === 'number-bonds' ? 'Number Bonds' : null;
 if (gameName) {
   document.querySelector('h1')!.textContent = `TrainYoBrain · ${gameName}`;
-  document.title = document.title.replace('Make 10!', gameName);
+  document.title = document.title.replace('GridSum', gameName);
   document.querySelector('.game-nav [aria-current]')!.removeAttribute('aria-current');
   document.querySelector(`.game-nav [href="?game=${exercise}"]`)!.setAttribute('aria-current', 'page');
 }

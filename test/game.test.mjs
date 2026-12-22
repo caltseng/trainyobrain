@@ -95,6 +95,15 @@ test('an empty board goes straight to the typed total, using the active target',
   assert.equal(submitAnswer(game, '40').phase, 'finished');
 });
 
+test('a player can bank their own group of 20 using repeated values on distinct tiles', () => {
+  const start = createGame([6, 14, 6, 8], 20);
+  const picks = [0, 2].reduce(selectTile, start);
+  assert.deepEqual(picks.selected, [0, 2]);
+  const banked = selectTile(picks, 3);
+  assert.deepEqual(banked.groups[0].map(({ value }) => value), [6, 6, 8]);
+  assert.equal(submitAnswer(banked, '34').phase, 'finished');
+});
+
 test('practice and challenge update the same bests, split by board settings and measured task', () => {
   const practice = recordBoard(initialRecords, initialPreferences, 3, 4000);
   const settings = { ...initialPreferences, timed: true };

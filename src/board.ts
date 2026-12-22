@@ -6,7 +6,7 @@ export const levels = {
   advanced: { label: 'Advanced', size: 4, max: 20, target: 20 },
 } as const;
 
-export const modes = { leftovers: 'Tens and Leftovers', perfect: 'Perfect Tens' } as const;
+export const modes = { leftovers: 'With leftovers', perfect: 'Exact groups' } as const;
 export type Level = keyof typeof levels;
 export type Mode = keyof typeof modes;
 
