@@ -5,7 +5,7 @@ import { Celebration } from './Celebration.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { findCombination, generateBoard, levels, modes, type Level, type Mode } from './board.ts';
-import { focusGameControl } from './focus.ts';
+import { focusGameControl, isInGameViewport } from './focus.ts';
 import { clearSelection, createGame, selectTile, submitAnswer, sum, undoGroup } from './game.ts';
 import {
   readProfile,
@@ -41,8 +41,9 @@ function App() {
   const boardRef = useRef<HTMLDivElement>(null);
   const answerRef = useRef<HTMLInputElement>(null);
   const answerFormRef = useRef<HTMLFormElement>(null);
+  const newRef = useRef<HTMLButtonElement>(null);
   const audio = useRef<AudioContext | null>(null);
-  const pendingFocus = useRef<'tile' | 'answer' | 'feedback' | 'advance' | null>(null);
+  const pendingFocus = useRef<'tile' | 'group' | 'actions' | 'feedback' | 'advance' | null>(null);
 
   const selected = game.selected.map((index) => game.tiles[index]);
   const selectedSum = sum(selected);
@@ -66,16 +67,18 @@ function App() {
   }, [complete, prefs]);
 
   useLayoutEffect(() => {
-    if (pendingFocus.current === 'tile' || pendingFocus.current === 'advance') {
-      const tile = boardRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]');
-      if (pendingFocus.current === 'tile') {
-        focusGameControl(tile);
-      } else if (tile) {
-        const { top, bottom } = tile.getBoundingClientRect();
-        if (top >= 0 && bottom <= window.innerHeight) tile.focus({ preventScroll: true });
-      }
+    const board = boardRef.current;
+    const tile = board?.querySelector<HTMLButtonElement>('button[tabindex="0"]');
+    if (pendingFocus.current === 'tile') focusGameControl(tile);
+    if (pendingFocus.current === 'advance' && isInGameViewport(tile)) tile.focus({ preventScroll: true });
+    if (pendingFocus.current === 'group' || pendingFocus.current === 'actions') {
+      const preferred = game.phase === 'grouping' ? tile : answerRef.current;
+      const visible = isInGameViewport(preferred)
+        ? preferred
+        : Array.from(board?.querySelectorAll<HTMLButtonElement>('button[data-tile]') ?? []).find(isInGameViewport);
+      const fallback = pendingFocus.current === 'group' ? board : newRef.current;
+      (visible ?? fallback)?.focus({ preventScroll: true });
     }
-    if (pendingFocus.current === 'answer') focusGameControl(answerRef.current);
     if (pendingFocus.current === 'feedback') answerFormRef.current?.focus({ preventScroll: true });
     pendingFocus.current = null;
   }, [game]);
@@ -139,7 +142,7 @@ function App() {
       setShowCollected(true);
       setHint([]);
       setFeedback(next.phase === 'grouping' ? `Nice! You made ${game.target}.` : 'No more groups fit.');
-      pendingFocus.current = next.phase === 'grouping' ? 'tile' : 'answer';
+      pendingFocus.current = 'group';
       void chime([523, 659]);
     } else {
       if (!hint.includes(index)) setHint([]);
@@ -293,7 +296,7 @@ function App() {
             type="button"
             disabled={!game.selected.length}
             onClick={() => {
-              pendingFocus.current = 'tile';
+              pendingFocus.current = 'actions';
               setGame(clearSelection(game));
               setHint([]);
               setFeedback('');
@@ -305,7 +308,7 @@ function App() {
             type="button"
             disabled={complete || !game.groups.length}
             onClick={() => {
-              pendingFocus.current = 'tile';
+              pendingFocus.current = 'actions';
               setGame(undoGroup(game));
               setHint([]);
               setShowCollected(false);
@@ -314,7 +317,7 @@ function App() {
           >
             Undo
           </button>
-          <button type="button" className="primary" onClick={() => start(prefs, true)}>
+          <button type="button" className="primary" ref={newRef} onClick={() => start(prefs, true)}>
             New game
           </button>
         </div>

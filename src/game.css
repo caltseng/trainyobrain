@@ -52,7 +52,7 @@ body { margin: 0; }
   border-radius: 12px;
   min-height: 44px;
 }
-.game :is(button, summary, select, input, .answer, .bond-board, .frame-choices):focus-visible {
+.game :is(button, summary, select, input, .answer, .board, .bond-board, .frame-choices):focus-visible {
   outline: 3px solid var(--game-focus);
   outline-offset: 2px;
 }
