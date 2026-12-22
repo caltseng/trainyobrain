@@ -118,6 +118,7 @@ body { margin: 0; }
 .grid-sum-board {
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr)) clamp(28px, 10%, 60px);
 }
+.grid-sum-board .tile { scroll-margin-block: 5px; }
 .game .sum-note {
   width: 100%;
   min-width: 0;
