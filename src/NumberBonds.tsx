@@ -25,6 +25,8 @@ export function NumberBonds() {
   const pressedRound = useRef<BondRound | null>(null);
   const [cursor, setCursor] = useState(0);
   const best = profile.best[bondCategory(profile.settings)];
+  const tileCount = profile.settings.tiles;
+  const columns = tileCount <= 4 ? tileCount : Math.ceil(tileCount / 2);
 
   useLayoutEffect(() => {
     currentRound.current = round;
@@ -100,7 +102,7 @@ export function NumberBonds() {
             aria-label="Number bond tiles"
             ref={board}
             tabIndex={-1}
-            style={{ '--columns': Math.min(profile.settings.tiles, 4) } as CSSProperties}
+            style={{ '--columns': columns } as CSSProperties}
           >
             {round?.values.map((value, index) => (
               <button
@@ -117,8 +119,8 @@ export function NumberBonds() {
                   const step = {
                     ArrowRight: 1,
                     ArrowLeft: -1,
-                    ArrowDown: Math.min(profile.settings.tiles, 4),
-                    ArrowUp: -Math.min(profile.settings.tiles, 4),
+                    ArrowDown: columns,
+                    ArrowUp: -columns,
                   }[event.key];
                   if (!step) return;
                   event.preventDefault();
