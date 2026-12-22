@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Celebration } from './Celebration.tsx';
-import { focusGameControl } from './focus.ts';
+import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import {
   bondCategory,
   generateBonds,
@@ -23,6 +23,7 @@ export function NumberBonds() {
   const board = useRef<HTMLDivElement>(null);
   const currentRound = useRef(round);
   const pressedRound = useRef<BondRound | null>(null);
+  const advancing = useRef(false);
   const [cursor, setCursor] = useState(0);
   const best = profile.best[bondCategory(profile.settings)];
   const tileCount = profile.settings.tiles;
@@ -39,12 +40,17 @@ export function NumberBonds() {
     pressedRound.current = null;
     started.current = performance.now();
     setCursor(0);
-    focusGameControl(board.current?.querySelector<HTMLButtonElement>('button'));
+    if (advancing.current) focusVisibleGameControl(board.current);
+    else focusGameControl(board.current?.querySelector<HTMLButtonElement>('button'));
+    advancing.current = false;
   }, [values]);
 
   useEffect(() => {
     if (!round?.solved) return;
-    const timer = window.setTimeout(() => start(profile.settings), 900);
+    const timer = window.setTimeout(() => {
+      advancing.current = true;
+      start(profile.settings);
+    }, 900);
     return () => window.clearTimeout(timer);
   }, [round, profile.settings]);
 
