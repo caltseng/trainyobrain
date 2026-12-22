@@ -31,13 +31,13 @@ export function TenFrame() {
   useLayoutEffect(() => {
     if (frame) {
       pressedFrame.current = null;
-      firstChoice.current?.focus();
+      firstChoice.current?.focus({ preventScroll: true });
       started.current = performance.now();
     }
   }, [frame]);
 
   useLayoutEffect(() => {
-    if (answer) feedbackRef.current?.focus();
+    if (answer) feedbackRef.current?.focus({ preventScroll: true });
   }, [answer]);
 
   useEffect(() => {

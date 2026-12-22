@@ -28,7 +28,7 @@ export function NumberBonds() {
 
   useLayoutEffect(() => {
     currentRound.current = round;
-    if (round?.solved) feedback.current?.focus();
+    if (round?.solved) feedback.current?.focus({ preventScroll: true });
   }, [round]);
 
   const values = round?.values;
@@ -37,7 +37,7 @@ export function NumberBonds() {
     pressedRound.current = null;
     started.current = performance.now();
     setCursor(0);
-    board.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    board.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
   }, [values]);
 
   useEffect(() => {

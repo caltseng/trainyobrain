@@ -62,12 +62,12 @@ function App() {
 
   useLayoutEffect(() => {
     if (pendingFocus.current === 'tile')
-      boardRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+      boardRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus({ preventScroll: true });
     if (pendingFocus.current === 'answer') {
       answerStart.current = performance.now();
-      answerRef.current?.focus();
+      answerRef.current?.focus({ preventScroll: true });
     }
-    if (pendingFocus.current === 'new') newRef.current?.focus();
+    if (pendingFocus.current === 'new') newRef.current?.focus({ preventScroll: true });
     pendingFocus.current = null;
   }, [game]);
 
@@ -225,28 +225,26 @@ function App() {
           />
           {complete && <Celebration />}
         </div>
-        {game.phase === 'total' && (
-          <form className="answer" onSubmit={handleAnswer}>
-            <label htmlFor="answer">Your total</label>
-            <div className="answer-row">
-              <input
-                id="answer"
-                ref={answerRef}
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={3}
-                value={answer}
-                onChange={(event) => {
-                  setAnswer(event.target.value);
-                  setFeedback('');
-                }}
-              />
-              <button type="submit" className="primary">
-                Check
-              </button>
-            </div>
-          </form>
-        )}
+        <form className="answer" data-active={game.phase === 'total'} onSubmit={handleAnswer}>
+          <label htmlFor="answer">Your total</label>
+          <div className="answer-row">
+            <input
+              id="answer"
+              ref={answerRef}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={3}
+              value={answer}
+              onChange={(event) => {
+                setAnswer(event.target.value);
+                setFeedback('');
+              }}
+            />
+            <button type="submit" className="primary">
+              Check
+            </button>
+          </div>
+        </form>
         <div className="actions" role="group" aria-label="Game actions">
           <button
             type="button"
