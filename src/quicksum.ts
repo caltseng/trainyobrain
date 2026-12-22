@@ -16,8 +16,19 @@ export function generateQuicksum({ addends, maximum }: QuicksumSettings, random 
   }
   const numbers = Array.from({ length: addends }, () => 1 + Math.floor(random() * maximum));
   const total = sum(numbers);
-  const first = Math.max(1, total - 2);
-  const nearby = Array.from({ length: 5 }, (_, i) => first + i).filter((value) => value !== total);
-  const distractors = shuffle(nearby, random).slice(0, 3);
-  return { numbers, total, choices: shuffle([total, ...distractors], random) };
+  const choices = [total];
+  const lowerChoices = Math.floor(random() * Math.min(total, 4));
+  const maximumGap = 3;
+  let lower = total;
+  for (let remaining = lowerChoices; remaining > 0; remaining--) {
+    // Leave room for the rest of the lower choices above zero.
+    lower -= 1 + Math.floor(random() * Math.min(maximumGap, lower - remaining));
+    choices.push(lower);
+  }
+  let higher = total;
+  while (choices.length < 4) {
+    higher += 1 + Math.floor(random() * maximumGap);
+    choices.push(higher);
+  }
+  return { numbers, total, choices: shuffle(choices, random) };
 }

@@ -9,6 +9,7 @@ test('Quicksum shows four addends up to nine and shuffles four unique answers', 
     return seed / 2 ** 32;
   };
   const positions = new Set();
+  const ranks = new Set();
   for (let i = 0; i < 32; i++) {
     const { numbers, total, choices } = generateQuicksum(defaultQuicksumSettings, random);
     assert.equal(numbers.length, 4);
@@ -21,17 +22,21 @@ test('Quicksum shows four addends up to nine and shuffles four unique answers', 
     assert.equal(new Set(choices).size, 4);
     assert(choices.includes(total));
     positions.add(choices.indexOf(total));
+    ranks.add(choices.filter((choice) => choice < total).length);
   }
   assert(positions.size > 1, 'the correct answer should not always occupy the same position');
+  assert.equal(ranks.size, 4, 'the correct answer can have any rank when sorted by value');
 });
 
 test('Quicksum generates valid choices even with the smallest possible sum', () => {
-  const { numbers, choices } = generateQuicksum({ addends: 2, maximum: 1 }, () => 0);
-  assert.deepEqual(numbers, [1, 1]);
-  assert.equal(choices.length, 4);
-  assert.equal(new Set(choices).size, 4);
-  assert(choices.includes(2));
-  assert(choices.every((value) => Number.isInteger(value) && value > 0));
+  for (const sample of [0, 0.999]) {
+    const { numbers, choices } = generateQuicksum({ addends: 2, maximum: 1 }, () => sample);
+    assert.deepEqual(numbers, [1, 1]);
+    assert.equal(choices.length, 4);
+    assert.equal(new Set(choices).size, 4);
+    assert(choices.includes(2));
+    assert(choices.every((value) => Number.isInteger(value) && value > 0));
+  }
 });
 
 test('Quicksum honors the configured upper bound and rejects invalid settings', () => {
