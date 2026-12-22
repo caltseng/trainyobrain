@@ -309,6 +309,10 @@ body { margin: 0; }
   .actions button { font-size: .9rem; }
 }
 
+@media (max-width: 340px) {
+  .board { gap: 4px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .game *, .game *::before, .game *::after { animation: none !important; transition: none !important; }
   .confetti { display: none; }
