@@ -321,7 +321,6 @@ body { margin: 0; }
     grid-template-columns: repeat(var(--columns), minmax(0, 1fr)) 28px;
     column-gap: 2px;
   }
-  .game .sum-note { font-size: .75rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
