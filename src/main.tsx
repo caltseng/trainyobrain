@@ -31,12 +31,13 @@ function App() {
   const [hint, setHint] = useState<number[]>([]);
   const [showCollected, setShowCollected] = useState(false);
   const [answer, setAnswer] = useState('');
+  const [incorrectAnswer, setIncorrectAnswer] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [storageWarning, setStorageWarning] = useState(profile.warning);
   const [audioWarning, setAudioWarning] = useState('');
   const [started, setStarted] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
-  const answerStart = useRef(0);
+  const answerStart = useRef<number | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const answerRef = useRef<HTMLInputElement>(null);
   const newRef = useRef<HTMLButtonElement>(null);
@@ -64,10 +65,7 @@ function App() {
   useLayoutEffect(() => {
     if (pendingFocus.current === 'tile')
       boardRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
-    if (pendingFocus.current === 'answer') {
-      answerStart.current = performance.now();
-      answerRef.current?.focus();
-    }
+    if (pendingFocus.current === 'answer') answerRef.current?.focus();
     if (pendingFocus.current === 'new') newRef.current?.focus();
     pendingFocus.current = null;
   }, [game]);
@@ -91,6 +89,8 @@ function App() {
     setShowCollected(false);
     setFeedback('');
     setAnswer('');
+    setIncorrectAnswer(false);
+    answerStart.current = null;
     setStarted(null);
     setElapsed(0);
   }
@@ -140,17 +140,18 @@ function App() {
 
   function handleAnswer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (game.phase !== 'total') return;
+    if (complete) return;
     const next = submitAnswer(game, answer);
     if (next === game) {
-      setFeedback('Not quite. Try adding again.');
+      setIncorrectAnswer(true);
       answerRef.current?.select();
       return;
     }
     setGame(next);
     setAnswer('');
+    setIncorrectAnswer(false);
     const now = performance.now();
-    const answerTime = timeSince(answerStart.current, now);
+    const answerTime = timeSince(answerStart.current ?? now, now);
     const recordTime = (latest: Records) => recordAnswer(latest, prefs, 'total', answerTime);
     const quick = answerTime < 10000 ? ' ★ Quick answer!' : '';
     const duration = timeSince(started ?? now, now);
@@ -224,28 +225,34 @@ function App() {
           />
           {complete && <Celebration />}
         </div>
-        {game.phase === 'total' && (
-          <form className="answer" onSubmit={handleAnswer}>
-            <label htmlFor="answer">Your total</label>
-            <div className="answer-row">
-              <input
-                id="answer"
-                ref={answerRef}
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={3}
-                value={answer}
-                onChange={(event) => {
-                  setAnswer(event.target.value);
-                  setFeedback('');
-                }}
-              />
-              <button type="submit" className="primary">
-                Check
-              </button>
-            </div>
-          </form>
-        )}
+        <form className="answer" onSubmit={handleAnswer}>
+          <label htmlFor="answer">Your total</label>
+          <div className="answer-row">
+            <input
+              id="answer"
+              ref={answerRef}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={3}
+              value={answer}
+              disabled={complete}
+              aria-invalid={incorrectAnswer}
+              onFocus={() => {
+                const now = performance.now();
+                answerStart.current ??= now;
+                if (started === null) setStarted(now);
+              }}
+              onChange={(event) => {
+                setAnswer(event.target.value);
+                setIncorrectAnswer(false);
+              }}
+            />
+            <button type="submit" className="primary" disabled={complete}>
+              Check
+            </button>
+          </div>
+          <div role="status">{incorrectAnswer && 'Not quite. Try adding again.'}</div>
+        </form>
         <div className="actions" role="group" aria-label="Game actions">
           <button
             type="button"
@@ -284,7 +291,6 @@ function App() {
               setGame(undoGroup(game));
               setHint([]);
               setShowCollected(false);
-              setAnswer('');
               setFeedback('Last group put back.');
             }}
           >
@@ -395,8 +401,8 @@ function App() {
             and label.
           </p>
           <p>
-            Use the optional boxes on the right and bottom to jot down row and column sums. When no more groups fit,
-            enter the total of the original board. A correct answer starts the next board.
+            Use the optional boxes on the right and bottom to jot down row and column sums. Enter the total of the
+            original board whenever you are ready. A correct answer starts the next board.
           </p>
           <p>
             Use Left and Right to move through all remaining tiles, or Up and Down to stay in a column. Press Space or
