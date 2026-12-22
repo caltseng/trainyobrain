@@ -5,6 +5,7 @@ import { Celebration } from './Celebration.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { findCombination, generateBoard, levels, modes, type Level, type Mode } from './board.ts';
+import { focusGameControl } from './focus.ts';
 import { clearSelection, createGame, selectTile, submitAnswer, sum, undoGroup } from './game.ts';
 import {
   readProfile,
@@ -62,13 +63,12 @@ function App() {
 
   useLayoutEffect(() => {
     if (pendingFocus.current === 'tile')
-      boardRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus({ preventScroll: true });
+      focusGameControl(boardRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]'));
     if (pendingFocus.current === 'answer') {
       answerStart.current = performance.now();
-      answerRef.current?.focus({ preventScroll: true });
-      answerRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      focusGameControl(answerRef.current);
     }
-    if (pendingFocus.current === 'new') newRef.current?.focus({ preventScroll: true });
+    if (pendingFocus.current === 'new') focusGameControl(newRef.current);
     pendingFocus.current = null;
   }, [game]);
 

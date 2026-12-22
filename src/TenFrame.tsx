@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Celebration } from './Celebration.tsx';
+import { focusGameControl } from './focus.ts';
 import {
   checkFrameAnswer,
   choices,
@@ -31,7 +32,7 @@ export function TenFrame() {
   useLayoutEffect(() => {
     if (frame) {
       pressedFrame.current = null;
-      firstChoice.current?.focus({ preventScroll: true });
+      focusGameControl(firstChoice.current);
       started.current = performance.now();
     }
   }, [frame]);

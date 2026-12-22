@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Celebration } from './Celebration.tsx';
+import { focusGameControl } from './focus.ts';
 import {
   bondCategory,
   generateBonds,
@@ -36,7 +37,7 @@ export function NumberBonds() {
     pressedRound.current = null;
     started.current = performance.now();
     setCursor(0);
-    board.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+    focusGameControl(board.current?.querySelector<HTMLButtonElement>('button'));
   }, [values]);
 
   useEffect(() => {

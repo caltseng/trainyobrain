@@ -4,7 +4,7 @@
 
 **Every TrainYoBrain game, including Make 10!, Ten Frame and Number Bonds, must trigger a brief fun celebration for a correct completed answer or selection and automatically advance straight to the next problem, without a Next click.** Guard inputs during the celebration and across problem boundaries, move keyboard focus to the next problem, and honor reduced-motion preferences without removing feedback or automatic advance. Stop solve timing on success; celebration time never counts toward the next problem.
 
-Keep the play area steady when selections, answer entry, feedback, and the next problem change. Reserve room for changing controls and feedback. Keep feedback focus on the play area; scroll only as far as necessary to reveal newly focused answer entry if it is off-screen.
+Keep the play area steady when selections, answer entry, feedback, and the next problem change. Reserve room for changing controls and feedback. Keep feedback focus on the play area; when focus moves to an off-screen control, scroll only as far as needed to reveal it.
 
 ## Make 10!
 
