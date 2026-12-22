@@ -7,9 +7,15 @@
     <title>Make 10! · TrainYoBrain</title>
   </head>
   <body>
-    <header id="standalone-header"><h1>TrainYoBrain · Make 10!</h1></header>
+    <header id="standalone-header">
+      <h1>TrainYoBrain · Make 10!</h1>
+      <nav class="game-nav" aria-label="TrainYoBrain games">
+        <a class="toolbar-link" href="./" aria-current="page">Make 10!</a>
+        <a class="toolbar-link" href="?game=ten-frame">Ten Frame</a>
+      </nav>
+    </header>
     <main id="play" class="game" tabindex="-1">
-      <noscript>Turn on JavaScript to play Make 10!</noscript>
+      <noscript>Turn on JavaScript to play TrainYoBrain.</noscript>
     </main>
     <script type="module" src="/src/main.tsx"></script>
   </body>

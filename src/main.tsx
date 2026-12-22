@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Board } from './Board.tsx';
+import { TenFrame } from './TenFrame.tsx';
 import { findCombination, generateBoard, levels, modes, type Level, type Mode } from './board.ts';
 import { clearSelection, createGame, groupedTotal, selectTile, submitAnswer, sum, undoGroup } from './game.ts';
 import {
@@ -429,4 +430,11 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('play')!).render(<App />);
+const tenFrame = new URLSearchParams(location.search).get('game') === 'ten-frame';
+if (tenFrame) {
+  document.querySelector('h1')!.textContent = 'TrainYoBrain · Ten Frame';
+  document.title = document.title.replace('Make 10!', 'Ten Frame');
+  document.querySelector('.game-nav [aria-current]')!.removeAttribute('aria-current');
+  document.querySelector('.game-nav [href="?game=ten-frame"]')!.setAttribute('aria-current', 'page');
+}
+createRoot(document.getElementById('play')!).render(tenFrame ? <TenFrame /> : <App />);
