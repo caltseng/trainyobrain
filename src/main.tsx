@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Board } from './Board.tsx';
+import { Celebration } from './Celebration.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { findCombination, generateBoard, levels, modes, type Level, type Mode } from './board.ts';
-import { clearSelection, createGame, groupedTotal, selectTile, submitAnswer, sum, undoGroup } from './game.ts';
+import { clearSelection, createGame, selectTile, submitAnswer, sum, undoGroup } from './game.ts';
 import {
   readProfile,
   recordAnswer,
@@ -42,11 +43,8 @@ function App() {
 
   const selected = game.selected.map((index) => game.tiles[index]);
   const selectedSum = sum(selected);
-  const remaining = game.tiles.filter((value) => value !== null);
-  const total = groupedTotal(game);
   const complete = game.phase === 'finished';
   const best = records.best[timeCategory(prefs, 'board')];
-  const bestLeftovers = records.best[timeCategory(prefs, 'leftovers')];
   const bestTotal = records.best[timeCategory(prefs, 'total')];
 
   useEffect(() => {
@@ -54,6 +52,12 @@ function App() {
     const timer = window.setInterval(() => setElapsed(timeSince(started)), 250);
     return () => window.clearInterval(timer);
   }, [complete, started]);
+
+  useEffect(() => {
+    if (!complete) return;
+    const timer = window.setTimeout(() => start(prefs, true), 900);
+    return () => window.clearTimeout(timer);
+  }, [complete, prefs]);
 
   useLayoutEffect(() => {
     if (pendingFocus.current === 'tile')
@@ -133,7 +137,7 @@ function App() {
 
   function handleAnswer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (game.phase !== 'leftovers' && game.phase !== 'total') return;
+    if (game.phase !== 'total') return;
     const next = submitAnswer(game, answer);
     if (next === game) {
       setFeedback('Not quite. Try adding again.');
@@ -144,30 +148,29 @@ function App() {
     setAnswer('');
     const now = performance.now();
     const answerTime = timeSince(answerStart.current, now);
-    const split = game.phase;
-    const recordTime = (latest: Records) => recordAnswer(latest, prefs, split, answerTime);
+    const recordTime = (latest: Records) => recordAnswer(latest, prefs, 'total', answerTime);
     const quick = answerTime < 10000 ? ' ★ Quick answer!' : '';
-    if (next.phase === 'finished') {
-      const duration = timeSince(started ?? now, now);
-      const previous = persist({}, (latest) => recordBoard(recordTime(latest), prefs, next.groups.length, duration));
-      const previousBest = previous.best[timeCategory(prefs, 'board')];
-      setElapsed(duration);
-      const personalBest = previousBest === undefined || duration < previousBest ? ' ★ Personal best!' : '';
-      setFeedback(
-        `Board solved in ${clock(duration)}!${personalBest} Final answer took ${secondsLabel(answerTime)}.${quick}`,
-      );
-      pendingFocus.current = 'new';
-      void chime([523, 659, 784]);
-    } else {
-      persist({}, recordTime);
-      setFeedback(`Leftovers solved in ${secondsLabel(answerTime)}.${quick}`);
-      pendingFocus.current = 'answer';
-    }
+    const duration = timeSince(started ?? now, now);
+    const previous = persist({}, (latest) => recordBoard(recordTime(latest), prefs, next.groups.length, duration));
+    const previousBest = previous.best[timeCategory(prefs, 'board')];
+    setElapsed(duration);
+    const personalBest = previousBest === undefined || duration < previousBest ? ' ★ Personal best!' : '';
+    setFeedback(
+      `Board solved in ${clock(duration)}!${personalBest} Final answer took ${secondsLabel(answerTime)}.${quick}`,
+    );
+    pendingFocus.current = 'new';
+    void chime([523, 659, 784]);
   }
 
   return (
     <>
-      <section className="play-area" aria-label="Play">
+      <section
+        className="play-area"
+        aria-label="Play"
+        onKeyDown={(event) => {
+          if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+        }}
+      >
         <div className="board-heading">
           <span>
             {levels[prefs.level].label} <span aria-hidden="true">·</span> {modes[prefs.mode]}
@@ -200,16 +203,12 @@ function App() {
             </>
           ) : complete ? (
             <>
-              <strong>
-                {total} + {sum(remaining)} = {total + sum(remaining)}
-              </strong>
+              <strong className="celebrate">You did it!</strong>
               <p>{feedback}</p>
             </>
           ) : (
             <>
-              <strong>
-                {game.phase === 'leftovers' ? `${remaining.join(' + ')} = ?` : `${total} + ${sum(remaining)} = ?`}
-              </strong>
+              <strong>What is the grand total?</strong>
               <p>{feedback || '\u00a0'}</p>
             </>
           )}
@@ -223,19 +222,11 @@ function App() {
             boardRef={boardRef}
             onSelect={pick}
           />
-          {complete && (
-            <div className="confetti" aria-hidden="true">
-              {Array.from({ length: 24 }, (_, index) => (
-                <i key={index} style={{ '--i': index } as CSSProperties} />
-              ))}
-            </div>
-          )}
+          {complete && <Celebration />}
         </div>
-        {(game.phase === 'leftovers' || game.phase === 'total') && (
+        {game.phase === 'total' && (
           <form className="answer" onSubmit={handleAnswer}>
-            <label htmlFor="answer">
-              {game.phase === 'leftovers' ? 'Add the leftover tiles' : 'What is the grand total?'}
-            </label>
+            <label htmlFor="answer">Your total</label>
             <div className="answer-row">
               <input
                 id="answer"
@@ -308,31 +299,17 @@ function App() {
       <aside className="side">
         <section className="score card" aria-label="Progress">
           <h2>{game.target === 10 ? 'Ten' : 'Twenty'} bank</h2>
-          <div className="tokens" aria-hidden="true">
-            {game.groups.map((_, index) => (
-              <span className="token" key={index}>
-                {game.target}
-              </span>
+          <div className="tokens" role="list" aria-label="Completed groups">
+            {game.groups.map((group, index) => (
+              <div className="completed-group" role="listitem" data-color={index % 4} key={index}>
+                <span className="group-label">Group {index + 1}</span>
+                <strong>
+                  {group.map(({ value }) => value).join(' + ')} = {game.target}
+                </strong>
+              </div>
             ))}
             {!game.groups.length && <span className="bank-empty">Make a group to fill your bank.</span>}
           </div>
-          <p className="bank" aria-label="Grouped total">
-            <strong>{total}</strong> <span>banked</span>
-          </p>
-          <dl className="stats">
-            <div>
-              <dt>Selected</dt>
-              <dd>{selectedSum}</dd>
-            </div>
-            <div>
-              <dt>Groups</dt>
-              <dd>{game.groups.length}</dd>
-            </div>
-            <div>
-              <dt>Tiles left</dt>
-              <dd>{remaining.length}</dd>
-            </div>
-          </dl>
         </section>
 
         <details className="card">
@@ -406,10 +383,6 @@ function App() {
               <dd>{best === undefined ? '—' : clock(best)}</dd>
             </div>
             <div>
-              <dt>Fastest leftovers answer</dt>
-              <dd>{bestLeftovers === undefined ? '—' : secondsLabel(bestLeftovers)}</dd>
-            </div>
-            <div>
               <dt>Fastest grand-total answer</dt>
               <dd>{bestTotal === undefined ? '—' : secondsLabel(bestTotal)}</dd>
             </div>
@@ -417,8 +390,11 @@ function App() {
         </details>
         <details className="card help">
           <summary>How to play</summary>
-          <p>Pick tiles anywhere on the board to make {game.target}. A full group goes into your bank.</p>
-          <p>When no more groups fit, add the leftovers. Then add that sum to your banked total.</p>
+          <p>
+            Pick tiles anywhere on the board to make {game.target}. Used tiles stay dimmed and share their group's color
+            and label.
+          </p>
+          <p>When no more groups fit, enter the total of the original board. A correct answer starts the next board.</p>
           <p>
             Use Left and Right to move through all remaining tiles, or Up and Down to stay in a column. Press Space or
             Enter to pick. Hint clears your picks and outlines a group.

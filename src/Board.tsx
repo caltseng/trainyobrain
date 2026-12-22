@@ -38,17 +38,26 @@ export function Board({ game, size, hint, latest, boardRef, onSelect }: Props) {
     >
       {game.tiles.map((value, index) => {
         if (value === null) {
+          const groupIndex = game.groups.findIndex((group) => group.some((tile) => tile.index === index));
+          const tile = game.groups[groupIndex].find((tile) => tile.index === index)!;
           return (
-            <div
+            <button
+              type="button"
               key={index}
-              aria-hidden="true"
-              className={`slot${latest.some((tile) => tile.index === index) ? ' collected' : ''}`}
-            />
+              disabled
+              data-group={groupIndex + 1}
+              data-color={groupIndex % 4}
+              aria-label={`${tile.value}, used in group ${groupIndex + 1}`}
+              className={`tile used${latest.some((tile) => tile.index === index) ? ' collected' : ''}`}
+            >
+              {tile.value}
+              <small>G{groupIndex + 1}</small>
+            </button>
           );
         }
         if (!playing)
           return (
-            <div key={index} className="tile remainder" aria-hidden="true">
+            <div key={index} className="tile remainder" aria-label={`${value}, unused`}>
               {value}
             </div>
           );
@@ -59,7 +68,6 @@ export function Board({ game, size, hint, latest, boardRef, onSelect }: Props) {
             className="tile"
             key={index}
             data-tile={index}
-            data-color={(value - 1) % 4}
             data-hinted={hinted}
             aria-label={`${value}, row ${Math.floor(index / size) + 1}, column ${(index % size) + 1}${hinted ? ', hint' : ''}`}
             aria-pressed={game.selected.includes(index)}

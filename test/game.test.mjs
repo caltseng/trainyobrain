@@ -66,21 +66,25 @@ test('over-target picks can be deselected into a group; undo restores its exact 
   const banked = selectTile(over, 1);
   assert.deepEqual(banked.tiles, [null, 4, null, 1]);
   assert.equal(groupedTotal(banked), 10);
-  assert.equal(banked.phase, 'leftovers');
+  assert.equal(banked.phase, 'total');
+  assert.deepEqual(banked.groups, [
+    [
+      { index: 0, value: 8 },
+      { index: 2, value: 2 },
+    ],
+  ]);
+  assert.equal(selectTile(banked, 0), banked, 'used tiles cannot be selected again');
   assert.deepEqual(undoGroup(banked), start);
 });
 
 test('alternate groups can leave more than a target ungroupable, without blocking completion', () => {
   const start = createGame([1, 9, 2, 8, 3, 7, 5, 5], 10);
   const leftover = [0, 2, 5, 6, 7].reduce(selectTile, start);
-  assert.equal(leftover.phase, 'leftovers');
+  assert.equal(leftover.phase, 'total');
   assert.deepEqual(leftover.tiles, [null, 9, null, 8, 3, null, null, null]);
-  for (const wrong of ['', '2e1', '020.0', '21', '40']) assert.equal(submitAnswer(leftover, wrong), leftover);
-  const total = submitAnswer(leftover, '20');
-  assert.equal(total.phase, 'total');
-  assert.deepEqual(undoGroup(total).tiles, [null, 9, null, 8, 3, null, 5, 5]);
-  assert.equal(submitAnswer(total, '20'), total);
-  assert.equal(submitAnswer(total, '40').phase, 'finished');
+  for (const wrong of ['', '2e1', '020.0', '21', '20']) assert.equal(submitAnswer(leftover, wrong), leftover);
+  assert.deepEqual(undoGroup(leftover).tiles, [null, 9, null, 8, 3, null, 5, 5]);
+  assert.equal(submitAnswer(leftover, '40').phase, 'finished');
 });
 
 test('an empty board goes straight to the typed total, using the active target', () => {

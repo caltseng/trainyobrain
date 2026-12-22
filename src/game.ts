@@ -1,6 +1,6 @@
 import { findCombination } from './board.ts';
 
-type Phase = 'grouping' | 'leftovers' | 'total' | 'finished';
+type Phase = 'grouping' | 'total' | 'finished';
 
 export interface Game {
   tiles: readonly (number | null)[];
@@ -16,7 +16,7 @@ export function sum(values: readonly (number | null)[]) {
 
 function phaseAfterGrouping(tiles: Game['tiles'], target: number): Phase {
   if (findCombination(tiles, target)) return 'grouping';
-  return tiles.some((value) => value !== null) ? 'leftovers' : 'total';
+  return 'total';
 }
 
 export function createGame(tiles: number[], target: number): Game {
@@ -62,9 +62,9 @@ export function groupedTotal(game: Game) {
 }
 
 export function submitAnswer(game: Game, input: string): Game {
-  if (game.phase !== 'leftovers' && game.phase !== 'total') return game;
+  if (game.phase !== 'total') return game;
   if (!/^[0-9]+$/.test(input.trim())) return game;
-  const expected = sum(game.tiles) + (game.phase === 'total' ? groupedTotal(game) : 0);
+  const expected = sum(game.tiles) + groupedTotal(game);
   if (Number(input) !== expected) return game;
-  return { ...game, phase: game.phase === 'leftovers' ? 'total' : 'finished' };
+  return { ...game, phase: 'finished' };
 }
