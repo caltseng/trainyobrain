@@ -219,7 +219,7 @@ body { margin: 0; }
 .number-bonds { text-align: center; }
 .number-bonds h2 { margin: 0 0 12px; font-size: clamp(1.25rem, 3vw, 1.65rem); }
 .number-bonds .pace { margin-bottom: 12px; }
-.bond-board { max-width: 520px; margin-inline: auto; }
+.bond-board { max-width: calc(var(--columns) * 130px); margin-inline: auto; }
 .number-bonds .tile:disabled { opacity: 1; }
 .settings input[type=number] { width: 100%; padding: 0 8px; }
 .dot-frame {
