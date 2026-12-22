@@ -1,4 +1,5 @@
 import { keepBest, type BestTimes } from './timing.ts';
+import { shuffle } from './shuffle.ts';
 
 export interface BondSettings {
   tiles: number;
@@ -38,14 +39,6 @@ export function findBonds(values: readonly number[]): Bond[] {
     }
   }
   return found;
-}
-
-function shuffle(values: number[], random: () => number) {
-  for (let i = values.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [values[i], values[j]] = [values[j], values[i]];
-  }
-  return values;
 }
 
 export function generateBonds(
