@@ -4,6 +4,7 @@ import { Board } from './Board.tsx';
 import { Celebration } from './Celebration.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
+import { Quicksum } from './Quicksum.tsx';
 import { findCombination, generateBoard, levels, modes, type Level, type Mode } from './board.ts';
 import { clearSelection, createGame, selectTile, submitAnswer, sum, undoGroup } from './game.ts';
 import {
@@ -414,13 +415,16 @@ function App() {
 }
 
 const exercise = new URLSearchParams(location.search).get('game');
-const gameName = exercise === 'ten-frame' ? 'Ten Frame' : exercise === 'number-bonds' ? 'Number Bonds' : null;
-if (gameName) {
-  document.querySelector('h1')!.textContent = `TrainYoBrain · ${gameName}`;
-  document.title = document.title.replace('Make 10!', gameName);
+const selected = [
+  { id: 'ten-frame', name: 'Ten Frame', Game: TenFrame },
+  { id: 'number-bonds', name: 'Number Bonds', Game: NumberBonds },
+  { id: 'quicksum', name: 'Quicksum', Game: Quicksum },
+].find(({ id }) => id === exercise);
+if (selected) {
+  document.querySelector('h1')!.textContent = `TrainYoBrain · ${selected.name}`;
+  document.title = document.title.replace('Make 10!', selected.name);
   document.querySelector('.game-nav [aria-current]')!.removeAttribute('aria-current');
-  document.querySelector(`.game-nav [href="?game=${exercise}"]`)!.setAttribute('aria-current', 'page');
+  document.querySelector(`.game-nav [href="?game=${selected.id}"]`)!.setAttribute('aria-current', 'page');
 }
-createRoot(document.getElementById('play')!).render(
-  exercise === 'number-bonds' ? <NumberBonds /> : exercise === 'ten-frame' ? <TenFrame /> : <App />,
-);
+const Game = selected?.Game ?? App;
+createRoot(document.getElementById('play')!).render(<Game />);
