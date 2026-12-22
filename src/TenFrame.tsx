@@ -25,7 +25,7 @@ export function TenFrame() {
   const [retried, setRetried] = useState(false);
   const started = useRef(0);
   const firstChoice = useRef<HTMLButtonElement>(null);
-  const feedbackRef = useRef<HTMLDivElement>(null);
+  const choicesRef = useRef<HTMLDivElement>(null);
   const pressedFrame = useRef<Frame | null>(null);
 
   useLayoutEffect(() => {
@@ -37,7 +37,7 @@ export function TenFrame() {
   }, [frame]);
 
   useLayoutEffect(() => {
-    if (answer) feedbackRef.current?.focus({ preventScroll: true });
+    if (answer) choicesRef.current?.focus({ preventScroll: true });
   }, [answer]);
 
   useEffect(() => {
@@ -122,7 +122,14 @@ export function TenFrame() {
             </div>
           ))}
         </div>
-        <div className="frame-choices" role="group" aria-label="Number choices" onKeyDown={quickPick}>
+        <div
+          className="frame-choices"
+          role="group"
+          aria-label="Number choices"
+          ref={choicesRef}
+          tabIndex={-1}
+          onKeyDown={quickPick}
+        >
           {choices.slice(0, profile.size).map((count) => (
             <button
               key={count}
@@ -142,7 +149,7 @@ export function TenFrame() {
             </button>
           ))}
         </div>
-        <div className="frame-feedback" role="status" tabIndex={-1} ref={feedbackRef}>
+        <div className="frame-feedback" role="status">
           {answer && (
             <strong className="celebrate">
               {frame?.count} + {answer.missing} = {profile.size}

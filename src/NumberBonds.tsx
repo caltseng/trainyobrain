@@ -20,7 +20,6 @@ export function NumberBonds() {
   const [elapsed, setElapsed] = useState(0);
   const started = useRef(0);
   const board = useRef<HTMLDivElement>(null);
-  const feedback = useRef<HTMLDivElement>(null);
   const currentRound = useRef(round);
   const pressedRound = useRef<BondRound | null>(null);
   const [cursor, setCursor] = useState(0);
@@ -28,7 +27,7 @@ export function NumberBonds() {
 
   useLayoutEffect(() => {
     currentRound.current = round;
-    if (round?.solved) feedback.current?.focus({ preventScroll: true });
+    if (round?.solved) board.current?.focus({ preventScroll: true });
   }, [round]);
 
   const values = round?.values;
@@ -99,6 +98,7 @@ export function NumberBonds() {
             role="group"
             aria-label="Number bond tiles"
             ref={board}
+            tabIndex={-1}
             style={{ '--columns': Math.min(profile.settings.tiles, 4) } as CSSProperties}
           >
             {round?.values.map((value, index) => (
@@ -137,7 +137,7 @@ export function NumberBonds() {
           </div>
           {round?.solved && <Celebration />}
         </div>
-        <div className="frame-feedback" role="status" tabIndex={-1} ref={feedback}>
+        <div className="frame-feedback" role="status">
           {round?.solved ? (
             <>
               <strong className="celebrate">You found it!</strong>

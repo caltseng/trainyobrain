@@ -66,6 +66,7 @@ function App() {
     if (pendingFocus.current === 'answer') {
       answerStart.current = performance.now();
       answerRef.current?.focus({ preventScroll: true });
+      answerRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     if (pendingFocus.current === 'new') newRef.current?.focus({ preventScroll: true });
     pendingFocus.current = null;
@@ -194,7 +195,11 @@ function App() {
           {game.phase === 'grouping' ? (
             <>
               <strong>
-                {selected.length ? `${selected.join(' + ')} = ${selectedSum}` : `Pick tiles to make ${game.target}`}
+                {selectedSum > game.target
+                  ? `Selected total: ${selectedSum}`
+                  : selected.length
+                    ? `${selected.join(' + ')} = ${selectedSum}`
+                    : `Pick tiles to make ${game.target}`}
               </strong>
               <p>
                 {selectedSum > game.target
