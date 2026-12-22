@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Celebration } from './Celebration.tsx';
+import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import {
   bondCategory,
   generateBonds,
@@ -20,9 +21,9 @@ export function NumberBonds() {
   const [elapsed, setElapsed] = useState(0);
   const started = useRef(0);
   const board = useRef<HTMLDivElement>(null);
-  const feedback = useRef<HTMLDivElement>(null);
   const currentRound = useRef(round);
   const pressedRound = useRef<BondRound | null>(null);
+  const advancing = useRef(false);
   const [cursor, setCursor] = useState(0);
   const best = profile.best[bondCategory(profile.settings)];
   const tileCount = profile.settings.tiles;
@@ -30,7 +31,7 @@ export function NumberBonds() {
 
   useLayoutEffect(() => {
     currentRound.current = round;
-    if (round?.solved) feedback.current?.focus();
+    if (round?.solved) board.current?.focus({ preventScroll: true });
   }, [round]);
 
   const values = round?.values;
@@ -39,12 +40,17 @@ export function NumberBonds() {
     pressedRound.current = null;
     started.current = performance.now();
     setCursor(0);
-    board.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    if (advancing.current) focusVisibleGameControl(board.current);
+    else focusGameControl(board.current?.querySelector<HTMLButtonElement>('button'));
+    advancing.current = false;
   }, [values]);
 
   useEffect(() => {
     if (!round?.solved) return;
-    const timer = window.setTimeout(() => start(profile.settings), 900);
+    const timer = window.setTimeout(() => {
+      advancing.current = true;
+      start(profile.settings);
+    }, 900);
     return () => window.clearTimeout(timer);
   }, [round, profile.settings]);
 
@@ -101,6 +107,7 @@ export function NumberBonds() {
             role="group"
             aria-label="Number bond tiles"
             ref={board}
+            tabIndex={-1}
             style={{ '--columns': columns } as CSSProperties}
           >
             {round?.values.map((value, index) => (
@@ -139,7 +146,7 @@ export function NumberBonds() {
           </div>
           {round?.solved && <Celebration />}
         </div>
-        <div className="frame-feedback" role="status" tabIndex={-1} ref={feedback}>
+        <div className="frame-feedback" role="status">
           {round?.solved ? (
             <>
               <strong className="celebrate">You found it!</strong>

@@ -1,4 +1,5 @@
 :root {
+  scrollbar-gutter: stable;
   --game-page: var(--ct-page, #f8f6ec);
   --game-paper: var(--ct-surface, #fffdf7);
   --game-ink: var(--ct-text, #243c32);
@@ -52,7 +53,7 @@ body { margin: 0; }
   border-radius: 12px;
   min-height: 44px;
 }
-.game :is(button, summary, select, input):focus-visible {
+.game :is(button, summary, select, input, .answer, .board, .bond-board, .frame-choices):focus-visible {
   outline: 3px solid var(--game-focus);
   outline-offset: 2px;
 }
@@ -186,6 +187,7 @@ body { margin: 0; }
 }
 .actions button { padding: 6px 5px; font-size: .95rem; font-weight: 680; }
 .answer { text-align: center; margin: 8px auto 16px; }
+.answer-status { min-height: 1lh; }
 .answer label { display: block; font-weight: 740; margin: 0 0 6px; }
 .answer-row { display: flex; justify-content: center; gap: 8px; }
 .answer input { width: 7ch; text-align: center; font-size: 1.25rem; }
@@ -286,6 +288,7 @@ body { margin: 0; }
   min-height: 64px;
 }
 .frame-feedback strong { font-size: 1.2rem; }
+.number-bonds .frame-feedback { min-height: calc(3.2em * 1.4 + 4px); }
 .frame-next { min-width: 140px; padding-inline: 16px; }
 .celebrate { animation: celebrate .7s ease-out; }
 @keyframes celebrate {
@@ -312,18 +315,11 @@ body { margin: 0; }
   to { opacity: 0; transform: translate(calc((var(--i) - 12) * 2px), 350px) rotate(290deg); }
 }
 
-@media (max-width: 660px) {
+@media (max-width: 720px) {
   .game { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
   .board { gap: 6px; }
   .game .tile { aspect-ratio: 1.28; }
   .actions button { font-size: .9rem; }
-}
-
-@media (max-width: 360px) {
-  .grid-sum-board {
-    grid-template-columns: repeat(var(--columns), minmax(0, 1fr)) 28px;
-    column-gap: 2px;
-  }
 }
 
 @media (max-width: 420px) {
@@ -331,6 +327,17 @@ body { margin: 0; }
   #standalone-header .toolbar-link { padding-inline: 5px; font-size: .875rem; }
   #standalone-header .long-label { display: none; }
   #standalone-header .short-label { display: inline; }
+}
+
+@media (max-width: 340px) {
+  .board { gap: 4px; }
+}
+
+@media (max-width: 360px) {
+  .grid-sum-board {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr)) 28px;
+    column-gap: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

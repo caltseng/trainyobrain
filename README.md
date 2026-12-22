@@ -4,6 +4,8 @@
 
 **Every TrainYoBrain game must trigger a brief fun celebration for a correct completed answer or selection and automatically advance straight to the next problem, without a Next click.** Guard inputs during the celebration and across problem boundaries, move keyboard focus to the next problem, and honor reduced-motion preferences without removing feedback or automatic advance. Stop solve timing on success; celebration time never counts toward the next problem.
 
+Keep the play area steady when selections, answer entry, feedback, and the next problem change. Reserve room for changing controls and feedback. Keep feedback focus in the play area and move it to a visible control if one is available on automatic advance. Reveal an off-screen control only during explicit navigation, such as starting a new game.
+
 ## GridSum
 
 TrainYoBrain's first game is a number-bonds puzzle for ages 5–8. Enter the original board's grand total whenever you're ready. You can group any tiles that add to the target, but grouping is optional. Scratch boxes to the right of each row and below each column stay available until the board is solved and clear for the next board. The game does not check these notes. Unused tiles have no group color. Used numbers stay dimmed in their original positions, disabled, with a matching group color and label; the bank retains each group's component numbers. No banked total or separate leftover-counting step is shown. The default is **Easy · With leftovers · Practice** with a target of 10. Exact groups starts with a board that can be used up completely, but both modes let you finish with whatever your choices leave. Advanced changes the group target to 20, so a group such as 6 + 6 + 8 is valid.

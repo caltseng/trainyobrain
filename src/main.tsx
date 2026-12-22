@@ -6,6 +6,7 @@ import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { findCombination, generateBoard, levels, modes, type Level, type Mode } from './board.ts';
+import { focusGameControl, isInGameViewport } from './focus.ts';
 import { clearSelection, createGame, selectTile, submitAnswer, sum, undoGroup } from './game.ts';
 import {
   readProfile,
@@ -41,9 +42,10 @@ function App() {
   const answerStart = useRef<number | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const answerRef = useRef<HTMLInputElement>(null);
+  const answerFormRef = useRef<HTMLFormElement>(null);
   const newRef = useRef<HTMLButtonElement>(null);
   const audio = useRef<AudioContext | null>(null);
-  const pendingFocus = useRef<'tile' | 'answer' | 'new' | null>(null);
+  const pendingFocus = useRef<'tile' | 'group' | 'actions' | 'feedback' | 'advance' | null>(null);
 
   const selected = game.selected.map((index) => game.tiles[index]);
   const selectedSum = sum(selected);
@@ -59,15 +61,27 @@ function App() {
 
   useEffect(() => {
     if (!complete) return;
-    const timer = window.setTimeout(() => start(prefs, true), 900);
+    const timer = window.setTimeout(() => {
+      if (document.activeElement === answerFormRef.current) pendingFocus.current = 'advance';
+      start(prefs);
+    }, 900);
     return () => window.clearTimeout(timer);
   }, [complete, prefs]);
 
   useLayoutEffect(() => {
-    if (pendingFocus.current === 'tile')
-      boardRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
-    if (pendingFocus.current === 'answer') answerRef.current?.focus();
-    if (pendingFocus.current === 'new') newRef.current?.focus();
+    const board = boardRef.current;
+    const tile = board?.querySelector<HTMLButtonElement>('button[tabindex="0"]');
+    if (pendingFocus.current === 'tile') focusGameControl(tile);
+    if (pendingFocus.current === 'advance' && isInGameViewport(tile)) tile.focus({ preventScroll: true });
+    if (pendingFocus.current === 'group' || pendingFocus.current === 'actions') {
+      const preferred = game.phase === 'grouping' ? tile : answerRef.current;
+      const visible = isInGameViewport(preferred)
+        ? preferred
+        : Array.from(board?.querySelectorAll<HTMLButtonElement>('button[data-tile]') ?? []).find(isInGameViewport);
+      const fallback = pendingFocus.current === 'group' ? board : newRef.current;
+      (visible ?? fallback)?.focus({ preventScroll: true });
+    }
+    if (pendingFocus.current === 'feedback') answerFormRef.current?.focus({ preventScroll: true });
     pendingFocus.current = null;
   }, [game]);
 
@@ -131,7 +145,7 @@ function App() {
       setShowCollected(true);
       setHint([]);
       setFeedback(next.phase === 'grouping' ? `Nice! You made ${game.target}.` : 'No more groups fit.');
-      pendingFocus.current = next.phase === 'grouping' ? 'tile' : 'answer';
+      pendingFocus.current = 'group';
       void chime([523, 659]);
     } else {
       if (!hint.includes(index)) setHint([]);
@@ -163,7 +177,7 @@ function App() {
     setFeedback(
       `Board solved in ${clock(duration)}!${personalBest} Final answer took ${secondsLabel(answerTime)}.${quick}`,
     );
-    pendingFocus.current = 'new';
+    pendingFocus.current = 'feedback';
     void chime([523, 659, 784]);
   }
 
@@ -198,7 +212,11 @@ function App() {
           {game.phase === 'grouping' ? (
             <>
               <strong>
-                {selected.length ? `${selected.join(' + ')} = ${selectedSum}` : `Target: ${game.target}`}
+                {selected.length > levels[prefs.level].size
+                  ? `Selected total: ${selectedSum}`
+                  : selected.length
+                    ? `${selected.join(' + ')} = ${selectedSum}`
+                    : `Target: ${game.target}`}
               </strong>
               {feedback && <p>{feedback}</p>}
             </>
@@ -226,7 +244,7 @@ function App() {
           />
           {complete && <Celebration />}
         </div>
-        <form className="answer" onSubmit={handleAnswer}>
+        <form className="answer" aria-label="Board total" ref={answerFormRef} tabIndex={-1} onSubmit={handleAnswer}>
           <label htmlFor="answer">Your total</label>
           <div className="answer-row">
             <input
@@ -252,7 +270,9 @@ function App() {
               Check
             </button>
           </div>
-          <div role="status">{incorrectAnswer && 'Not quite. Try adding again.'}</div>
+          <div className="answer-status" role="status">
+            {incorrectAnswer && 'Not quite. Try adding again.'}
+          </div>
         </form>
         <div className="actions" role="group" aria-label="Game actions">
           <button
@@ -276,7 +296,7 @@ function App() {
             type="button"
             disabled={!game.selected.length}
             onClick={() => {
-              pendingFocus.current = 'tile';
+              pendingFocus.current = 'actions';
               setGame(clearSelection(game));
               setHint([]);
               setFeedback('');
@@ -288,7 +308,7 @@ function App() {
             type="button"
             disabled={complete || !game.groups.length}
             onClick={() => {
-              pendingFocus.current = 'tile';
+              pendingFocus.current = 'actions';
               setGame(undoGroup(game));
               setHint([]);
               setShowCollected(false);

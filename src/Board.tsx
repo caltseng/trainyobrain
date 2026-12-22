@@ -33,6 +33,7 @@ export function Board({ game, size, hint, latest, boardRef, onSelect }: Props) {
       className="board grid-sum-board"
       role="group"
       aria-label="Number board"
+      tabIndex={-1}
       style={{ '--columns': size } as CSSProperties}
       ref={boardRef}
     >

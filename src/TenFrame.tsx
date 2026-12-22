@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Celebration } from './Celebration.tsx';
+import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import {
   checkFrameAnswer,
   choices,
@@ -25,24 +26,28 @@ export function TenFrame() {
   const [retried, setRetried] = useState(false);
   const started = useRef(0);
   const firstChoice = useRef<HTMLButtonElement>(null);
-  const feedbackRef = useRef<HTMLDivElement>(null);
+  const choicesRef = useRef<HTMLDivElement>(null);
   const pressedFrame = useRef<Frame | null>(null);
+  const advancing = useRef(false);
 
   useLayoutEffect(() => {
     if (frame) {
       pressedFrame.current = null;
-      firstChoice.current?.focus();
+      if (advancing.current) focusVisibleGameControl(choicesRef.current);
+      else focusGameControl(firstChoice.current);
+      advancing.current = false;
       started.current = performance.now();
     }
   }, [frame]);
 
   useLayoutEffect(() => {
-    if (answer) feedbackRef.current?.focus();
+    if (answer) choicesRef.current?.focus({ preventScroll: true });
   }, [answer]);
 
   useEffect(() => {
     if (!answer || !frame) return;
     const timer = window.setTimeout(() => {
+      advancing.current = true;
       setFrame(generateFrame(profile.mode, profile.size, frame.count));
       resetAnswer();
     }, 900);
@@ -122,7 +127,14 @@ export function TenFrame() {
             </div>
           ))}
         </div>
-        <div className="frame-choices" role="group" aria-label="Number choices" onKeyDown={quickPick}>
+        <div
+          className="frame-choices"
+          role="group"
+          aria-label="Number choices"
+          ref={choicesRef}
+          tabIndex={-1}
+          onKeyDown={quickPick}
+        >
           {choices.slice(0, profile.size).map((count) => (
             <button
               key={count}
@@ -142,7 +154,7 @@ export function TenFrame() {
             </button>
           ))}
         </div>
-        <div className="frame-feedback" role="status" tabIndex={-1} ref={feedbackRef}>
+        <div className="frame-feedback" role="status">
           {answer && (
             <strong className="celebrate">
               {frame?.count} + {answer.missing} = {profile.size}
