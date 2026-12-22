@@ -15,8 +15,16 @@ export function sum(values: readonly (number | null)[]) {
 }
 
 function phaseAfterGrouping(tiles: Game['tiles'], target: number): Phase {
-  if (findCombination(tiles, target)) return 'grouping';
-  return 'total';
+  return findGroup(tiles, target) ? 'grouping' : 'total';
+}
+
+export function findGroup(tiles: Game['tiles'], target: number): number[] | null {
+  const total = sum(tiles);
+  for (let groupTotal = target; groupTotal <= total; groupTotal += target) {
+    const group = findCombination(tiles, groupTotal);
+    if (group) return group;
+  }
+  return null;
 }
 
 export function createGame(tiles: number[], target: number): Game {
@@ -28,7 +36,8 @@ export function selectTile(game: Game, index: number): Game {
   const selected = game.selected.includes(index)
     ? game.selected.filter((tile) => tile !== index)
     : [...game.selected, index];
-  if (sum(selected.map((tile) => game.tiles[tile])) !== game.target) return { ...game, selected };
+  const total = sum(selected.map((tile) => game.tiles[tile]));
+  if (total === 0 || total % game.target !== 0) return { ...game, selected };
 
   const tiles = [...game.tiles];
   const group = selected.map((index) => {
@@ -57,8 +66,12 @@ export function undoGroup(game: Game): Game {
   return { ...game, tiles, selected: [], groups: game.groups.slice(0, -1), phase: 'grouping' };
 }
 
+export function groupTotal(group: Game['groups'][number]) {
+  return group.reduce((total, { value }) => total + value, 0);
+}
+
 export function groupedTotal(game: Game) {
-  return game.groups.length * game.target;
+  return game.groups.reduce((total, group) => total + groupTotal(group), 0);
 }
 
 export function submitAnswer(game: Game, input: string): Game {

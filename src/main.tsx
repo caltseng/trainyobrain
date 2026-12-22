@@ -5,9 +5,9 @@ import { Celebration } from './Celebration.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
-import { findCombination, generateBoard, levels, modes, type Level, type Mode } from './board.ts';
+import { generateBoard, levels, modes, type Level, type Mode } from './board.ts';
 import { focusGameControl, isInGameViewport } from './focus.ts';
-import { clearSelection, createGame, selectTile, submitAnswer, sum, undoGroup } from './game.ts';
+import { clearSelection, createGame, findGroup, groupTotal, selectTile, submitAnswer, sum, undoGroup } from './game.ts';
 import {
   readProfile,
   recordAnswer,
@@ -141,10 +141,11 @@ function App() {
     if (started === null) setStarted(performance.now());
     const next = selectTile(game, index);
     setGame(next);
-    if (next.groups.length > game.groups.length) {
+    const collected = next.groups.length > game.groups.length ? next.groups.at(-1) : undefined;
+    if (collected) {
       setShowCollected(true);
       setHint([]);
-      setFeedback(next.phase === 'grouping' ? `Nice! You made ${game.target}.` : 'No more groups fit.');
+      setFeedback(`Nice! You made ${groupTotal(collected)}.`);
       pendingFocus.current = 'group';
       void chime([523, 659]);
     } else {
@@ -281,7 +282,7 @@ function App() {
             onClick={() => {
               if (started === null) setStarted(performance.now());
               setGame(clearSelection(game));
-              const combination = findCombination(game.tiles, game.target);
+              const combination = findGroup(game.tiles, game.target);
               setHint(combination ?? []);
               setFeedback(
                 combination
@@ -331,7 +332,7 @@ function App() {
               <div className="completed-group" role="listitem" data-color={index % 4} key={index}>
                 <span className="group-label">Group {index + 1}</span>
                 <strong>
-                  {group.map(({ value }) => value).join(' + ')} = {game.target}
+                  {group.map(({ value }) => value).join(' + ')} = {groupTotal(group)}
                 </strong>
               </div>
             ))}
@@ -418,8 +419,8 @@ function App() {
         <details className="card help">
           <summary>How to play</summary>
           <p>
-            Pick tiles anywhere on the board to make {game.target}. Used tiles stay dimmed and share their group's color
-            and label.
+            Pick tiles anywhere on the board to make {game.target} or a multiple of it. Used tiles stay dimmed and share
+            their group's color and label.
           </p>
           <p>
             Use the optional boxes on the right and bottom to jot down row and column sums. Enter the total of the

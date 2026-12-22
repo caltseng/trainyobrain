@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findCombination, generateBoard, levels, modes } from '../src/board.ts';
-import { createGame, groupedTotal, selectTile, submitAnswer, sum, undoGroup } from '../src/game.ts';
+import { createGame, findGroup, groupedTotal, selectTile, submitAnswer, sum, undoGroup } from '../src/game.ts';
 import { initialPreferences, initialRecords, recordAnswer, recordBoard } from '../src/profile.ts';
 
 function randomFor(seed) {
@@ -78,13 +78,33 @@ test('over-target picks can be deselected into a group; undo restores its exact 
 });
 
 test('alternate groups can leave more than a target ungroupable, without blocking completion', () => {
-  const start = createGame([1, 9, 2, 8, 3, 7, 5, 5], 10);
+  const start = createGame([1, 9, 2, 8, 4, 7, 5, 5], 10);
   const leftover = [0, 2, 5, 6, 7].reduce(selectTile, start);
   assert.equal(leftover.phase, 'total');
-  assert.deepEqual(leftover.tiles, [null, 9, null, 8, 3, null, null, null]);
+  assert.deepEqual(leftover.tiles, [null, 9, null, 8, 4, null, null, null]);
   for (const wrong of ['', '2e1', '020.0', '21', '20']) assert.equal(submitAnswer(leftover, wrong), leftover);
-  assert.deepEqual(undoGroup(leftover).tiles, [null, 9, null, 8, 3, null, 5, 5]);
-  assert.equal(submitAnswer(leftover, '40').phase, 'finished');
+  assert.deepEqual(undoGroup(leftover).tiles, [null, 9, null, 8, 4, null, 5, 5]);
+  assert.equal(submitAnswer(leftover, '41').phase, 'finished');
+});
+
+test('a remaining group of 20 is playable and counts its full value on a target-10 board', () => {
+  const start = createGame([9, 6, 5, 8, 2], 10);
+  const remaining = [3, 4].reduce(selectTile, start);
+  assert.equal(remaining.phase, 'grouping');
+  assert.deepEqual(findGroup(remaining.tiles, 10), [0, 1, 2]);
+  const banked = [0, 1, 2].reduce(selectTile, remaining);
+  assert.equal(banked.phase, 'total');
+  assert.equal(groupedTotal(banked), 30);
+  assert.equal(submitAnswer(banked, '20'), banked);
+  assert.equal(submitAnswer(banked, '30').phase, 'finished');
+  assert.deepEqual(undoGroup(banked), remaining);
+});
+
+test('advanced groups use multiples of 20, not multiples of 10', () => {
+  const start = createGame([16, 14, 10], 20);
+  const picks = [0, 1].reduce(selectTile, start);
+  assert.deepEqual(picks.selected, [0, 1]);
+  assert.equal(groupedTotal(selectTile(picks, 2)), 40);
 });
 
 test('an empty board goes straight to the typed total, using the active target', () => {
