@@ -28,6 +28,12 @@ Game settings supports **3–8 tiles** and an integer **maximum of 3–100**, ap
 
 Three or four tiles fit in one row. Larger boards use two rows that differ by at most one tile, so the default five tiles are arranged three above two. Click, tap, or use arrows and Space/Enter to select. Tap again to deselect. A wrong trio stays available for correction; picking an unselected tile starts a fresh trio. Correct selections celebrate briefly and advance automatically. The clock starts when the board appears and stops at success; a first-try solve under three seconds earns a star. First-try best times and settings persist locally under a separate Number Bonds key, with records separated by both tile count and maximum. There is no time limit.
 
+## Quicksum
+
+Choose **Quicksum** from the game switcher or [open it directly](https://main-branch.com/trainyobrain/?game=quicksum). Add the numbers shown and choose their sum from four distinct answers. The default is **four numbers**, each between **1 and 9**; repeats are allowed. **Game settings** lets you choose 2–8 numbers and a maximum from 1–100. Apply settings to start a new problem with both changes.
+
+Use clicks, taps, or Tab and Enter to answer. A wrong answer lets you try again without a time limit. A correct answer shows your time, celebrates briefly, and starts the next problem automatically.
+
 ## Run and test
 
 Use Node.js 24+. In this directory:
@@ -43,6 +49,6 @@ npm run check
 
 ## Main Branch publishing
 
-From the [repository root](../../README.md), run `npm ci --prefix trainyobrain/make-10`, then `npm run build -- --with-trainyobrain`. This produces the branded route in `dist/trainyobrain/`; the dependency-free root build without that flag omits the app. The route's sharing metadata lives in `site.config.json` under `optionalPages`. With root Playwright dependencies and a browser available, `npm run test:make-10` runs unit tests, type checking, and browser checks for all three games against that build.
+From the [repository root](../../README.md), run `npm ci --prefix trainyobrain/make-10`, then `npm run build -- --with-trainyobrain`. This produces the branded route in `dist/trainyobrain/`; the dependency-free root build without that flag omits the app. The route's sharing metadata lives in `site.config.json` under `optionalPages`. With root Playwright dependencies and a browser available, `npm run test:make-10` runs unit tests, type checking, and browser checks for all four games against that build.
 
 The [site workflow](../../.github/workflows/site.yml) uses this same flag to build, test and publish [main-branch.com/trainyobrain/](https://main-branch.com/trainyobrain/) from `main`. To verify the deployed route with the same desktop and phone checks, run `node app/standalone/test-make-10.cjs https://main-branch.com` from the repository root.
