@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Board } from './Board.tsx';
 import { Celebration } from './Celebration.tsx';
 import { TenFrame } from './TenFrame.tsx';
+import { NumberBonds } from './NumberBonds.tsx';
 import { findCombination, generateBoard, levels, modes, type Level, type Mode } from './board.ts';
 import { clearSelection, createGame, selectTile, submitAnswer, sum, undoGroup } from './game.ts';
 import {
@@ -406,11 +407,14 @@ function App() {
   );
 }
 
-const tenFrame = new URLSearchParams(location.search).get('game') === 'ten-frame';
-if (tenFrame) {
-  document.querySelector('h1')!.textContent = 'TrainYoBrain · Ten Frame';
-  document.title = document.title.replace('Make 10!', 'Ten Frame');
+const exercise = new URLSearchParams(location.search).get('game');
+const gameName = exercise === 'ten-frame' ? 'Ten Frame' : exercise === 'number-bonds' ? 'Number Bonds' : null;
+if (gameName) {
+  document.querySelector('h1')!.textContent = `TrainYoBrain · ${gameName}`;
+  document.title = document.title.replace('Make 10!', gameName);
   document.querySelector('.game-nav [aria-current]')!.removeAttribute('aria-current');
-  document.querySelector('.game-nav [href="?game=ten-frame"]')!.setAttribute('aria-current', 'page');
+  document.querySelector(`.game-nav [href="?game=${exercise}"]`)!.setAttribute('aria-current', 'page');
 }
-createRoot(document.getElementById('play')!).render(tenFrame ? <TenFrame /> : <App />);
+createRoot(document.getElementById('play')!).render(
+  exercise === 'number-bonds' ? <NumberBonds /> : exercise === 'ten-frame' ? <TenFrame /> : <App />,
+);

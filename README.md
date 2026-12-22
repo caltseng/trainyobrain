@@ -1,5 +1,9 @@
 # TrainYoBrain
 
+## Shared game convention
+
+**Every TrainYoBrain game, including Make 10!, Ten Frame and Number Bonds, must trigger a brief fun celebration for a correct completed answer or selection and automatically advance straight to the next problem, without a Next click.** Guard inputs during the celebration and across problem boundaries, move keyboard focus to the next problem, and honor reduced-motion preferences without removing feedback or automatic advance. Stop solve timing on success; celebration time never counts toward the next problem.
+
 ## Make 10!
 
 TrainYoBrain's first game is a number-bonds puzzle for ages 5–8. Pick tiles anywhere to make a ten, then type the original board's grand total when no more groups fit. Unused tiles have no group color. Used numbers stay dimmed in their original positions, disabled, with a matching group color and label; the bank retains each group's component numbers. No banked total or separate leftover-counting step is shown. The default is **Easy · Tens and Leftovers · Practice**. Perfect Tens starts with a board that can be used up completely, but both modes let you finish with whatever your choices leave. Advanced changes the group target to 20.
@@ -13,6 +17,14 @@ The clock counts up from the first move even in practice. A quick correct answer
 Choose **Ten Frame** from the game switcher or open [the exercise directly](https://main-branch.com/trainyobrain/?game=ten-frame). In Game settings choose a **Five-frame** (one row) or **Ten-frame** (two rows), and either **Count dots** or **Missing from 5/10**. Dots always fill the top row left-to-right, then the bottom row. Answer buttons are 1–5 on the first row and, for ten-frame, 6–10 on the second. There is no zero option: counting questions show 1–5/10 dots, and missing questions show 0–4/9 dots. Counts vary without consecutive repeats. Existing scattered-layout preferences migrate to classic ten-frame counting; earlier ordered records are retained.
 
 The timer starts when each frame appears. A correct answer briefly celebrates, shows your time and an addition fact, then automatically advances. Celebration time is not included in the next question. Reduced motion keeps the feedback and automatic advance without animated movement. A first try under three seconds earns a star. Take as many tries as you need with no countdown. First-try personal bests are saved separately by frame size and question goal, alongside preferences on this device, separately from Make 10! Other controls work with touch, clicks, or Tab and Enter. While a number button has focus, press 1–9 or T for ten to answer directly; answers outside the selected frame's range are ignored.
+
+## Number Bonds
+
+Choose **Number Bonds** from the game switcher or [open it directly](https://main-branch.com/trainyobrain/?game=number-bonds). Press Start to show five tiles by default, with a maximum of 20. Select the three tiles in any order whose values satisfy `a + b = c`. All tiles start neutral; only the child's selections are highlighted. There is exactly one unordered triple of distinct positions that forms a bond.
+
+Game settings supports **3–8 tiles** and an integer **maximum of 3–100**, applied together with Apply settings. Values are distinct positive integers from 1 through that maximum. A maximum below `2 × tiles − 3` is infeasible under these rules; the chosen settings stay visible and the game explains how to change them instead of substituting a different board. Generation checks every triple, tries at most 24 randomized constructions, then uses a verified feasible construction and shuffles it. It never retries indefinitely.
+
+Click, tap, or use arrows and Space/Enter to select. Tap again to deselect. A wrong trio stays available for correction; picking an unselected tile starts a fresh trio. Correct selections celebrate briefly and advance automatically. The clock starts when the board appears and stops at success; a first-try solve under three seconds earns a star. First-try best times and settings persist locally under a separate Number Bonds key, with records separated by both tile count and maximum. There is no time limit.
 
 ## Run and test
 
@@ -29,6 +41,6 @@ npm run check
 
 ## Main Branch publishing
 
-From the [repository root](../../README.md), run `npm ci --prefix trainyobrain/make-10`, then `npm run build -- --with-trainyobrain`. This produces the branded route in `dist/trainyobrain/`; the dependency-free root build without that flag omits the app. The route's sharing metadata lives in `site.config.json` under `optionalPages`. With root Playwright dependencies and a browser available, `npm run test:make-10` runs unit tests, type checking, and browser checks for both games against that build.
+From the [repository root](../../README.md), run `npm ci --prefix trainyobrain/make-10`, then `npm run build -- --with-trainyobrain`. This produces the branded route in `dist/trainyobrain/`; the dependency-free root build without that flag omits the app. The route's sharing metadata lives in `site.config.json` under `optionalPages`. With root Playwright dependencies and a browser available, `npm run test:make-10` runs unit tests, type checking, and browser checks for all three games against that build.
 
 The [site workflow](../../.github/workflows/site.yml) uses this same flag to build, test and publish [main-branch.com/trainyobrain/](https://main-branch.com/trainyobrain/) from `main`. To verify the deployed route with the same desktop and phone checks, run `node app/standalone/test-make-10.cjs https://main-branch.com` from the repository root.

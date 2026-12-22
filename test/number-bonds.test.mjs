@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  bondCategory,
+  findBonds,
+  generateBonds,
+  readBondProfile,
+  recordBond,
+  saveBondProfile,
+  selectBondTile,
+} from '../src/number-bonds.ts';
+
+function randomSeed(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+}
+
+// Independently count position triples, checking all three possible sum roles.
+function countBonds(values) {
+  let count = 0;
+  for (let a = 0; a < values.length; a++)
+    for (let b = a + 1; b < values.length; b++)
+      for (let c = b + 1; c < values.length; c++)
+        if (
+          values[a] + values[b] === values[c] ||
+          values[a] + values[c] === values[b] ||
+          values[b] + values[c] === values[a]
+        )
+          count++;
+  return count;
+}
+
+test('all supported settings generate exactly one global position triple, or explicitly report infeasibility', () => {
+  for (let tiles = 3; tiles <= 8; tiles++) {
+    for (let maximum = 3; maximum <= 100; maximum++) {
+      for (const seed of [0, 1, 15, 42, 9001]) {
+        const result = generateBonds({ tiles, maximum }, randomSeed(seed));
+        if (maximum < 2 * tiles - 3) {
+          assert.match(result.error, /need a maximum of at least/);
+          assert.equal(result.values, undefined);
+          continue;
+        }
+        assert.equal(result.error, undefined);
+        assert.equal(result.values.length, tiles);
+        assert.equal(new Set(result.values).size, tiles);
+        assert(result.values.every((value) => Number.isInteger(value) && value >= 1 && value <= maximum));
+        assert.equal(countBonds(result.values), 1, JSON.stringify({ tiles, maximum, seed, result }));
+        assert.equal(countBonds(result.bond.map((i) => result.values[i])), 1);
+        assert.deepEqual(findBonds(result.values), [result.bond]);
+      }
+    }
+  }
+});
+
+test('small infeasible boundaries have no overlooked distinct-value solution', () => {
+  for (let tiles = 3; tiles <= 8; tiles++) {
+    const maximum = 2 * tiles - 4;
+    function check(values, from) {
+      if (values.length === tiles) {
+        assert.notEqual(countBonds(values), 1, JSON.stringify(values));
+        return;
+      }
+      for (let value = from; value <= maximum; value++) check([...values, value], value + 1);
+    }
+    check([], 1);
+  }
+});
+
+test('constant random streams terminate with verified boards at both bounds', () => {
+  for (const tiles of [3, 4, 5, 6, 7, 8]) {
+    for (const maximum of [2 * tiles - 3, 20, 100]) {
+      for (const value of [0, 0.999999]) {
+        let calls = 0;
+        const result = generateBonds({ tiles, maximum }, () => {
+          assert(++calls < 3000, 'generation exceeded its finite construction budget');
+          return value;
+        });
+        assert.equal(countBonds(result.values), 1);
+      }
+    }
+  }
+  for (const settings of [
+    { tiles: 2, maximum: 20 },
+    { tiles: 9, maximum: 20 },
+    { tiles: 5, maximum: 2 },
+    { tiles: 5, maximum: 101 },
+    { tiles: 5, maximum: 4.5 },
+    { tiles: 5, maximum: NaN },
+  ]) {
+    assert.match(generateBonds(settings).error, /Choose/);
+  }
+});
+
+test('position triples do not double-count reversed addends, including repeated values', () => {
+  assert.deepEqual(findBonds([3, 1, 2]), [[0, 1, 2]]);
+  assert.deepEqual(findBonds([1, 1, 2]), [[0, 1, 2]]);
+  assert.equal(findBonds([1, 1, 2, 2]).length, 2);
+  assert.equal(findBonds([1, 2, 3, 4, 5]).length, 4);
+});
+
+test('only the correct three tiles succeed in every selection order; mistakes remain correctable', () => {
+  const initial = { values: [9, 1, 13, 3, 2], selected: [], solved: false, retried: false };
+  for (const order of [
+    [1, 3, 4],
+    [1, 4, 3],
+    [3, 1, 4],
+    [3, 4, 1],
+    [4, 1, 3],
+    [4, 3, 1],
+  ]) {
+    let round = initial;
+    for (const i of order.slice(0, 2)) {
+      round = selectBondTile(round, i);
+      assert.equal(round.solved, false);
+    }
+    round = selectBondTile(round, order[2]);
+    assert.equal(round.solved, true);
+    assert.equal(selectBondTile(round, 0), round, 'solved round rejects more input');
+  }
+  assert.deepEqual(selectBondTile(selectBondTile(initial, 0), 0).selected, []);
+  let wrong = [0, 1, 2].reduce(selectBondTile, initial);
+  assert.equal(wrong.solved, false);
+  assert.equal(wrong.retried, true);
+  wrong = selectBondTile(wrong, 3);
+  assert.deepEqual(wrong.selected, [3]);
+  wrong = [1, 4].reduce(selectBondTile, wrong);
+  assert.equal(wrong.solved, true);
+  assert.equal(wrong.retried, true);
+  for (const index of [-1, 5, 0.5]) assert.equal(selectBondTile(initial, index), initial);
+});
+
+test('records are first-try only, settings-specific, persistent, and isolated from other games', () => {
+  const settings = { tiles: 5, maximum: 20 };
+  const round = { values: [9, 1, 13, 3, 2], selected: [1, 3, 4], solved: true, retried: false };
+  let best = recordBond({}, settings, round, 1000);
+  assert.equal(best[bondCategory(settings)], 1000);
+  assert.equal(recordBond(best, settings, { ...round, retried: true }, 100), best);
+  assert.equal(recordBond(best, settings, { ...round, solved: false }, 100), best);
+  assert.equal(recordBond(best, settings, round, 2000), best);
+  best = recordBond(best, { tiles: 6, maximum: 20 }, round, 1200);
+  best = recordBond(best, { tiles: 5, maximum: 30 }, round, 1300);
+  assert.deepEqual(best, { '5:20': 1000, '6:20': 1200, '5:30': 1300 });
+  const data = new Map([
+    ['trainyobrain.make-10.v1', 'untouched'],
+    ['trainyobrain.ten-frame.v1', 'untouched'],
+  ]);
+  const storage = { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+  assert.equal(saveBondProfile({ settings, best }, storage), true);
+  assert.deepEqual(readBondProfile(storage), { settings, best, warning: '' });
+  assert.equal(data.get('trainyobrain.make-10.v1'), 'untouched');
+  assert.equal(data.get('trainyobrain.ten-frame.v1'), 'untouched');
+  for (const raw of [
+    '{',
+    '{"settings":{},"best":{}}',
+    JSON.stringify({ settings, best: { '5:20': -1 } }),
+    JSON.stringify({ settings, best: { '5:20': '100' } }),
+  ]) {
+    assert.match(readBondProfile({ getItem: () => raw }).warning, /could not be loaded/);
+  }
+  assert.match(
+    readBondProfile({
+      getItem: () => {
+        throw new Error('denied');
+      },
+    }).warning,
+    /could not be loaded/,
+  );
+  assert.equal(
+    saveBondProfile(
+      { settings, best },
+      {
+        setItem: () => {
+          throw new Error('denied');
+        },
+      },
+    ),
+    false,
+  );
+});
