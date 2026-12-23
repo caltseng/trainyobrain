@@ -108,7 +108,7 @@ export function TrainingHome({ GridSum, startInArcade }: {
 
   if (summaryCelebration && progress) {
     return (
-      <section className="card arcade-panel" aria-labelledby="arcade-summary">
+      <section className="card arcade-panel" data-game={game} aria-labelledby="arcade-summary">
         <ArcadeCelebration variant={summaryCelebration} />
         <h2 id="arcade-summary" ref={summary} tabIndex={-1}>Arcade complete!</h2>
         <p>{games[game].name}: {progress.completed} {progress.completed === 1 ? 'round' : 'rounds'} completed</p>

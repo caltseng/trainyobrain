@@ -210,7 +210,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   return (
     <>
       <section
-        className="play-area"
+        className="play-area" data-game="grid"
         aria-label="Play"
         onKeyDown={(event) => {
           if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();

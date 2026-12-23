@@ -102,7 +102,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   return (
     <>
       <section
-        className="play-area number-bonds"
+        className="play-area number-bonds" data-game="bonds"
         aria-labelledby="bond-prompt"
         onKeyDown={(event) => {
           if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();

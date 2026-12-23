@@ -47,7 +47,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
   return (
     <>
       <section
-        className="play-area quicksum"
+        className="play-area quicksum" data-game="quicksum"
         aria-labelledby="quicksum-prompt"
         onKeyDown={(event) => {
           if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();

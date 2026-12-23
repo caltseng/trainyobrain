@@ -6,6 +6,15 @@
 
 Keep the play area steady when selections, answer entry, feedback, and the next problem change. Reserve room for changing controls and feedback. Keep feedback focus in the play area and move it to a visible control if one is available on automatic advance. Reveal an off-screen control only during explicit navigation, such as starting a new game.
 
+## Design system
+
+All styles live in `src/game.css` and apply only inside this app. The page's `<html class="tyb">` holds the tokens, and nothing reads the site's `--ct-*` theme. The Main Branch header keeps the site theme above the game.
+
+- **Tokens:** `--tyb-page`, `--tyb-surface`, `--tyb-ink`, `--tyb-muted`, `--tyb-border`, `--tyb-lime` (with `--tyb-on-lime` text), `--tyb-alert`, the `--tyb-display` and `--tyb-body` fonts, `--tyb-radius-s/m/l/pill`, `--tyb-gap`, `--tyb-bevel` and `--tyb-motion`.
+- **One accent per game:** `data-game="grid|frame|bonds|quicksum"` on a game's play section, or on lobby art, sets `--tyb-accent`, `--tyb-accent-mid` and `--tyb-accent-deep`. Register a new game's accent there.
+- **Shared patterns:** `button` (secondary), `button.primary` (lime main action), fields, `.card` panels and `details` disclosures, `.equation` prompt panels with the accent glow, pill chips (`.speed`, `.arcade-progress`), and `.tile` number buttons. A selected tile uses lime with a dark ring instead of its bevel, so state never depends on color alone. Focus is a 3px lime outline.
+- **Performance:** use no web fonts, raster art or runtime dependencies. Draw art with CSS or small inline SVG, animate only `transform` and `opacity`, and keep touch targets at least 44px. Reduced motion turns off all animation.
+
 ## Training Lobby
 
 On the [TrainYoBrain home page](https://main-branch.com/trainyobrain/), swipe the illustrated hero or choose one of the four games on the shelf. With a keyboard, tab to the shelf and use the arrow keys to select a game. Choose **Regular** for continuing practice or **Arcade** for a set number of rounds, open **Settings** to adjust the selected game, then select **Let's play**. The header's **Games** menu gives you direct links to each game.

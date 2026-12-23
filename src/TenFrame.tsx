@@ -103,7 +103,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   return (
     <>
       <section
-        className="play-area ten-frame"
+        className="play-area ten-frame" data-game="frame"
         aria-labelledby="frame-prompt"
         onKeyDown={(event) => {
           if ((event.key === 'Enter' || event.key === ' ') && event.repeat) event.preventDefault();
