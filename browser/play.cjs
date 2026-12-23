@@ -443,7 +443,7 @@ async function play(page, screenshots) {
   assert.equal(await columnSum.inputValue(), '', 'scratch notes can be cleared');
   await page.screenshot({ path: path.join(screenshots, 'grid-total-after-1440.png') });
   await setPickerValue(page, totalLabel, groups * 10 + leftover + 1);
-  await page.getByText('Not quite. Try adding again.').waitFor();
+  await page.getByText('Try adding again.').waitFor();
   await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
   await page.screenshot({ path: path.join(screenshots, 'after-total-1440.png'), fullPage: true });
   await numberPicker(page, totalLabel).selectOption(String(groups * 10 + leftover));
@@ -1312,7 +1312,9 @@ async function checkGridControls(browser, base, screenshots) {
           assert(copy.x + copy.width < box.x, 'the total sits beside the prompt');
           assert(target.height >= 44 && target.width >= 44, `total ${target.width} × ${target.height}px at ${width}px`);
           if (box.height > 64) {
-            assert.fail(`row ${box.height}px at ${width}px for ${JSON.stringify(await prompt.innerText())}`);
+            const blocks = await prompt.locator('strong, p, .answer-status').evaluateAll((els) =>
+              els.map((el) => ({ text: el.textContent, height: el.getBoundingClientRect().height })));
+            assert.fail(`row ${box.height}px at ${width}px for ${JSON.stringify(blocks)}`);
           }
           assert(Math.abs(await position() - top) < 1, 'changing the prompt must not move the board');
           const overflow = await prompt.evaluate((el) => {
@@ -1361,7 +1363,7 @@ async function checkGridControls(browser, base, screenshots) {
         assert.equal(selection.length, 7, 'fixture must allow a long unfinished selection');
         const hint = page.getByRole('button', { name: 'Hint', exact: true });
         await total.selectOption('0');
-        await prompt.getByRole('status').getByText('Not quite. Try adding again.').waitFor();
+        await prompt.getByRole('status').getByText('Try adding again.').waitFor();
         let longestHint = 0;
         while (await hint.isEnabled()) {
           await activate(hint);
@@ -2266,7 +2268,7 @@ async function run() {
         await page.locator('.completed-group strong').textContent({ timeout: 5000 }),
         `${multiple.map((index) => values[index]).join(' + ')} = 20`,
       );
-      await page.getByText('Nice! You made 20.', { exact: true }).waitFor();
+      await page.getByText('Made 20!', { exact: true }).waitFor();
       assert.equal(await page.locator('.tile.used:disabled').count(), 3);
       await assertFits(page);
       await page.screenshot({ path: path.join(screenshots, `grid-sum-multiple-${width}.png`), fullPage: true });
@@ -2398,7 +2400,7 @@ async function run() {
         assert.equal(await page.getByRole('timer').textContent(), '0:01', 'first picker use starts the board clock');
         const beforeIncorrect = await playPosition(page, '.actions');
         await total.selectOption(String(answer + 1));
-        await page.getByText('Not quite. Try adding again.', { exact: true }).waitFor();
+        await page.getByText('Try adding again.', { exact: true }).waitFor();
         assert.equal(await pickerValue(page, totalLabel), answer + 1, 'wrong total remains selected');
         assert.deepEqual(await playPosition(page, '.actions'), beforeIncorrect, 'incorrect answer moved the actions');
         assert.equal(await rowNote.inputValue(), '1', 'a wrong total leaves notes intact');

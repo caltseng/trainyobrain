@@ -184,7 +184,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
     if (collected) {
       setShowCollected(true);
       setHint([]);
-      setFeedback(`Nice! You made ${groupTotal(collected)}.`);
+      setFeedback(`Made ${groupTotal(collected)}!`);
       pendingFocus.current = 'group';
       revealAnswer.current = next.phase === 'total';
       void chime([523, 659]);
@@ -282,7 +282,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
               {feedback && <p>{feedback}</p>}
             </div>
             <div className="answer-status" role="status">
-              {incorrectAnswer && <span key={answer}>Not quite. Try adding again.</span>}
+              {incorrectAnswer && <span key={answer}>Try adding again.</span>}
             </div>
           </div>
           <div
