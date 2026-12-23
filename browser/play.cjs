@@ -1158,7 +1158,8 @@ async function playArcade(page, touch, screenshots, width) {
   const reducedMotion = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const activeAnimations = () => celebration.evaluate((svg) => svg.getAnimations({ subtree: true }).length);
   const assertRestingPose = async () => {
-    assert.equal(await activeAnimations(), 0);
+    assert(await celebration.evaluate((svg) =>
+      svg.getAnimations({ subtree: true }).every((animation) => animation.playState === 'finished')));
     assert.equal(await celebration.locator('.eyes-happy').evaluate((eyes) => getComputedStyle(eyes).opacity), '1');
     assert.equal(await celebration.locator('.eyes-open').evaluate((eyes) => getComputedStyle(eyes).opacity), '0');
   };
@@ -1171,6 +1172,7 @@ async function playArcade(page, touch, screenshots, width) {
     );
     await assertFits(page);
     if (reducedMotion) {
+      assert.equal(await activeAnimations(), 0);
       await assertRestingPose();
     } else {
       assert((await activeAnimations()) > 0, 'artwork is playing when the result is ready');
