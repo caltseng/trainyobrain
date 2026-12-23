@@ -435,7 +435,7 @@ async function play(page, screenshots) {
   assert.equal(await pickerValue(page, totalLabel), null);
   assert.equal(await page.getByText('Add the leftover tiles', { exact: true }).count(), 0);
   assert.equal(await page.getByText('Tiles left', { exact: true }).count(), 0);
-  assert.equal(await page.locator('.grid-sum-prompt strong').textContent(), 'What is the grand total?');
+  assert.equal(await page.locator('.grid-sum-prompt strong').textContent(), 'Find the grand total');
   assert.equal(await board.locator('.tile').count(), initial.length, 'all original numbers remain visible');
   assert.equal(await rowSum.inputValue(), '24', 'row notes survive grouping and undo');
   assert.equal(await columnSum.inputValue(), '28', 'column notes remain available');
@@ -1312,14 +1312,28 @@ async function checkGridControls(browser, base, screenshots) {
           assert(copy.x + copy.width < box.x, 'the total sits beside the prompt');
           assert(box.height <= 64 && target.height >= 44 && target.width >= 44, `row ${box.height}px; total ${target.width} × ${target.height}px at ${width}px`);
           assert(Math.abs(await position() - top) < 1, 'changing the prompt must not move the board');
-          assert(await prompt.evaluate((el) => {
+          const overflow = await prompt.evaluate((el) => {
             const bounds = el.getBoundingClientRect();
-            const range = document.createRange();
-            range.selectNodeContents(el);
-            return [...range.getClientRects()].every((rect) =>
-              rect.left >= bounds.left && rect.right <= bounds.right && rect.top >= bounds.top && rect.bottom <= bounds.bottom
-            );
-          }), 'prompt text must fit within the row');
+            // Line boxes measure vertical fit; text ranges include font metrics outside the line height.
+            for (const block of el.querySelectorAll('strong, p, .answer-status')) {
+              const rect = block.getBoundingClientRect();
+              if (rect.top < bounds.top || rect.bottom > bounds.bottom) {
+                return { text: block.textContent, bounds: bounds.toJSON(), rect: rect.toJSON() };
+              }
+            }
+            const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+              const range = document.createRange();
+              range.selectNodeContents(text);
+              for (const rect of range.getClientRects()) {
+                if (rect.left < bounds.left - 1 || rect.right > bounds.right + 1) {
+                  return { text: text.textContent, bounds: bounds.toJSON(), rect: rect.toJSON() };
+                }
+              }
+            }
+            return null;
+          });
+          assert.equal(overflow, null, `prompt text must fit at ${width}px (${JSON.stringify(overflow)})`);
           await assertFits(page);
         };
 
@@ -1358,7 +1372,7 @@ async function checkGridControls(browser, base, screenshots) {
           while (await unpicked.count()) await activate(unpicked.first());
         }
         assert.equal(longestHint, 10, 'fixture must exercise a ten-tile hint');
-        await prompt.getByText('What is the grand total?', { exact: true }).waitFor();
+        await prompt.getByText('Find the grand total', { exact: true }).waitFor();
         await checkLayout();
         assert.equal(await total.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(205, 255, 100)');
         await total.focus();

@@ -277,7 +277,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
               ) : complete ? (
                 <strong>You did it!</strong>
               ) : (
-                <strong>What is the grand total?</strong>
+                <strong>Find the grand total</strong>
               )}
               {feedback && <p>{feedback}</p>}
             </div>
