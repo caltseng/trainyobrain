@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
 import { BondSettings, FrameSettings, GridSettings, QuicksumSettings } from './GameSettings.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
@@ -30,6 +30,32 @@ function GameArt({ game }: { game: GameId }) {
         </span>
       ))}
     </span>
+  );
+}
+
+function ArcadeProgress({ completed, rounds }: { completed: number; rounds: number }) {
+  const progress = completed / rounds;
+  const segmented = rounds <= 12;
+
+  return (
+    <div className="arcade-progress">
+      <span className="visually-hidden" role="status" aria-atomic="true">
+        {completed} of {rounds} rounds completed
+      </span>
+      <div className="arcade-track" aria-hidden="true" style={{ '--progress': progress } as CSSProperties}>
+        <div className="arcade-rail">
+          {segmented ? Array.from({ length: rounds }, (_, index) => (
+            <span className="arcade-segment" data-filled={index < completed} key={index} />
+          )) : <span className="arcade-segment arcade-segment-continuous" />}
+        </div>
+        <img className="arcade-runner" src="./brand/trainyobrain-mark.svg" width="28" height="28" alt="" />
+      </div>
+      <svg className="arcade-finish" aria-hidden="true" width="18" height="18" viewBox="0 0 18 18">
+        <path fill="none" stroke="currentColor" d="M2.5 17V2.5h12v8h-12" />
+        <path fill="currentColor" d="M3 3h4v4H3zm8 0h3v4h-3zM7 7h4v3H7z" />
+      </svg>
+      <span className="arcade-count" aria-hidden="true">{completed}/{rounds}</span>
+    </div>
   );
 }
 
@@ -177,7 +203,7 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
     return (
       <>
         {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
-        {play && <p className="arcade-progress" role="status">{completed} of {rounds} rounds completed</p>}
+        {completed !== null && <ArcadeProgress completed={completed} rounds={rounds} />}
         {game === 'grid' && <GridSum initialSettings={grid} arcade={play && { ...play, settings: grid }} />}
         {game === 'frame' && <TenFrame initialSettings={frame} arcade={play && { ...play, settings: frame }} />}
         {game === 'bonds' && <NumberBonds initialSettings={bonds} arcade={play && { ...play, settings: bonds }} />}
@@ -240,7 +266,7 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
         </div>
         <div className="lobby-controls">
           <fieldset className="game-shelf" ref={gamePicker}>
-            <legend className="lobby-visually-hidden">Choose a game</legend>
+            <legend className="visually-hidden">Choose a game</legend>
             {gameIds.map((id) => (
               <label key={id} data-game={id}>
                 <input type="radio" name="game" checked={game === id} onChange={() => chooseGame(id)} />
@@ -253,7 +279,7 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
             ))}
           </fieldset>
           <fieldset className="mode-picker">
-            <legend className="lobby-visually-hidden">Play mode</legend>
+            <legend className="visually-hidden">Play mode</legend>
             <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Regular</span></label>
             <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => setMode('arcade')} /><span>Arcade</span></label>
           </fieldset>
