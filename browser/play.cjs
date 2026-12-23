@@ -1165,7 +1165,8 @@ async function playArcade(page, touch, screenshots, width) {
   const celebration = page.locator('svg.arcade-celebration');
   const progress = (count, goal) => page.getByText(`${count} of ${goal} rounds completed`, { exact: true });
   const playAgain = page.getByRole('button', { name: 'Play again' });
-  const restart = () => (touch ? playAgain.tap() : playAgain.click());
+  const pickAnother = page.getByRole('button', { name: 'Pick another game' });
+  const restart = () => (touch ? pickAnother.tap() : pickAnother.press('Enter'));
   const advance = async () => {
     await page.clock.runFor(950);
   };
@@ -1178,11 +1179,11 @@ async function playArcade(page, touch, screenshots, width) {
     await statsLink().click();
     await statsHeading.waitFor();
     await page.reload();
-    await quicksumStats.getByText('Runs finished: 2', { exact: true }).waitFor();
+    await quicksumStats.getByText('Runs finished: 3', { exact: true }).waitFor();
     await quicksumStats.getByText('2 numbers to add / maximum 1', { exact: true }).waitFor();
     await quicksumStats.getByText('10 rounds / 0.2s per question', { exact: true }).waitFor();
     await quicksumStats.getByText('2 rounds / 1.0s per question', { exact: true }).waitFor();
-    assert.equal(await quicksumStats.locator('time[datetime]').count(), 2);
+    assert.equal(await quicksumStats.locator('time[datetime]').count(), 3);
     await assertFits(page);
     await page.screenshot({ path: path.join(screenshots, `stats-with-runs-${width}.png`), fullPage: true });
     if (width === 390 || width === 1280) {
@@ -1227,6 +1228,19 @@ async function playArcade(page, touch, screenshots, width) {
         );
       }
     }
+  };
+  const replay = async (goal) => {
+    for (const button of [playAgain, pickAnother]) {
+      const box = await button.boundingBox();
+      assert(box && box.width >= 44 && box.height >= 44, 'summary actions must be touch-sized');
+    }
+    await assertFits(page);
+    if (touch) await playAgain.tap();
+    else await playAgain.press('Enter');
+    await progress(0, goal).waitFor();
+    assert.equal(await page.locator('.training-home').count(), 0, 'replay must not show the lobby');
+    assert(await page.locator('.play-area').evaluate((area) => area.contains(document.activeElement)),
+      'replay focuses a game control');
   };
 
   assert.equal(await pickerValue(page, 'Rounds'), 10);
@@ -1282,6 +1296,16 @@ async function playArcade(page, touch, screenshots, width) {
   assert.equal(await page.getByText('New best average for these settings!').count(), 0);
   assert(await complete.evaluate((heading) => heading.matches(':focus')));
   await checkCelebration('lift');
+  await replay(10);
+  for (let count = 1; count <= 10; count++) {
+    await choices.locator('button:enabled').first().waitFor();
+    assert.equal(await page.locator('#quicksum-numbers').innerText(), '1 + 1');
+    await page.clock.runFor(300);
+    await activate(correct);
+    await progress(count, 10).waitFor();
+    await advance();
+  }
+  await average('0.3s');
   await restart();
 
   assert(await game('Quicksum').evaluate((picker) => picker.matches(':focus')));
@@ -1321,7 +1345,7 @@ async function playArcade(page, touch, screenshots, width) {
   await progress(2, 2).waitFor();
   await advance();
   await average('1.0s');
-  await checkCelebration('flip');
+  await checkCelebration('lift');
   await celebration.evaluate((svg) =>
     Promise.all(svg.getAnimations({ subtree: true }).map((animation) => animation.finished)),
   );
@@ -1353,7 +1377,14 @@ async function playArcade(page, touch, screenshots, width) {
   await progress(1, 1).waitFor();
   await advance();
   await average('0.5s');
-  assert.equal(await celebration.getAttribute('data-variant'), 'lift');
+  await replay(1);
+  await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
+  await page.clock.runFor(400);
+  await activate(page.getByRole('group', { name: 'Number choices' }).getByRole('button', {
+    name: String(5 - await page.locator('.frame-dot').count()), exact: true,
+  }));
+  await advance();
+  await average('0.4s');
 
   await restart();
   await selectGame('Number Bonds');
@@ -1373,7 +1404,13 @@ async function playArcade(page, touch, screenshots, width) {
   await progress(1, 1).waitFor();
   await advance();
   await average('0.7s');
-  assert.equal(await celebration.getAttribute('data-variant'), 'flip');
+  await replay(1);
+  assert(await page.locator('.bond-board.petal-board').isVisible());
+  assert.deepEqual((await tiles.allTextContents()).map(Number).sort(), [1, 2, 3]);
+  await page.clock.runFor(400);
+  for (const tile of await tiles.all()) await activate(tile);
+  await advance();
+  await average('0.4s');
 
   await restart();
   await selectGame('GridSum');
@@ -1401,12 +1438,21 @@ async function playArcade(page, touch, screenshots, width) {
   await progress(1, 1).waitFor();
   await advance();
   await average('1.2s');
-  assert.equal(await celebration.getAttribute('data-variant'), 'lift');
   await page.locator('html[data-grid-audio-closed="closed"]').waitFor();
+  await replay(1);
+  const replayGrid = await page.getByRole('group', { name: 'Number board' }).locator('[data-tile]').allTextContents();
+  assert.equal(replayGrid.length, 36);
+  assert.notDeepEqual(replayGrid, grid, 'replay deals a fresh board');
+  assert.equal(await pickerValue(page, 'Your total'), 0);
+  await page.clock.runFor(400);
+  await setPickerValue(page, 'Your total', replayGrid.map(Number).reduce((sum, tile) => sum + tile, 0));
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await advance();
+  await average('0.4s');
   assert.equal(await regularStorage(), saved);
   await checkSavedStats();
   for (const name of ['GridSum', 'Ten Frame', 'Number Bonds']) {
-    await page.getByRole('region', { name }).getByText('Runs finished: 1', { exact: true }).waitFor();
+    await page.getByRole('region', { name }).getByText('Runs finished: 2', { exact: true }).waitFor();
   }
 
   await page.goto(new URL('?game=arcade', page.url()).href);
@@ -1445,7 +1491,7 @@ async function playArcade(page, touch, screenshots, width) {
   });
   await navigated;
   await statsLink().click();
-  await page.getByRole('region', { name: 'Ten Frame' }).getByText('Runs finished: 2', { exact: true }).waitFor();
+  await page.getByRole('region', { name: 'Ten Frame' }).getByText('Runs finished: 3', { exact: true }).waitFor();
 }
 
 async function run() {
