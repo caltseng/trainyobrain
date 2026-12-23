@@ -144,7 +144,30 @@ test('another tab choosing a player does not redirect this tab', () => {
   assert.equal(currentPlayer().id, ada.player.id);
   resetPlayerSession();
   loadPlayers(disk);
-  assert.equal(currentPlayer().id, bo.player.id, 'a reload follows the remembered player');
+  assert.equal(currentPlayer().id, bo.player.id, 'without sessionStorage a reload follows the remembered player');
+});
+
+test('a reload or link in this tab keeps its player even after another tab switches', () => {
+  const tab = memory();
+  resetPlayerSession(tab);
+  const disk = memory();
+  loadPlayers(disk);
+  const ada = addPlayer('Ada', false, disk);
+  const bo = addPlayer('Bo', false, disk);
+  choosePlayer(ada.player.id, disk);
+  disk.setItem(playersKey, JSON.stringify({ ...readRoster(disk), current: bo.player.id }));
+  resetPlayerSession(tab);
+  loadPlayers(disk);
+  assert.equal(currentPlayer().id, ada.player.id, 'this tab stays Ada after a page load');
+
+  resetPlayerSession(memory());
+  loadPlayers(disk);
+  assert.equal(currentPlayer().id, bo.player.id, 'a new tab starts with the player last chosen');
+
+  disk.setItem(playersKey, JSON.stringify({ players: readRoster(disk).players.filter(({ id }) => id !== ada.player.id), current: bo.player.id }));
+  resetPlayerSession(tab);
+  loadPlayers(disk);
+  assert.equal(currentPlayer().id, bo.player.id, 'a removed player falls back to the remembered one');
 });
 
 test('a damaged roster is left alone and play continues on the original keys', () => {

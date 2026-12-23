@@ -2324,9 +2324,17 @@ async function playPlayers(page, touch, screenshots, width) {
     await page.screenshot({ path: path.join(screenshots, `players-best-${width}.png`) });
   }
 
+  // Another tab switching players must not move this tab, even across in-app page loads.
+  const otherTab = await page.context().newPage();
+  await otherTab.goto(new URL('./', page.url()).href);
+  await otherTab.locator('#player-toggle').click();
+  await otherTab.locator('.training-intro').getByRole('list', { name: 'Players' }).getByRole('button', { name: 'Rocket', exact: true }).click();
+  await otherTab.locator('.player-status').getByText('Playing as Rocket.').waitFor();
+  await otherTab.close();
+
   await press(page.getByRole('link', { name: 'Stats', exact: true }));
   await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
-  assert.equal(await nameOf(page.locator('.stats-player')), 'Tiger');
+  assert.equal(await nameOf(page.locator('.stats-player')), 'Tiger', 'this tab keeps Tiger after another tab chose Rocket');
   await page.getByRole('region', { name: 'Quicksum' }).getByText('Runs finished: 2', { exact: true }).waitFor();
   await assertFits(page);
   const rocketRuns = () => page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1')).recent.length);

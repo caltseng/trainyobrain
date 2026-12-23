@@ -111,14 +111,46 @@ export function hasEarlierData(storage?: ReadStorage) {
 }
 
 // The player for this tab is chosen once and changes only here, so another tab switching players
-// never redirects saves from a game in progress.
+// never redirects saves from a game in progress. The tab also remembers it in sessionStorage, so
+// following a link or reloading keeps this tab's player instead of the one last chosen elsewhere.
 let session: { player: Player | null; warning: string } | undefined;
+const tabKey = 'trainyobrain.tab-player.v1';
+let tab: Pick<Storage, 'getItem' | 'setItem'> | null | undefined;
+
+function tabStorage() {
+  if (tab === undefined) {
+    try {
+      tab = globalThis.sessionStorage ?? null;
+    } catch {
+      tab = null;
+    }
+  }
+  return tab;
+}
+
+function tabPlayerId() {
+  try {
+    return tabStorage()?.getItem(tabKey) || null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberTab(player: Player | null) {
+  try {
+    tabStorage()?.setItem(tabKey, player?.id ?? '');
+  } catch {
+    // Without sessionStorage the tab falls back to the last player chosen in this browser.
+  }
+}
 
 export function loadPlayers(storage?: ReadStorage) {
   try {
     const roster = readRoster(storage ?? localStorage);
-    const kept = session?.player && roster.players.find(({ id }) => id === session!.player!.id);
-    session = { player: kept ?? roster.players.find(({ id }) => id === roster.current) ?? null, warning: '' };
+    const find = (id: string | null | undefined) => (id ? roster.players.find((player) => player.id === id) : undefined);
+    const player = (session ? find(session.player?.id) : find(tabPlayerId())) ?? find(roster.current) ?? null;
+    session = { player, warning: '' };
+    rememberTab(player);
     return { roster, warning: '' };
   } catch {
     session ??= { player: null, warning: unreadable };
@@ -131,8 +163,10 @@ export function currentPlayer() {
   return session!.player;
 }
 
-export function resetPlayerSession() {
+// For tests: forget this tab's player, as a fresh page load would, with an optional sessionStorage.
+export function resetPlayerSession(tabStore: Pick<Storage, 'getItem' | 'setItem'> | null = null) {
   session = undefined;
+  tab = tabStore;
 }
 
 // Saved data for the current player. Writes are refused if the player was removed in another tab,
@@ -187,6 +221,7 @@ export function addPlayer(rawName: string, takeEarlier: boolean, storage?: Write
     return { ok: false, warning: unsaved };
   }
   session = { player, warning: '' };
+  rememberTab(player);
   return { ok: true, player, warning: '' };
 }
 
@@ -219,6 +254,7 @@ export function choosePlayer(id: string, storage?: WriteStorage): Result {
   const player = roster.players.find((candidate) => candidate.id === id);
   if (!player) return { ok: false, warning: 'That player is no longer here.' };
   session = { player, warning: '' };
+  rememberTab(player);
   try {
     writeRoster({ ...roster, current: id }, disk);
     return { ok: true, player, warning: '' };
@@ -248,6 +284,7 @@ export function removePlayer(id: string, storage?: WriteStorage): Result {
   }
   if (!session || session.player?.id === id) {
     session = { player: players.find((candidate) => candidate.id === current) ?? null, warning: '' };
+    rememberTab(session.player);
   }
   let warning = '';
   for (const key of dataKeys) {
