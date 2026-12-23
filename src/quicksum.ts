@@ -6,7 +6,7 @@ export interface QuicksumSettings {
   maximum: number;
 }
 
-export const defaultQuicksumSettings: QuicksumSettings = { addends: 4, maximum: 9 };
+export const defaultQuicksumSettings: QuicksumSettings = { addends: 3, maximum: 9 };
 export const addendCounts = [2, 3, 4, 5, 6, 7, 8];
 export const largestMaximum = 100;
 

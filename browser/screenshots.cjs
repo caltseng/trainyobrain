@@ -57,7 +57,7 @@ async function main() {
 
     await game('arcade');
     await page.getByRole('radio', { name: 'Quicksum', exact: true }).check({ force: true });
-    await page.getByLabel('Rounds', { exact: true }).selectOption('1');
+    await page.getByRole('combobox', { name: 'Rounds', exact: true }).selectOption('1');
     await page.getByRole('button', { name: "Let's play", exact: true }).click();
     const prompt = await page.locator('#quicksum-numbers').innerText();
     const total = prompt.split('+').reduce((sum, number) => sum + Number(number), 0);

@@ -22,7 +22,7 @@ The lobby lockup and browser icon use the Headband Brain SVGs in [`public/brand/
 
 ## Training Lobby
 
-On the [TrainYoBrain home page](https://main-branch.com/trainyobrain/), swipe the illustrated hero or choose one of the four games on the shelf. With a keyboard, tab to the shelf and use the arrow keys to select a game. **Arcade** is selected by default and plays a set number of rounds. Choose **Regular** for continuing practice or open **Settings** to adjust the selected game, then select **Let's play**.
+On the [TrainYoBrain home page](https://main-branch.com/trainyobrain/), swipe the illustrated hero or choose one of the four games on the shelf. **Quicksum** comes first and is selected by default. With a keyboard, tab to the shelf and use the arrow keys to select a game. **Arcade** is selected by default and plays a set number of rounds. Choose **Regular** for continuing practice or open **Settings** to adjust the selected game, then select **Let's play**.
 
 Starting Regular play saves your selected GridSum, Ten Frame, or Number Bonds settings in this browser without resetting records. Quicksum settings last for the current game. Use **Games** to open a game directly.
 
@@ -56,6 +56,6 @@ Three or four tiles fit in one row. Larger boards use two rows that differ by at
 
 ## Quicksum
 
-Add the numbers shown and choose their sum from four distinct answers. The default is **four numbers**, each between **1 and 9**; repeats are allowed. **Game settings** lets you choose 2–8 numbers and a maximum from 1–100. Apply settings to start a new problem with both changes.
+Add the numbers shown and choose their sum from four distinct answers. The default is **three numbers**, each between **1 and 9**; repeats are allowed. **Game settings** lets you choose 2–8 numbers and a maximum from 1–100. Apply settings to start a new problem with both changes.
 
 Use clicks, taps, or Tab and Enter to answer. A wrong answer lets you try again without a time limit. A correct answer shows your time, celebrates briefly, and starts the next problem automatically. Quicksum does not keep personal bests.

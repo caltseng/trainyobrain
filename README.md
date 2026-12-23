@@ -13,7 +13,7 @@ Pick a game in the lobby, choose a mode, then select **Let's play**.
 
 ![TrainYoBrain lobby with four game cards, the Regular and Arcade choices, and a Let's play button](docs/screenshots/home.jpg)
 
-*Example lobby: GridSum selected for a five-round Arcade run.*
+*Example lobby: Quicksum selected for a ten-round Arcade run.*
 
 ## Games
 
@@ -39,7 +39,7 @@ Find the one trio that fits: two numbers and their sum. Pick them in any order. 
 
 Add the numbers shown and pick the sum from four choices. Try again if you miss; there's no time limit.
 
-![Quicksum showing 6 plus 3 plus 4 plus 1 and four answer choices](docs/screenshots/quicksum.jpg)
+![Quicksum showing 6 plus 3 plus 4 and four answer choices](docs/screenshots/quicksum.jpg)
 
 ## Replay and track your progress
 

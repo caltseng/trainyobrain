@@ -20,6 +20,7 @@ const games = {
   quicksum: { tiles: ['1', '+', '4', '?'], hint: 'Add fast, pick the total' },
 };
 const roundsError = 'Enter a whole number of rounds from 1 to 99.';
+const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
 
 function GameArt({ game }: { game: GameId }) {
   return (
@@ -63,7 +64,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   GridSum: ComponentType<{ arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }>;
   onActiveGame: (id?: string) => void;
 }) {
-  const [game, setGame] = useState<GameId>('grid');
+  const [game, setGame] = useState<GameId>('quicksum');
   const [mode, setMode] = useState<'arcade' | 'regular'>('arcade');
   const [playing, setPlaying] = useState(false);
   const [roundsByGame, setRoundsByGame] = useState<Partial<Record<GameId, number>>>({});
@@ -151,7 +152,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   }
 
   function stepGame(step: number) {
-    chooseGame(gameIds[(gameIds.indexOf(game) + step + gameIds.length) % gameIds.length]);
+    chooseGame(lobbyGameIds[(lobbyGameIds.indexOf(game) + step + lobbyGameIds.length) % lobbyGameIds.length]);
   }
 
   function settingsError() {
@@ -277,7 +278,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
         <div className="lobby-controls">
           <fieldset className="game-shelf" ref={gamePicker}>
             <legend className="visually-hidden">Choose a game</legend>
-            {gameIds.map((id) => (
+            {lobbyGameIds.map((id) => (
               <label key={id} data-game={id}>
                 <input type="radio" name="game" checked={game === id} onChange={() => chooseGame(id)} />
                 <span className="shelf-art">

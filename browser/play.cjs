@@ -979,7 +979,7 @@ async function playQuicksum(page, touch, screenshots, width) {
   await choices.first().waitFor();
   const addends = () => expression.innerText().then((text) => text.split(' + ').map(Number));
   const numbers = await addends();
-  assert.equal(numbers.length, 4);
+  assert.equal(numbers.length, 3);
   assert(numbers.every((number) => number >= 1 && number <= 9));
   const total = numbers.reduce((sum, number) => sum + number);
   const options = (await choices.allTextContents()).map(Number);
@@ -1032,7 +1032,7 @@ async function playQuicksum(page, touch, screenshots, width) {
   assert.equal(await status.textContent(), '', 'a stale pointer click must not answer the next problem');
 
   await page.getByText('Game settings', { exact: true }).click();
-  assert.equal(await page.getByLabel('Numbers to add').inputValue(), '4');
+  assert.equal(await page.getByLabel('Numbers to add').inputValue(), '3');
   assert.equal(await pickerValue(page, 'Maximum number'), 9);
   await page.getByLabel('Numbers to add').selectOption('8');
   await setPickerValue(page, 'Maximum number', 1);
@@ -1116,7 +1116,7 @@ async function checkLobbyHeights(page, touch, screenshots) {
     }
   }
   await page.setViewportSize(viewport);
-  await choose('GridSum');
+  await choose('Quicksum');
 }
 
 async function playLobby(page, touch, screenshots, width) {
@@ -1144,12 +1144,21 @@ async function playLobby(page, touch, screenshots, width) {
   await activate(menu);
   assert.equal(await page.getByRole('group', { name: 'Number board' }).count(), 0);
   assert(await pick('Arcade').isChecked());
-  assert.equal(await numberPicker(page, 'Rounds').inputValue(), '5');
-  await page.getByText('Find 10s to lock in', { exact: true }).waitFor();
+  assert.equal(await numberPicker(page, 'Rounds').inputValue(), '10');
+  await page.getByText('Add fast, pick the total', { exact: true }).waitFor();
   await assertFits(page);
   const shelf = page.getByRole('group', { name: 'Choose a game' });
+  assert.deepEqual(
+    await shelf.locator('label').evaluateAll((labels) => labels.map((label) => label.dataset.game)),
+    ['quicksum', 'grid', 'frame', 'bonds'],
+    'Quicksum leads the shelf and the other games keep their order',
+  );
+  await activate(settings);
+  assert.equal(await page.getByLabel('Numbers to add').inputValue(), '3', 'Quicksum defaults to three numbers');
+  assert.equal(await pickerValue(page, 'Maximum number'), 9, 'Quicksum defaults to a maximum of 9');
+  await activate(settings);
   const boxes = [];
-  for (const name of ['GridSum', 'Ten Frame', 'Number Bonds', 'Quicksum']) {
+  for (const name of ['Quicksum', 'GridSum', 'Ten Frame', 'Number Bonds']) {
     const label = shelf.getByRole('radio', { name, exact: true }).locator('..');
     const box = await label.boundingBox();
     assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
@@ -1160,7 +1169,7 @@ async function playLobby(page, touch, screenshots, width) {
     'all four games must fit side by side',
   );
   assert.equal(await shelf.locator('.shelf-selected:visible').count(), 1);
-  assert(await pick('GridSum').locator('..').locator('.shelf-selected').isVisible());
+  assert(await pick('Quicksum').locator('..').locator('.shelf-selected').isVisible());
   const viewport = page.viewportSize();
   if (touch) {
     const play = await page.getByRole('button', { name: "Let's play", exact: true }).boundingBox();
@@ -1268,7 +1277,7 @@ async function checkArcadeRounds(browser, base, screenshots) {
         const radio = page.getByRole('radio', { name, exact: true });
         return touch ? radio.locator('..').tap() : radio.press('Space');
       };
-      assert.equal(await rounds.inputValue(), '5', 'the arcade deep link opens GridSum at five rounds');
+      assert.equal(await rounds.inputValue(), '10', 'the arcade deep link opens Quicksum at ten rounds');
       await assertFits(page);
       await page.screenshot({ path: path.join(screenshots, `arcade-rounds-after-${width}.png`), fullPage: true });
       await choose('Ten Frame');
@@ -1527,13 +1536,13 @@ async function playArcade(page, touch, screenshots, width) {
       'replay focuses a game control');
   };
 
-  assert.equal(await pickerValue(page, 'Rounds'), 5);
+  assert.equal(await pickerValue(page, 'Rounds'), 10);
   await assertFits(page);
   if (width === 390) {
     await assertPickerTargets(page, 'Rounds');
     await setPickerValue(page, 'Rounds', 99);
     await page.screenshot({ path: path.join(screenshots, 'number-picker-rounds-390.png'), fullPage: true });
-    await setPickerValue(page, 'Rounds', 5);
+    await setPickerValue(page, 'Rounds', 10);
   }
   await selectGame('Quicksum');
   await activate(settings);
