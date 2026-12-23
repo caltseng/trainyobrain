@@ -403,10 +403,11 @@ async function playTenFrame(page, touch, screenshots, width) {
       assert.deepEqual(
         await frame
           .locator('.frame-cell')
-          .evaluateAll((cells) => cells.map((cell) => Boolean(cell.querySelector('.frame-dot')))),
+          .evaluateAll((cells) => cells.map((cell) => Boolean(cell.querySelector('.frame-dot:not(.missing)')))),
         Array.from({ length: size }, (_, index) => index < initial),
         'dots must fill top row first, from left to right',
       );
+      assert.equal(await frame.locator('.frame-dot.missing').count(), mode === 'missing' ? size - initial : 0);
       await assertFits(page);
       await page.screenshot({
         path: path.join(screenshots, `after-frame-${size}-${mode}-${width}.png`),
@@ -427,6 +428,7 @@ async function playTenFrame(page, touch, screenshots, width) {
       await assertTryAgain(status);
       assert.deepEqual(await playPosition(page, '.frame-choices'), position, 'wrong answer moved the choices');
       assert.equal(await count(), initial, 'wrong answers keep the same frame');
+      assert.equal(await frame.locator('.frame-dot.missing').count(), mode === 'missing' ? size - initial : 0);
       if (touch) await choice(correct).tap();
       else await page.keyboard.down(key(correct));
       assert.match(await status.textContent(), new RegExp(`${initial} \\+ ${size - initial} = ${size}`));
@@ -1276,7 +1278,7 @@ async function playArcade(page, touch, screenshots, width) {
   await page.getByLabel('Question').selectOption('missing');
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
-  const dots = await page.locator('.frame-dot').count();
+  const dots = await page.locator('.frame-dot:not(.missing)').count();
   await page.clock.runFor(500);
   await activate(
     page.getByRole('group', { name: 'Number choices' }).getByRole('button', { name: String(5 - dots), exact: true }),
@@ -1351,7 +1353,7 @@ async function playArcade(page, touch, screenshots, width) {
   await menu.click();
   await link.waitFor();
   const lastAnswer = page.getByRole('group', { name: 'Number choices' })
-    .getByRole('button', { name: String(5 - await page.locator('.frame-dot').count()), exact: true });
+    .getByRole('button', { name: String(5 - await page.locator('.frame-dot:not(.missing)').count()), exact: true });
   const homeUrl = new URL('./', page.url()).href;
   const navigated = page.waitForURL(homeUrl);
   await lastAnswer.evaluate(async (button) => {
