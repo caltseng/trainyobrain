@@ -41,18 +41,23 @@ export function findBonds(values: readonly number[]): Bond[] {
   return found;
 }
 
+export function bondSettingsError(settings: BondSettings) {
+  if (!validBondSettings(settings)) return 'Choose 3–8 tiles and a whole-number maximum from 3–100.';
+  const { tiles, maximum } = settings;
+  const minimum = 2 * tiles - 3;
+  if (maximum < minimum) {
+    return `${tiles} different tiles need a maximum of at least ${minimum} for exactly one number bond. Choose fewer tiles or a higher maximum.`;
+  }
+  return '';
+}
+
 export function generateBonds(
   settings: BondSettings,
   random = Math.random,
 ): { values: number[]; bond: Bond; error?: never } | { error: string; values?: never; bond?: never } {
-  if (!validBondSettings(settings)) return { error: 'Choose 3–8 tiles and a whole-number maximum from 3–100.' };
+  const error = bondSettingsError(settings);
+  if (error) return { error };
   const { tiles, maximum } = settings;
-  const minimum = 2 * tiles - 3;
-  if (maximum < minimum) {
-    return {
-      error: `${tiles} different tiles need a maximum of at least ${minimum} for exactly one number bond. Choose fewer tiles or a higher maximum.`,
-    };
-  }
   for (let attempt = 0; attempt < 24; attempt++) {
     const a = 1 + Math.floor(random() * Math.floor((maximum - 1) / 2));
     const b = a + 1 + Math.floor(random() * (maximum - 2 * a));
@@ -72,7 +77,7 @@ export function generateBonds(
   // Finite fallback: this interval's two smallest values make its largest.
   const witness =
     tiles === 3 ? [1, 2, 3] : tiles === 4 ? [1, 2, 4, 5] : Array.from({ length: tiles }, (_, i) => tiles - 2 + i);
-  const scale = 1 + Math.floor(random() * Math.floor(maximum / minimum));
+  const scale = 1 + Math.floor(random() * Math.floor(maximum / (2 * tiles - 3)));
   const values = shuffle(
     witness.map((value) => value * scale),
     random,

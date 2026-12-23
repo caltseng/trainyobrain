@@ -1,0 +1,108 @@
+import { levels, modes, type Level, type Mode } from './board.ts';
+import type { BondSettings } from './number-bonds.ts';
+import type { Preferences } from './profile.ts';
+import { addendCounts, defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
+import { frameModes, isFrameMode, type FrameMode, type FrameSize } from './ten-frame.ts';
+
+type FrameSettings = { mode: FrameMode; size: FrameSize };
+type QuicksumSettings = typeof defaultQuicksumSettings;
+
+export function GridSettings({ value, onChange }: { value: Preferences; onChange: (changes: Partial<Preferences>) => void }) {
+  return (
+    <>
+      <label>
+        Difficulty
+        <select value={value.level} onChange={(event) => onChange({ level: event.target.value as Level })}>
+          {Object.entries(levels).map(([id, level]) => (
+            <option key={id} value={id}>{level.label} ({level.size}&times;{level.size})</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Board mode
+        <select value={value.mode} onChange={(event) => onChange({ mode: event.target.value as Mode })}>
+          {Object.entries(modes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>
+      <label>
+        Play style
+        <select value={value.timed ? 'timed' : 'practice'} onChange={(event) => onChange({ timed: event.target.value === 'timed' })}>
+          <option value="practice">Practice</option>
+          <option value="timed">Timed challenge</option>
+        </select>
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={value.sound} onChange={(event) => onChange({ sound: event.target.checked })} />
+        Sound effects
+      </label>
+    </>
+  );
+}
+
+export function FrameSettings({ value, onChange }: { value: FrameSettings; onChange: (changes: Partial<FrameSettings>) => void }) {
+  return (
+    <>
+      <label>
+        Frame size
+        <select value={value.size} onChange={(event) => {
+          const size = Number(event.target.value);
+          if (size !== 5 && size !== 10) throw new Error(`Unknown frame size: ${size}`);
+          onChange({ size });
+        }}>
+          <option value="5">Five-frame</option>
+          <option value="10">Ten-frame</option>
+        </select>
+      </label>
+      <label>
+        Question
+        <select value={value.mode} onChange={(event) => {
+          const mode = event.target.value;
+          if (!isFrameMode(mode)) throw new Error(`Unknown frame mode: ${mode}`);
+          onChange({ mode });
+        }}>
+          {Object.entries(frameModes).map(([id, label]) => (
+            <option key={id} value={id}>{id === 'missing' ? `Missing from ${value.size}` : label}</option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+}
+
+export function BondSettings({ value, onChange }: { value: BondSettings; onChange: (settings: BondSettings) => void }) {
+  return (
+    <>
+      <label>
+        Tiles to show
+        <select value={value.tiles} onChange={(event) => onChange({ ...value, tiles: Number(event.target.value) })}>
+          {[3, 4, 5, 6, 7, 8].map((tiles) => <option key={tiles}>{tiles}</option>)}
+        </select>
+      </label>
+      <Maximum value={value.maximum} min={3} max={100} onChange={(maximum) => onChange({ ...value, maximum })} />
+    </>
+  );
+}
+
+export function QuicksumSettings({ value, onChange }: { value: QuicksumSettings; onChange: (settings: QuicksumSettings) => void }) {
+  return (
+    <>
+      <label>
+        Numbers to add
+        <select value={value.addends} onChange={(event) => onChange({ ...value, addends: Number(event.target.value) })}>
+          {addendCounts.map((count) => <option key={count}>{count}</option>)}
+        </select>
+      </label>
+      <Maximum value={value.maximum} min={1} max={largestMaximum} onChange={(maximum) => onChange({ ...value, maximum })} />
+    </>
+  );
+}
+
+function Maximum({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (value: number) => void }) {
+  return (
+    <label>
+      Maximum number
+      <input type="number" min={min} max={max} step={1} required value={Number.isNaN(value) ? '' : value}
+        onChange={(event) => onChange(event.target.valueAsNumber)} />
+    </label>
+  );
+}

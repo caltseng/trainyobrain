@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Board } from './Board.tsx';
+import { TrainingHome } from './TrainingHome.tsx';
 import { Celebration } from './Celebration.tsx';
+import { GridSettings } from './GameSettings.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
-import { generateBoard, levels, modes, type Level, type Mode } from './board.ts';
+import { generateBoard, levels, modes } from './board.ts';
+import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, isInGameViewport } from './focus.ts';
 import { clearSelection, createGame, findGroup, groupTotal, selectTile, submitAnswer, undoGroup } from './game.ts';
 import {
@@ -24,9 +27,9 @@ function newBoard(prefs: Preferences) {
   return createGame(generateBoard(prefs.level, prefs.mode), levels[prefs.level].target);
 }
 
-function App() {
+function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }) {
   const [profile] = useState(readProfile);
-  const [prefs, setPrefs] = useState(profile.preferences);
+  const [prefs, setPrefs] = useState(arcade?.settings ?? initialSettings ?? profile.preferences);
   const [records, setRecords] = useState(profile.records);
   const [game, setGame] = useState(() => newBoard(prefs));
   const [boardVersion, setBoardVersion] = useState(0);
@@ -45,12 +48,22 @@ function App() {
   const answerFormRef = useRef<HTMLFormElement>(null);
   const newRef = useRef<HTMLButtonElement>(null);
   const audio = useRef<AudioContext | null>(null);
-  const pendingFocus = useRef<'tile' | 'group' | 'actions' | 'feedback' | 'advance' | null>(null);
+  const pendingFocus = useRef<'tile' | 'group' | 'actions' | 'feedback' | 'advance' | null>(arcade || initialSettings ? 'tile' : null);
 
   const selected = game.selected.map((index) => game.tiles[index]);
   const complete = game.phase === 'finished';
   const best = records.best[timeCategory(prefs, 'board')];
   const bestTotal = records.best[timeCategory(prefs, 'total')];
+
+  useEffect(() => {
+    return () => {
+      const context = audio.current;
+      audio.current = null;
+      if (context && context.state !== 'closed') {
+        void context.close().catch((error: unknown) => console.warn('Could not close GridSum audio.', error));
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (started === null || complete) return;
@@ -59,13 +72,18 @@ function App() {
   }, [complete, started]);
 
   useEffect(() => {
-    if (!complete) return;
+    if (!complete || arcade?.finished) return;
     const timer = window.setTimeout(() => {
       if (document.activeElement === answerFormRef.current) pendingFocus.current = 'advance';
       start(prefs);
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [complete, prefs]);
+  }, [complete, prefs, arcade?.finished]);
+
+  const inArcade = Boolean(arcade);
+  useLayoutEffect(() => {
+    if (inArcade) setStarted(performance.now());
+  }, [boardVersion, inArcade]);
 
   useLayoutEffect(() => {
     const board = boardRef.current;
@@ -76,7 +94,7 @@ function App() {
       const visible = isInGameViewport(tile)
         ? tile
         : Array.from(board?.querySelectorAll<HTMLButtonElement>('button[data-tile]') ?? []).find(isInGameViewport);
-      const fallback = pendingFocus.current === 'group' ? board : newRef.current;
+      const fallback = pendingFocus.current === 'group' ? board : (newRef.current ?? board);
       (visible ?? fallback)?.focus({ preventScroll: true });
     }
     if (pendingFocus.current === 'feedback') answerFormRef.current?.focus({ preventScroll: true });
@@ -109,29 +127,33 @@ function App() {
   }
 
   function changeBoardSettings(changes: Partial<Preferences>) {
-    start({ ...prefs, ...changes });
+    if (changes.sound !== undefined) setPrefs({ ...prefs, ...changes });
+    else start({ ...prefs, ...changes });
     persist(changes);
   }
 
   async function chime(notes: number[]) {
     if (!prefs.sound) return;
+    let context: AudioContext | undefined;
     try {
-      const context = (audio.current ??= new AudioContext());
+      const activeContext = (audio.current ??= new AudioContext());
+      context = activeContext;
       await context.resume();
+      if (audio.current !== activeContext) return;
       notes.forEach((note, index) => {
-        const when = context.currentTime + 0.1 * index;
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
+        const when = activeContext.currentTime + 0.1 * index;
+        const oscillator = activeContext.createOscillator();
+        const gain = activeContext.createGain();
         oscillator.frequency.value = note;
         gain.gain.setValueAtTime(0.001, when);
         gain.gain.exponentialRampToValueAtTime(0.16, when + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.001, when + 0.17);
-        oscillator.connect(gain).connect(context.destination);
+        oscillator.connect(gain).connect(activeContext.destination);
         oscillator.start(when);
         oscillator.stop(when + 0.18);
       });
     } catch {
-      setAudioWarning('Sound is unavailable in this browser.');
+      if (!context || audio.current === context) setAudioWarning('Sound is unavailable in this browser.');
     }
   }
 
@@ -170,10 +192,14 @@ function App() {
     const recordTime = (latest: Records) => recordAnswer(latest, prefs, 'total', answerTime);
     const quick = answerTime < 10000 ? ' ★ Quick answer!' : '';
     const duration = timeSince(started ?? now, now);
-    const previous = persist({}, (latest) => recordBoard(recordTime(latest), prefs, next.groups.length, duration));
-    const previousBest = previous.best[timeCategory(prefs, 'board')];
+    let personalBest = '';
+    if (arcade) arcade.onComplete(duration);
+    else {
+      const previous = persist({}, (latest) => recordBoard(recordTime(latest), prefs, next.groups.length, duration));
+      const previousBest = previous.best[timeCategory(prefs, 'board')];
+      if (previousBest === undefined || duration < previousBest) personalBest = ' ★ Personal best!';
+    }
     setElapsed(duration);
-    const personalBest = previousBest === undefined || duration < previousBest ? ' ★ Personal best!' : '';
     setFeedback(
       `Board solved in ${clock(duration)}!${personalBest} Final answer took ${secondsLabel(answerTime)}.${quick}`,
     );
@@ -202,7 +228,9 @@ function App() {
           </div>
         </div>
         <p className="pace">
-          {best !== undefined
+          {arcade && best === undefined
+            ? 'No time limit.'
+            : best !== undefined
             ? `${prefs.timed ? 'Beat your best' : 'Your best'}: ${clock(best)}`
             : prefs.timed
               ? 'Set your first best time!'
@@ -319,9 +347,9 @@ function App() {
           >
             Undo
           </button>
-          <button type="button" className="primary" ref={newRef} onClick={() => start(prefs, true)}>
+          {!arcade && <button type="button" className="primary" ref={newRef} onClick={() => start(prefs, true)}>
             New game
-          </button>
+          </button>}
         </div>
       </section>
 
@@ -341,60 +369,13 @@ function App() {
           </div>
         </section>
 
-        <details className="card">
+        {!arcade && <details className="card">
           <summary>Game settings</summary>
           <div className="settings">
-            <label>
-              Difficulty{' '}
-              <select
-                value={prefs.level}
-                onChange={(event) => changeBoardSettings({ level: event.target.value as Level })}
-              >
-                {Object.entries(levels).map(([id, level]) => (
-                  <option key={id} value={id}>
-                    {level.label} ({level.size}×{level.size})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Board mode{' '}
-              <select
-                value={prefs.mode}
-                onChange={(event) => changeBoardSettings({ mode: event.target.value as Mode })}
-              >
-                {Object.entries(modes).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Play style{' '}
-              <select
-                value={prefs.timed ? 'timed' : 'practice'}
-                onChange={(event) => changeBoardSettings({ timed: event.target.value === 'timed' })}
-              >
-                <option value="practice">Practice</option>
-                <option value="timed">Timed challenge</option>
-              </select>
-            </label>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={prefs.sound}
-                onChange={(event) => {
-                  const sound = event.target.checked;
-                  setPrefs({ ...prefs, sound });
-                  persist({ sound });
-                }}
-              />{' '}
-              Sound effects
-            </label>
-            {audioWarning && <p role="status">{audioWarning}</p>}
+            <GridSettings value={prefs} onChange={changeBoardSettings} />
           </div>
-        </details>
+        </details>}
+        {audioWarning && <p role="status">{audioWarning}</p>}
 
         <details className="card">
           <summary>My records</summary>
@@ -440,15 +421,17 @@ function App() {
 
 const exercise = new URLSearchParams(location.search).get('game');
 const selected = [
+  { id: 'grid-sum', name: 'GridSum', Game: GridSum },
   { id: 'ten-frame', name: 'Ten Frame', Game: TenFrame },
   { id: 'number-bonds', name: 'Number Bonds', Game: NumberBonds },
   { id: 'quicksum', name: 'Quicksum', Game: Quicksum },
 ].find(({ id }) => id === exercise);
 if (selected) {
   document.querySelector('h1')!.textContent = `TrainYoBrain · ${selected.name}`;
-  document.title = document.title.replace('GridSum', selected.name);
+  document.title = `${selected.name} · ${document.title}`;
+  document.querySelector('meta[property="og:title"]')?.setAttribute('content', `${selected.name} · TrainYoBrain`);
   document.querySelector('.game-nav [aria-current]')!.removeAttribute('aria-current');
   document.querySelector(`.game-nav [href="?game=${selected.id}"]`)!.setAttribute('aria-current', 'page');
 }
-const Game = selected?.Game ?? App;
-createRoot(document.getElementById('play')!).render(<Game />);
+const Game = selected?.Game;
+createRoot(document.getElementById('play')!).render(Game ? <Game /> : <TrainingHome GridSum={GridSum} startInArcade={exercise === 'arcade'} />);

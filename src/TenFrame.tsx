@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Celebration } from './Celebration.tsx';
+import { FrameSettings } from './GameSettings.tsx';
+import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import {
   checkFrameAnswer,
   choices,
   generateFrame,
   frameAnswer,
-  isFrameMode,
-  frameModes,
   readFrameProfile,
   recordFrameAnswer,
   saveFrameProfile,
@@ -18,9 +18,12 @@ import {
 } from './ten-frame.ts';
 import { secondsLabel, type BestTimes } from './timing.ts';
 
-export function TenFrame() {
-  const [profile, setProfile] = useState(readFrameProfile);
-  const [frame, setFrame] = useState<Frame | null>(null);
+type FrameSettingsValue = { mode: FrameMode; size: FrameSize };
+
+export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<FrameSettingsValue>; initialSettings?: FrameSettingsValue }) {
+  const settings = arcade?.settings ?? initialSettings;
+  const [profile, setProfile] = useState(() => ({ ...readFrameProfile(), ...settings }));
+  const [frame, setFrame] = useState<Frame | null>(() => settings ? generateFrame(profile.mode, profile.size) : null);
   const [answer, setAnswer] = useState<CorrectAnswer | null>(null);
   const [feedback, setFeedback] = useState('');
   const [retried, setRetried] = useState(false);
@@ -45,14 +48,14 @@ export function TenFrame() {
   }, [answer]);
 
   useEffect(() => {
-    if (!answer || !frame) return;
+    if (!answer || !frame || arcade?.finished) return;
     const timer = window.setTimeout(() => {
       advancing.current = true;
       setFrame(generateFrame(profile.mode, profile.size, frame.count));
       resetAnswer();
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [answer, frame, profile.mode, profile.size]);
+  }, [answer, frame, profile.mode, profile.size, arcade?.finished]);
 
   function persist(changes: { mode?: FrameMode; size?: FrameSize } = {}, updateBest = (best: BestTimes) => best) {
     const saved = readFrameProfile();
@@ -78,7 +81,8 @@ export function TenFrame() {
     }
     setAnswer(result);
     setFeedback(`Nice! ${secondsLabel(result.elapsed)}${result.quick ? ' \u2605 Quick answer!' : ''}`);
-    if (result.firstTry) persist({}, (best) => recordFrameAnswer(best, frame, result));
+    if (arcade) arcade.onComplete(result.elapsed);
+    else if (result.firstTry) persist({}, (best) => recordFrameAnswer(best, frame, result));
   }
 
   function quickPick(event: KeyboardEvent<HTMLDivElement>) {
@@ -195,46 +199,16 @@ export function TenFrame() {
             )}
           </dl>
         </section>
-        <details className="card">
+        {!arcade && <details className="card">
           <summary>Game settings</summary>
           <div className="settings">
-            <label>
-              Frame size
-              <select
-                value={profile.size}
-                onChange={(event) => {
-                  const size = Number(event.target.value);
-                  if (size !== 5 && size !== 10) throw new Error(`Unknown frame size: ${size}`);
-                  persist({ size });
-                  setFrame(null);
-                  resetAnswer();
-                }}
-              >
-                <option value="5">Five-frame</option>
-                <option value="10">Ten-frame</option>
-              </select>
-            </label>
-            <label>
-              Question
-              <select
-                value={profile.mode}
-                onChange={(event) => {
-                  const mode = event.target.value;
-                  if (!isFrameMode(mode)) throw new Error(`Unknown frame mode: ${mode}`);
-                  persist({ mode });
-                  setFrame(null);
-                  resetAnswer();
-                }}
-              >
-                {Object.entries(frameModes).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {id === 'missing' ? `Missing from ${profile.size}` : label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <FrameSettings value={profile} onChange={(changes) => {
+              persist(changes);
+              setFrame(null);
+              resetAnswer();
+            }} />
           </div>
-        </details>
+        </details>}
         <details className="card help">
           <summary>How to play</summary>
           <p>

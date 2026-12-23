@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Celebration } from './Celebration.tsx';
+import { BondSettings as BondSettingsFields } from './GameSettings.tsx';
+import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import {
   bondCategory,
@@ -13,10 +15,18 @@ import {
 } from './number-bonds.ts';
 import { secondsLabel, timeSince } from './timing.ts';
 
-export function NumberBonds() {
-  const [profile, setProfile] = useState(readBondProfile);
+function newRound(values: number[] | undefined): BondRound | null {
+  return values ? { values, selected: [], solved: false, retried: false } : null;
+}
+
+export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<BondSettings>; initialSettings?: BondSettings }) {
+  const settings = arcade?.settings ?? initialSettings;
+  const [profile, setProfile] = useState(() => {
+    const saved = readBondProfile();
+    return settings ? { ...saved, settings } : saved;
+  });
   const [draft, setDraft] = useState(profile.settings);
-  const [round, setRound] = useState<BondRound | null>(null);
+  const [round, setRound] = useState(() => settings ? newRound(generateBonds(profile.settings).values) : null);
   const [error, setError] = useState('');
   const [elapsed, setElapsed] = useState(0);
   const started = useRef(0);
@@ -46,19 +56,19 @@ export function NumberBonds() {
   }, [values]);
 
   useEffect(() => {
-    if (!round?.solved) return;
+    if (!round?.solved || arcade?.finished) return;
     const timer = window.setTimeout(() => {
       advancing.current = true;
       start(profile.settings);
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [round, profile.settings]);
+  }, [round, profile.settings, arcade?.finished]);
 
   function start(settings: BondSettings) {
     const generated = generateBonds(settings);
     setError(generated.error ?? '');
     setElapsed(0);
-    setRound(generated.values ? { values: generated.values, selected: [], solved: false, retried: false } : null);
+    setRound(newRound(generated.values));
   }
 
   function persist(settings: BondSettings, solved?: BondRound, duration = 0) {
@@ -78,7 +88,8 @@ export function NumberBonds() {
     if (next.solved) {
       const duration = timeSince(started.current);
       setElapsed(duration);
-      persist(profile.settings, next, duration);
+      if (arcade) arcade.onComplete(duration);
+      else persist(profile.settings, next, duration);
     }
   }
 
@@ -98,9 +109,9 @@ export function NumberBonds() {
         }}
       >
         <h2 id="bond-prompt">Find the three-number bond</h2>
-        <p className="pace">
+        {!arcade && <p className="pace">
           {best === undefined ? 'No time limit. Set your first best time!' : `Your best: ${secondsLabel(best)}`}
-        </p>
+        </p>}
         <div className="board-wrap">
           <div
             className="board bond-board"
@@ -170,40 +181,18 @@ export function NumberBonds() {
           )}
         </div>
         {error && <p role="alert">{error}</p>}
-        <button type="button" className="primary frame-next" onClick={() => start(profile.settings)}>
+        {!arcade && <button type="button" className="primary frame-next" onClick={() => start(profile.settings)}>
           {round ? 'New game' : 'Start'}
-        </button>
+        </button>}
       </section>
       <aside className="side">
-        <details className="card">
+        {!arcade && <details className="card">
           <summary>Game settings</summary>
           <form className="settings" onSubmit={applySettings}>
-            <label>
-              Tiles to show
-              <select
-                value={draft.tiles}
-                onChange={(event) => setDraft({ ...draft, tiles: Number(event.target.value) })}
-              >
-                {[3, 4, 5, 6, 7, 8].map((tiles) => (
-                  <option key={tiles}>{tiles}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Maximum number
-              <input
-                type="number"
-                min="3"
-                max="100"
-                step="1"
-                required
-                value={Number.isNaN(draft.maximum) ? '' : draft.maximum}
-                onChange={(event) => setDraft({ ...draft, maximum: event.target.valueAsNumber })}
-              />
-            </label>
+            <BondSettingsFields value={draft} onChange={setDraft} />
             <button type="submit">Apply settings</button>
           </form>
-        </details>
+        </details>}
         <details className="card">
           <summary>My records</summary>
           <dl className="records">
