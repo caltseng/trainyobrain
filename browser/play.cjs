@@ -1893,6 +1893,15 @@ async function run() {
         assert.match(await totalStatus.textContent(), /Not quite/);
         await total.selectOption('');
         assert.equal(await totalStatus.textContent(), '', 'the empty option must not check');
+        await total.focus();
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Space');
+        await page.keyboard.press('Escape');
+        assert.equal(await totalStatus.textContent(), '', 'cancelling the open menu must not check');
+        await page.keyboard.press('Space');
+        await page.keyboard.press('Enter');
+        assert.match(await totalStatus.textContent(), /Not quite/, 'confirming the same pending number in the menu checks it');
+        await total.selectOption('');
       }
 
       if (width === 1440) {
@@ -2084,8 +2093,13 @@ async function run() {
           assert((await tiles.first().boundingBox()).y >= 240, 'the board begins below the visible answer');
           const answerPosition = await playPosition(page, '.answer');
           await total.focus();
-          await total.selectOption(String(sum));
+          await total.selectOption(String(sum - 1));
+          await page.keyboard.press('ArrowDown');
+          assert.equal(await total.inputValue(), String(sum));
+          assert.equal(await page.getByText('You did it!', { exact: true }).count(), 0);
+          await page.keyboard.press('Tab');
           await page.getByText('You did it!', { exact: true }).waitFor();
+          assert(await totalPanel.evaluate((panel) => panel === document.activeElement), 'blur solve retains focus in the play area');
           assert.deepEqual(await playPosition(page, '.answer'), answerPosition, 'correct answer scrolled');
           await page.clock.runFor(900);
           await page.getByText(lockInCopy, { exact: true }).waitFor();

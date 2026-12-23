@@ -30,6 +30,10 @@ function newBoard(prefs: Preferences) {
   return createGame(generateBoard(prefs.level, prefs.mode), levels[prefs.level].target);
 }
 
+function isNumberMenuOpen(select: HTMLSelectElement) {
+  return CSS.supports('selector(:open)') && select.matches(':open');
+}
+
 function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }) {
   const [profile] = useState(readProfile);
   const [prefs, setPrefs] = useState(arcade?.settings ?? initialSettings ?? profile.preferences);
@@ -301,7 +305,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
               onPointerDown={() => { keyboardStep.current = false; }}
               onKeyDown={(event) => {
                 keyboardStep.current = false;
-                if (CSS.supports('selector(:open)') && event.currentTarget.matches(':open')) return;
+                if (isNumberMenuOpen(event.currentTarget)) return;
                 if (event.key === 'Enter' && pendingAnswer.current !== null) {
                   event.preventDefault();
                   if (!event.repeat) checkAnswer(pendingAnswer.current, true);
@@ -311,6 +315,12 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
                 }
               }}
               onKeyUp={() => { keyboardStep.current = false; }}
+              onClick={(event) => {
+                // Native popup confirmation can click the select without changing its value.
+                if (pendingAnswer.current !== null && CSS.supports('selector(:open)') && !isNumberMenuOpen(event.currentTarget)) {
+                  checkAnswer(pendingAnswer.current, true);
+                }
+              }}
               onChange={(event) => {
                 const { value } = event.currentTarget;
                 setAnswer(value);
@@ -318,9 +328,15 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
                 if (keyboardStep.current) pendingAnswer.current = value || null;
                 else checkAnswer(value, document.activeElement === event.currentTarget);
               }}
-              onBlur={() => {
+              onBlur={(event) => {
                 keyboardStep.current = false;
-                if (pendingAnswer.current !== null) checkAnswer(pendingAnswer.current, false);
+                if (pendingAnswer.current !== null) {
+                  const destination = event.relatedTarget;
+                  const restoreFocus = !destination || (
+                    destination !== newRef.current && destination.matches('[data-tile], .sum-note, .actions button')
+                  );
+                  checkAnswer(pendingAnswer.current, restoreFocus);
+                }
               }}
             >
               <option value="">Choose</option>
