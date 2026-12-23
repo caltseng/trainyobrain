@@ -2483,8 +2483,12 @@ async function run() {
           await undo.tap();
           assert.equal(await page.locator('.completed-group').count(), 0);
           assert.deepEqual(await playPosition(page, '.actions'), beforeUndo, 'undoing a group scrolled the board');
+          const answerViewportHeight = 180;
+          await page.setViewportSize({ width, height: answerViewportHeight });
           await total.evaluate((select) => select.scrollIntoView({ block: 'end' }));
-          assert((await tiles.first().boundingBox()).y >= 240, 'the board begins below the visible answer');
+          const picker = await total.boundingBox();
+          assert(picker.y >= 0 && picker.y + picker.height <= answerViewportHeight, 'the answer picker is visible');
+          assert((await tiles.first().boundingBox()).y >= answerViewportHeight, 'the board begins below the visible answer');
           const answerPosition = await playPosition(page, '.answer');
           await total.focus();
           await total.selectOption(String(sum - 1));
