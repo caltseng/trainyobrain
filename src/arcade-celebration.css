@@ -9,6 +9,27 @@
   pointer-events: none;
 }
 
+.arcade-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Keep the artwork above the heading visually, but next in the heading's tab order. */
+.arcade-summary > :is(.arcade-replay, .arcade-celebration) { order: -1; }
+
+.game button.arcade-replay {
+  display: block;
+  width: 100%;
+  min-width: 44px;
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.game button.arcade-replay:active:not(:disabled) { transform: none; }
+.arcade-replay .arcade-celebration { margin-top: 0; }
+
 /* The unanimated artwork is the final pose, including after motion ends. */
 :is(.arcade-celebration, .best-celebration) :is(.eyes-open, .eyes-strain, .sweat, .bit, .ring) { opacity: 0; }
 :is(.arcade-celebration, .best-celebration) text {
