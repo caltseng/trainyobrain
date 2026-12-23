@@ -293,7 +293,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
             tabIndex={-1}
             data-ready={game.phase === 'total'}
           >
-            <label htmlFor="grid-total">{game.phase === 'total' ? 'Pick your total' : 'Your total'}</label>
+            <label htmlFor="grid-total">Total</label>
             <select
               id="grid-total"
               aria-invalid={incorrectAnswer || undefined}

@@ -143,7 +143,7 @@ function numberPicker(page, label) {
   return page.getByRole('combobox', { name: label, exact: true });
 }
 
-const totalLabel = /^(Pick )?your total$/i;
+const totalLabel = 'Total';
 
 async function assertPickerTargets(page, label) {
   const metrics = await numberPicker(page, label).evaluate((select) => ({
@@ -1312,7 +1312,7 @@ async function checkGridControls(browser, base, screenshots) {
           assert(copy.x + copy.width < box.x, 'the total sits beside the prompt');
           assert(target.height >= 44 && target.width >= 44, `total ${target.width} × ${target.height}px at ${width}px`);
           if (box.height > 64) {
-            const blocks = await prompt.locator('strong, p, .answer-status').evaluateAll((els) =>
+            const blocks = await page.locator('.grid-sum-controls :is(strong, p, .answer-status, label, select)').evaluateAll((els) =>
               els.map((el) => ({ text: el.textContent, height: el.getBoundingClientRect().height })));
             assert.fail(`row ${box.height}px at ${width}px for ${JSON.stringify(blocks)}`);
           }
@@ -2283,13 +2283,13 @@ async function run() {
         assert.equal(await pickerValue(page, totalLabel), 1);
         assert.equal(await totalStatus.textContent(), '', 'closed-menu arrows must not check');
         await page.keyboard.press('Enter');
-        assert.match(await totalStatus.textContent(), /Not quite/);
+        assert.equal(await totalStatus.textContent(), 'Try adding again.');
         assert(await total.evaluate((select) => select === document.activeElement), 'wrong answer keeps focus');
         await page.keyboard.press('2');
         assert.equal(await pickerValue(page, totalLabel), 2);
         assert.equal(await totalStatus.textContent(), '', 'closed-menu typing must not check');
         await page.keyboard.press('Tab');
-        assert.match(await totalStatus.textContent(), /Not quite/);
+        assert.equal(await totalStatus.textContent(), 'Try adding again.');
         await total.selectOption('');
         assert.equal(await totalStatus.textContent(), '', 'the empty option must not check');
         await total.focus();
@@ -2299,7 +2299,7 @@ async function run() {
         assert.equal(await totalStatus.textContent(), '', 'cancelling the open menu must not check');
         await page.keyboard.press('Space');
         await page.keyboard.press('Enter');
-        assert.match(await totalStatus.textContent(), /Not quite/, 'confirming the same pending number in the menu checks it');
+        assert.equal(await totalStatus.textContent(), 'Try adding again.', 'confirming the same pending number in the menu checks it');
         await total.selectOption('');
       }
 
@@ -2352,7 +2352,7 @@ async function run() {
           'finishing the groups must not focus a typed number entry',
         );
         assert.equal(await pickerValue(page, totalLabel), null, 'grouping must not pick a total');
-        await numberPicker(page, 'Pick your total').waitFor();
+        await numberPicker(page, totalLabel).waitFor();
         assert.notEqual(await total.evaluate((select) => getComputedStyle(select).backgroundColor), normalTotalBackground);
         if (width === 390) {
           const bounds = await total.boundingBox();
