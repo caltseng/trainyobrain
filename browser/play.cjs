@@ -1332,7 +1332,10 @@ async function checkGridControls(browser, base, screenshots) {
         });
         const activate = (button) => touch ? button.tap() : button.click();
         await page.goto(new URL(`/trainyobrain/?game=${arcade ? 'arcade' : 'grid-sum'}`, base).href);
-        if (arcade) await activate(page.getByRole('button', { name: "Let's play", exact: true }));
+        if (arcade) {
+          await activate(page.getByRole('radio', { name: 'GridSum', exact: true }).locator('..'));
+          await activate(page.getByRole('button', { name: "Let's play", exact: true }));
+        }
 
         const board = page.getByRole('group', { name: 'Number board' });
         const tiles = board.locator('[data-tile]');
