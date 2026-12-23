@@ -364,7 +364,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
           <h2>Group bank</h2>
           <div className="tokens" role="list" aria-label="Completed groups">
             {game.groups.map((group, index) => (
-              <div className="completed-group" role="listitem" data-color={index % 4} key={index}>
+              <div className="completed-group" role="listitem" data-group={index + 1} key={index}>
                 <span className="group-label">Group {index + 1}</span>
                 <strong>
                   {group.map(({ value }) => value).join(' + ')} = {groupTotal(group)}

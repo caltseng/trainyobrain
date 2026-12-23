@@ -30,11 +30,6 @@
 .tyb [data-game=frame], .game:has(> [data-game=frame]) { --tyb-accent: #ffb9d8; --tyb-accent-mid: #d84583; --tyb-accent-deep: #8e2256; }
 .tyb [data-game=bonds], .game:has(> [data-game=bonds]) { --tyb-accent: #e2b6ff; --tyb-accent-mid: #8450c5; --tyb-accent-deep: #50228c; }
 .tyb [data-game=quicksum], .game:has(> [data-game=quicksum]) { --tyb-accent: #ffdf85; --tyb-accent-mid: #bc7315; --tyb-accent-deep: #7c4008; }
-/* GridSum group colors for used tiles and the group bank. */
-.game [data-color="0"] { --tile-color: #ffdf85; }
-.game [data-color="1"] { --tile-color: #8ff0b4; }
-.game [data-color="2"] { --tile-color: #69eaff; }
-.game [data-color="3"] { --tile-color: #ffb9d8; }
 
 /* 2. Page */
 .tyb body { margin: 0; }
@@ -255,17 +250,39 @@
   letter-spacing: -.04em;
 }
 .game .tile[data-hinted=true]:not([aria-pressed=true]) { border: 3px dashed var(--tyb-on-lime); }
-/* Used tiles stay in place, dimmed: tinted dark fill, dashed group-colored edge and a group label. */
-.game :is(.tile.used, .completed-group) { background: color-mix(in srgb, var(--tile-color) 22%, var(--tyb-page)); }
+/* Alternate hue families and give colors that look alike with color vision deficiencies different edges. */
+.game [data-group="1"] { --group-color: #f4ca53; --group-edge: solid; }
+.game [data-group="2"] { --group-color: #609bff; --group-edge: double; }
+.game [data-group="3"] { --group-color: #ff69aa; --group-edge: double; }
+.game [data-group="4"] { --group-color: #c3ce71; --group-edge: double; }
+.game [data-group="5"] { --group-color: #5c77d7; --group-edge: double; }
+.game [data-group="6"] { --group-color: #ff784d; --group-edge: solid; }
+.game [data-group="7"] { --group-color: #937de5; --group-edge: dashed; }
+.game [data-group="8"] { --group-color: #ffa06e; --group-edge: dashed; }
+.game [data-group="9"] { --group-color: #54cbef; --group-edge: double; }
+.game [data-group="10"] { --group-color: #ce9b3a; --group-edge: double; }
+.game [data-group="11"] { --group-color: #32aa9d; --group-edge: solid; }
+.game [data-group="12"] { --group-color: #b686ff; --group-edge: dotted; }
+.game [data-group="13"] { --group-color: #37dca9; --group-edge: solid; }
+.game [data-group="14"] { --group-color: #e6625e; --group-edge: dashed; }
+.game [data-group="15"] { --group-color: #f2a8cc; --group-edge: dotted; }
+.game [data-group="16"] { --group-color: #d83c79; --group-edge: dotted; }
+.game [data-group="17"] { --group-color: #d797ec; --group-edge: dashed; }
+.game [data-group="18"] { --group-color: #78ba71; --group-edge: dotted; }
+.game :is(.tile.used, .completed-group) {
+  background: color-mix(in srgb, var(--group-color) 50%, var(--tyb-page));
+  color: var(--tyb-ink);
+}
 .game .tile.used {
-  position: relative;
-  border: 2px dashed var(--tile-color);
-  color: var(--tyb-muted);
+  align-content: center;
+  gap: 2px;
+  border: 3px var(--group-edge) var(--group-color);
+  line-height: 1;
   box-shadow: none;
   opacity: 1;
   transition: none;
 }
-.tile.used small { position: absolute; bottom: 3px; right: 5px; font: 650 .6rem/1 system-ui, sans-serif; letter-spacing: 0; }
+.tile.used small { font: 750 .68rem/1 system-ui, sans-serif; letter-spacing: 0; }
 .tile.collected { animation: collected .48s ease-out; }
 @keyframes collected { from { transform: scale(.91); } }
 .game .remainder { box-shadow: none; }
@@ -280,13 +297,13 @@
 .completed-group {
   display: grid;
   gap: 2px;
-  border-left: 4px solid var(--tile-color);
+  border-inline-start: 4px var(--group-edge) var(--group-color);
   border-radius: var(--tyb-radius-s);
   padding: 6px 9px;
   overflow-wrap: anywhere;
   animation: arrive .25s ease-out;
 }
-.group-label { color: var(--tyb-muted); font-size: .75rem; }
+.group-label { font-size: .75rem; }
 @keyframes arrive { from { opacity: .45; transform: scale(.65); } }
 .game dd { margin: 0; font-weight: 800; }
 .settings { display: grid; gap: 8px; padding-bottom: 12px; }

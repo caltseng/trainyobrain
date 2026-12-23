@@ -182,13 +182,113 @@ function playPosition(page, selector) {
   }, selector);
 }
 
+async function checkGridColors(browser, base, screenshots) {
+  for (const [name, width, height, scale] of [
+    ['desktop', 1440, 900, 1],
+    ['scaled', 1227, 870, 1.5],
+    ['phone', 390, 844, 1],
+    ['small-phone', 320, 740, 1],
+  ]) {
+    const page = await browser.newPage({
+      viewport: { width, height },
+      deviceScaleFactor: scale,
+      hasTouch: width < 500,
+      reducedMotion: 'reduce',
+    });
+    try {
+      // A random draw of zero generates 18 pairs of 1 and 9, then rotates the board by one.
+      await page.addInitScript(() => { Math.random = () => 0; });
+      await page.goto(new URL('/trainyobrain/?game=grid-sum', base).href);
+      await page.getByText('Game settings', { exact: true }).click();
+      await page.getByLabel('Difficulty').selectOption('hard');
+      await page.getByLabel('Board mode').selectOption('perfect');
+      const board = page.getByRole('group', { name: 'Number board' });
+      const tile = (index) => board.locator(`[data-tile="${index}"]`);
+      const background = (element) => element.evaluate((el) => getComputedStyle(el).backgroundColor);
+      await tile(0).focus();
+      await page.keyboard.press('ArrowRight');
+      assert(await tile(1).evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));
+      const activeFill = await background(tile(1));
+      await tile(1).press('Space');
+      const selectedFill = await background(tile(1));
+      await page.getByRole('button', { name: 'Hint', exact: true }).click();
+      assert.equal(await background(board.locator('[data-hinted=true]').first()), activeFill);
+      await assertSumSpace(board, 6);
+
+      const groups = () => page.evaluate(() => {
+        const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const luminance = (color) => {
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          const rgb = Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3).map((n) => n / 255);
+          const [r, g, b] = rgb.map((n) => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const appearance = (el) => {
+          const style = getComputedStyle(el);
+          const fill = style.backgroundColor;
+          const bg = luminance(fill);
+          const contrast = Math.min(...[el, ...el.children].map((part) => {
+            const fg = luminance(getComputedStyle(part).color);
+            return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+          }));
+          return { fill, edge: style.borderInlineStartColor, pattern: style.borderInlineStartStyle, contrast };
+        };
+        return Array.from(document.querySelectorAll('.completed-group'), (entry) => {
+          const id = entry.dataset.group;
+          const tiles = Array.from(document.querySelectorAll(`.used[data-group="${id}"]`));
+          return {
+            bank: appearance(entry),
+            tiles: tiles.map(appearance),
+            labels: tiles.map((tile) => tile.querySelector('small').textContent),
+          };
+        });
+      });
+      for (let index = 1; index < 36; index += 2) {
+        await tile(index).click();
+        await tile((index + 1) % 36).click();
+      }
+      const full = await groups();
+      assert.equal(full.length, 18);
+      assert.equal(new Set(full.map(({ bank }) => bank.fill)).size, 18, 'rendered group fills must be unique');
+      assert.equal(new Set(full.map(({ bank }) => bank.edge)).size, 18, 'rendered group edges must be unique');
+      assert(new Set(full.map(({ bank }) => bank.pattern)).size > 1, 'edges should provide a non-color cue');
+      for (const [index, { bank, tiles, labels }] of full.entries()) {
+        assert.equal(tiles.length, 2);
+        assert.deepEqual(labels, [`G${index + 1}`, `G${index + 1}`]);
+        for (const tile of tiles) {
+          assert.deepEqual([tile.fill, tile.edge, tile.pattern], [bank.fill, bank.edge, bank.pattern]);
+          assert(tile.contrast >= 4.5, `G${index + 1} tile text must meet AA contrast`);
+        }
+        assert(bank.contrast >= 4.5, `Group ${index + 1} bank text must meet AA contrast`);
+        assert(![activeFill, selectedFill].includes(bank.fill), 'group fills must differ from active, hinted and selected tiles');
+      }
+      await assertFits(page);
+      if (name === 'desktop' || name === 'phone') {
+        await page.evaluate(() => scrollTo(0, 0));
+        await page.mouse.move(0, 0);
+        await page.screenshot({ path: path.join(screenshots, `gridsum-after-${name}.png`) });
+      }
+      await page.getByRole('button', { name: 'Undo', exact: true }).click();
+      assert.deepEqual(await groups(), full.slice(0, -1), 'undo must not recolor surviving groups');
+      assert.equal(await board.locator('.used').count(), 34);
+      assert.equal(await background(tile(35)), activeFill);
+      await tile(35).click();
+      await tile(0).click();
+      assert.deepEqual(await groups(), full, 'adding a group back must not recolor earlier groups');
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function play(page, screenshots) {
   const board = page.getByRole('group', { name: 'Number board' });
   const tile = (index) => board.locator(`[data-tile="${index}"]`);
   const tiles = board.locator('[data-tile]');
   const initial = await tiles.allTextContents();
   assert.equal(initial.length, 16);
-  assert.equal(await board.locator('[data-color]').count(), 0, 'uncompleted tiles must be neutral');
+  assert.equal(await board.locator('[data-group]').count(), 0, 'uncompleted tiles must be neutral');
   assert.equal(
     new Set(await tiles.evaluateAll((tiles) => tiles.map((tile) => getComputedStyle(tile).backgroundColor))).size,
     1,
@@ -249,7 +349,7 @@ async function play(page, screenshots) {
     const used = board.getByRole('button', { name: `${initial[index]}, used in group 1`, exact: true });
     assert(await used.isDisabled());
     assert.equal(await used.locator('small').textContent(), 'G1');
-    assert.equal(await used.getAttribute('data-color'), '0');
+    assert.equal(await used.getAttribute('data-group'), '1');
     assert.equal(
       await used.evaluate((element) => getComputedStyle(element).backgroundColor),
       await page.locator('.completed-group').evaluate((element) => getComputedStyle(element).backgroundColor),
@@ -257,7 +357,7 @@ async function play(page, screenshots) {
     assert.notEqual(
       await used.evaluate((element) => getComputedStyle(element).color),
       await tile(survivor).evaluate((element) => getComputedStyle(element).color),
-      'used numbers should be subdued',
+      'used numbers should not use the active tile text color',
     );
   }
   assert.deepEqual(await tile(survivor).boundingBox(), before, 'a remaining tile moved');
@@ -269,7 +369,7 @@ async function play(page, screenshots) {
   assert.equal(await page.getByText('banked', { exact: true }).count(), 0);
   await page.getByRole('button', { name: 'Undo' }).click();
   assert.deepEqual(await tiles.allTextContents(), initial);
-  assert.equal(await board.locator('[data-color]').count(), 0, 'undo must remove group colors');
+  assert.equal(await board.locator('[data-group]').count(), 0, 'undo must remove group colors');
 
   const remaining = initial.map(Number);
   let groups = 0;
@@ -1576,9 +1676,15 @@ async function run() {
       console.log('Arcade victory rotation passed.');
       return;
     }
+    if (process.argv.includes('--grid-colors-only')) {
+      await checkGridColors(browser, base, screenshots);
+      console.log('GridSum group colors passed.');
+      return;
+    }
     await checkHeaderAndQuicksum(browser, base);
     if (headerOnly) return;
     await checkVictoryRotation(browser, base, screenshots);
+    await checkGridColors(browser, base, screenshots);
 
     for (const [width, height, scale, touch] of [
       [1440, 900, 1, false],
