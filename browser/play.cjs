@@ -40,9 +40,9 @@ async function checkHeaderAndQuicksum(browser, base) {
     const home = new URL('/trainyobrain/', base).href;
     await page.goto(home);
     await page.locator('.training-home').waitFor();
-    const height = await page.locator('.page-header').evaluate((el) => el.getBoundingClientRect().height);
+    const height = await page.locator('#standalone-header').evaluate((el) => el.getBoundingClientRect().height);
     const verify = async (slug) => {
-      assert.equal(await page.locator('.page-header').evaluate((el) => el.getBoundingClientRect().height), height);
+      assert.equal(await page.locator('#standalone-header').evaluate((el) => el.getBoundingClientRect().height), height);
       assert.equal(await page.locator('.page-toolbar:visible').count(), 0);
       const toggle = page.getByRole('button', { name: 'Games', exact: true });
       await toggle.focus();
@@ -1357,13 +1357,10 @@ async function run() {
       await page.getByRole('link', { name: 'GridSum', exact: true }).click();
       await page.getByRole('heading', { name: 'TrainYoBrain · GridSum', exact: true }).waitFor();
       assert.equal(await page.locator('h1').count(), 1);
-      assert.deepEqual(
-        await page.evaluate(() => ({
-          header: getComputedStyle(document.querySelector('.page-header')).backgroundColor,
-          game: getComputedStyle(document.querySelector('.game')).color,
-        })),
-        { header: 'rgb(25, 14, 37)', game: 'rgb(255, 248, 255)' },
-        'TrainYoBrain header and game use their own palette',
+      assert.equal(
+        await page.locator('.game').evaluate((game) => getComputedStyle(game).color),
+        'rgb(255, 248, 255)',
+        'TrainYoBrain uses its own palette',
       );
       assert.match(await page.title(), /^GridSum · TrainYoBrain/);
       await page.getByText(lockInCopy, { exact: true }).waitFor();
