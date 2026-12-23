@@ -56,13 +56,21 @@ async function checkHeaderAndQuicksum(browser, base) {
     for (const [name, slug] of games) {
       await page.goto(`${home}?game=${slug}`);
       await page.locator('.play-area').waitFor();
+      assert.equal(await page.locator('.arcade-progress').count(), 0, 'direct links still open regular play');
       await verify(slug);
-      for (const mode of ['Regular', 'Arcade']) {
+      for (const mode of ['Arcade', 'Regular']) {
         await page.goto(home);
         await page.getByRole('radio', { name, exact: true }).check({ force: true });
-        await page.getByRole('radio', { name: mode, exact: true }).check({ force: true });
+        assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked(), `${name} defaults to Arcade`);
+        if (mode === 'Regular') await page.getByRole('radio', { name: 'Regular', exact: true }).locator('..').click();
         await page.getByRole('button', { name: "Let's play", exact: true }).click();
         await page.locator('.play-area').waitFor();
+        if (mode === 'Arcade') {
+          const rounds = slug === 'grid-sum' ? 5 : 10;
+          await page.getByRole('status').filter({ hasText: `0 of ${rounds} rounds completed` }).waitFor();
+        } else {
+          assert.equal(await page.locator('.arcade-progress').count(), 0, `${name} still starts regular play`);
+        }
         await verify(slug);
       }
     }
@@ -1092,8 +1100,8 @@ async function playLobby(page, touch, screenshots, width) {
   assert.equal(await link.getAttribute('aria-current'), 'page');
   await activate(menu);
   assert.equal(await page.getByRole('group', { name: 'Number board' }).count(), 0);
-  assert(await pick('Regular').isChecked());
-  assert.equal(await numberPicker(page, 'Rounds').count(), 0);
+  assert(await pick('Arcade').isChecked());
+  assert.equal(await numberPicker(page, 'Rounds').inputValue(), '5');
   await page.getByText('Find 10s to lock in', { exact: true }).waitFor();
   await assertFits(page);
   const shelf = page.getByRole('group', { name: 'Choose a game' });
@@ -1173,6 +1181,10 @@ async function playLobby(page, touch, screenshots, width) {
   await page.getByLabel('Question').selectOption('missing');
   await activate(settings);
   const start = page.getByRole('button', { name: "Let's play" });
+  if (touch) await pick('Regular').locator('..').tap();
+  else await pick('Arcade').press('ArrowLeft');
+  assert(await pick('Regular').isChecked());
+  assert.equal(await numberPicker(page, 'Rounds').count(), 0);
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
   assert.equal(await page.getByRole('status').filter({ hasText: 'rounds completed' }).count(), 0);
@@ -1191,6 +1203,7 @@ async function playLobby(page, touch, screenshots, width) {
         throw new DOMException('Storage is full', 'QuotaExceededError');
       };
     });
+    await pick('Arcade').press('ArrowLeft');
     await activate(start);
     await page.getByRole('status').filter({ hasText: 'This browser cannot save your progress.' }).waitFor();
     const question = await page.getByRole('heading', { name: 'How many more make 5?' }).boundingBox();

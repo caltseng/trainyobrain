@@ -4,11 +4,11 @@ TrainYoBrain is a free set of browser games for kids learning to add and work wi
 
 **[Play TrainYoBrain](https://main-branch.com/trainyobrain/)**
 
-![TrainYoBrain home with GridSum selected, all four game cards, and the Regular and Arcade choices](docs/screenshots/home.jpg)
+![TrainYoBrain home with GridSum and Arcade selected and five rounds shown](docs/screenshots/home.jpg)
 
 ## Games
 
-Pick a game on the home page, or use **Games** to jump directly to one.
+Pick a game on the home page and select **Let's play** to start Arcade, or choose **Regular** for ongoing practice. Use **Games** to jump directly into a game's regular mode.
 
 ### [GridSum](https://main-branch.com/trainyobrain/?game=grid-sum)
 
