@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Celebration } from './Celebration.tsx';
+import { PersonalBest } from './ArcadeCelebration.tsx';
 import { FrameSettings } from './GameSettings.tsx';
 import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
@@ -16,7 +17,7 @@ import {
   type FrameMode,
   type FrameSize,
 } from './ten-frame.ts';
-import { secondsLabel, type BestTimes } from './timing.ts';
+import { beatsBest, secondsLabel, type BestTimes } from './timing.ts';
 
 type FrameSettingsValue = { mode: FrameMode; size: FrameSize };
 
@@ -27,6 +28,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   const [answer, setAnswer] = useState<CorrectAnswer | null>(null);
   const [feedback, setFeedback] = useState('');
   const [retried, setRetried] = useState(false);
+  const [newBest, setNewBest] = useState<number | null>(null);
   const started = useRef(0);
   const firstChoice = useRef<HTMLButtonElement>(null);
   const choicesRef = useRef<HTMLDivElement>(null);
@@ -63,12 +65,14 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
     const next = { mode: latest.mode, size: latest.size, ...changes, best: updateBest(latest.best) };
     const warning = saveFrameProfile(next) ? '' : 'This browser cannot save your progress.';
     setProfile({ ...profile, ...changes, best: next.best, warning });
+    return latest.best;
   }
 
   function resetAnswer() {
     setAnswer(null);
     setFeedback('');
     setRetried(false);
+    setNewBest(null);
   }
 
   function pick(count: number) {
@@ -80,9 +84,16 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
       return;
     }
     setAnswer(result);
-    setFeedback(`Nice! ${secondsLabel(result.elapsed)}${result.quick ? ' \u2605 Quick answer!' : ''}`);
+    let best = false;
     if (arcade) arcade.onComplete(result.elapsed);
-    else if (result.firstTry) persist({}, (best) => recordFrameAnswer(best, frame, result));
+    else if (result.firstTry) {
+      const previous = persist({}, (times) => recordFrameAnswer(times, frame, result));
+      best = beatsBest(previous, `${frame.size}:${frame.mode}`, result.elapsed);
+    }
+    if (best) setNewBest(result.elapsed);
+    setFeedback(
+      `Nice! ${secondsLabel(result.elapsed)}${result.quick ? ' \u2605 Quick answer!' : ''}${best ? ' \u2605 Personal best!' : ''}`,
+    );
   }
 
   function quickPick(event: KeyboardEvent<HTMLDivElement>) {
@@ -112,7 +123,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
         <h2 id="frame-prompt">
           {profile.mode === 'missing' ? `How many more make ${profile.size}?` : 'How many dots?'}
         </h2>
-        {answer && <Celebration />}
+        {answer && (newBest === null ? <Celebration /> : <PersonalBest time={secondsLabel(newBest)} />)}
         <div
           id="dot-frame"
           className="dot-frame"

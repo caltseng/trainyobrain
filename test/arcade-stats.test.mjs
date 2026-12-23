@@ -85,3 +85,11 @@ test('missing storage history is empty; damaged history is not overwritten and f
   assert.ok((await saveArcadeRun(run(1, [100]), disk, unavailableLock)).warning);
   assert.equal(disk.getItem('regular-play'), 'unchanged');
 });
+
+test('only a faster run than the saved best average is a new best', async () => {
+  const disk = storage();
+  assert.equal((await saveArcadeRun(run(1, [2000]), disk, immediateLock)).best, false, 'a first run sets the mark');
+  assert.equal((await saveArcadeRun(run(2, [2500]), disk, immediateLock)).best, false, 'slower');
+  assert.equal((await saveArcadeRun(run(3, [2000]), disk, immediateLock)).best, false, 'equal');
+  assert.equal((await saveArcadeRun(run(4, [1000, 2999]), disk, immediateLock)).best, true, 'better average');
+});
