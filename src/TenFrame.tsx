@@ -164,7 +164,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
               {frame?.count} + {answer.missing} = {profile.size}
             </strong>
           )}
-          {feedback && <span>{feedback}</span>}
+          {feedback && <span className={answer ? undefined : 'try-again'}>{feedback}</span>}
         </div>
         {!frame && (
           <button

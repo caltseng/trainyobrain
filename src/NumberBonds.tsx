@@ -95,6 +95,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
 
   function applySettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!Number.isInteger(draft.maximum) || draft.maximum < 3 || draft.maximum > 100) return;
     persist(draft);
     start(draft);
   }
@@ -173,7 +174,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
               </span>
             </>
           ) : round?.selected.length === 3 ? (
-            'Not quite. Tap a selected tile to change it, or pick three again.'
+            <span className="try-again">Not quite. Tap a selected tile to change it, or pick three again.</span>
           ) : round ? (
             `${round.selected.length} of 3 selected`
           ) : (
@@ -190,7 +191,9 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
           <summary>Game settings</summary>
           <form className="settings" onSubmit={applySettings}>
             <BondSettingsFields value={draft} onChange={setDraft} />
-            <button type="submit">Apply settings</button>
+            <button type="submit" disabled={!Number.isInteger(draft.maximum) || draft.maximum < 3 || draft.maximum > 100}>
+              Apply settings
+            </button>
           </form>
         </details>}
         <details className="card">

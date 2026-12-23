@@ -3,6 +3,7 @@ import { ArcadeCelebration } from './ArcadeCelebration.tsx';
 import { BondSettings, FrameSettings, GridSettings, QuicksumSettings } from './GameSettings.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
+import { NumberPicker } from './NumberPicker.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant, type ArcadePlay } from './arcade.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
@@ -19,6 +20,7 @@ const games = {
 };
 type GameId = keyof typeof games;
 const gameIds: GameId[] = ['grid', 'frame', 'bonds', 'quicksum'];
+const roundsError = 'Enter a whole number of rounds from 1 to 99.';
 
 function GameArt({ game }: { game: GameId }) {
   return (
@@ -32,9 +34,10 @@ function GameArt({ game }: { game: GameId }) {
   );
 }
 
-export function TrainingHome({ GridSum, startInArcade }: {
+export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
   GridSum: ComponentType<{ arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }>;
   startInArcade: boolean;
+  onActiveGame: (id?: string) => void;
 }) {
   const [game, setGame] = useState<GameId>('grid');
   const [mode, setMode] = useState(startInArcade ? 'arcade' : 'regular');
@@ -54,6 +57,11 @@ export function TrainingHome({ GridSum, startInArcade }: {
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const alert = useRef<HTMLParagraphElement>(null);
   const finished = progress !== null && progress.completed === rounds;
+
+  useLayoutEffect(() => {
+    const ids: Record<GameId, string> = { grid: 'grid-sum', frame: 'ten-frame', bonds: 'number-bonds', quicksum: 'quicksum' };
+    onActiveGame(playing ? ids[game] : undefined);
+  }, [game, playing, onActiveGame]);
 
   useEffect(() => {
     if (!finished) return;
@@ -149,7 +157,7 @@ export function TrainingHome({ GridSum, startInArcade }: {
       <form className="lobby-form" noValidate onChange={() => setError('')} onSubmit={(event) => {
         event.preventDefault();
         const problem = mode === 'arcade' && !validArcadeRounds(rounds)
-          ? 'Enter a positive whole number of rounds.'
+          ? roundsError
           : settingsError();
         if (problem) {
           setError(problem);
@@ -200,12 +208,11 @@ export function TrainingHome({ GridSum, startInArcade }: {
             <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Regular</span></label>
             <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => setMode('arcade')} /><span>Arcade</span></label>
           </fieldset>
-          {mode === 'arcade' && <label className="lobby-rounds">
-            Rounds
-            <input type="number" min={1} step={1} required value={Number.isNaN(rounds) ? '' : rounds}
-              onChange={(event) => setRounds(event.target.valueAsNumber)} />
-          </label>}
-          <details className="lobby-settings">
+          {mode === 'arcade' && <div className="lobby-rounds card">
+            <span>Rounds</span>
+            <NumberPicker label="Rounds" min={1} max={99} value={rounds} onChange={setRounds} />
+          </div>}
+          <details className="lobby-settings card">
             <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
             <fieldset className="settings">
               <legend>{games[game].name} settings</legend>
@@ -216,7 +223,7 @@ export function TrainingHome({ GridSum, startInArcade }: {
             </fieldset>
           </details>
           {error && <p className="lobby-error" role="alert" ref={alert} tabIndex={-1}>{error}</p>}
-          <button type="submit" className="lobby-play">Let's play</button>
+          <button type="submit" className="primary lobby-play">Let's play</button>
         </div>
       </form>
     </section>

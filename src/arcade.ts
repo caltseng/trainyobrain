@@ -7,7 +7,7 @@ export interface ArcadePlay<Settings> {
 export const defaultArcadeRounds = 10;
 
 export function validArcadeRounds(rounds: number) {
-  return Number.isSafeInteger(rounds) && rounds > 0;
+  return Number.isSafeInteger(rounds) && rounds >= 1 && rounds <= 99;
 }
 
 export type ArcadeCelebrationVariant = 'lift' | 'flip';

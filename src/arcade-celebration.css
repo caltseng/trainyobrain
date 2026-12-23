@@ -4,15 +4,15 @@
   width: 100%;
   height: auto;
   margin-top: 12px;
-  border-radius: 12px;
-  background: #26123d;
+  border-radius: var(--tyb-radius-m);
+  background: var(--tyb-page);
   pointer-events: none;
 }
 
 /* The unanimated artwork is the final pose, including after motion ends. */
 .arcade-celebration :is(.eyes-open, .eyes-strain, .sweat, .bit, .ring) { opacity: 0; }
 .arcade-celebration text {
-  font-family: ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+  font-family: var(--tyb-display);
   font-weight: 900;
   text-anchor: middle;
   fill: #1e0f2b;
