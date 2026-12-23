@@ -67,7 +67,8 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
   const [game, setGame] = useState<GameId>('grid');
   const [mode, setMode] = useState(startInArcade ? 'arcade' : 'regular');
   const [playing, setPlaying] = useState(false);
-  const [rounds, setRounds] = useState(defaultArcadeRounds);
+  const [roundsByGame, setRoundsByGame] = useState<Partial<Record<GameId, number>>>({});
+  const rounds = roundsByGame[game] ?? defaultArcadeRounds(game);
   const [grid, setGrid] = useState(() => readProfile().preferences);
   const [frame, setFrame] = useState(readFrameProfile);
   const [bonds, setBonds] = useState(() => readBondProfile().settings);
@@ -295,7 +296,10 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
           </fieldset>
           {mode === 'arcade' && <label className="lobby-rounds card">
             <span>Rounds</span>
-            <select value={rounds} onChange={(event) => setRounds(Number(event.target.value))}>
+            <select value={rounds} onChange={(event) => {
+              const count = Number(event.target.value);
+              setRoundsByGame((previous) => ({ ...previous, [game]: count }));
+            }}>
               <NumberOptions min={1} max={99} />
             </select>
           </label>}
