@@ -138,7 +138,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
         >
           {(frame?.cells ?? Array<boolean>(profile.size).fill(false)).map((filled, index) => (
             <div className="frame-cell" key={index} aria-hidden="true">
-              {filled ? <span className="frame-dot" /> : answer ? <span className="frame-dot missing" /> : null}
+              {filled ? <span className="frame-dot" /> : answer || (frame && profile.mode === 'missing') ? <span className="frame-dot missing" /> : null}
             </div>
           ))}
         </div>

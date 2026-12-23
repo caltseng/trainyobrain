@@ -404,10 +404,11 @@ async function playTenFrame(page, touch, screenshots, width) {
       assert.deepEqual(
         await frame
           .locator('.frame-cell')
-          .evaluateAll((cells) => cells.map((cell) => Boolean(cell.querySelector('.frame-dot')))),
+          .evaluateAll((cells) => cells.map((cell) => Boolean(cell.querySelector('.frame-dot:not(.missing)')))),
         Array.from({ length: size }, (_, index) => index < initial),
         'dots must fill top row first, from left to right',
       );
+      assert.equal(await frame.locator('.frame-dot.missing').count(), mode === 'missing' ? size - initial : 0);
       await assertFits(page);
       await page.screenshot({
         path: path.join(screenshots, `after-frame-${size}-${mode}-${width}.png`),
@@ -428,6 +429,7 @@ async function playTenFrame(page, touch, screenshots, width) {
       await assertTryAgain(status);
       assert.deepEqual(await playPosition(page, '.frame-choices'), position, 'wrong answer moved the choices');
       assert.equal(await count(), initial, 'wrong answers keep the same frame');
+      assert.equal(await frame.locator('.frame-dot.missing').count(), mode === 'missing' ? size - initial : 0);
       if (touch) await choice(correct).tap();
       else await page.keyboard.down(key(correct));
       assert.match(await status.textContent(), new RegExp(`${initial} \\+ ${size - initial} = ${size}`));
@@ -1116,7 +1118,9 @@ async function playArcade(page, touch, screenshots, width) {
   const start = page.getByRole('button', { name: "Let's play" });
   const complete = page.getByRole('heading', { name: 'Arcade complete!' });
   const celebration = page.locator('svg.arcade-celebration');
-  const progress = (count, goal) => page.getByText(`${count} of ${goal} rounds completed`, { exact: true });
+  const tracker = page.locator('.arcade-progress');
+  const progress = (count, goal) => tracker.getByRole('status').filter({ hasText: new RegExp(`^${count} of ${goal} rounds completed$`) });
+  const compactCount = (count, goal) => tracker.getByText(`${count}/${goal}`, { exact: true });
   const playAgain = page.getByRole('button', { name: 'Play again' });
   const pickAnother = page.getByRole('button', { name: 'Pick another game' });
   const restart = () => (touch ? pickAnother.tap() : pickAnother.press('Enter'));
@@ -1228,6 +1232,27 @@ async function playArcade(page, touch, screenshots, width) {
   await activate(start);
   const choices = page.getByRole('group', { name: 'Answer choices', exact: true });
   const correct = choices.getByRole('button', { name: '2', exact: true });
+  const choicesTop = (await choices.boundingBox()).y;
+  const checkTracker = async (count, goal, segmented) => {
+    await progress(count, goal).waitFor();
+    await compactCount(count, goal).waitFor();
+    assert.equal(await tracker.getByRole('status').count(), 1);
+    assert.equal(await tracker.locator('.arcade-segment').count(), segmented ? goal : 1);
+    assert.equal(await tracker.locator('.arcade-segment[data-filled=true]').count(), segmented ? count : 0);
+    assert(await tracker.locator('.arcade-finish').isVisible());
+    const position = await tracker.locator('.arcade-track').evaluate((track, progress) => {
+      const runner = track.querySelector('.arcade-runner');
+      const transition = parseFloat(getComputedStyle(runner).transitionDuration);
+      for (const animation of track.getAnimations({ subtree: true })) animation.finish();
+      const left = parseFloat(getComputedStyle(runner).left);
+      return { distance: Math.abs(left - track.clientWidth * progress), transition };
+    }, count / goal);
+    assert(position.distance <= 1, 'mascot has moved to the track progress');
+    assert.equal(position.transition > 0, !reducedMotion);
+    await assertFits(page);
+    const box = await choices.boundingBox();
+    assert(box && box.y + box.height <= page.viewportSize().height, 'answer choices fit in the viewport');
+  };
   for (let count = 1; count <= 10; count++) {
     await progress(count - 1, 10).waitFor();
     await choices.locator('button:enabled').first().waitFor();
@@ -1236,6 +1261,11 @@ async function playArcade(page, touch, screenshots, width) {
     await activate(correct);
     await progress(count, 10).waitFor();
     assert.equal(await celebration.count(), 0, 'run celebration does not mount during play');
+    if (count === 4 || count === 10) {
+      await checkTracker(count, 10, true);
+      assert.equal((await choices.boundingBox()).y, choicesTop, 'advancing the tracker does not shift answers');
+    }
+    if (count === 4) await page.screenshot({ path: path.join(screenshots, `arcade-progress-${width}.png`) });
     await advance();
     if (count < 10) assert.equal(await complete.count(), 0);
   }
@@ -1298,7 +1328,7 @@ async function playArcade(page, touch, screenshots, width) {
   await progress(2, 2).waitFor();
   await advance();
   await average('1.0s');
-  await checkCelebration('lift');
+  await checkCelebration('smash');
   await celebration.evaluate((svg) =>
     Promise.all(svg.getAnimations({ subtree: true }).map((animation) => animation.finished)),
   );
@@ -1343,7 +1373,7 @@ async function playArcade(page, touch, screenshots, width) {
   await page.getByLabel('Question').selectOption('missing');
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
-  const dots = await page.locator('.frame-dot').count();
+  const dots = await page.locator('.frame-dot:not(.missing)').count();
   await page.clock.runFor(500);
   await activate(
     page.getByRole('group', { name: 'Number choices' }).getByRole('button', { name: String(5 - dots), exact: true }),
@@ -1351,6 +1381,7 @@ async function playArcade(page, touch, screenshots, width) {
   await progress(1, 1).waitFor();
   await advance();
   await average('0.5s');
+  assert.equal(await celebration.getAttribute('data-variant'), 'blast');
   const random = await page.evaluateHandle(() => Math.random);
   await page.evaluate(() => { Math.random = () => 0.8; });
   await replay(1);
@@ -1360,7 +1391,7 @@ async function playArcade(page, touch, screenshots, width) {
   await page.clock.runFor(400);
   await progress(0, 1).waitFor();
   assert.equal(await page.locator('#dot-frame .frame-dot:not(.missing)').count(), 4);
-  assert.equal(await page.locator('#dot-frame .frame-dot.missing').count(), 0);
+  assert.equal(await page.locator('#dot-frame .frame-dot.missing').count(), 1);
   await activate(page.getByRole('group', { name: 'Number choices' }).getByRole('button', { name: '1', exact: true }));
   await advance();
   await average('0.4s');
@@ -1383,6 +1414,7 @@ async function playArcade(page, touch, screenshots, width) {
   await progress(1, 1).waitFor();
   await advance();
   await average('0.7s');
+  assert.equal(await celebration.getAttribute('data-variant'), 'dance');
   await replay(1);
   assert(await page.locator('.bond-board.petal-board').isVisible());
   assert.deepEqual((await tiles.allTextContents()).map(Number).sort(), [1, 2, 3]);
@@ -1417,6 +1449,7 @@ async function playArcade(page, touch, screenshots, width) {
   await progress(1, 1).waitFor();
   await advance();
   await average('1.2s');
+  assert.equal(await celebration.getAttribute('data-variant'), 'finish');
   await page.locator('html[data-grid-audio-closed="closed"]').waitFor();
   await replay(1);
   const replayGrid = await page.getByRole('group', { name: 'Number board' }).locator('[data-tile]').allTextContents();
@@ -1445,7 +1478,7 @@ async function playArcade(page, touch, screenshots, width) {
   await menu.click();
   await link.waitFor();
   const lastAnswer = page.getByRole('group', { name: 'Number choices' })
-    .getByRole('button', { name: String(5 - await page.locator('.frame-dot').count()), exact: true });
+    .getByRole('button', { name: String(5 - await page.locator('.frame-dot:not(.missing)').count()), exact: true });
   const homeUrl = new URL('./', page.url()).href;
   const navigated = page.waitForURL(homeUrl);
   await lastAnswer.evaluate(async (button) => {
@@ -1471,6 +1504,117 @@ async function playArcade(page, touch, screenshots, width) {
   await navigated;
   await statsLink().click();
   await page.getByRole('region', { name: 'Ten Frame' }).getByText('Runs finished: 3', { exact: true }).waitFor();
+
+  await page.goto(new URL('?game=arcade', page.url()).href);
+  await selectGame('Quicksum');
+  await setPickerValue(page, 'Rounds', 99);
+  await activate(settings);
+  await page.getByLabel('Numbers to add').selectOption('2');
+  await setPickerValue(page, 'Maximum number', 1);
+  await activate(start);
+  await checkTracker(0, 99, false);
+  await activate(choices.getByRole('button', { name: /^(?!2$)\d+$/ }).first());
+  await compactCount(0, 99).waitFor();
+  await activate(correct);
+  await checkTracker(1, 99, false);
+  const fill = await tracker.locator('.arcade-segment-continuous').evaluate((segment) =>
+    new DOMMatrix(getComputedStyle(segment, '::before').transform).a,
+  );
+  assert(Math.abs(fill - 1 / 99) < 0.00001, 'one round fills one ninety-ninth of the continuous bar');
+}
+
+async function checkVictoryRotation(browser, base, screenshots) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 });
+  try {
+    const page = await context.newPage();
+    await page.goto(new URL('/trainyobrain/?game=arcade', base).href);
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    const game = page.getByRole('radio', { name: 'Quicksum', exact: true });
+    const settings = page.locator('.lobby-settings summary');
+    const summary = page.getByRole('heading', { name: 'Arcade complete!', exact: true });
+    const scene = page.locator('.arcade-celebration');
+    const replay = page.getByRole('button', { name: 'Play again' });
+    const pickAnother = page.getByRole('button', { name: 'Pick another game' });
+    const configure = async () => {
+      await game.press('Space');
+      await settings.press('Enter');
+      await page.getByLabel('Numbers to add').selectOption('2');
+      await setPickerValue(page, 'Maximum number', 1);
+      await settings.press('Enter');
+      await setPickerValue(page, 'Rounds', 1);
+    };
+    const frame = (time) => scene.evaluate((svg, time) => {
+      for (const animation of svg.getAnimations({ subtree: true })) {
+        animation.pause();
+        animation.currentTime = time;
+      }
+    }, time);
+    const opacity = (selector) => scene.locator(selector).evaluate((element) => getComputedStyle(element).opacity);
+    const finalPose = {
+      smash: async () => {
+        assert.equal(await opacity('.ten'), '0');
+        assert.deepEqual(await scene.locator('.five text').allTextContents(), ['5', '5']);
+        assert.deepEqual(await scene.locator('.five').evaluateAll((tiles) =>
+          tiles.map((tile) => getComputedStyle(tile).opacity)), ['1', '1']);
+      },
+      blast: async () => {
+        assert.equal(await opacity('.chute'), '1');
+        assert.equal(await opacity('.flame'), '0');
+      },
+      dance: async () => {
+        assert.equal(await opacity('.ball'), '1');
+        assert.deepEqual(await scene.locator('.floor text').allTextContents(), ['1', '2', '3', '4', '5', '6']);
+      },
+      finish: async () => {
+        assert.equal(await opacity('.tape'), '0');
+        assert.equal(await opacity('.end-left'), '1');
+        assert.equal(await opacity('.end-right'), '1');
+      },
+    };
+    await configure();
+    for (const [i, variant] of ['lift', 'flip', 'smash', 'blast', 'dance', 'finish', 'lift'].entries()) {
+      if (i === 3) {
+        await page.reload();
+        await configure();
+      }
+      await page.getByRole('button', { name: "Let's play" }).press('Enter');
+      const correct = page.getByRole('group', { name: 'Answer choices' }).getByRole('button', { name: '2', exact: true });
+      await page.clock.runFor(250 + i * 100);
+      await correct.press('Enter');
+      await page.clock.runFor(950);
+      await summary.waitFor();
+      assert.equal(await scene.getAttribute('data-variant'), variant);
+      assert.equal(await scene.getAttribute('aria-hidden'), 'true');
+      assert(await summary.evaluate((element) => element.matches(':focus')));
+      assert(await scene.evaluate((svg) => svg.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running')));
+      await page.keyboard.press('Tab');
+      assert(await replay.evaluate((element) => element.matches(':focus')));
+      if (variant in finalPose || i === 0) {
+        for (const [width, height] of [[1440, 900], [1227, 870], [390, 844], [320, 740]]) {
+          await page.setViewportSize({ width, height });
+          await assertFits(page);
+          const [art, heading, button] = await Promise.all([scene.boundingBox(), summary.boundingBox(), replay.boundingBox()]);
+          assert(art.y + art.height <= heading.y && heading.y + heading.height <= button.y);
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await frame(5000);
+        await finalPose[variant]?.();
+        await page.screenshot({ path: path.join(screenshots, `victory-${variant}.png`), fullPage: true });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        assert.equal(await scene.evaluate((svg) => svg.getAnimations({ subtree: true }).length), 0);
+        assert.equal(await opacity('.eyes-happy'), '1');
+        await finalPose[variant]?.();
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.setViewportSize({ width: 1440, height: 900 });
+      }
+      await pickAnother.press('Enter');
+      assert(await game.evaluate((element) => element.matches(':focus')));
+      assert.equal(await scene.count(), 0);
+    }
+  } finally {
+    await context.close();
+  }
 }
 
 async function run() {
@@ -1489,8 +1633,14 @@ async function run() {
     });
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    if (process.argv.includes('--arcade-victory-only')) {
+      await checkVictoryRotation(browser, base, screenshots);
+      console.log('Arcade victory rotation passed.');
+      return;
+    }
     await checkHeaderAndQuicksum(browser, base);
     if (headerOnly) return;
+    await checkVictoryRotation(browser, base, screenshots);
 
     for (const [width, height, scale, touch] of [
       [1440, 900, 1, false],
