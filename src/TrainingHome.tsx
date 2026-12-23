@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
+import { ArcadeCelebration } from './ArcadeCelebration.tsx';
 import { BondSettings, FrameSettings, GridSettings, QuicksumSettings } from './GameSettings.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { TenFrame } from './TenFrame.tsx';
-import { defaultArcadeRounds, validArcadeRounds, type ArcadePlay } from './arcade.ts';
+import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant, type ArcadePlay } from './arcade.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
 import { readProfile, saveProfile, type Preferences } from './profile.ts';
 import { defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
@@ -46,7 +47,7 @@ export function TrainingHome({ GridSum, startInArcade }: {
   const [error, setError] = useState('');
   const [saveWarning, setSaveWarning] = useState('');
   const [progress, setProgress] = useState<{ completed: number; total: number } | null>(null);
-  const [showSummary, setShowSummary] = useState(false);
+  const [summaryCelebration, setSummaryCelebration] = useState<ArcadeCelebrationVariant | null>(null);
   const summary = useRef<HTMLHeadingElement>(null);
   const gamePicker = useRef<HTMLFieldSetElement>(null);
   const replaying = useRef(false);
@@ -56,17 +57,17 @@ export function TrainingHome({ GridSum, startInArcade }: {
 
   useEffect(() => {
     if (!finished) return;
-    const timer = window.setTimeout(() => setShowSummary(true), 900);
+    const timer = window.setTimeout(() => setSummaryCelebration(nextArcadeCelebration()), 900);
     return () => window.clearTimeout(timer);
   }, [finished]);
 
   useLayoutEffect(() => {
-    if (showSummary) summary.current?.focus();
+    if (summaryCelebration) summary.current?.focus();
     else if (!playing && replaying.current) {
       gamePicker.current?.querySelector<HTMLInputElement>('input:checked')?.focus();
       replaying.current = false;
     }
-  }, [showSummary, playing, game]);
+  }, [summaryCelebration, playing, game]);
 
   useLayoutEffect(() => {
     if (error) alert.current?.focus();
@@ -105,15 +106,16 @@ export function TrainingHome({ GridSum, startInArcade }: {
     }
   }
 
-  if (showSummary && progress) {
+  if (summaryCelebration && progress) {
     return (
       <section className="card arcade-panel" aria-labelledby="arcade-summary">
+        <ArcadeCelebration variant={summaryCelebration} />
         <h2 id="arcade-summary" ref={summary} tabIndex={-1}>Arcade complete!</h2>
         <p>{games[game].name}: {progress.completed} {progress.completed === 1 ? 'round' : 'rounds'} completed</p>
         <p>Average time per question: <strong>{secondsLabel(progress.total / progress.completed)}</strong></p>
         <button type="button" className="primary" onClick={() => {
           replaying.current = true;
-          setShowSummary(false);
+          setSummaryCelebration(null);
           setProgress(null);
           setPlaying(false);
         }}>Play again</button>

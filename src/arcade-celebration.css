@@ -1,0 +1,99 @@
+.arcade-celebration {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  height: auto;
+  margin-top: 12px;
+  border-radius: 12px;
+  background: #26123d;
+  pointer-events: none;
+}
+
+/* The unanimated artwork is the final pose, including after motion ends. */
+.arcade-celebration :is(.eyes-open, .eyes-strain, .sweat, .bit, .ring) { opacity: 0; }
+.arcade-celebration text {
+  font-family: ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+  font-weight: 900;
+  text-anchor: middle;
+  fill: #1e0f2b;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arcade-celebration[data-variant=lift] { --duration: 3s; }
+  .arcade-celebration[data-variant=lift] .weight { animation: arcade-weight var(--duration); }
+  .arcade-celebration[data-variant=lift] .arm { transform-origin: 0 330px; animation: arcade-arm var(--duration); }
+  .arcade-celebration[data-variant=lift] .brain-body { transform-origin: 300px 400px; animation: arcade-push var(--duration); }
+  .arcade-celebration[data-variant=lift] .eyes-open { animation: arcade-lift-open var(--duration) step-end; }
+  .arcade-celebration[data-variant=lift] .eyes-strain { animation: arcade-lift-strain var(--duration) step-end; }
+  .arcade-celebration[data-variant=lift] .eyes-happy { animation: arcade-lift-happy var(--duration) step-end; }
+  .arcade-celebration[data-variant=lift] .sweat { animation: arcade-sweat .45s .42s 2; }
+  .arcade-celebration[data-variant=lift] .bit { animation: arcade-burst 1.5s calc(1.68s + var(--w)); }
+
+  .arcade-celebration[data-variant=flip] { --duration: 3.1s; }
+  .arcade-celebration[data-variant=flip] .hop { animation: arcade-hop var(--duration); }
+  .arcade-celebration[data-variant=flip] .brain-body { transform-origin: 300px 400px; animation: arcade-squash var(--duration); }
+  .arcade-celebration[data-variant=flip] .spin { transform-origin: 300px 306px; animation: arcade-spin var(--duration); }
+  .arcade-celebration[data-variant=flip] .shadow { transform-origin: 300px 408px; animation: arcade-shadow var(--duration); }
+  .arcade-celebration[data-variant=flip] .eyes-open { animation: arcade-flip-open var(--duration) step-end; }
+  .arcade-celebration[data-variant=flip] .eyes-happy { animation: arcade-flip-happy var(--duration) step-end; }
+  .arcade-celebration[data-variant=flip] .ring { transform-origin: 300px 404px; animation: arcade-ring .6s 1.36s; }
+  .arcade-celebration[data-variant=flip] .bit { animation: arcade-burst 1.6s calc(1.36s + var(--w)); }
+}
+
+/* The arm and weight share stops and easing to keep the hands on the bar. */
+@keyframes arcade-weight {
+  0%,14% { transform: translateY(191px); animation-timing-function: ease-out; }
+  22% { transform: translateY(172px); } 25% { transform: translateY(176px); } 28% { transform: translateY(171px); } 31% { transform: translateY(176px); }
+  34% { transform: translateY(172px); animation-timing-function: ease-in; }
+  39%,46% { transform: translateY(191px); animation-timing-function: cubic-bezier(.3,0,.2,1); }
+  57% { transform: translateY(-12px); animation-timing-function: ease-in-out; }
+  63% { transform: translateY(6px); animation-timing-function: ease-in-out; }
+  69%,100% { transform: none; }
+}
+@keyframes arcade-arm {
+  0%,14% { transform: scaleY(-.1576); animation-timing-function: ease-out; }
+  22% { transform: scaleY(-.0424); } 25% { transform: scaleY(-.0667); } 28% { transform: scaleY(-.0364); } 31% { transform: scaleY(-.0667); }
+  34% { transform: scaleY(-.0424); animation-timing-function: ease-in; }
+  39%,46% { transform: scaleY(-.1576); animation-timing-function: cubic-bezier(.3,0,.2,1); }
+  57% { transform: scaleY(1.0727); animation-timing-function: ease-in-out; }
+  63% { transform: scaleY(.9636); animation-timing-function: ease-in-out; }
+  69%,100% { transform: none; }
+}
+@keyframes arcade-push {
+  0%,8% { transform: none; } 14% { transform: scale(1.05,.93); }
+  22% { transform: scale(.99,1.02); } 25% { transform: translateX(-3px) scale(.99,1.02); } 28% { transform: translateX(3px) scale(.99,1.02); } 31% { transform: translateX(-3px) scale(.99,1.02); }
+  39% { transform: none; } 46% { transform: scale(1.1,.86); animation-timing-function: cubic-bezier(.3,0,.2,1); }
+  57% { transform: scale(.94,1.08); } 63% { transform: scale(1.05,.95); } 69% { transform: scale(.99,1.01); } 74%,100% { transform: none; }
+}
+@keyframes arcade-lift-open { 0% { opacity: 1; } 14% { opacity: 0; } 38% { opacity: 1; } 45%,100% { opacity: 0; } }
+@keyframes arcade-lift-strain { 0% { opacity: 0; } 14% { opacity: 1; } 38% { opacity: 0; } 45% { opacity: 1; } 56%,100% { opacity: 0; } }
+@keyframes arcade-lift-happy { 0% { opacity: 0; } 56%,100% { opacity: 1; } }
+@keyframes arcade-sweat { 0% { opacity: 0; transform: none; } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x),-34px); } }
+
+@keyframes arcade-hop {
+  0%,14% { transform: none; animation-timing-function: cubic-bezier(.2,.7,.4,1); }
+  29% { transform: translateY(-135px); animation-timing-function: cubic-bezier(.6,0,.8,.3); }
+  44%,50% { transform: none; animation-timing-function: ease-out; }
+  57% { transform: translateY(-48px); animation-timing-function: ease-in; }
+  64%,67% { transform: none; animation-timing-function: ease-out; }
+  72% { transform: translateY(-20px); animation-timing-function: ease-in; }
+  77%,100% { transform: none; }
+}
+@keyframes arcade-squash {
+  0% { transform: none; } 11% { transform: scale(1.14,.78); } 17% { transform: scale(.92,1.1); } 29%,40% { transform: none; }
+  46% { transform: scale(1.2,.74); } 52% { transform: scale(.95,1.06); } 57%,63% { transform: none; }
+  66% { transform: scale(1.09,.9); } 72%,76% { transform: none; } 79% { transform: scale(1.04,.96); } 84%,100% { transform: none; }
+}
+@keyframes arcade-spin { 0%,15% { transform: rotate(0); animation-timing-function: cubic-bezier(.4,.1,.5,.95); } 42%,100% { transform: rotate(360deg); } }
+@keyframes arcade-shadow { 0%,14% { transform: none; } 29% { transform: scale(.5); } 44%,50% { transform: none; } 57% { transform: scale(.8); } 64%,100% { transform: none; } }
+@keyframes arcade-flip-open { 0% { opacity: 1; } 43%,100% { opacity: 0; } }
+@keyframes arcade-flip-happy { 0% { opacity: 0; } 43%,100% { opacity: 1; } }
+@keyframes arcade-ring { 0% { opacity: .9; transform: scale(.6); } 100% { opacity: 0; transform: scale(1.7); } }
+
+@keyframes arcade-burst {
+  0% { opacity: 0; transform: translate(0,0) scale(.3); animation-timing-function: cubic-bezier(.1,.7,.4,1); }
+  6% { opacity: 1; }
+  42% { opacity: 1; transform: translate(calc(var(--x)*.72),var(--y)) rotate(calc(var(--r)*.5)); animation-timing-function: cubic-bezier(.5,0,.9,.6); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x),calc(var(--y) + 230px)) rotate(var(--r)); }
+}

@@ -12,7 +12,7 @@ On the [TrainYoBrain home page](https://main-branch.com/trainyobrain/), swipe th
 
 Starting Regular play saves your selected GridSum, Ten Frame, or Number Bonds settings in this browser without resetting records. Quicksum settings last for the current game.
 
-Arcade takes a positive whole number of rounds (default: 10). On the last correct answer, the celebration leads to a summary with the average time per question. Timing starts when each question appears and includes retries, but excludes setup and celebrations. A new run resets the timing; arcade settings and results do not overwrite practice settings or records. Use **Home** to return to the lobby or a game link to open its regular play directly.
+Arcade takes a positive whole number of rounds (default: 10). After the last answer's feedback, the summary shows the average time per question and plays one Headband Brain celebration. **Play again** is available immediately. Completed runs in the same tab alternate animations; leaving a run early plays neither. Reduced motion shows the final pose without animation. Timing starts when each question appears and includes retries, but excludes setup and celebrations. A new run resets the timing; arcade settings and results do not overwrite practice settings or records. Use **Home** to return to the lobby or a game link to open its regular play directly.
 
 ## GridSum
 
