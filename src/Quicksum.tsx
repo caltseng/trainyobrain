@@ -19,6 +19,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
   const focusNext = useRef(Boolean(arcade || initialSettings));
   const pressedProblem = useRef<typeof problem | null>(null);
   const solved = elapsed !== null;
+  const validMaximum = Number.isInteger(draft.maximum) && draft.maximum >= 1 && draft.maximum <= 100;
 
   useLayoutEffect(() => {
     pressedProblem.current = null;
@@ -54,7 +55,8 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
         }}
       >
         <h2 id="quicksum-prompt">Add the numbers</h2>
-        <div className="equation quicksum-problem" id="quicksum-numbers">
+        <div className="equation quicksum-problem" id="quicksum-numbers"
+          data-size={settings.addends <= 4 && settings.maximum <= 9 ? 'default' : settings.maximum <= 9 ? 'medium' : 'long'}>
           <strong>{problem.numbers.join(' + ')}</strong>
         </div>
         {solved && <Celebration />}
@@ -90,7 +92,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
               <span>{secondsLabel(elapsed)}</span>
             </>
           ) : incorrect ? (
-            'Not quite. Try another answer.'
+            <span className="try-again">Not quite. Try another answer.</span>
           ) : (
             ''
           )}
@@ -103,12 +105,13 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
             className="settings"
             onSubmit={(event) => {
               event.preventDefault();
+              if (!validMaximum) return;
               start(draft);
               setSettings(draft);
             }}
           >
             <QuicksumSettings value={draft} onChange={setDraft} />
-            <button type="submit">Apply settings</button>
+            <button type="submit" disabled={!validMaximum}>Apply settings</button>
           </form>
         </details>
       </aside>}

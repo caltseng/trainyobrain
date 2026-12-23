@@ -7,6 +7,7 @@ import { GridSettings } from './GameSettings.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
+import { NumberPicker } from './NumberPicker.tsx';
 import { generateBoard, levels, modes } from './board.ts';
 import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, isInGameViewport } from './focus.ts';
@@ -35,7 +36,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   const [boardVersion, setBoardVersion] = useState(0);
   const [hint, setHint] = useState<number[]>([]);
   const [showCollected, setShowCollected] = useState(false);
-  const [answer, setAnswer] = useState('');
+  const [answer, setAnswer] = useState(0);
   const [incorrectAnswer, setIncorrectAnswer] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [storageWarning, setStorageWarning] = useState(profile.warning);
@@ -44,7 +45,6 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   const [elapsed, setElapsed] = useState(0);
   const answerStart = useRef<number | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
-  const answerRef = useRef<HTMLInputElement>(null);
   const answerFormRef = useRef<HTMLFormElement>(null);
   const newRef = useRef<HTMLButtonElement>(null);
   const audio = useRef<AudioContext | null>(null);
@@ -54,6 +54,8 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   const complete = game.phase === 'finished';
   const best = records.best[timeCategory(prefs, 'board')];
   const bestTotal = records.best[timeCategory(prefs, 'total')];
+  const maximumAnswer = prefs.level === 'medium' || prefs.level === 'hard' || prefs.level === 'advanced' ? 999 : 99;
+  const validAnswer = Number.isInteger(answer) && answer >= 0 && answer <= maximumAnswer;
 
   useEffect(() => {
     return () => {
@@ -119,7 +121,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
     setHint([]);
     setShowCollected(false);
     setFeedback('');
-    setAnswer('');
+    setAnswer(0);
     setIncorrectAnswer(false);
     answerStart.current = null;
     setStarted(null);
@@ -176,16 +178,14 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
 
   function handleAnswer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (complete) return;
-    const next = submitAnswer(game, answer);
+    if (complete || !validAnswer) return;
+    const next = submitAnswer(game, String(answer));
     if (next === game) {
       setIncorrectAnswer(true);
-      const input = answerRef.current;
-      if (input && input === document.activeElement) input.select();
       return;
     }
     setGame(next);
-    setAnswer('');
+    setAnswer(0);
     setIncorrectAnswer(false);
     const now = performance.now();
     const answerTime = timeSince(answerStart.current ?? now, now);
@@ -262,33 +262,35 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
             )}
           </div>
           <form className="answer" aria-label="Board total" ref={answerFormRef} tabIndex={-1} onSubmit={handleAnswer}>
-            <label htmlFor="answer">Your total</label>
+            <span id="answer-label">Your total</span>
             <div className="answer-row">
-              <input
-                id="answer"
-                ref={answerRef}
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={3}
+              <NumberPicker
+                label="Your total"
+                labelledBy="answer-label"
+                min={0}
+                max={maximumAnswer}
                 value={answer}
                 disabled={complete}
-                aria-invalid={incorrectAnswer}
-                onFocus={() => {
+                onChange={(value) => {
+                  setAnswer(value);
+                  setIncorrectAnswer(false);
+                }}
+                onUse={() => {
                   const now = performance.now();
                   answerStart.current ??= now;
                   if (started === null) setStarted(now);
                 }}
-                onChange={(event) => {
-                  setAnswer(event.target.value);
-                  setIncorrectAnswer(false);
-                }}
               />
-              <button type="submit" className="primary" disabled={complete}>
+              <button type="submit" className="primary" disabled={complete || !validAnswer}>
                 Check
               </button>
             </div>
             <div className="answer-status" role="status">
-              {incorrectAnswer && 'Not quite. Try adding again.'}
+              {!validAnswer
+                ? `Choose a total from 0 to ${maximumAnswer}.`
+                : incorrectAnswer
+                  ? 'Not quite. Try adding again.'
+                  : ''}
             </div>
           </form>
         </div>
@@ -405,8 +407,8 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
             their group's color and label.
           </p>
           <p>
-            Use the optional boxes on the right and bottom to jot down row and column sums. Enter the total of the
-            original board whenever you are ready. A correct answer starts the next board.
+            Use the optional boxes on the right and bottom to pick row and column sums. Pick the total of the original
+            board whenever you are ready. A correct answer starts the next board.
           </p>
           <p>
             Use Left and Right to move through all remaining tiles, or Up and Down to stay in a column. Press Space or
@@ -426,25 +428,34 @@ const selected = [
   { id: 'number-bonds', name: 'Number Bonds', Game: NumberBonds },
   { id: 'quicksum', name: 'Quicksum', Game: Quicksum },
 ].find(({ id }) => id === exercise);
+function markCurrentGame(id?: string) {
+  const nav = document.querySelector<HTMLElement>('.game-nav')!;
+  nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  nav.querySelector(`a[href="${id ? `?game=${id}` : './'}"]`)?.setAttribute('aria-current', 'page');
+}
 if (selected) {
   document.querySelector('h1')!.textContent = `TrainYoBrain · ${selected.name}`;
   document.title = `${selected.name} · ${document.title}`;
   document.querySelector('meta[property="og:title"]')?.setAttribute('content', `${selected.name} · TrainYoBrain`);
-  document.querySelector('.game-nav [aria-current]')!.removeAttribute('aria-current');
-  document.querySelector(`.game-nav [href="?game=${selected.id}"]`)!.setAttribute('aria-current', 'page');
-} else {
-  const nav = document.querySelector<HTMLElement>('.game-nav')!;
-  nav.id = 'trainyobrain-nav';
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'lobby-nav-toggle';
-  toggle.textContent = 'Games';
-  toggle.setAttribute('aria-controls', nav.id);
-  toggle.setAttribute('aria-expanded', 'false');
-  toggle.addEventListener('click', () => {
-    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') === 'false'));
-  });
-  document.querySelector('h1')!.after(toggle);
+  markCurrentGame(selected.id);
 }
+const nav = document.querySelector<HTMLElement>('.game-nav')!;
+nav.id = 'trainyobrain-nav';
+const toggle = document.createElement('button');
+toggle.type = 'button';
+toggle.className = 'lobby-nav-toggle';
+toggle.textContent = 'Games';
+toggle.setAttribute('aria-controls', nav.id);
+toggle.setAttribute('aria-expanded', 'false');
+toggle.addEventListener('click', () => {
+  toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') === 'false'));
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.focus();
+  }
+});
+document.querySelector('h1')!.after(toggle);
 const Game = selected?.Game;
-createRoot(document.getElementById('play')!).render(Game ? <Game /> : <TrainingHome GridSum={GridSum} startInArcade={exercise === 'arcade'} />);
+createRoot(document.getElementById('play')!).render(Game ? <Game /> : <TrainingHome GridSum={GridSum} startInArcade={exercise === 'arcade'} onActiveGame={markCurrentGame} />);
