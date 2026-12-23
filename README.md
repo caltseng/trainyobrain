@@ -36,7 +36,7 @@ Add the numbers shown and pick the right sum from four choices. If you miss, try
 
 ### [Arcade](https://main-branch.com/trainyobrain/?game=arcade)
 
-Pick any game and set the number of rounds. Finish the run to see your average time per question and one of six rotating celebrations. Beating your best average at the same settings shows a crowned Headband Brain instead.
+GridSum starts at 5 rounds; other games start at 10. Pick 1 to 99 rounds for each game, and the lobby remembers each choice until you leave the page. **Play again** uses the same round count. Finish the run to see your average time per question and one of six rotating celebrations. Beating your best average at the same settings shows a crowned Headband Brain instead.
 
 ![Arcade finish showing one completed Quicksum round, its average time, and the Headband Brain lifting a barbell](docs/screenshots/arcade-finish.jpg)
 

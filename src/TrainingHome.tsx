@@ -67,7 +67,8 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
   const [game, setGame] = useState<GameId>('grid');
   const [mode, setMode] = useState(startInArcade ? 'arcade' : 'regular');
   const [playing, setPlaying] = useState(false);
-  const [rounds, setRounds] = useState(defaultArcadeRounds);
+  const [roundsByGame, setRoundsByGame] = useState<Partial<Record<GameId, number>>>({});
+  const rounds = roundsByGame[game] ?? defaultArcadeRounds(game);
   const [grid, setGrid] = useState(() => readProfile().preferences);
   const [frame, setFrame] = useState(readFrameProfile);
   const [bonds, setBonds] = useState(() => readBondProfile().settings);
@@ -172,6 +173,17 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
     }
   }
 
+  function startArcade() {
+    const categories = {
+      grid: `grid:${grid.level}:${grid.mode}`,
+      frame: `frame:${frame.size}:${frame.mode}`,
+      bonds: `bonds:${bonds.tiles}:${bonds.maximum}`,
+      quicksum: `quicksum:${quicksum.addends}:${quicksum.maximum}`,
+    };
+    run.current = { category: categories[game], times: [] };
+    setCompleted(0);
+  }
+
   if (summaryCelebration && result) {
     return (
       <section className="card arcade-panel" data-game={game} aria-labelledby="arcade-summary">
@@ -184,6 +196,12 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
         {result.warning && <p role="status">{result.warning}</p>}
         <div className="arcade-summary-actions">
           <button type="button" className="primary" onClick={() => {
+            startArcade();
+            setSummaryCelebration(null);
+            setSummaryDue(false);
+            setResult(null);
+          }}>Play again</button>
+          <button type="button" onClick={() => {
             replaying.current = true;
             run.current = null;
             setSummaryCelebration(null);
@@ -191,7 +209,7 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
             setCompleted(null);
             setResult(null);
             setPlaying(false);
-          }}>Play again</button>
+          }}>Pick another game</button>
           <a className="stats-link" href="?view=stats">Stats</a>
         </div>
       </section>
@@ -232,14 +250,7 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
           return;
         }
         if (mode === 'arcade') {
-          const categories = {
-            grid: `grid:${grid.level}:${grid.mode}`,
-            frame: `frame:${frame.size}:${frame.mode}`,
-            bonds: `bonds:${bonds.tiles}:${bonds.maximum}`,
-            quicksum: `quicksum:${quicksum.addends}:${quicksum.maximum}`,
-          };
-          run.current = { category: categories[game], times: [] };
-          setCompleted(0);
+          startArcade();
         } else if (!saveRegularSettings()) setSaveWarning('This browser cannot save your progress.');
         setPlaying(true);
       }}>
@@ -285,7 +296,10 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
           </fieldset>
           {mode === 'arcade' && <label className="lobby-rounds card">
             <span>Rounds</span>
-            <select value={rounds} onChange={(event) => setRounds(Number(event.target.value))}>
+            <select value={rounds} onChange={(event) => {
+              const count = Number(event.target.value);
+              setRoundsByGame((previous) => ({ ...previous, [game]: count }));
+            }}>
               <NumberOptions min={1} max={99} />
             </select>
           </label>}
