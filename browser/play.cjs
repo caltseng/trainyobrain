@@ -1322,7 +1322,7 @@ async function playArcade(page, touch, screenshots, width) {
   await progress(1, 1).waitFor();
   await advance();
   await average('0.5s');
-  assert.equal(await celebration.getAttribute('data-variant'), 'lift');
+  assert.equal(await celebration.getAttribute('data-variant'), 'smash');
 
   await restart();
   await selectGame('Number Bonds');
@@ -1342,7 +1342,7 @@ async function playArcade(page, touch, screenshots, width) {
   await progress(1, 1).waitFor();
   await advance();
   await average('0.7s');
-  assert.equal(await celebration.getAttribute('data-variant'), 'flip');
+  assert.equal(await celebration.getAttribute('data-variant'), 'blast');
 
   await restart();
   await selectGame('GridSum');
@@ -1370,7 +1370,7 @@ async function playArcade(page, touch, screenshots, width) {
   await progress(1, 1).waitFor();
   await advance();
   await average('1.2s');
-  assert.equal(await celebration.getAttribute('data-variant'), 'lift');
+  assert.equal(await celebration.getAttribute('data-variant'), 'dance');
   await page.locator('html[data-grid-audio-closed="closed"]').waitFor();
   assert.equal(await regularStorage(), saved);
   await checkSavedStats();
@@ -1417,6 +1417,99 @@ async function playArcade(page, touch, screenshots, width) {
   await page.getByRole('region', { name: 'Ten Frame' }).getByText('Runs finished: 2', { exact: true }).waitFor();
 }
 
+async function checkVictoryRotation(browser, base, screenshots) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 });
+  try {
+    const page = await context.newPage();
+    await page.goto(new URL('/trainyobrain/?game=arcade', base).href);
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    const game = page.getByRole('radio', { name: 'Quicksum', exact: true });
+    const settings = page.locator('.lobby-settings summary');
+    const summary = page.getByRole('heading', { name: 'Arcade complete!', exact: true });
+    const scene = page.locator('.arcade-celebration');
+    const replay = page.getByRole('button', { name: 'Play again' });
+    const configure = async () => {
+      await game.press('Space');
+      await settings.press('Enter');
+      await page.getByLabel('Numbers to add').selectOption('2');
+      await setPickerValue(page, 'Maximum number', 1);
+      await settings.press('Enter');
+      await setPickerValue(page, 'Rounds', 1);
+    };
+    const frame = (time) => scene.evaluate((svg, time) => {
+      for (const animation of svg.getAnimations({ subtree: true })) {
+        animation.pause();
+        animation.currentTime = time;
+      }
+    }, time);
+    const opacity = (selector) => scene.locator(selector).evaluate((element) => getComputedStyle(element).opacity);
+    const finalPose = {
+      smash: async () => {
+        assert.equal(await opacity('.ten'), '0');
+        assert.deepEqual(await scene.locator('.five text').allTextContents(), ['5', '5']);
+        assert.deepEqual(await scene.locator('.five').evaluateAll((tiles) =>
+          tiles.map((tile) => getComputedStyle(tile).opacity)), ['1', '1']);
+      },
+      blast: async () => {
+        assert.equal(await opacity('.chute'), '1');
+        assert.equal(await opacity('.flame'), '0');
+      },
+      dance: async () => {
+        assert.equal(await opacity('.ball'), '1');
+        assert.deepEqual(await scene.locator('.floor text').allTextContents(), ['1', '2', '3', '4', '5', '6']);
+      },
+      finish: async () => {
+        assert.equal(await opacity('.tape'), '0');
+        assert.equal(await opacity('.end-left'), '1');
+        assert.equal(await opacity('.end-right'), '1');
+      },
+    };
+    await configure();
+    for (const [i, variant] of ['lift', 'flip', 'smash', 'blast', 'dance', 'finish', 'lift'].entries()) {
+      if (i === 3) {
+        await page.reload();
+        await configure();
+      }
+      await page.getByRole('button', { name: "Let's play" }).press('Enter');
+      const correct = page.getByRole('group', { name: 'Answer choices' }).getByRole('button', { name: '2', exact: true });
+      await page.clock.runFor(250 + i * 100);
+      await correct.press('Enter');
+      await page.clock.runFor(950);
+      await summary.waitFor();
+      assert.equal(await scene.getAttribute('data-variant'), variant);
+      assert.equal(await scene.getAttribute('aria-hidden'), 'true');
+      assert(await summary.evaluate((element) => element.matches(':focus')));
+      assert(await scene.evaluate((svg) => svg.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running')));
+      await page.keyboard.press('Tab');
+      assert(await replay.evaluate((element) => element.matches(':focus')));
+      if (variant in finalPose || i === 0) {
+        for (const [width, height] of [[1440, 900], [1227, 870], [390, 844], [320, 740]]) {
+          await page.setViewportSize({ width, height });
+          await assertFits(page);
+          const [art, heading, button] = await Promise.all([scene.boundingBox(), summary.boundingBox(), replay.boundingBox()]);
+          assert(art.y + art.height <= heading.y && heading.y + heading.height <= button.y);
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await frame(5000);
+        await finalPose[variant]?.();
+        await page.screenshot({ path: path.join(screenshots, `victory-${variant}.png`), fullPage: true });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        assert.equal(await scene.evaluate((svg) => svg.getAnimations({ subtree: true }).length), 0);
+        assert.equal(await opacity('.eyes-happy'), '1');
+        await finalPose[variant]?.();
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.setViewportSize({ width: 1440, height: 900 });
+      }
+      await replay.press('Enter');
+      assert(await game.evaluate((element) => element.matches(':focus')));
+      assert.equal(await scene.count(), 0);
+    }
+  } finally {
+    await context.close();
+  }
+}
+
 async function run() {
   const headerOnly = process.argv.includes('--header-only');
   const siteUrl = process.argv.slice(2).find((arg) => !arg.startsWith('--'));
@@ -1433,8 +1526,14 @@ async function run() {
     });
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    if (process.argv.includes('--arcade-victory-only')) {
+      await checkVictoryRotation(browser, base, screenshots);
+      console.log('Arcade victory rotation passed.');
+      return;
+    }
     await checkHeaderAndQuicksum(browser, base);
     if (headerOnly) return;
+    await checkVictoryRotation(browser, base, screenshots);
 
     for (const [width, height, scale, touch] of [
       [1440, 900, 1, false],
