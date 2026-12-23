@@ -1,3 +1,4 @@
+import { playerStorage } from './players.ts';
 import { keepBest, type BestTimes } from './timing.ts';
 import { shuffle } from './shuffle.ts';
 
@@ -144,7 +145,7 @@ interface BondProfile {
 export function readBondProfile(storage?: Pick<Storage, 'getItem'>): BondProfile & { warning: string } {
   const initial = { settings: defaultBondSettings, best: {}, warning: '' };
   try {
-    const raw = (storage ?? window.localStorage).getItem(key);
+    const raw = (storage ?? playerStorage()).getItem(key);
     if (raw === null) return initial;
     const data: unknown = JSON.parse(raw);
     if (!isObject(data) || !validBondSettings(data.settings) || !isObject(data.best))
@@ -172,7 +173,7 @@ export function readBondProfile(storage?: Pick<Storage, 'getItem'>): BondProfile
 
 export function saveBondProfile(profile: BondProfile, storage?: Pick<Storage, 'setItem'>) {
   try {
-    (storage ?? window.localStorage).setItem(key, JSON.stringify(profile));
+    (storage ?? playerStorage()).setItem(key, JSON.stringify(profile));
     return true;
   } catch {
     return false;

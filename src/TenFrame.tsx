@@ -18,6 +18,7 @@ import {
   type FrameSize,
 } from './ten-frame.ts';
 import { beatsBest, secondsLabel, type BestTimes } from './timing.ts';
+import { bestLabel } from './players.ts';
 
 type FrameSettingsValue = { mode: FrameMode; size: FrameSize };
 
@@ -92,7 +93,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
     }
     if (best) setNewBest(result.elapsed);
     setFeedback(
-      `Nice! ${secondsLabel(result.elapsed)}${result.quick ? ' \u2605 Quick answer!' : ''}${best ? ' \u2605 Personal best!' : ''}`,
+      `Nice! ${secondsLabel(result.elapsed)}${result.quick ? ' \u2605 Quick answer!' : ''}${best ? ` \u2605 ${bestLabel()}` : ''}`,
     );
   }
 

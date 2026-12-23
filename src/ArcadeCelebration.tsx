@@ -2,6 +2,8 @@ import { useId, useState, useSyncExternalStore, type CSSProperties } from 'react
 import './arcade-celebration.css';
 import './arcade-victory-scenes.css';
 import type { ArcadeCelebrationVariant } from './arcade.ts';
+import { brainPath, Headband, headbandPath, PlayerBadge } from './PlayerProfiles.tsx';
+import { currentPlayer } from './players.ts';
 
 const ink = '#1e0f2b';
 const lime = '#ccff5a';
@@ -14,10 +16,11 @@ const numbers = ['7', '3', '+', '6', '4', '10', '8', '2', '=', '9', '1', '5'];
 const tileHeights = [40, 0, 95, 20, 120, 60];
 
 export function Brain({ strain = false }: { strain?: boolean }) {
+  const player = currentPlayer();
   return (
     <g transform="translate(300 400) scale(.5) translate(-256 -446)">
-      <path fill={lime} d="M256 67.1A70.3 70.3 0 0 1 368.6 95.2A54.2 54.2 0 0 1 433.2 153.7A104.9 104.9 0 0 1 454.3 242.1A64.8 64.8 0 0 1 440.6 348A57.5 57.5 0 0 1 373.4 417.5A73.4 73.4 0 0 1 256 445.8A73.4 73.4 0 0 1 138.6 417.5A57.5 57.5 0 0 1 71.4 348A64.8 64.8 0 0 1 57.7 242.1A104.9 104.9 0 0 1 78.8 153.7A54.2 54.2 0 0 1 143.4 95.2A70.3 70.3 0 0 1 256 67.1Z" />
-      <path fill={purple} d="M59.7 161.1Q256 152.1 452.4 161.1Q467.2 161.9 468 176.8L468.9 216.4Q468.9 232.1 452.4 232.1Q256 230.4 59.7 232.1Q43.2 232.1 43.2 216.4L44 176.8Q44.8 161.9 59.7 161.1Z" />
+      <path fill={lime} d={brainPath} />
+      {player ? <Headband look={player.look} /> : <path fill={purple} d={headbandPath} />}
       <g className="eyes-open" fill={ink}>
         <ellipse cx="195.3" cy="297.3" rx="27.2" ry="37.9" />
         <ellipse cx="316.7" cy="297.3" rx="27.2" ry="37.9" />
@@ -267,11 +270,13 @@ function Best({ time }: { time: string }) {
 }
 
 export function PersonalBest({ time }: { time: string }) {
+  const player = currentPlayer();
   return (
     <div className="personal-best" aria-hidden="true">
       <svg className="best-celebration" data-variant="best" viewBox="60 40 480 392" focusable="false">
         <Best time={time} />
       </svg>
+      {player && <p className="best-player"><PlayerBadge player={player} /><span>{player.name}</span></p>}
     </div>
   );
 }

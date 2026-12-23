@@ -1,0 +1,235 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { resetArcadeHistory } from '../src/arcade-stats.ts';
+import {
+  addPlayer,
+  choosePlayer,
+  cleanName,
+  currentPlayer,
+  hasEarlierData,
+  loadPlayers,
+  playersKey,
+  playerStorage,
+  readRoster,
+  removePlayer,
+  renamePlayer,
+  resetPlayerSession,
+} from '../src/players.ts';
+
+const statsKey = 'trainyobrain.arcade-stats.v1';
+const gridKey = 'trainyobrain.make-10.v1';
+
+function memory(entries = {}) {
+  const stored = new Map(Object.entries(entries));
+  return {
+    stored,
+    getItem: (key) => stored.get(key) ?? null,
+    setItem: (key, value) => stored.set(key, String(value)),
+    removeItem: (key) => stored.delete(key),
+  };
+}
+
+function fresh(entries) {
+  resetPlayerSession();
+  const disk = memory(entries);
+  loadPlayers(disk);
+  return disk;
+}
+
+test('without players, saved data keeps its original keys', () => {
+  const disk = fresh({ [statsKey]: 'earlier' });
+  assert.equal(currentPlayer(), null);
+  assert.equal(playerStorage(disk).getItem(statsKey), 'earlier');
+  playerStorage(disk).setItem(gridKey, 'grid');
+  assert.equal(disk.getItem(gridKey), 'grid');
+});
+
+test('a first player can take the earlier times without moving them', () => {
+  const disk = fresh({ [statsKey]: 'earlier' });
+  assert.equal(hasEarlierData(disk), true);
+  const ada = addPlayer('Ada', true, disk);
+  assert.equal(ada.ok, true);
+  assert.equal(ada.player.existing, true);
+  assert.equal(playerStorage(disk).getItem(statsKey), 'earlier');
+  playerStorage(disk).setItem(statsKey, 'ada');
+  assert.equal(disk.getItem(statsKey), 'ada', 'the owner keeps writing the original key');
+
+  const bo = addPlayer('Bo', true, disk);
+  assert.equal(bo.player.existing, false, 'only the first player can take the earlier times');
+  assert.equal(playerStorage(disk).getItem(statsKey), null);
+  playerStorage(disk).setItem(statsKey, 'bo');
+  assert.equal(disk.getItem(statsKey), 'ada');
+
+  choosePlayer(ada.player.id, disk);
+  assert.equal(playerStorage(disk).getItem(statsKey), 'ada');
+  choosePlayer(bo.player.id, disk);
+  assert.equal(playerStorage(disk).getItem(statsKey), 'bo');
+});
+
+test('a first player who starts fresh leaves the earlier times untouched', () => {
+  const disk = fresh({ [statsKey]: 'earlier' });
+  const ada = addPlayer('Ada', false, disk);
+  assert.equal(ada.player.existing, false);
+  assert.equal(playerStorage(disk).getItem(statsKey), null);
+  playerStorage(disk).setItem(statsKey, 'ada');
+  assert.equal(disk.getItem(statsKey), 'earlier');
+});
+
+test('renaming keeps a player\'s data and two players may share a name', () => {
+  const disk = fresh();
+  const first = addPlayer('Sam', false, disk);
+  playerStorage(disk).setItem(gridKey, 'first');
+  const second = addPlayer('Sam', false, disk);
+  playerStorage(disk).setItem(gridKey, 'second');
+  const renamed = renamePlayer(first.player.id, '  Sammy  ', disk);
+  assert.equal(renamed.player.name, 'Sammy');
+  choosePlayer(first.player.id, disk);
+  assert.equal(playerStorage(disk).getItem(gridKey), 'first');
+  assert.equal(currentPlayer().name, 'Sammy');
+  assert.notEqual(first.player.id, second.player.id);
+});
+
+test('removing a player erases only that player\'s data', () => {
+  const disk = fresh({ [statsKey]: 'earlier', [gridKey]: 'earlier grid' });
+  const ada = addPlayer('Ada', true, disk);
+  const bo = addPlayer('Bo', false, disk);
+  playerStorage(disk).setItem(statsKey, 'bo');
+  const removed = removePlayer(bo.player.id, disk);
+  assert.equal(removed.ok, true);
+  assert.equal(currentPlayer().id, ada.player.id, 'the tab falls back to a remaining player');
+  assert.equal(disk.getItem(statsKey), 'earlier');
+  assert(![...disk.stored.keys()].some((key) => key.includes(bo.player.id)));
+
+  removePlayer(ada.player.id, disk);
+  assert.equal(disk.getItem(statsKey), null, 'the owner of the earlier times takes them along');
+  assert.equal(disk.getItem(gridKey), null);
+  assert.deepEqual(readRoster(disk), { players: [], current: null });
+});
+
+test('resetting arcade stats clears only the current player\'s history', async () => {
+  const disk = fresh({ [statsKey]: 'rocket history' });
+  const rocket = addPlayer('Rocket', true, disk);
+  const tiger = addPlayer('Tiger', false, disk);
+  playerStorage(disk).setItem(statsKey, 'tiger history');
+  const locks = { request: (_name, _options, callback) => Promise.resolve(callback()) };
+  assert.deepEqual(await resetArcadeHistory(playerStorage(disk), locks), { warning: '' });
+  assert.deepEqual(JSON.parse(playerStorage(disk).getItem(statsKey)), { categories: {}, recent: [] });
+  assert.equal(disk.getItem(statsKey), 'rocket history', 'Rocket keeps the earlier history');
+
+  choosePlayer(rocket.player.id, disk);
+  assert.equal(playerStorage(disk).getItem(statsKey), 'rocket history');
+  disk.setItem(playersKey, JSON.stringify({ players: readRoster(disk).players.filter(({ id }) => id !== rocket.player.id), current: tiger.player.id }));
+  assert.match((await resetArcadeHistory(playerStorage(disk), locks)).warning, /could not reset/, 'a removed player cannot be reset');
+  assert.equal(disk.getItem(statsKey), 'rocket history');
+});
+
+test('a player removed in another tab cannot be saved to', () => {
+  const disk = fresh();
+  const ada = addPlayer('Ada', false, disk);
+  addPlayer('Bo', false, disk);
+  choosePlayer(ada.player.id, disk);
+  const other = { ...readRoster(disk) };
+  disk.setItem(playersKey, JSON.stringify({ players: other.players.filter(({ id }) => id !== ada.player.id), current: null }));
+  assert.throws(() => playerStorage(disk).setItem(statsKey, 'lost'));
+  assert.equal([...disk.stored.keys()].filter((key) => key.includes(ada.player.id)).length, 0);
+});
+
+test('another tab choosing a player does not redirect this tab', () => {
+  const disk = fresh();
+  const ada = addPlayer('Ada', false, disk);
+  const bo = addPlayer('Bo', false, disk);
+  choosePlayer(ada.player.id, disk);
+  disk.setItem(playersKey, JSON.stringify({ ...readRoster(disk), current: bo.player.id }));
+  loadPlayers(disk);
+  assert.equal(currentPlayer().id, ada.player.id);
+  resetPlayerSession();
+  loadPlayers(disk);
+  assert.equal(currentPlayer().id, bo.player.id, 'without sessionStorage a reload follows the remembered player');
+});
+
+test('a reload or link in this tab keeps its player even after another tab switches', () => {
+  const tab = memory();
+  resetPlayerSession(tab);
+  const disk = memory();
+  loadPlayers(disk);
+  const ada = addPlayer('Ada', false, disk);
+  const bo = addPlayer('Bo', false, disk);
+  choosePlayer(ada.player.id, disk);
+  disk.setItem(playersKey, JSON.stringify({ ...readRoster(disk), current: bo.player.id }));
+  resetPlayerSession(tab);
+  loadPlayers(disk);
+  assert.equal(currentPlayer().id, ada.player.id, 'this tab stays Ada after a page load');
+
+  resetPlayerSession(memory());
+  loadPlayers(disk);
+  assert.equal(currentPlayer().id, bo.player.id, 'a new tab starts with the player last chosen');
+
+  disk.setItem(playersKey, JSON.stringify({ players: readRoster(disk).players.filter(({ id }) => id !== ada.player.id), current: bo.player.id }));
+  resetPlayerSession(tab);
+  loadPlayers(disk);
+  assert.equal(currentPlayer().id, bo.player.id, 'a removed player falls back to the remembered one');
+});
+
+test('a damaged roster is left alone and play continues on the original keys', () => {
+  const disk = fresh({ [playersKey]: '{broken', [statsKey]: 'earlier' });
+  assert.equal(loadPlayers(disk).roster, null);
+  assert.match(loadPlayers(disk).warning, /could not be loaded/);
+  assert.equal(addPlayer('Ada', true, disk).ok, false);
+  assert.equal(disk.getItem(playersKey), '{broken');
+  assert.equal(playerStorage(disk).getItem(statsKey), 'earlier');
+  playerStorage(disk).setItem(statsKey, 'still saving');
+  assert.equal(disk.getItem(statsKey), 'still saving');
+});
+
+test('odd roster entries are repaired and only one player owns the earlier times', () => {
+  const id = (digit) => digit.repeat(32);
+  const disk = memory({
+    [playersKey]: JSON.stringify({
+      players: [
+        { id: id('a'), name: 'Ada', look: 0, existing: true },
+        { id: id('a'), name: 'Copy', look: 1 },
+        { id: 'not-an-id', name: 'Bad' },
+        { id: id('b'), name: '\u0000\u200b', look: 99, existing: true },
+        'nonsense',
+      ],
+      current: 'missing',
+    }),
+  });
+  const roster = readRoster(disk);
+  assert.deepEqual(roster.players.map(({ name, existing }) => [name, existing]), [['Ada', true], ['Player 4', false]]);
+  assert.equal(roster.current, id('a'));
+  assert.equal(roster.players[1].look, 3);
+});
+
+test('blocked storage never throws', () => {
+  resetPlayerSession();
+  const blocked = {
+    getItem() { throw new DOMException('blocked', 'SecurityError'); },
+    setItem() { throw new DOMException('blocked', 'SecurityError'); },
+    removeItem() { throw new DOMException('blocked', 'SecurityError'); },
+  };
+  assert.equal(hasEarlierData(blocked), false);
+  assert.equal(loadPlayers(blocked).roster, null);
+  assert.equal(addPlayer('Ada', false, blocked).ok, false);
+  assert.equal(currentPlayer(), null);
+});
+
+test('a full browser still switches players in this tab', () => {
+  const disk = fresh();
+  const ada = addPlayer('Ada', false, disk);
+  addPlayer('Bo', false, disk);
+  disk.setItem = () => { throw new DOMException('Storage is full', 'QuotaExceededError'); };
+  const chosen = choosePlayer(ada.player.id, disk);
+  assert.equal(chosen.ok, true);
+  assert.match(chosen.warning, /could not remember/);
+  assert.equal(currentPlayer().id, ada.player.id);
+  assert.equal(addPlayer('Cy', false, disk).ok, false);
+});
+
+test('names lose invisible characters and stay short', () => {
+  assert.equal(cleanName('  Ada\u0000 \u202e Lovelace\n'), 'Ada Lovelace');
+  assert.equal(cleanName('x'.repeat(40)), 'x'.repeat(20));
+  assert.equal(cleanName('👩‍👩‍👧‍👦'.repeat(25)).length <= 60, true);
+  assert.equal(cleanName('\u200b'), '');
+  assert.equal(addPlayer('   ', false, memory()).ok, false);
+});

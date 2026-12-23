@@ -1,6 +1,8 @@
 import { Fragment, useState } from 'react';
 import { averageTime, describeCategory, gameIds, gameNames, loadArcadeHistory, resetArcadeHistory, usualTime } from './arcade-stats.ts';
 import { secondsLabel } from './timing.ts';
+import { PlayerTag } from './PlayerProfiles.tsx';
+import { currentPlayer } from './players.ts';
 
 const dateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -9,7 +11,11 @@ export function ArcadeStats() {
   const [resetting, setResetting] = useState(false);
   const [resetMessage, setResetMessage] = useState('');
   async function resetStats() {
-    if (!window.confirm('Reset arcade stats? This permanently deletes finished runs and arcade best times in this browser. Regular-play records and settings will stay.')) return;
+    const name = currentPlayer()?.name;
+    const question = name
+      ? `Reset ${name}'s arcade stats? This permanently deletes ${name}'s finished runs and arcade best times in this browser. Regular-play records, settings and other players' stats stay.`
+      : 'Reset arcade stats? This permanently deletes finished runs and arcade best times in this browser. Regular-play records and settings will stay.';
+    if (!window.confirm(question)) return;
     setResetting(true);
     setResetMessage('');
     const result = await resetArcadeHistory();
@@ -26,6 +32,7 @@ export function ArcadeStats() {
     <section className="stats-page" aria-labelledby="stats-heading">
       <header className="stats-header">
         <h2 id="stats-heading">Arcade Stats</h2>
+        <PlayerTag className="stats-player" />
         <a className="stats-link" href="./">Back to Home</a>
       </header>
       <button type="button" onClick={resetStats} disabled={resetting || (history !== null && categories.length === 0)}>

@@ -1,4 +1,5 @@
 import { levels, modes, type Level, type Mode } from './board.ts';
+import { playerStorage } from './players.ts';
 import { keepBest, type BestTimes } from './timing.ts';
 
 const key = 'trainyobrain.make-10.v1';
@@ -38,9 +39,9 @@ export function timeCategory(prefs: Pick<Preferences, 'level' | 'mode'>, split: 
   return `${prefs.level}:${prefs.mode}:${split}`;
 }
 
-export function readProfile() {
+export function readProfile(storage?: Pick<Storage, 'getItem'>) {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = (storage ?? playerStorage()).getItem(key);
     if (!raw) return { preferences: initialPreferences, records: initialRecords, warning: '' };
     const data: unknown = JSON.parse(raw);
     if (!isObject(data) || !isObject(data.preferences) || !isObject(data.records)) {
@@ -81,9 +82,9 @@ export function readProfile() {
   }
 }
 
-export function saveProfile(preferences: Preferences, records: Records) {
+export function saveProfile(preferences: Preferences, records: Records, storage?: Pick<Storage, 'setItem'>) {
   try {
-    localStorage.setItem(key, JSON.stringify({ preferences, records }));
+    (storage ?? playerStorage()).setItem(key, JSON.stringify({ preferences, records }));
     return true;
   } catch {
     return false;

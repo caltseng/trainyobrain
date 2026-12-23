@@ -1,3 +1,4 @@
+import { playerStorage } from './players.ts';
 import { keepBest, timeSince, type BestTimes } from './timing.ts';
 
 const key = 'trainyobrain.ten-frame.v1';
@@ -67,7 +68,7 @@ export function isFrameMode(value: unknown): value is FrameMode {
 
 export function readFrameProfile(storage?: Pick<Storage, 'getItem'>): FrameProfile & { warning: string } {
   try {
-    const raw = (storage ?? window.localStorage).getItem(key);
+    const raw = (storage ?? playerStorage()).getItem(key);
     if (raw === null) return { ...initialProfile, warning: '' };
     const data: unknown = JSON.parse(raw);
     if (
@@ -104,7 +105,7 @@ export function readFrameProfile(storage?: Pick<Storage, 'getItem'>): FrameProfi
 
 export function saveFrameProfile(profile: FrameProfile, storage?: Pick<Storage, 'setItem'>) {
   try {
-    (storage ?? window.localStorage).setItem(key, JSON.stringify(profile));
+    (storage ?? playerStorage()).setItem(key, JSON.stringify(profile));
     return true;
   } catch {
     return false;
