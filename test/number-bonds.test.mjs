@@ -4,6 +4,7 @@ import {
   bondCategory,
   findBonds,
   generateBonds,
+  petalGeometry,
   readBondProfile,
   recordBond,
   saveBondProfile,
@@ -131,8 +132,41 @@ test('only the correct three tiles succeed in every selection order; mistakes re
   for (const index of [-1, 5, 0.5]) assert.equal(selectBondTile(initial, index), initial);
 });
 
+test('petals stay apart, inside the flower and touch-sized on a 304px phone board', () => {
+  for (let count = 3; count <= 8; count++) {
+    const { width, length, radius, inner } = petalGeometry(count);
+    assert(Math.abs(radius - length / 2 - inner) < 1e-12);
+    assert(Math.atan(width / 2 / inner) < Math.PI / count, `${count} petals touch near the center`);
+    assert(inner + length <= 0.47);
+    assert(length > width, `${count} petals should be longer than wide`);
+    assert(width * 304 >= 44);
+  }
+});
+
+test('layout is saved, older profiles load as Rows with records intact, and layouts share records', () => {
+  const best = { '5:20': 1000, '8:13': 2500 };
+  const older = JSON.stringify({ settings: { tiles: 8, maximum: 13 }, best });
+  assert.deepEqual(readBondProfile({ getItem: () => older }), {
+    settings: { tiles: 8, maximum: 13, layout: 'rows' },
+    best,
+    warning: '',
+  });
+  const unknown = JSON.stringify({ settings: { tiles: 8, maximum: 13, layout: 'spiral' }, best });
+  assert.deepEqual(readBondProfile({ getItem: () => unknown }).settings, { tiles: 8, maximum: 13, layout: 'rows' });
+  assert.deepEqual(readBondProfile({ getItem: () => unknown }).best, best);
+
+  const data = new Map();
+  const storage = { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+  const petals = { tiles: 5, maximum: 20, layout: 'petals' };
+  assert.equal(saveBondProfile({ settings: petals, best }, storage), true);
+  assert.deepEqual(readBondProfile(storage), { settings: petals, best, warning: '' });
+  assert.equal(bondCategory(petals), bondCategory({ ...petals, layout: 'rows' }));
+  const round = { values: [9, 1, 13, 3, 2], selected: [1, 3, 4], solved: true, retried: false };
+  assert.deepEqual(recordBond(best, petals, round, 900), { ...best, '5:20': 900 });
+});
+
 test('records are first-try only, settings-specific, persistent, and isolated from other games', () => {
-  const settings = { tiles: 5, maximum: 20 };
+  const settings = { tiles: 5, maximum: 20, layout: 'rows' };
   const round = { values: [9, 1, 13, 3, 2], selected: [1, 3, 4], solved: true, retried: false };
   let best = recordBond({}, settings, round, 1000);
   assert.equal(best[bondCategory(settings)], 1000);

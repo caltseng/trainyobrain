@@ -763,6 +763,96 @@ async function playNumberBonds(page, touch, screenshots, width) {
   await settings(5, 20);
   await page.getByText('My records', { exact: true }).click();
   assert.equal(await record().textContent(), '0.2s', 'original settings records survive reload and settings changes');
+
+  await page.getByLabel('Layout').selectOption('petals');
+  await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
+  assert.equal(await record().textContent(), '0.2s', 'changing only the layout keeps best times');
+  for (const tiles of [5, 3, 8]) {
+    if (tiles !== 5) await settings(tiles, 100);
+    await assertPetals(page, board, tiles, width);
+    await page.screenshot({ path: path.join(screenshots, `number-bonds-petals-${tiles}-${width}.png`), fullPage: true });
+  }
+  await tile(0).focus();
+  for (const [key, index] of [
+    ['ArrowRight', 1],
+    ['ArrowDown', 2],
+    ['ArrowLeft', 1],
+    ['ArrowUp', 0],
+    ['ArrowLeft', 7],
+    ['ArrowRight', 0],
+  ]) {
+    await page.keyboard.press(key);
+    assert(await tile(index).evaluate((element) => element.matches(':focus-visible')), `${key} goes around the flower`);
+  }
+  values = await numbers();
+  const petalBond = findBonds(values)[0];
+  const petalPosition = await playPosition(page, '.bond-board');
+  for (const index of petalBond.slice(0, 2)) await pick(index);
+  await page.screenshot({ path: path.join(screenshots, `number-bonds-petals-selected-${width}.png`), fullPage: true });
+  await pick(petalBond[2]);
+  assert.match(await status.textContent(), /You found it/);
+  assert.equal(await page.locator('.confetti').count(), 1);
+  assert.equal(await board.locator('button:disabled').count(), 8);
+  await page.screenshot({ path: path.join(screenshots, `number-bonds-petals-success-${width}.png`), fullPage: true });
+  await page.clock.runFor(900);
+  assert.equal(await status.textContent(), '0 of 3 selected');
+  assert.deepEqual(await playPosition(page, '.bond-board'), petalPosition, 'next flower moved the board');
+  await page.reload();
+  await page.getByRole('button', { name: 'Start', exact: true }).waitFor();
+  await page.getByText('Game settings', { exact: true }).click();
+  assert.equal(await page.getByLabel('Layout').inputValue(), 'petals', 'layout is saved');
+  await page.getByLabel('Layout').selectOption('rows');
+  await settings(5, 20);
+  await page.getByText('My records', { exact: true }).click();
+  assert.equal(await record().textContent(), '0.2s');
+}
+
+// Petals sit clockwise from the top, apart from each other, inside the page and with upright, readable numbers.
+async function assertPetals(page, board, count, width) {
+  assert.equal(await board.evaluate((element) => element.classList.contains('petal-board')), true);
+  assert.equal(await board.getByRole('button').count(), count);
+  await board.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await assertFits(page);
+  const problems = await board.evaluate((element) => {
+    const found = [];
+    const buttons = [...element.querySelectorAll('button')];
+    const centers = buttons.map((button) => {
+      const { left, top, width, height } = button.getBoundingClientRect();
+      return { x: left + width / 2, y: top + height / 2 };
+    });
+    const flower = element.getBoundingClientRect();
+    const middle = { x: flower.left + flower.width / 2, y: flower.top + flower.height / 2 };
+    buttons.forEach((button, index) => {
+      const rect = button.getBoundingClientRect();
+      if (button.offsetWidth < 44 || button.offsetHeight < 44) found.push(`petal ${index} is under 44px`);
+      if (rect.left < 0 || rect.right > innerWidth) found.push(`petal ${index} leaves the page`);
+      const hit = document.elementFromPoint(centers[index].x, centers[index].y)?.closest('button');
+      if (hit !== button) found.push(`petal ${index} is covered`);
+      const next = centers[(index + 1) % buttons.length];
+      const gap = document.elementFromPoint((centers[index].x + next.x) / 2, (centers[index].y + next.y) / 2);
+      if (gap?.closest('button')) found.push(`petals ${index} and ${(index + 1) % buttons.length} touch`);
+      const angle = Math.atan2(centers[index].x - middle.x, middle.y - centers[index].y);
+      const expected = (index * 2 * Math.PI) / buttons.length;
+      const turn = Math.abs(((angle - expected + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+      if (turn > 0.05) found.push(`petal ${index} is out of clockwise order`);
+      const label = button.querySelector('span');
+      const original = label.textContent;
+      label.textContent = '100';
+      const text = label.getBoundingClientRect();
+      if (Math.abs(text.width - label.offsetWidth) > 1) found.push(`petal ${index} number is not upright`);
+      for (const [x, y] of [
+        [text.left + 1, text.top + 1],
+        [text.right - 1, text.top + 1],
+        [text.left + 1, text.bottom - 1],
+        [text.right - 1, text.bottom - 1],
+      ]) {
+        if (document.elementFromPoint(x, y)?.closest('button') !== button) found.push(`100 overflows petal ${index}`);
+      }
+      label.textContent = original;
+    });
+    return found;
+  });
+  assert.deepEqual(problems, [], `${count} petals at ${width}px`);
 }
 
 async function playQuicksum(page, touch, screenshots, width) {
@@ -1245,8 +1335,10 @@ async function playArcade(page, touch, screenshots, width) {
   await activate(start);
   await page.getByRole('alert').filter({ hasText: 'maximum of at least 7' }).waitFor();
   await page.getByLabel('Tiles to show').selectOption('3');
+  await page.getByLabel('Layout').selectOption('petals');
   await activate(start);
   const tiles = page.getByRole('group', { name: 'Number bond tiles' }).getByRole('button');
+  assert(await page.locator('.bond-board.petal-board').isVisible(), 'Arcade uses the chosen layout');
   assert.deepEqual((await tiles.allTextContents()).map(Number).sort(), [1, 2, 3]);
   await page.clock.runFor(700);
   for (const tile of await tiles.all()) await activate(tile);

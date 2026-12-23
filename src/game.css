@@ -352,6 +352,43 @@
 .number-bonds h2 { margin-bottom: 12px; }
 .number-bonds .pace { margin-bottom: 12px; }
 .bond-board { max-width: calc(var(--columns) * 130px); margin-inline: auto; }
+/* Petals: the same tiles, clockwise from the top around a decorative center that never holds a number. */
+.bond-board.petal-board {
+  display: block;
+  position: relative;
+  width: min(100%, 380px);
+  max-width: none;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  container-type: inline-size;
+}
+.flower-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--flower-center) * 100%);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 3px solid var(--tyb-accent-mid);
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: radial-gradient(circle, var(--tyb-accent) 0 1.5px, transparent 2px) 0 0 / 11px 11px, var(--tyb-accent-deep);
+  box-shadow: var(--tyb-bevel);
+}
+.game .petal-board .tile {
+  position: absolute;
+  width: calc(var(--petal-size) * 100%);
+  height: calc(var(--petal-length) * 100%);
+  aspect-ratio: auto;
+  translate: -50% -50%;
+  rotate: var(--angle);
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  font-size: 1.3rem;
+  font-size: calc(var(--petal-size) * 38cqi);
+  /* The tap flash would show the petal's square box. */
+  -webkit-tap-highlight-color: transparent;
+}
+.petal-board .tile span { rotate: calc(-1 * var(--angle)); }
 .quicksum-problem { width: min(100%, 410px); min-height: 84px; margin: 0 auto 12px; }
 .quicksum-problem:not([data-size=default]) { min-height: 120px; }
 .quicksum-problem strong { font-size: 28px; line-height: 1.15; }
