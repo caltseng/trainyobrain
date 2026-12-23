@@ -25,6 +25,8 @@ Starting Regular play saves your selected GridSum, Ten Frame, or Number Bonds se
 
 Arcade takes 1–99 rounds (default: 10). After the last answer's feedback, the summary shows the average time per question and plays one Headband Brain celebration. **Play again** is available immediately. Completed runs in the same tab alternate animations; leaving a run early plays neither. Reduced motion shows the final pose without animation. Timing starts when each question appears and includes retries, but excludes setup and celebrations. A new run resets the timing; arcade settings and results do not overwrite practice settings or records. Use **Home** to return to the lobby or a game link to open its regular play directly.
 
+Open **Stats** from the lobby or arcade summary to see finished runs, usual time per question, best run average, and fastest single question for each game. Times are compared only at the same difficulty settings. Every run contributes one average regardless of its length; usual time is the median of up to the last 10 averages at those settings. Recent runs show their date and length. The most recent 30 runs have full details, and older runs still count toward totals and all-time bests. Stats stay in this browser and are separate from regular play records.
+
 ## GridSum
 
 Unused tiles stay selectable even when no more groups fit. Pick **Your total** above the board, next to the grouping prompt or directly below it on narrow screens. The total starts at zero on each new board, and its wheel count is set by difficulty. Choosing a wrong answer keeps the number so it can be adjusted.

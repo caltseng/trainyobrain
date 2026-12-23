@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { arcadeStatsKey, loadArcadeHistory, recentRunLimit, saveArcadeRun, usualTime } from '../src/arcade-stats.ts';
+
+function storage() {
+  const entries = new Map();
+  return { getItem: (key) => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value) };
+}
+
+const quicksum = 'quicksum:2:9';
+function run(id, times, category = quicksum) {
+  return { id: id.toString(16).padStart(32, '0'), date: Date.UTC(2026, 0, id), category, times };
+}
+
+test('saves completed runs once and compares per-run averages only at matching settings', () => {
+  const disk = storage();
+  const first = run(1, [1000, 3000, 2000]);
+  assert.deepEqual(saveArcadeRun(first, disk), { best: false, warning: '' });
+  assert.equal(saveArcadeRun(run(2, [1500]), disk).best, true);
+  assert.equal(saveArcadeRun(run(3, [500], 'quicksum:2:10'), disk).best, false);
+  assert.equal(saveArcadeRun(run(4, [1500]), disk).best, false, 'ties are not new records');
+  saveArcadeRun(first, disk);
+  const { history } = loadArcadeHistory(disk);
+  assert.equal(history.recent.length, 4);
+  assert.deepEqual(history.recent.at(-1), first);
+  assert.equal(history.categories[quicksum].count, 3);
+  assert.equal(history.categories[quicksum].bestAverage, 1500);
+  assert.equal(history.categories[quicksum].fastestQuestion, 1000);
+  assert.equal(usualTime(history.categories[quicksum].recentAverages), 1500);
+  assert.equal(usualTime([2000, 1500]), 1750);
+});
+
+test('trims details and usual-time samples without losing old bests or counts', () => {
+  const disk = storage();
+  saveArcadeRun(run(1, [300, 500], 'frame:5:count'), disk);
+  for (let i = 2; i <= recentRunLimit + 1; i++) saveArcadeRun(run(i, [2000]), disk);
+  const { history } = loadArcadeHistory(disk);
+  assert.equal(history.recent.length, recentRunLimit);
+  assert.ok(history.recent.every(({ category }) => category === quicksum));
+  assert.deepEqual(history.categories['frame:5:count'], {
+    count: 1, bestAverage: 400, fastestQuestion: 300, recentAverages: [400],
+  });
+  assert.equal(history.categories[quicksum].count, recentRunLimit);
+  assert.equal(history.categories[quicksum].recentAverages.length, 10);
+});
+
+test('missing storage history is empty; damaged history is not overwritten and failed saves warn', () => {
+  const disk = storage();
+  assert.deepEqual(loadArcadeHistory(disk).history, { categories: {}, recent: [] });
+  for (const damaged of ['{"', '{"categories":{"quicksum:2:9":{"count":1}},"recent":[]}']) {
+    disk.setItem(arcadeStatsKey, damaged);
+    assert.ok(loadArcadeHistory(disk).warning);
+    assert.ok(saveArcadeRun(run(1, [100]), disk).warning);
+    assert.equal(disk.getItem(arcadeStatsKey), damaged);
+  }
+  disk.setItem('regular-play', 'unchanged');
+  const blocked = { getItem: () => null, setItem: () => { throw new Error('quota'); } };
+  assert.ok(saveArcadeRun(run(1, [100]), blocked).warning);
+  assert.equal(disk.getItem('regular-play'), 'unchanged');
+});
