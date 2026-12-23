@@ -36,7 +36,7 @@ Add the numbers shown and pick the right sum from four choices. If you miss, try
 
 ### [Arcade](https://main-branch.com/trainyobrain/?game=arcade)
 
-Pick any game and set the number of rounds. Finish the run to see your average time per question and a celebration.
+Pick any game and set the number of rounds. Finish the run to see your average time per question and a celebration. Beating your best average at the same settings shows a crowned Headband Brain instead.
 
 ![Arcade finish showing one completed Quicksum round, its average time, and the Headband Brain lifting a barbell](docs/screenshots/arcade-finish.jpg)
 

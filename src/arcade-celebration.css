@@ -10,8 +10,8 @@
 }
 
 /* The unanimated artwork is the final pose, including after motion ends. */
-.arcade-celebration :is(.eyes-open, .eyes-strain, .sweat, .bit, .ring) { opacity: 0; }
-.arcade-celebration text {
+:is(.arcade-celebration, .best-celebration) :is(.eyes-open, .eyes-strain, .sweat, .bit, .ring) { opacity: 0; }
+:is(.arcade-celebration, .best-celebration) text {
   font-family: var(--tyb-display);
   font-weight: 900;
   text-anchor: middle;
@@ -97,3 +97,59 @@
   80% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--x),calc(var(--y) + 230px)) rotate(var(--r)); }
 }
+
+/* Personal best: a short overlay in regular play and the end-of-run art for a best arcade run. */
+.personal-best {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.best-celebration {
+  display: block;
+  width: min(300px, 88%);
+  height: auto;
+  border: 1px solid var(--tyb-border);
+  border-radius: var(--tyb-radius-l);
+  background: color-mix(in srgb, var(--tyb-page) 92%, transparent);
+  box-shadow: 0 12px 32px rgb(0 0 0 / .35);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .best-celebration { --duration: .85s; animation: best-fade .15s ease-out; }
+  .arcade-celebration[data-variant=best] { --duration: 2.2s; }
+  [data-variant=best] .best-brain { transform-origin: 300px 330px; animation: best-pop var(--duration) both; }
+  [data-variant=best] .crown { animation: best-crown var(--duration) both; }
+  [data-variant=best] .banner { transform-origin: 300px 375px; animation: best-banner var(--duration) both; }
+  [data-variant=best] .spark { animation: best-spark var(--duration) var(--w) both; }
+  [data-variant=best] .eyes-open { animation: best-open var(--duration) step-end; }
+  [data-variant=best] .eyes-happy { animation: best-happy var(--duration) step-end; }
+}
+
+@keyframes best-fade { from { opacity: 0; } }
+@keyframes best-pop {
+  0% { opacity: 0; transform: scale(.4); animation-timing-function: cubic-bezier(.2,.8,.4,1); }
+  10% { opacity: 1; }
+  32% { transform: scale(1.1,.94); } 46% { transform: scale(.96,1.05); } 58%,100% { transform: none; }
+}
+@keyframes best-crown {
+  0%,22% { opacity: 0; transform: translateY(-170px) rotate(-24deg); animation-timing-function: cubic-bezier(.5,0,.9,.5); }
+  23% { opacity: 1; }
+  46% { transform: none; animation-timing-function: ease-out; }
+  56% { transform: translateY(-16px) rotate(3deg); animation-timing-function: ease-in; }
+  66%,100% { transform: none; }
+}
+@keyframes best-banner {
+  0%,36% { opacity: 0; transform: scaleX(0); animation-timing-function: cubic-bezier(.2,.8,.4,1); }
+  37% { opacity: 1; }
+  58% { transform: scaleX(1.06); } 70%,100% { transform: none; }
+}
+@keyframes best-spark {
+  0%,40% { opacity: 0; transform: scale(0); }
+  62% { opacity: 1; transform: scale(1.3) rotate(45deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes best-open { 0% { opacity: 1; } 46%,100% { opacity: 0; } }
+@keyframes best-happy { 0% { opacity: 0; } 46%,100% { opacity: 1; } }

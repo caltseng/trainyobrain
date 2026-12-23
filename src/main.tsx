@@ -4,6 +4,7 @@ import { Board } from './Board.tsx';
 import { TrainingHome } from './TrainingHome.tsx';
 import { ArcadeStats } from './ArcadeStats.tsx';
 import { Celebration } from './Celebration.tsx';
+import { PersonalBest } from './ArcadeCelebration.tsx';
 import { GridSettings } from './GameSettings.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
@@ -22,7 +23,7 @@ import {
   type Preferences,
   type Records,
 } from './profile.ts';
-import { clock, secondsLabel, timeSince } from './timing.ts';
+import { beatsBest, clock, secondsLabel, timeSince } from './timing.ts';
 import './game.css';
 
 function newBoard(prefs: Preferences) {
@@ -44,6 +45,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   const [audioWarning, setAudioWarning] = useState('');
   const [started, setStarted] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [newBest, setNewBest] = useState<number | null>(null);
   const answerStart = useRef<number | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const answerFormRef = useRef<HTMLFormElement>(null);
@@ -127,6 +129,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
     answerStart.current = null;
     setStarted(null);
     setElapsed(0);
+    setNewBest(null);
   }
 
   function changeBoardSettings(changes: Partial<Preferences>) {
@@ -197,8 +200,10 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
     if (arcade) arcade.onComplete(duration);
     else {
       const previous = persist({}, (latest) => recordBoard(recordTime(latest), prefs, next.groups.length, duration));
-      const previousBest = previous.best[timeCategory(prefs, 'board')];
-      if (previousBest === undefined || duration < previousBest) personalBest = ' ★ Personal best!';
+      if (beatsBest(previous.best, timeCategory(prefs, 'board'), duration)) {
+        personalBest = ' ★ Personal best!';
+        setNewBest(duration);
+      }
     }
     setElapsed(duration);
     setFeedback(
@@ -303,7 +308,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
             boardRef={boardRef}
             onSelect={pick}
           />
-          {complete && <Celebration />}
+          {complete && (newBest === null ? <Celebration /> : <PersonalBest time={clock(newBest)} />)}
         </div>
         <div className="actions" role="group" aria-label="Game actions">
           <button

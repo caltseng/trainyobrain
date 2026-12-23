@@ -3,6 +3,7 @@ import test from 'node:test';
 import { findCombination, generateBoard, levels, modes } from '../src/board.ts';
 import { createGame, findGroup, groupedTotal, selectTile, submitAnswer, sum, undoGroup } from '../src/game.ts';
 import { initialPreferences, initialRecords, recordAnswer, recordBoard } from '../src/profile.ts';
+import { beatsBest } from '../src/timing.ts';
 
 function randomFor(seed) {
   return () => {
@@ -162,4 +163,15 @@ test('practice and challenge update the same bests, split by board settings and 
       'easy:leftovers:total': 1300,
     },
   });
+});
+
+test('only beating an earlier saved time is a personal best', () => {
+  const times = { 'easy:leftovers:board': 5000 };
+  assert.equal(beatsBest({}, 'easy:leftovers:board', 9000), false, 'a first time quietly sets the mark');
+  assert.equal(beatsBest(times, 'hard:leftovers:board', 1000), false, 'other settings have no earlier time');
+  assert.equal(beatsBest(times, 'easy:leftovers:board', 4999), true, 'a better time');
+  assert.equal(beatsBest(times, 'easy:leftovers:board', 5000), false, 'an equal time');
+  assert.equal(beatsBest(times, 'easy:leftovers:board', 5001), false, 'a slower time');
+  assert.equal(beatsBest({ toString: 1 }, 'toString', 0), true, 'categories are own keys only');
+  assert.equal(beatsBest({}, 'toString', 0), false);
 });

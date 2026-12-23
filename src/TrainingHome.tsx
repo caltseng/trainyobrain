@@ -51,7 +51,8 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
   const [completed, setCompleted] = useState<number | null>(null);
   const [result, setResult] = useState<{ average: number; best: boolean; warning: string } | null>(null);
   const run = useRef<{ category: string; times: number[] } | null>(null);
-  const [summaryCelebration, setSummaryCelebration] = useState<ArcadeCelebrationVariant | null>(null);
+  const [summaryCelebration, setSummaryCelebration] = useState<ArcadeCelebrationVariant | 'best' | null>(null);
+  const [summaryDue, setSummaryDue] = useState(false);
   const summary = useRef<HTMLHeadingElement>(null);
   const gamePicker = useRef<HTMLFieldSetElement>(null);
   const replaying = useRef(false);
@@ -66,9 +67,14 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
 
   useEffect(() => {
     if (!finished) return;
-    const timer = window.setTimeout(() => setSummaryCelebration(nextArcadeCelebration()), 900);
+    const timer = window.setTimeout(() => setSummaryDue(true), 900);
     return () => window.clearTimeout(timer);
   }, [finished]);
+
+  // A best run gets one combined celebration and leaves the lift/flip alternation untouched.
+  useEffect(() => {
+    if (summaryDue && result && !summaryCelebration) setSummaryCelebration(result.best ? 'best' : nextArcadeCelebration());
+  }, [summaryDue, result, summaryCelebration]);
 
   useLayoutEffect(() => {
     if (summaryCelebration && result) summary.current?.focus();
@@ -143,17 +149,19 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
   if (summaryCelebration && result) {
     return (
       <section className="card arcade-panel" data-game={game} aria-labelledby="arcade-summary">
-        <ArcadeCelebration variant={summaryCelebration} />
-        <h2 id="arcade-summary" ref={summary} tabIndex={-1}>Arcade complete!</h2>
+        <ArcadeCelebration variant={summaryCelebration} time={secondsLabel(result.average)} />
+        <h2 id="arcade-summary" ref={summary} tabIndex={-1}>
+          {summaryCelebration === 'best' ? 'Arcade complete! Personal best!' : 'Arcade complete!'}
+        </h2>
         <p>{gameNames[game]}: {rounds} {rounds === 1 ? 'round' : 'rounds'} completed</p>
         <p>Average time per question: <strong>{secondsLabel(result.average)}</strong></p>
-        {result.best && <p>New best average for these settings!</p>}
         {result.warning && <p role="status">{result.warning}</p>}
         <div className="arcade-summary-actions">
           <button type="button" className="primary" onClick={() => {
             replaying.current = true;
             run.current = null;
             setSummaryCelebration(null);
+            setSummaryDue(false);
             setCompleted(null);
             setResult(null);
             setPlaying(false);
