@@ -49,7 +49,6 @@ export function Board({ game, size, hint, latest, boardRef, onSelect }: Props) {
               key={index}
               disabled
               data-group={groupIndex + 1}
-              data-color={groupIndex % 4}
               aria-label={`${tile.value}, used in group ${groupIndex + 1}`}
               className={`tile used${latest.some((tile) => tile.index === index) ? ' collected' : ''}`}
             >
