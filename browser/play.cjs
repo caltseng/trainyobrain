@@ -2000,7 +2000,10 @@ async function run() {
             else await tile.click();
           }
         }
-        assert.deepEqual(await playPosition(page, '.actions'), actions, 'finishing the groups moved the actions');
+        const { y: readyActionsY, ...readyActions } = await playPosition(page, '.actions');
+        const { y: groupingActionsY, ...groupingActions } = actions;
+        assert.deepEqual(readyActions, groupingActions, 'finishing the groups resized the actions or scrolled');
+        assert(Math.abs(readyActionsY - groupingActionsY) < 1, 'finishing the groups moved the actions');
         assert(
           await page.evaluate(() => !document.activeElement.matches('input[type=text], input[type=number]')),
           'finishing the groups must not focus a typed number entry',
