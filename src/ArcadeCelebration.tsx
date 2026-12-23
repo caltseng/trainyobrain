@@ -13,7 +13,7 @@ const colors = [coral, sky, gold, purple, '#fff'];
 const numbers = ['7', '3', '+', '6', '4', '10', '8', '2', '=', '9', '1', '5'];
 const tileHeights = [40, 0, 95, 20, 120, 60];
 
-function Brain({ strain = false }: { strain?: boolean }) {
+export function Brain({ strain = false }: { strain?: boolean }) {
   return (
     <g transform="translate(300 400) scale(.5) translate(-256 -446)">
       <path fill={lime} d="M256 67.1A70.3 70.3 0 0 1 368.6 95.2A54.2 54.2 0 0 1 433.2 153.7A104.9 104.9 0 0 1 454.3 242.1A64.8 64.8 0 0 1 440.6 348A57.5 57.5 0 0 1 373.4 417.5A73.4 73.4 0 0 1 256 445.8A73.4 73.4 0 0 1 138.6 417.5A57.5 57.5 0 0 1 71.4 348A64.8 64.8 0 0 1 57.7 242.1A104.9 104.9 0 0 1 78.8 153.7A54.2 54.2 0 0 1 143.4 95.2A70.3 70.3 0 0 1 256 67.1Z" />

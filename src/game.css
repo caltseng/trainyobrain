@@ -476,31 +476,6 @@
 .stats-recent { list-style: none; margin: 0; padding: 6px 0 0; }
 .stats-recent li { padding-block: 4px; color: var(--tyb-muted); }
 
-/* 8. Celebration */
-.celebrate { animation: celebrate .7s ease-out; }
-@keyframes celebrate {
-  30% { transform: scale(1.15) rotate(-3deg); }
-  60% { transform: scale(1.08) rotate(3deg); }
-}
-.confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.confetti i {
-  position: absolute;
-  top: 0;
-  left: calc(3% + var(--i) * 4%);
-  width: 8px;
-  height: 13px;
-  border-radius: 3px;
-  background: var(--tyb-lime);
-  animation: fall 1.4s calc(mod(var(--i), 7) * .06s) both ease-in;
-}
-.confetti i:nth-child(3n) { background: var(--tyb-accent, #ffb9d8); }
-.confetti i:nth-child(3n + 1) { background: #ffdf85; }
-@keyframes fall {
-  from { opacity: 0; transform: translateY(-20px) rotate(0); }
-  15% { opacity: 1; }
-  to { opacity: 0; transform: translate(calc((var(--i) - 12) * 2px), 350px) rotate(290deg); }
-}
-
 /* 9. Lobby */
 .game:has(.training-home) { display: block; margin-block: 14px 28px; }
 .training-intro { margin-bottom: 16px; }
@@ -708,5 +683,4 @@
 @media (prefers-reduced-motion: reduce) {
   .arcade-runner, .arcade-segment::before { transition: none; }
   .game *, .game *::before, .game *::after { animation: none !important; transition: none !important; }
-  .confetti { display: none; }
 }
