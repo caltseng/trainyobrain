@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultQuicksumSettings, generateQuicksum } from '../src/quicksum.ts';
 
-test('Quicksum shows four addends up to nine and shuffles four unique answers', () => {
+test('Quicksum shows three addends up to nine by default and shuffles four unique answers', () => {
   let seed = 12;
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -12,7 +12,7 @@ test('Quicksum shows four addends up to nine and shuffles four unique answers', 
   const ranks = new Set();
   for (let i = 0; i < 32; i++) {
     const { numbers, total, choices } = generateQuicksum(defaultQuicksumSettings, random);
-    assert.equal(numbers.length, 4);
+    assert.equal(numbers.length, 3);
     assert(numbers.every((value) => Number.isInteger(value) && value >= 1 && value <= 9));
     assert.equal(
       total,
