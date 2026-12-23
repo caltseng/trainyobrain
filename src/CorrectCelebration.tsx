@@ -14,7 +14,10 @@ function badgeSpot(host: HTMLElement, bounds: DOMRect, board: Board): Spot {
     y: rect.top - bounds.top + rect.height / 2,
   });
   if (board === 'quicksum') {
-    const lane = parseFloat(getComputedStyle(host).paddingInlineEnd);
+    const style = getComputedStyle(host);
+    const bottom = parseFloat(style.getPropertyValue('--correct-badge-bottom'));
+    if (bottom > 0) return { x: width - 2 * bottom, y: height - bottom, size: 1.6 * bottom };
+    const lane = parseFloat(style.paddingInlineEnd);
     return { x: width - lane / 2, y: center.y, size: lane * .8 };
   }
   if (board === 'rows') {
