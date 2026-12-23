@@ -2,18 +2,15 @@
 .correct-frame-host { width: min(100%, 410px); margin: 0 auto 12px; }
 .correct-frame-host .dot-frame { width: 100%; margin-bottom: 0; }
 .correct-grid-host { display: flow-root; }
-.game .quicksum-problem { padding-inline-end: clamp(56px, 16vw, 76px); }
+.game .quicksum-problem:not([data-size=default]) { padding-inline-end: clamp(56px, 16vw, 76px); }
+.game .quicksum-problem[data-size=default] {
+  --correct-badge-bottom: 15px;
+  padding-block-end: 30px;
+}
 @media (max-width: 420px) {
   .game .quicksum-problem[data-size=long] {
     /* Reserve four 28px lines plus panel padding so shorter sums never move the choices. */
     min-height: 152px;
-  }
-}
-@media (max-width: 360px) {
-  .game .quicksum-problem[data-size=default] {
-    --correct-badge-bottom: 15px;
-    align-content: start;
-    padding-inline-end: 12px;
   }
 }
 .correct-celebration {

@@ -85,23 +85,23 @@ async function checkHeaderAndQuicksum(browser, base) {
       metrics.height <= metrics.line + 1,
       `default problem must fit on one line at ${width}px: ${JSON.stringify(metrics)}`,
     );
-    if (width === 320) {
-      const total = (await prompt.textContent()).split(' + ').reduce((sum, number) => sum + Number(number), 0);
-      await page.locator('.quicksum-choices').getByRole('button', { name: String(total), exact: true }).click();
-      const badge = page.locator('.correct-badge');
-      await badge.waitFor();
-      const position = await badge.evaluate((element) => {
-        for (const animation of element.getAnimations()) {
-          animation.pause();
-          animation.currentTime = 300;
-        }
-        return element.getBoundingClientRect().top;
-      });
-      assert(position >= (await prompt.boundingBox()).y + metrics.height, 'the narrow badge clears the one-line sum');
-      await assertFits(page);
-      await page.reload();
-      await prompt.waitFor();
-    }
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    const total = (await prompt.textContent()).split(' + ').reduce((sum, number) => sum + Number(number), 0);
+    await page.locator('.quicksum-choices').getByRole('button', { name: String(total), exact: true }).click();
+    const badge = page.locator('.correct-badge');
+    await badge.waitFor();
+    const position = await badge.evaluate((element) => {
+      for (const animation of element.getAnimations()) {
+        animation.pause();
+        animation.currentTime = 300;
+      }
+      return element.getBoundingClientRect().top;
+    });
+    assert(position >= (await prompt.boundingBox()).y + metrics.height, 'the badge clears the one-line sum');
+    await assertFits(page);
+    await page.clock.runFor(900);
+    await page.clock.resume();
     await page.getByText('Game settings', { exact: true }).click();
     await page.getByLabel('Numbers to add').selectOption('8');
     await setPickerValue(page, 'Maximum number', 100);
