@@ -7,7 +7,7 @@ import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { generateBoard, levels, modes, type Level, type Mode } from './board.ts';
 import { focusGameControl, isInGameViewport } from './focus.ts';
-import { clearSelection, createGame, findGroup, groupTotal, selectTile, submitAnswer, sum, undoGroup } from './game.ts';
+import { clearSelection, createGame, findGroup, groupTotal, selectTile, submitAnswer, undoGroup } from './game.ts';
 import {
   readProfile,
   recordAnswer,
@@ -48,7 +48,6 @@ function App() {
   const pendingFocus = useRef<'tile' | 'group' | 'actions' | 'feedback' | 'advance' | null>(null);
 
   const selected = game.selected.map((index) => game.tiles[index]);
-  const selectedSum = sum(selected);
   const complete = game.phase === 'finished';
   const best = records.best[timeCategory(prefs, 'board')];
   const bestTotal = records.best[timeCategory(prefs, 'total')];
@@ -214,9 +213,9 @@ function App() {
             <>
               <strong>
                 {selected.length > levels[prefs.level].size
-                  ? `Selected total: ${selectedSum}`
+                  ? `${selected.length} tiles selected`
                   : selected.length
-                    ? `${selected.join(' + ')} = ${selectedSum}`
+                    ? selected.join(' + ')
                     : `Target: ${game.target}`}
               </strong>
               {feedback && <p>{feedback}</p>}
