@@ -165,7 +165,7 @@
 }
 
 /* Chips: small status pills for timers and arcade progress. */
-.speed, .arcade-progress {
+.speed {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -384,7 +384,46 @@
 .frame-next { min-width: 140px; padding-inline: 16px; }
 
 /* 7. Arcade progress and summary */
-.arcade-progress, .lobby-save-warning { grid-column: 1 / -1; justify-self: start; margin: 0; font-weight: 700; }
+.lobby-save-warning { grid-column: 1 / -1; justify-self: start; margin: 0; font-weight: 700; }
+.arcade-progress {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 5ch;
+  align-items: center;
+  gap: var(--tyb-gap);
+  width: min(100%, 420px);
+  min-height: 30px;
+  font-weight: 750;
+}
+.arcade-track { position: relative; padding-top: 20px; margin-inline: 14px 6px; }
+.arcade-rail { display: flex; gap: 3px; height: 10px; }
+.arcade-segment {
+  flex: 1;
+  overflow: hidden;
+  border: 1px solid var(--tyb-border);
+  border-radius: var(--tyb-radius-pill);
+  background: var(--tyb-surface);
+}
+.arcade-segment::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--tyb-lime);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--tyb-motion);
+}
+.arcade-segment[data-filled=true]::before { transform: scaleX(1); }
+.arcade-segment-continuous::before { transform: scaleX(var(--progress)); }
+.arcade-runner {
+  position: absolute;
+  top: 0;
+  left: calc(var(--progress) * 100%);
+  transform: translateX(-50%);
+  transition: left var(--tyb-motion);
+}
+.arcade-finish { color: var(--tyb-muted); }
+.arcade-count { text-align: end; font-variant-numeric: tabular-nums; }
 /* .game raises specificity over the shared card rule so the game accent shows. */
 .game .arcade-panel {
   box-sizing: border-box;
@@ -456,7 +495,7 @@
 .training-intro h2 span { color: var(--tyb-lime); }
 .lobby-form, .lobby-controls { display: grid; min-width: 0; gap: 14px; align-content: start; }
 .lobby-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.lobby-visually-hidden, .lobby-form input[type=radio] {
+.visually-hidden, .lobby-form input[type=radio] {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -650,6 +689,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .arcade-runner, .arcade-segment::before { transition: none; }
   .game *, .game *::before, .game *::after { animation: none !important; transition: none !important; }
   .confetti { display: none; }
 }

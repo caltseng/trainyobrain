@@ -1118,7 +1118,9 @@ async function playArcade(page, touch, screenshots, width) {
   const start = page.getByRole('button', { name: "Let's play" });
   const complete = page.getByRole('heading', { name: 'Arcade complete!' });
   const celebration = page.locator('svg.arcade-celebration');
-  const progress = (count, goal) => page.getByText(`${count} of ${goal} rounds completed`, { exact: true });
+  const tracker = page.locator('.arcade-progress');
+  const progress = (count, goal) => tracker.getByRole('status').filter({ hasText: new RegExp(`^${count} of ${goal} rounds completed$`) });
+  const compactCount = (count, goal) => tracker.getByText(`${count}/${goal}`, { exact: true });
   const playAgain = page.getByRole('button', { name: 'Play again' });
   const restart = () => (touch ? playAgain.tap() : playAgain.click());
   const advance = async () => {
@@ -1215,6 +1217,27 @@ async function playArcade(page, touch, screenshots, width) {
   await activate(start);
   const choices = page.getByRole('group', { name: 'Answer choices', exact: true });
   const correct = choices.getByRole('button', { name: '2', exact: true });
+  const choicesTop = (await choices.boundingBox()).y;
+  const checkTracker = async (count, goal, segmented) => {
+    await progress(count, goal).waitFor();
+    await compactCount(count, goal).waitFor();
+    assert.equal(await tracker.getByRole('status').count(), 1);
+    assert.equal(await tracker.locator('.arcade-segment').count(), segmented ? goal : 1);
+    assert.equal(await tracker.locator('.arcade-segment[data-filled=true]').count(), segmented ? count : 0);
+    assert(await tracker.locator('.arcade-finish').isVisible());
+    const position = await tracker.locator('.arcade-track').evaluate((track, progress) => {
+      const runner = track.querySelector('.arcade-runner');
+      const transition = parseFloat(getComputedStyle(runner).transitionDuration);
+      for (const animation of track.getAnimations({ subtree: true })) animation.finish();
+      const left = parseFloat(getComputedStyle(runner).left);
+      return { distance: Math.abs(left - track.clientWidth * progress), transition };
+    }, count / goal);
+    assert(position.distance <= 1, 'mascot has moved to the track progress');
+    assert.equal(position.transition > 0, !reducedMotion);
+    await assertFits(page);
+    const box = await choices.boundingBox();
+    assert(box && box.y + box.height <= page.viewportSize().height, 'answer choices fit in the viewport');
+  };
   for (let count = 1; count <= 10; count++) {
     await progress(count - 1, 10).waitFor();
     await choices.locator('button:enabled').first().waitFor();
@@ -1223,6 +1246,11 @@ async function playArcade(page, touch, screenshots, width) {
     await activate(correct);
     await progress(count, 10).waitFor();
     assert.equal(await celebration.count(), 0, 'run celebration does not mount during play');
+    if (count === 4 || count === 10) {
+      await checkTracker(count, 10, true);
+      assert.equal((await choices.boundingBox()).y, choicesTop, 'advancing the tracker does not shift answers');
+    }
+    if (count === 4) await page.screenshot({ path: path.join(screenshots, `arcade-progress-${width}.png`) });
     await advance();
     if (count < 10) assert.equal(await complete.count(), 0);
   }
@@ -1415,6 +1443,23 @@ async function playArcade(page, touch, screenshots, width) {
   await navigated;
   await statsLink().click();
   await page.getByRole('region', { name: 'Ten Frame' }).getByText('Runs finished: 2', { exact: true }).waitFor();
+
+  await page.goto(new URL('?game=arcade', page.url()).href);
+  await selectGame('Quicksum');
+  await setPickerValue(page, 'Rounds', 99);
+  await activate(settings);
+  await page.getByLabel('Numbers to add').selectOption('2');
+  await setPickerValue(page, 'Maximum number', 1);
+  await activate(start);
+  await checkTracker(0, 99, false);
+  await activate(choices.getByRole('button', { name: /^(?!2$)\d+$/ }).first());
+  await compactCount(0, 99).waitFor();
+  await activate(correct);
+  await checkTracker(1, 99, false);
+  const fill = await tracker.locator('.arcade-segment-continuous').evaluate((segment) =>
+    new DOMMatrix(getComputedStyle(segment, '::before').transform).a,
+  );
+  assert(Math.abs(fill - 1 / 99) < 0.00001, 'one round fills one ninety-ninth of the continuous bar');
 }
 
 async function run() {
