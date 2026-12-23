@@ -1687,7 +1687,7 @@ async function playArcade(page, touch, screenshots, width) {
 }
 
 async function checkVictoryRotation(browser, base, screenshots) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5, hasTouch: true });
   try {
     const page = await context.newPage();
     await page.goto(new URL('/trainyobrain/?game=arcade', base).href);
@@ -1695,10 +1695,23 @@ async function checkVictoryRotation(browser, base, screenshots) {
     await page.clock.pauseAt(new Date(Date.now() + 1000));
     const game = page.getByRole('radio', { name: 'Quicksum', exact: true });
     const settings = page.locator('.lobby-settings summary');
-    const summary = page.getByRole('heading', { name: 'Arcade complete!', exact: true });
+    const summary = page.getByRole('heading', { name: /^Arcade complete!/ });
     const scene = page.locator('.arcade-celebration');
-    const replay = page.getByRole('button', { name: 'Play again' });
+    const replay = page.getByRole('button', { name: 'Replay animation', exact: true });
+    const playAgain = page.getByRole('button', { name: 'Play again' });
     const pickAnother = page.getByRole('button', { name: 'Pick another game' });
+    const animationNames = () => scene.evaluate((svg) =>
+      svg.getAnimations({ subtree: true }).map((animation) => animation.animationName).sort(),
+    );
+    const saved = () => page.evaluate(() => JSON.stringify([Object.entries(localStorage).sort(), Object.entries(sessionStorage).sort()]));
+    const assertRestarted = async (variant, names) => {
+      assert.equal(await scene.count(), 1);
+      assert.equal(await scene.getAttribute('data-variant'), variant);
+      assert.deepEqual(await animationNames(), names);
+      assert(await scene.evaluate((svg) => svg.getAnimations({ subtree: true }).some((animation) =>
+        animation.playState === 'running' && animation.currentTime < 700,
+      )), `${variant} starts again from the beginning`);
+    };
     const configure = async () => {
       await game.press('Space');
       await settings.press('Enter');
@@ -1736,41 +1749,82 @@ async function checkVictoryRotation(browser, base, screenshots) {
       },
     };
     await configure();
-    for (const [i, variant] of ['lift', 'flip', 'smash', 'blast', 'dance', 'finish', 'lift'].entries()) {
-      if (i === 3) {
+    for (const [i, variant] of ['lift', 'flip', 'best', 'smash', 'blast', 'dance', 'finish', 'lift'].entries()) {
+      if (i === 4) {
         await page.reload();
         await configure();
       }
       await page.getByRole('button', { name: "Let's play" }).press('Enter');
       const correct = page.getByRole('group', { name: 'Answer choices' }).getByRole('button', { name: '2', exact: true });
-      await page.clock.runFor(250 + i * 100);
+      await page.clock.runFor(variant === 'best' ? 100 : 250 + i * 100);
       await correct.press('Enter');
       await page.clock.runFor(950);
       await summary.waitFor();
       assert.equal(await scene.getAttribute('data-variant'), variant);
       assert.equal(await scene.getAttribute('aria-hidden'), 'true');
       assert(await summary.evaluate((element) => element.matches(':focus')));
-      assert(await scene.evaluate((svg) => svg.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running')));
+      const headingText = await summary.textContent();
+      assert.equal(headingText, variant === 'best' ? 'Arcade complete! Personal best!' : 'Arcade complete!');
+      const savedResult = await saved();
+      const names = await animationNames();
+      assert(names.length > 0);
       await page.keyboard.press('Tab');
+      assert(await replay.evaluate((element) =>
+        element.matches(':focus-visible') && parseFloat(getComputedStyle(element).outlineWidth) >= 3,
+      ), 'Replay animation is the first tab stop from the summary heading and shows a focus ring');
+      await frame(700);
+      await page.keyboard.press('Enter');
+      await assertRestarted(variant, names);
       assert(await replay.evaluate((element) => element.matches(':focus')));
+      await frame(5000);
+      await page.keyboard.press('Space');
+      await assertRestarted(variant, names);
+      assert(await replay.evaluate((element) => element.matches(':focus')));
+      await page.keyboard.press('Tab');
+      assert(await playAgain.evaluate((element) => element.matches(':focus')));
+      await page.keyboard.press('Tab');
+      assert(await pickAnother.evaluate((element) => element.matches(':focus')));
       if (variant in finalPose || i === 0) {
         for (const [width, height] of [[1440, 900], [1227, 870], [390, 844], [320, 740]]) {
           await page.setViewportSize({ width, height });
           await assertFits(page);
-          const [art, heading, button] = await Promise.all([scene.boundingBox(), summary.boundingBox(), replay.boundingBox()]);
-          assert(art.y + art.height <= heading.y && heading.y + heading.height <= button.y);
+          const [art, heading, nextRun] = await Promise.all([replay.boundingBox(), summary.boundingBox(), playAgain.boundingBox()]);
+          assert(art.width >= 44 && art.height >= 44);
+          assert(art.y + art.height <= heading.y && heading.y + heading.height <= nextRun.y);
         }
+      }
+      if (i === 0 || variant === 'best') {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await frame(700);
+        await replay.click({ position: { x: 15, y: 15 } });
+        await assertRestarted(variant, names);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await frame(700);
+        await replay.tap();
+        await assertRestarted(variant, names);
+      }
+      if (variant in finalPose || i === 0 || variant === 'best') {
         await page.setViewportSize({ width: 390, height: 844 });
         await frame(5000);
         await finalPose[variant]?.();
+        if (i === 0) {
+          await summary.focus();
+          await page.keyboard.press('Tab');
+        }
         await page.screenshot({ path: path.join(screenshots, `victory-${variant}.png`), fullPage: true });
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        assert.equal(await scene.evaluate((svg) => svg.getAnimations({ subtree: true }).length), 0);
+        await replay.waitFor({ state: 'detached' });
+        assert.deepEqual(await animationNames(), []);
+        const art = await scene.boundingBox();
+        await page.touchscreen.tap(art.x + art.width / 2, art.y + art.height / 2);
+        assert.deepEqual(await animationNames(), []);
         assert.equal(await opacity('.eyes-happy'), '1');
         await finalPose[variant]?.();
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await page.setViewportSize({ width: 1440, height: 900 });
       }
+      assert.equal(await saved(), savedResult);
+      assert.equal(await summary.textContent(), headingText);
       await pickAnother.press('Enter');
       assert(await game.evaluate((element) => element.matches(':focus')));
       assert.equal(await scene.count(), 0);
