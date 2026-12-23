@@ -6,6 +6,7 @@ import { Quicksum } from './Quicksum.tsx';
 import { NumberPicker } from './NumberPicker.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant, type ArcadePlay } from './arcade.ts';
+import { averageTime, gameIds, gameNames, saveArcadeRun, type GameId } from './arcade-stats.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
 import { readProfile, saveProfile, type Preferences } from './profile.ts';
 import { defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
@@ -13,13 +14,11 @@ import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
 import { secondsLabel } from './timing.ts';
 
 const games = {
-  grid: { name: 'GridSum', tiles: ['7', '2', '5', '3', '8', '1', '9', '4', '6'], hint: 'Find 10s to lock in' },
-  frame: { name: 'Ten Frame', tiles: ['1', '1', '1', '1', '1', '1', '1', '0', '0', '0'], hint: 'Count dots or fill the frame' },
-  bonds: { name: 'Number Bonds', tiles: ['3', '2', '5'], hint: 'Find three numbers that fit' },
-  quicksum: { name: 'Quicksum', tiles: ['1', '+', '4', '?'], hint: 'Add fast, pick the total' },
+  grid: { tiles: ['7', '2', '5', '3', '8', '1', '9', '4', '6'], hint: 'Find 10s to lock in' },
+  frame: { tiles: ['1', '1', '1', '1', '1', '1', '1', '0', '0', '0'], hint: 'Count dots or fill the frame' },
+  bonds: { tiles: ['3', '2', '5'], hint: 'Find three numbers that fit' },
+  quicksum: { tiles: ['1', '+', '4', '?'], hint: 'Add fast, pick the total' },
 };
-type GameId = keyof typeof games;
-const gameIds: GameId[] = ['grid', 'frame', 'bonds', 'quicksum'];
 const roundsError = 'Enter a whole number of rounds from 1 to 99.';
 
 function GameArt({ game }: { game: GameId }) {
@@ -49,14 +48,16 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
   const [quicksum, setQuicksum] = useState(defaultQuicksumSettings);
   const [error, setError] = useState('');
   const [saveWarning, setSaveWarning] = useState('');
-  const [progress, setProgress] = useState<{ completed: number; total: number } | null>(null);
+  const [completed, setCompleted] = useState<number | null>(null);
+  const [result, setResult] = useState<{ average: number; best: boolean; warning: string } | null>(null);
+  const run = useRef<{ category: string; times: number[] } | null>(null);
   const [summaryCelebration, setSummaryCelebration] = useState<ArcadeCelebrationVariant | null>(null);
   const summary = useRef<HTMLHeadingElement>(null);
   const gamePicker = useRef<HTMLFieldSetElement>(null);
   const replaying = useRef(false);
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const alert = useRef<HTMLParagraphElement>(null);
-  const finished = progress !== null && progress.completed === rounds;
+  const finished = completed === rounds;
 
   useLayoutEffect(() => {
     const ids: Record<GameId, string> = { grid: 'grid-sum', frame: 'ten-frame', bonds: 'number-bonds', quicksum: 'quicksum' };
@@ -70,21 +71,46 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
   }, [finished]);
 
   useLayoutEffect(() => {
-    if (summaryCelebration) summary.current?.focus();
+    if (summaryCelebration && result) summary.current?.focus();
     else if (!playing && replaying.current) {
       gamePicker.current?.querySelector<HTMLInputElement>('input:checked')?.focus();
       replaying.current = false;
     }
-  }, [summaryCelebration, playing, game]);
+  }, [summaryCelebration, result, playing, game]);
 
   useLayoutEffect(() => {
     if (error) alert.current?.focus();
   }, [error]);
 
   function onComplete(milliseconds: number) {
-    setProgress((current) => current && current.completed < rounds
-      ? { completed: current.completed + 1, total: current.total + milliseconds }
-      : current);
+    const current = run.current;
+    if (!current || current.times.length >= rounds) return;
+    current.times.push(milliseconds);
+    if (current.times.length === rounds) {
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      const average = averageTime(current.times);
+      let destination: string | undefined;
+      const deferLink = (event: MouseEvent) => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+        if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+        event.preventDefault();
+        destination = link.href;
+      };
+      const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+        event.preventDefault();
+        event.returnValue = true;
+      };
+      document.addEventListener('click', deferLink);
+      window.addEventListener('beforeunload', warnBeforeLeaving);
+      void saveArcadeRun({ id, date: Date.now(), ...current }).then((saved) => {
+        document.removeEventListener('click', deferLink);
+        window.removeEventListener('beforeunload', warnBeforeLeaving);
+        setResult({ average, ...saved });
+        if (destination && !saved.warning) window.location.assign(destination);
+      });
+    }
+    setCompleted(current.times.length);
   }
 
   function chooseGame(id: GameId) {
@@ -114,29 +140,36 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
     }
   }
 
-  if (summaryCelebration && progress) {
+  if (summaryCelebration && result) {
     return (
       <section className="card arcade-panel" data-game={game} aria-labelledby="arcade-summary">
         <ArcadeCelebration variant={summaryCelebration} />
         <h2 id="arcade-summary" ref={summary} tabIndex={-1}>Arcade complete!</h2>
-        <p>{games[game].name}: {progress.completed} {progress.completed === 1 ? 'round' : 'rounds'} completed</p>
-        <p>Average time per question: <strong>{secondsLabel(progress.total / progress.completed)}</strong></p>
-        <button type="button" className="primary" onClick={() => {
-          replaying.current = true;
-          setSummaryCelebration(null);
-          setProgress(null);
-          setPlaying(false);
-        }}>Play again</button>
+        <p>{gameNames[game]}: {rounds} {rounds === 1 ? 'round' : 'rounds'} completed</p>
+        <p>Average time per question: <strong>{secondsLabel(result.average)}</strong></p>
+        {result.best && <p>New best average for these settings!</p>}
+        {result.warning && <p role="status">{result.warning}</p>}
+        <div className="arcade-summary-actions">
+          <button type="button" className="primary" onClick={() => {
+            replaying.current = true;
+            run.current = null;
+            setSummaryCelebration(null);
+            setCompleted(null);
+            setResult(null);
+            setPlaying(false);
+          }}>Play again</button>
+          <a className="stats-link" href="?view=stats">Stats</a>
+        </div>
       </section>
     );
   }
 
   if (playing) {
-    const play = progress ? { finished, onComplete } : undefined;
+    const play = completed !== null ? { finished, onComplete } : undefined;
     return (
       <>
         {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
-        {progress && <p className="arcade-progress" role="status">{progress.completed} of {rounds} rounds completed</p>}
+        {play && <p className="arcade-progress" role="status">{completed} of {rounds} rounds completed</p>}
         {game === 'grid' && <GridSum initialSettings={grid} arcade={play && { ...play, settings: grid }} />}
         {game === 'frame' && <TenFrame initialSettings={frame} arcade={play && { ...play, settings: frame }} />}
         {game === 'bonds' && <NumberBonds initialSettings={bonds} arcade={play && { ...play, settings: bonds }} />}
@@ -164,8 +197,16 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
           if (problem === error) alert.current?.focus();
           return;
         }
-        if (mode === 'arcade') setProgress({ completed: 0, total: 0 });
-        else if (!saveRegularSettings()) setSaveWarning('This browser cannot save your progress.');
+        if (mode === 'arcade') {
+          const categories = {
+            grid: `grid:${grid.level}:${grid.mode}`,
+            frame: `frame:${frame.size}:${frame.mode}`,
+            bonds: `bonds:${bonds.tiles}:${bonds.maximum}`,
+            quicksum: `quicksum:${quicksum.addends}:${quicksum.maximum}`,
+          };
+          run.current = { category: categories[game], times: [] };
+          setCompleted(0);
+        } else if (!saveRegularSettings()) setSaveWarning('This browser cannot save your progress.');
         setPlaying(true);
       }}>
         <div className="game-hero" data-game={game} aria-live="polite" aria-atomic="true"
@@ -186,7 +227,7 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
             if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.5) stepGame(dx < 0 ? 1 : -1);
           }}>
           <GameArt game={game} />
-          <h3>{games[game].name}</h3>
+          <h3>{gameNames[game]}</h3>
           <p>{games[game].hint}</p>
         </div>
         <div className="lobby-controls">
@@ -199,7 +240,7 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
                   <GameArt game={id} />
                   <span className="shelf-selected" aria-hidden="true">&#10003;</span>
                 </span>
-                {games[id].name}
+                {gameNames[id]}
               </label>
             ))}
           </fieldset>
@@ -215,7 +256,7 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
           <details className="lobby-settings card">
             <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
             <fieldset className="settings">
-              <legend>{games[game].name} settings</legend>
+              <legend>{gameNames[game]} settings</legend>
               {game === 'grid' && <GridSettings value={grid} onChange={(changes) => setGrid({ ...grid, ...changes })} />}
               {game === 'frame' && <FrameSettings value={frame} onChange={(changes) => setFrame({ ...frame, ...changes })} />}
               {game === 'bonds' && <BondSettings value={bonds} onChange={setBonds} />}
@@ -226,6 +267,7 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
           <button type="submit" className="primary lobby-play">Let's play</button>
         </div>
       </form>
+      <a className="stats-link" href="?view=stats">Stats</a>
     </section>
   );
 }

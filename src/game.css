@@ -413,7 +413,25 @@
 .arcade-panel h2 { margin: 12px 0 8px; font-size: clamp(1.65rem, 7vw, 2.3rem); }
 .arcade-panel p { margin: 0 0 10px; }
 .arcade-panel strong { font: 900 1.4rem/1 var(--tyb-display); color: var(--tyb-lime); }
-.arcade-panel > button { min-width: 160px; padding-inline: 20px; }
+.arcade-summary-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.arcade-summary-actions button { min-width: 160px; padding-inline: 20px; }
+.stats-link { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 12px; color: var(--tyb-lime); font-weight: 750; }
+.training-home > .stats-link { margin-top: 8px; }
+.stats-page { grid-column: 1 / -1; min-width: 0; }
+.stats-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.stats-header h2 { margin: 0; font-size: clamp(1.65rem, 7vw, 2.3rem); }
+.stats-explainer { margin: 8px 0 16px; color: var(--tyb-muted); }
+.stats-games { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
+.game .stats-game { padding: 14px; border-top: 3px solid var(--tyb-accent); }
+.stats-game h3 { margin: 0; color: var(--tyb-accent); font: 850 1.25rem/1.2 var(--tyb-display); }
+.stats-game p, .stats-game h4 { margin: 8px 0; }
+.stats-game .stats-settings, .stats-group summary { font-weight: 750; }
+.stats-group, .stats-times, .stats-recent { border-top: 1px solid var(--tyb-border); }
+.stats-times { margin: 8px 0; padding-top: 8px; }
+.stats-times div, .stats-recent li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.stats-times div + div { margin-top: 4px; }
+.stats-recent { list-style: none; margin: 0; padding: 6px 0 0; }
+.stats-recent li { padding-block: 4px; color: var(--tyb-muted); }
 
 /* 8. Celebration */
 .celebrate { animation: celebrate .7s ease-out; }

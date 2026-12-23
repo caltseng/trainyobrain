@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { createRoot } from 'react-dom/client';
 import { Board } from './Board.tsx';
 import { TrainingHome } from './TrainingHome.tsx';
+import { ArcadeStats } from './ArcadeStats.tsx';
 import { Celebration } from './Celebration.tsx';
 import { GridSettings } from './GameSettings.tsx';
 import { TenFrame } from './TenFrame.tsx';
@@ -421,7 +422,9 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   );
 }
 
-const exercise = new URLSearchParams(location.search).get('game');
+const params = new URLSearchParams(location.search);
+const exercise = params.get('game');
+const showStats = params.get('view') === 'stats';
 const selected = [
   { id: 'grid-sum', name: 'GridSum', Game: GridSum },
   { id: 'ten-frame', name: 'Ten Frame', Game: TenFrame },
@@ -433,7 +436,10 @@ function markCurrentGame(id?: string) {
   nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
   nav.querySelector(`a[href="${id ? `?game=${id}` : './'}"]`)?.setAttribute('aria-current', 'page');
 }
-if (selected) {
+if (showStats) {
+  document.title = `Arcade Stats · ${document.title}`;
+  document.querySelector('.game-nav [aria-current]')?.removeAttribute('aria-current');
+} else if (selected) {
   document.querySelector('h1')!.textContent = `TrainYoBrain · ${selected.name}`;
   document.title = `${selected.name} · ${document.title}`;
   document.querySelector('meta[property="og:title"]')?.setAttribute('content', `${selected.name} · TrainYoBrain`);
@@ -458,4 +464,6 @@ document.addEventListener('keydown', (event) => {
 });
 document.querySelector('h1')!.after(toggle);
 const Game = selected?.Game;
-createRoot(document.getElementById('play')!).render(Game ? <Game /> : <TrainingHome GridSum={GridSum} startInArcade={exercise === 'arcade'} onActiveGame={markCurrentGame} />);
+createRoot(document.getElementById('play')!).render(
+  showStats ? <ArcadeStats /> : Game ? <Game /> : <TrainingHome GridSum={GridSum} startInArcade={exercise === 'arcade'} onActiveGame={markCurrentGame} />,
+);

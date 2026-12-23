@@ -1081,6 +1081,30 @@ async function playArcade(page, touch, screenshots, width) {
   };
   const activate = (button) => (touch ? button.tap() : button.press('Enter'));
   const average = (time) => page.getByText(`Average time per question: ${time}`, { exact: true }).waitFor();
+  const statsLink = () => page.getByRole('link', { name: 'Stats', exact: true });
+  const statsHeading = page.getByRole('heading', { name: 'Arcade Stats' });
+  const quicksumStats = page.getByRole('region', { name: 'Quicksum' });
+  const checkSavedStats = async () => {
+    await statsLink().click();
+    await statsHeading.waitFor();
+    await page.reload();
+    await quicksumStats.getByText('Runs finished: 2', { exact: true }).waitFor();
+    await quicksumStats.getByText('2 numbers to add / maximum 1', { exact: true }).waitFor();
+    await quicksumStats.getByText('10 rounds / 0.2s per question', { exact: true }).waitFor();
+    await quicksumStats.getByText('2 rounds / 1.0s per question', { exact: true }).waitFor();
+    assert.equal(await quicksumStats.locator('time[datetime]').count(), 2);
+    await assertFits(page);
+    await page.screenshot({ path: path.join(screenshots, `stats-with-runs-${width}.png`), fullPage: true });
+    if (width === 390 || width === 1280) {
+      const viewport = page.viewportSize();
+      await page.setViewportSize({ ...viewport, width: width === 390 ? 320 : 1227 });
+      await assertFits(page);
+      await page.setViewportSize(viewport);
+    }
+  };
+  const regularStorage = () => page.evaluate(() => JSON.stringify(
+    Object.entries(localStorage).filter(([key]) => key !== 'trainyobrain.arcade-stats.v1'),
+  ));
   const reducedMotion = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const activeAnimations = () => celebration.evaluate((svg) => svg.getAnimations({ subtree: true }).length);
   const assertRestingPose = async () => {
@@ -1165,6 +1189,7 @@ async function playArcade(page, touch, screenshots, width) {
     if (count < 10) assert.equal(await complete.count(), 0);
   }
   await average('0.2s');
+  assert.equal(await page.getByText('New best average for these settings!').count(), 0);
   assert(await complete.evaluate((heading) => heading.matches(':focus')));
   await checkCelebration('lift');
   await restart();
@@ -1217,8 +1242,11 @@ async function playArcade(page, touch, screenshots, width) {
   await assertFits(page);
   await page.screenshot({ path: path.join(screenshots, `arcade-summary-${width}.png`) });
 
-  if (width !== 1440) return;
-  const saved = await page.evaluate(() => JSON.stringify(localStorage));
+  if (width !== 1440) {
+    await checkSavedStats();
+    return;
+  }
+  const saved = await regularStorage();
   await restart();
   await setPickerValue(page, 'Rounds', 1);
   await selectGame('Ten Frame');
@@ -1283,7 +1311,49 @@ async function playArcade(page, touch, screenshots, width) {
   await average('1.2s');
   assert.equal(await celebration.getAttribute('data-variant'), 'lift');
   await page.locator('html[data-grid-audio-closed="closed"]').waitFor();
-  assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), saved);
+  assert.equal(await regularStorage(), saved);
+  await checkSavedStats();
+  for (const name of ['GridSum', 'Ten Frame', 'Number Bonds']) {
+    await page.getByRole('region', { name }).getByText('Runs finished: 1', { exact: true }).waitFor();
+  }
+
+  await page.goto(new URL('?game=arcade', page.url()).href);
+  await selectGame('Ten Frame');
+  await setPickerValue(page, 'Rounds', 1);
+  await activate(settings);
+  await page.getByLabel('Frame size').selectOption('5');
+  await page.getByLabel('Question').selectOption('missing');
+  await activate(start);
+  await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
+  await menu.click();
+  await link.waitFor();
+  const lastAnswer = page.getByRole('group', { name: 'Number choices' })
+    .getByRole('button', { name: String(5 - await page.locator('.frame-dot').count()), exact: true });
+  const homeUrl = new URL('./', page.url()).href;
+  const navigated = page.waitForURL(homeUrl);
+  await lastAnswer.evaluate(async (button) => {
+    const home = [...document.querySelectorAll('a')].find((anchor) => anchor.textContent.trim() === 'Home');
+    let release;
+    let acquired;
+    const held = new Promise((resolve) => { acquired = resolve; });
+    const lock = navigator.locks.request('trainyobrain.arcade-stats.v1', () => new Promise((resolve) => {
+      release = resolve;
+      acquired();
+    }));
+    await held;
+    try {
+      button.click();
+      if (home.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))) {
+        throw new Error('Home navigation was not deferred while the final run was saving');
+      }
+    } finally {
+      release();
+      await lock;
+    }
+  });
+  await navigated;
+  await statsLink().click();
+  await page.getByRole('region', { name: 'Ten Frame' }).getByText('Runs finished: 2', { exact: true }).waitFor();
 }
 
 async function run() {
@@ -1344,6 +1414,16 @@ async function run() {
       const lobbyContext = await browser.newContext({ ...options, isMobile: touch });
       const lobbyPage = await openHome(lobbyContext);
       await playLobby(lobbyPage, touch, screenshots, width);
+      const statsPage = await context.newPage();
+      await statsPage.goto(`${base}/trainyobrain/`);
+      await statsPage.getByRole('link', { name: 'Stats', exact: true }).click();
+      await statsPage.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
+      assert.equal(await statsPage.getByText('Play an arcade run to start your stats!', { exact: true }).count(), 4);
+      await assertFits(statsPage);
+      await statsPage.screenshot({ path: path.join(screenshots, `stats-empty-${width}.png`), fullPage: true });
+      await statsPage.getByRole('link', { name: 'Back to Home' }).click();
+      await statsPage.getByRole('heading', { name: 'Small games. Big play.' }).waitFor();
+      await statsPage.close();
       if (touch) {
         if (width === 390) await lobbyPage.emulateMedia({ reducedMotion: 'no-preference' });
         await pauseClock(lobbyPage);

@@ -1,0 +1,76 @@
+import { Fragment, useState } from 'react';
+import { averageTime, describeCategory, gameIds, gameNames, loadArcadeHistory, usualTime } from './arcade-stats.ts';
+import { secondsLabel } from './timing.ts';
+
+const dateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+export function ArcadeStats() {
+  const [{ history, warning }] = useState(() => loadArcadeHistory());
+  const categories = Object.entries(history?.categories ?? {}).flatMap(([key, stats]) => {
+    const description = describeCategory(key);
+    return description ? [{ key, stats, ...description }] : [];
+  });
+
+  return (
+    <section className="stats-page" aria-labelledby="stats-heading">
+      <header className="stats-header">
+        <h2 id="stats-heading">Arcade Stats</h2>
+        <a className="stats-link" href="./">Back to Home</a>
+      </header>
+      {warning ? <p role="status">{warning}</p> : (
+        <>
+          <p className="stats-explainer">Usual time is the median of up to 10 recent run averages for the same settings.</p>
+          <div className="stats-games">
+            {gameIds.map((game) => {
+              const groups = categories.filter((category) => category.game === game);
+              return (
+                <section className="card stats-game" data-game={game} key={game} aria-labelledby={`stats-${game}`}>
+                  <h3 id={`stats-${game}`}>{gameNames[game]}</h3>
+                  {groups.length === 0 ? <p>Play an arcade run to start your stats!</p> : (
+                    <>
+                      <p>Runs finished: <strong>{groups.reduce((total, { stats }) => total + stats.count, 0)}</strong></p>
+                      {groups.map(({ key, label, stats }, index) => {
+                        const recent = history?.recent.filter((run) => run.category === key) ?? [];
+                        const content = (
+                          <>
+                            <dl className="stats-times">
+                              <div><dt>Runs with these settings</dt><dd>{stats.count}</dd></div>
+                              <div><dt>Usual time per question</dt><dd>{secondsLabel(usualTime(stats.recentAverages))}</dd></div>
+                              <div><dt>Best average per question</dt><dd>{secondsLabel(stats.bestAverage)}</dd></div>
+                              <div><dt>Fastest single question</dt><dd>{secondsLabel(stats.fastestQuestion)}</dd></div>
+                            </dl>
+                            {recent.length > 0 && (
+                              <>
+                                <h4>Recent runs</h4>
+                                <ul className="stats-recent">
+                                  {recent.map(({ id, date, times }) => (
+                                    <li key={id}>
+                                      <time dateTime={new Date(date).toISOString()}>{dateLabel.format(date)}</time>
+                                      <span>{times.length} {times.length === 1 ? 'round' : 'rounds'} / {secondsLabel(averageTime(times))} per question</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </>
+                            )}
+                          </>
+                        );
+                        return groups.length === 1 ? (
+                          <Fragment key={key}><p className="stats-settings">{label}</p>{content}</Fragment>
+                        ) : (
+                          <details className="stats-group" key={key} open={index === 0}>
+                            <summary>{label}</summary>
+                            {content}
+                          </details>
+                        );
+                      })}
+                    </>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

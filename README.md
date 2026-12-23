@@ -40,6 +40,8 @@ Pick any game and set the number of rounds. Finish the run to see your average t
 
 ![Arcade finish showing one completed Quicksum round, its average time, and the Headband Brain lifting a barbell](docs/screenshots/arcade-finish.jpg)
 
+Open **Stats** from the lobby or arcade summary to see finished runs, usual time per question, best run average, and fastest single question for each game. Times are compared only at the same difficulty settings. Usual time is the median of up to the last 10 run averages at those settings. Recent runs show their date and length. The most recent 30 runs have full details, and older runs still count toward totals and all-time bests. Stats stay in this browser and are separate from regular play records.
+
 ## Set up and develop
 
 Use Node.js 24 or later. Run these commands from the repository root:
