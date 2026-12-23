@@ -3,6 +3,12 @@
 .correct-frame-host .dot-frame { width: 100%; margin-bottom: 0; }
 .correct-grid-host { display: flow-root; }
 .game .quicksum-problem { padding-inline-end: clamp(56px, 16vw, 76px); }
+@media (max-width: 420px) {
+  .game .quicksum-problem[data-size=long] {
+    /* Reserve four 28px lines plus panel padding so shorter sums never move the choices. */
+    min-height: 152px;
+  }
+}
 @media (max-width: 360px) {
   .game .quicksum-problem[data-size=default] {
     --correct-badge-bottom: 15px;
