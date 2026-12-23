@@ -59,6 +59,8 @@ npm run check
 
 `npm run build` makes a portable static site in `dist/`; `npm run preview` serves it locally. Deploy those files together at any path. The game uses relative bundles and has no API, accounts, or external runtime dependencies.
 
+The lobby lockup and browser icon use the supplied Headband Brain SVGs in [`public/brand/`](public/brand/). The wordmark is outlined from [Nunito Black](https://fonts.google.com/specimen/Nunito) (SIL Open Font License); the page does not load a font. When updating the app icon, also render it at 192 × 192 onto its opaque plum background for `apple-touch-icon.png`, which is shared by the Apple touch link and home-screen manifest.
+
 ## Main Branch publishing
 
 From the [repository root](../../README.md), run `npm ci --prefix trainyobrain/make-10`, then `npm run build -- --with-trainyobrain`. This produces the branded route in `dist/trainyobrain/`; the dependency-free root build without that flag omits the app. The route's sharing metadata lives in `site.config.json` under `optionalPages`. With root Playwright dependencies and a browser available, `npm run test:make-10` runs unit tests, type checking, and browser checks for all four games against that build.

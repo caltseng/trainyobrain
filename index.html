@@ -4,12 +4,15 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Pick a number game and play at your own pace or take on an arcade run.">
+    <link rel="icon" href="./brand/trainyobrain-icon.svg">
+    <link rel="apple-touch-icon" href="./brand/apple-touch-icon.png">
     <title>TrainYoBrain</title>
+    <link rel="manifest" href="./brand/manifest.json">
   </head>
   <body>
     <header id="standalone-header">
       <h1>TrainYoBrain</h1>
-      <nav class="game-nav" aria-label="TrainYoBrain games">
+      <nav class="game-nav" aria-label="Direct game links">
         <a class="toolbar-link" href="./" aria-current="page">Home</a>
         <a class="toolbar-link" href="?game=grid-sum">GridSum</a>
         <a class="toolbar-link" href="?game=ten-frame" aria-label="Ten Frame">
@@ -22,7 +25,7 @@
       </nav>
     </header>
     <main id="play" class="game" tabindex="-1">
-      <noscript>Turn on JavaScript to play TrainYoBrain.</noscript>
+      <noscript>Turn on JavaScript to play.</noscript>
     </main>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -303,12 +303,17 @@ body:has(.training-home) .page-header :is(.toolbar-link[aria-current=page], .too
 body:has(.training-home) :is(.page-header, #standalone-header) :focus-visible { outline-color: var(--tyb-lime); }
 
 .game:has(.training-home) { display: block; width: var(--tyb-width); margin-block: 14px 28px; }
-.training-home h2 {
-  margin: 0 0 16px;
-  font: 950 clamp(2rem, 10.1vw, 4.65rem)/1.02 var(--tyb-display);
-  letter-spacing: -.055em;
+.training-intro { margin-bottom: 16px; }
+.training-brand { display: flex; align-items: center; gap: 4px; }
+.training-brand img { display: block; height: auto; }
+.training-brand-mark { flex: none; width: clamp(42px, 14vw, 52px); }
+.training-brand-wordmark { min-width: 0; width: 252px; }
+.training-intro h2 {
+  margin: 0;
+  font: 850 clamp(1rem, 4vw, 1.25rem)/1.2 var(--tyb-display);
+  letter-spacing: -.02em;
 }
-.training-home h2 span { display: block; color: var(--tyb-lime); }
+.training-intro h2 span { color: var(--tyb-lime); }
 .lobby-form, .lobby-controls { display: grid; min-width: 0; gap: 14px; align-content: start; }
 .lobby-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .lobby-form :is(button, label, input, select, summary) { touch-action: manipulation; }
@@ -463,8 +468,7 @@ body:has(.training-home) :is(.page-header, #standalone-header) :focus-visible { 
 
 @media (min-width: 721px) {
   .game:has(.training-home) { margin-top: clamp(24px, 7vh, 76px); }
-  .training-home h2 { margin-bottom: 26px; }
-  .training-home h2 span { display: inline; }
+  .training-intro { margin-bottom: 26px; }
   .lobby-form { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 26px; align-items: start; }
   .game-hero { min-height: 348px; }
 }

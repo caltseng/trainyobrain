@@ -1,3 +1,3 @@
 import { defineConfig } from 'vite';
 
-export default defineConfig({ base: './', publicDir: false });
+export default defineConfig({ base: './' });

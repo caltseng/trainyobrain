@@ -137,7 +137,13 @@ export function TrainingHome({ GridSum, startInArcade }: {
 
   return (
     <section className="training-home" aria-labelledby="training-lobby">
-      <h2 id="training-lobby">Small games. <span>Big play.</span></h2>
+      <div className="training-intro">
+        <div className="training-brand">
+          <img className="training-brand-mark" src="./brand/trainyobrain-mark.svg" width="52" height="52" alt="" />
+          <img className="training-brand-wordmark" src="./brand/trainyobrain-wordmark.svg" width="252" height="32" alt="" />
+        </div>
+        <h2 id="training-lobby">Small games. <span>Big play.</span></h2>
+      </div>
       <form className="lobby-form" noValidate onChange={() => setError('')} onSubmit={(event) => {
         event.preventDefault();
         const problem = mode === 'arcade' && !validArcadeRounds(rounds)
