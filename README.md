@@ -84,7 +84,7 @@ The [CI workflow](.github/workflows/ci.yml) runs all of these on every pull requ
 
 ## Releases and main-branch.com
 
-Each push to `main` that passes **Build and test** publishes one GitHub release named `build-<commit>`. The [publish workflow](.github/workflows/publish.yml) attaches the exact build that CI tested as `trainyobrain-<commit>.tar.gz` and its SHA-256 checksum as `trainyobrain-<commit>.tar.gz.sha256`, and names the source commit in the release notes. A commit that fails publishes nothing. Releases are never edited, replaced or deleted, so any build stays downloadable at the same URL. Find them on the [releases page](https://github.com/caltseng/trainyobrain/releases).
+Each push to `main` that passes **Build and test** publishes one GitHub release named `build-<commit>`. The [publish workflow](.github/workflows/publish.yml) attaches the exact build that CI tested as `trainyobrain-<commit>.tar.gz` and its SHA-256 checksum as `trainyobrain-<commit>.tar.gz.sha256`, and names the source commit in the release notes. A commit that fails publishes nothing. The repository has GitHub's immutable releases turned on, so once published a release's files and tag cannot change, and the workflow never replaces an existing release. Releases are not deleted, so any build stays downloadable at the same URL. Find them on the [releases page](https://github.com/caltseng/trainyobrain/releases).
 
 To verify and unpack a build:
 
