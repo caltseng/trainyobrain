@@ -71,12 +71,12 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
   }, [finished]);
 
   useLayoutEffect(() => {
-    if (summaryCelebration) summary.current?.focus();
+    if (summaryCelebration && result) summary.current?.focus();
     else if (!playing && replaying.current) {
       gamePicker.current?.querySelector<HTMLInputElement>('input:checked')?.focus();
       replaying.current = false;
     }
-  }, [summaryCelebration, playing, game]);
+  }, [summaryCelebration, result, playing, game]);
 
   useLayoutEffect(() => {
     if (error) alert.current?.focus();
@@ -88,8 +88,10 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
     current.times.push(milliseconds);
     if (current.times.length === rounds) {
       const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
-      const saved = saveArcadeRun({ id, date: Date.now(), ...current });
-      setResult({ average: averageTime(current.times), ...saved });
+      const average = averageTime(current.times);
+      void saveArcadeRun({ id, date: Date.now(), ...current }).then((saved) => {
+        setResult({ average, ...saved });
+      });
     }
     setCompleted(current.times.length);
   }

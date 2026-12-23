@@ -118,23 +118,30 @@ export function loadArcadeHistory(storage?: ReadStorage) {
   }
 }
 
-export function saveArcadeRun(run: ArcadeRun, storage?: WriteStorage) {
+export async function saveArcadeRun(
+  run: ArcadeRun,
+  storage?: WriteStorage,
+  locks: Pick<LockManager, 'request'> | undefined = globalThis.navigator?.locks,
+) {
   try {
     if (!validRun(run)) throw new Error('Invalid arcade run');
+    if (!locks) throw new Error('Arcade storage locking is unavailable');
     const target = storage ?? localStorage;
-    const { categories, recent } = readHistory(target);
-    if (recent.some(({ id }) => id === run.id)) return { best: false, warning: '' };
+    return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
+      const { categories, recent } = readHistory(target);
+      if (recent.some(({ id }) => id === run.id)) return { best: false, warning: '' };
 
-    const previous = categories[run.category];
-    const average = averageTime(run.times);
-    categories[run.category] = {
-      count: (previous?.count ?? 0) + 1,
-      bestAverage: Math.min(previous?.bestAverage ?? average, average),
-      fastestQuestion: Math.min(previous?.fastestQuestion ?? Infinity, ...run.times),
-      recentAverages: [...(previous?.recentAverages ?? []), average].slice(-usualRunLimit),
-    };
-    target.setItem(arcadeStatsKey, JSON.stringify({ categories, recent: [run, ...recent].slice(0, recentRunLimit) }));
-    return { best: previous !== undefined && average < previous.bestAverage, warning: '' };
+      const previous = categories[run.category];
+      const average = averageTime(run.times);
+      categories[run.category] = {
+        count: (previous?.count ?? 0) + 1,
+        bestAverage: Math.min(previous?.bestAverage ?? average, average),
+        fastestQuestion: Math.min(previous?.fastestQuestion ?? Infinity, ...run.times),
+        recentAverages: [...(previous?.recentAverages ?? []), average].slice(-usualRunLimit),
+      };
+      target.setItem(arcadeStatsKey, JSON.stringify({ categories, recent: [run, ...recent].slice(0, recentRunLimit) }));
+      return { best: previous !== undefined && average < previous.bestAverage, warning: '' };
+    });
   } catch {
     return { best: false, warning: 'This browser could not save your arcade run.' };
   }
