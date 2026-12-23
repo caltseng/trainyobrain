@@ -1351,12 +1351,17 @@ async function playArcade(page, touch, screenshots, width) {
   await progress(1, 1).waitFor();
   await advance();
   await average('0.5s');
+  const random = await page.evaluateHandle(() => Math.random);
+  await page.evaluate(() => { Math.random = () => 0.8; });
   await replay(1);
+  await page.evaluate((original) => { Math.random = original; }, random);
+  await random.dispose();
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
   await page.clock.runFor(400);
-  await activate(page.getByRole('group', { name: 'Number choices' }).getByRole('button', {
-    name: String(5 - await page.locator('.frame-dot').count()), exact: true,
-  }));
+  await progress(0, 1).waitFor();
+  assert.equal(await page.locator('#dot-frame .frame-dot:not(.missing)').count(), 4);
+  assert.equal(await page.locator('#dot-frame .frame-dot.missing').count(), 0);
+  await activate(page.getByRole('group', { name: 'Number choices' }).getByRole('button', { name: '1', exact: true }));
   await advance();
   await average('0.4s');
 
