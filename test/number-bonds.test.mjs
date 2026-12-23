@@ -143,7 +143,8 @@ test('petals stay apart, inside the flower and touch-sized on a 304px phone boar
   }
 });
 
-test('layout is saved, older profiles load as Rows with records intact, and layouts share records', () => {
+test('fresh visits default to Petals, layout is saved, older profiles load as Rows with records intact, and layouts share records', () => {
+  assert.deepEqual(readBondProfile({ getItem: () => null }).settings, { tiles: 5, maximum: 10, layout: 'petals' });
   const best = { '5:20': 1000, '8:13': 2500 };
   const older = JSON.stringify({ settings: { tiles: 8, maximum: 13 }, best });
   assert.deepEqual(readBondProfile({ getItem: () => older }), {
@@ -160,6 +161,9 @@ test('layout is saved, older profiles load as Rows with records intact, and layo
   const petals = { tiles: 5, maximum: 20, layout: 'petals' };
   assert.equal(saveBondProfile({ settings: petals, best }, storage), true);
   assert.deepEqual(readBondProfile(storage), { settings: petals, best, warning: '' });
+  const rows = { ...petals, layout: 'rows' };
+  assert.equal(saveBondProfile({ settings: rows, best }, storage), true);
+  assert.deepEqual(readBondProfile(storage).settings, rows, 'a chosen Rows layout is kept');
   assert.equal(bondCategory(petals), bondCategory({ ...petals, layout: 'rows' }));
   const round = { values: [9, 1, 13, 3, 2], selected: [1, 3, 4], solved: true, retried: false };
   assert.deepEqual(recordBond(best, petals, round, 900), { ...best, '5:20': 900 });

@@ -686,6 +686,13 @@ async function playNumberBonds(page, touch, screenshots, width) {
     }
   };
   await page.getByRole('button', { name: 'Start', exact: true }).click();
+  assert(await board.evaluate((element) => element.classList.contains('petal-board')), 'fresh visits play Petals');
+  await page.getByText('Game settings', { exact: true }).click();
+  assert.equal(await page.getByLabel('Layout').inputValue(), 'petals', 'Petals is the default layout');
+  await page.getByLabel('Layout').selectOption('rows');
+  await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
+  await page.getByText('Game settings', { exact: true }).click();
+  await page.evaluate(() => scrollTo(0, 0));
   let values = await numbers();
   assert.equal(values.length, 5);
   assert(values.every((value) => value >= 1 && value <= 10));
@@ -2000,8 +2007,9 @@ async function checkCorrectCelebration(browser, base, screenshots) {
     ['frame', 'Ten Frame'],
     ['quicksum', 'Quicksum'],
     ['grid', 'GridSum'],
-    ['rows', 'Number Bonds'],
+    // Petals runs before Rows: it checks the fresh default, and choosing Rows is saved.
     ['petals', 'Number Bonds'],
+    ['rows', 'Number Bonds'],
   ];
   for (const [width, height, scale] of [[390, 844, 1], [320, 740, 1], [1227, 870, 1.5], [1440, 900, 1]]) {
     for (const mode of ['Regular', 'Arcade']) {
@@ -2020,16 +2028,15 @@ async function checkCorrectCelebration(browser, base, screenshots) {
           await page.goto(new URL('/trainyobrain/', base).href);
           await page.getByRole('radio', { name, exact: true }).check({ force: true });
           await page.getByRole('radio', { name: mode, exact: true }).check({ force: true });
-          if (board === 'quicksum' || board === 'petals' || (board === 'rows' && width === 320)) {
+          if (board === 'quicksum' || board === 'rows') {
             await page.locator('.lobby-settings summary').click();
             if (board === 'quicksum') {
               await page.getByLabel('Numbers to add').selectOption('8');
               await setPickerValue(page, 'Maximum number', 100);
               await page.evaluate(() => { Math.random = () => 0.99999; });
-            } else if (board === 'petals') {
-              await page.getByLabel('Layout').selectOption('petals');
             } else {
-              await page.getByLabel('Tiles to show').selectOption('3');
+              await page.getByLabel('Layout').selectOption('rows');
+              if (width === 320) await page.getByLabel('Tiles to show').selectOption('3');
             }
           }
           await page.getByRole('button', { name: "Let's play" }).click();
