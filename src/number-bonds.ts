@@ -13,7 +13,7 @@ type BondPuzzle = Pick<BondSettings, 'tiles' | 'maximum'>;
 
 export type Bond = readonly [number, number, number];
 const key = 'trainyobrain.number-bonds.v1';
-export const defaultBondSettings: BondSettings = { tiles: 5, maximum: 20, layout: 'rows' };
+export const defaultBondSettings: BondSettings = { tiles: 5, maximum: 20, layout: 'petals' };
 
 export function isBondLayout(value: unknown): value is BondLayout {
   return value === 'rows' || value === 'petals';
