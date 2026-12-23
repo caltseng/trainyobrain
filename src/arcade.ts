@@ -1,10 +1,14 @@
+import type { GameId } from './arcade-stats.ts';
+
 export interface ArcadePlay<Settings> {
   settings: Settings;
   finished: boolean;
   onComplete: (milliseconds: number) => void;
 }
 
-export const defaultArcadeRounds = 10;
+export function defaultArcadeRounds(game: GameId) {
+  return game === 'grid' ? 5 : 10;
+}
 
 export function validArcadeRounds(rounds: number) {
   return Number.isSafeInteger(rounds) && rounds >= 1 && rounds <= 99;

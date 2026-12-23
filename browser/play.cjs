@@ -1203,6 +1203,52 @@ async function playLobby(page, touch, screenshots, width) {
   }
 }
 
+async function checkArcadeRounds(browser, base, screenshots) {
+  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
+    const touch = width < 500;
+    const page = await browser.newPage({
+      viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch,
+    });
+    try {
+      await page.goto(new URL('/trainyobrain/?game=arcade', base).href);
+      const rounds = numberPicker(page, 'Rounds');
+      const choose = (name) => {
+        const radio = page.getByRole('radio', { name, exact: true });
+        return touch ? radio.locator('..').tap() : radio.press('Space');
+      };
+      assert.equal(await rounds.inputValue(), '5', 'the arcade deep link opens GridSum at five rounds');
+      await assertFits(page);
+      await page.screenshot({ path: path.join(screenshots, `arcade-rounds-after-${width}.png`), fullPage: true });
+      await choose('Ten Frame');
+      assert.equal(await rounds.inputValue(), '10');
+      await choose('GridSum');
+      assert.equal(await rounds.inputValue(), '5');
+      await rounds.selectOption('99');
+      await choose('Ten Frame');
+      assert.equal(await rounds.inputValue(), '10', 'GridSum changes do not affect Ten Frame');
+      await rounds.selectOption('1');
+      await choose('GridSum');
+      assert.equal(await rounds.inputValue(), '99');
+      await choose('Ten Frame');
+      assert.equal(await rounds.inputValue(), '1');
+      await assertFits(page);
+
+      await choose('GridSum');
+      await rounds.selectOption('1');
+      await page.getByRole('button', { name: "Let's play" }).click();
+      const tiles = page.getByRole('group', { name: 'Number board' }).locator('[data-tile]');
+      await tiles.first().waitFor();
+      const total = (await tiles.allTextContents()).reduce((sum, tile) => sum + Number(tile), 0);
+      await setPickerValue(page, 'Your total', total);
+      await page.getByRole('button', { name: 'Check', exact: true }).click();
+      await page.getByRole('button', { name: 'Play again' }).click();
+      await page.getByRole('status').filter({ hasText: /^0 of 1 rounds completed$/ }).waitFor();
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function playArcade(page, touch, screenshots, width) {
   const menu = page.getByRole('button', { name: 'Games', exact: true });
   if (await menu.isVisible()) {
@@ -1308,13 +1354,13 @@ async function playArcade(page, touch, screenshots, width) {
       'replay focuses a game control');
   };
 
-  assert.equal(await pickerValue(page, 'Rounds'), 10);
+  assert.equal(await pickerValue(page, 'Rounds'), 5);
   await assertFits(page);
   if (width === 390) {
     await assertPickerTargets(page, 'Rounds');
     await setPickerValue(page, 'Rounds', 99);
     await page.screenshot({ path: path.join(screenshots, 'number-picker-rounds-390.png'), fullPage: true });
-    await setPickerValue(page, 'Rounds', 10);
+    await setPickerValue(page, 'Rounds', 5);
   }
   await selectGame('Quicksum');
   await activate(settings);
@@ -1472,8 +1518,8 @@ async function playArcade(page, touch, screenshots, width) {
   }
   const saved = await regularStorage();
   await restart();
-  await setPickerValue(page, 'Rounds', 1);
   await selectGame('Ten Frame');
+  await setPickerValue(page, 'Rounds', 1);
   await activate(settings);
   await page.getByLabel('Frame size').selectOption('5');
   await page.getByLabel('Question').selectOption('missing');
@@ -1504,6 +1550,7 @@ async function playArcade(page, touch, screenshots, width) {
 
   await restart();
   await selectGame('Number Bonds');
+  await setPickerValue(page, 'Rounds', 1);
   await activate(settings);
   await page.getByLabel('Tiles to show').selectOption('5');
   await setPickerValue(page, 'Maximum number', 3);
@@ -1531,6 +1578,7 @@ async function playArcade(page, touch, screenshots, width) {
 
   await restart();
   await selectGame('GridSum');
+  await setPickerValue(page, 'Rounds', 1);
   await activate(settings);
   await page.getByLabel('Difficulty').selectOption('hard');
   await page.getByLabel('Play style').selectOption('timed');
@@ -1736,6 +1784,11 @@ async function run() {
     });
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    if (process.argv.includes('--arcade-rounds-only')) {
+      await checkArcadeRounds(browser, base, screenshots);
+      console.log('Arcade round choices passed.');
+      return;
+    }
     if (process.argv.includes('--arcade-victory-only')) {
       await checkVictoryRotation(browser, base, screenshots);
       console.log('Arcade victory rotation passed.');
@@ -1748,6 +1801,7 @@ async function run() {
     }
     await checkHeaderAndQuicksum(browser, base);
     if (headerOnly) return;
+    await checkArcadeRounds(browser, base, screenshots);
     await checkVictoryRotation(browser, base, screenshots);
     await checkGridColors(browser, base, screenshots);
 
