@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { resetArcadeHistory } from '../src/arcade-stats.ts';
 import {
   addPlayer,
   choosePlayer,
@@ -103,6 +104,23 @@ test('removing a player erases only that player\'s data', () => {
   assert.equal(disk.getItem(statsKey), null, 'the owner of the earlier times takes them along');
   assert.equal(disk.getItem(gridKey), null);
   assert.deepEqual(readRoster(disk), { players: [], current: null });
+});
+
+test('resetting arcade stats clears only the current player\'s history', async () => {
+  const disk = fresh({ [statsKey]: 'rocket history' });
+  const rocket = addPlayer('Rocket', true, disk);
+  const tiger = addPlayer('Tiger', false, disk);
+  playerStorage(disk).setItem(statsKey, 'tiger history');
+  const locks = { request: (_name, _options, callback) => Promise.resolve(callback()) };
+  assert.deepEqual(await resetArcadeHistory(playerStorage(disk), locks), { warning: '' });
+  assert.deepEqual(JSON.parse(playerStorage(disk).getItem(statsKey)), { categories: {}, recent: [] });
+  assert.equal(disk.getItem(statsKey), 'rocket history', 'Rocket keeps the earlier history');
+
+  choosePlayer(rocket.player.id, disk);
+  assert.equal(playerStorage(disk).getItem(statsKey), 'rocket history');
+  disk.setItem(playersKey, JSON.stringify({ players: readRoster(disk).players.filter(({ id }) => id !== rocket.player.id), current: tiger.player.id }));
+  assert.match((await resetArcadeHistory(playerStorage(disk), locks)).warning, /could not reset/, 'a removed player cannot be reset');
+  assert.equal(disk.getItem(statsKey), 'rocket history');
 });
 
 test('a player removed in another tab cannot be saved to', () => {

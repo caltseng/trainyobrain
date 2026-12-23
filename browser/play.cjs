@@ -2329,6 +2329,17 @@ async function playPlayers(page, touch, screenshots, width) {
   assert.equal(await nameOf(page.locator('.stats-player')), 'Tiger');
   await page.getByRole('region', { name: 'Quicksum' }).getByText('Runs finished: 2', { exact: true }).waitFor();
   await assertFits(page);
+  const rocketRuns = () => page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1')).recent.length);
+  const rocketBefore = await rocketRuns();
+  assert(rocketBefore > 0, 'Rocket has runs before Tiger resets');
+  page.once('dialog', async (dialog) => {
+    assert.match(dialog.message(), /^Reset Tiger's arcade stats\? .*other players' stats stay/);
+    await dialog.accept();
+  });
+  await press(page.getByRole('button', { name: 'Reset stats', exact: true }));
+  await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();
+  assert.equal(await page.locator('.stats-recent li').count(), 0, 'Tiger starts over');
+  assert.equal(await rocketRuns(), rocketBefore, 'resetting Tiger keeps Rocket\'s runs');
 
   await home();
   await lobby.waitFor();

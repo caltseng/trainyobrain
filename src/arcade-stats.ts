@@ -125,7 +125,7 @@ export async function resetArcadeHistory(
 ) {
   try {
     if (!locks) throw new Error('Arcade storage locking is unavailable');
-    const target = storage ?? localStorage;
+    const target = storage ?? playerStorage();
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
       target.setItem(arcadeStatsKey, JSON.stringify({ categories: {}, recent: [] }));
       return { warning: '' };
