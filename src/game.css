@@ -128,6 +128,7 @@
 }
 /* :user-invalid covers lobby and settings fields whose errors show in an alert after editing. */
 .game input:is([aria-invalid=true], :user-invalid) { border: 2px solid var(--tyb-alert); }
+.game select option { background: var(--tyb-page); color: var(--tyb-ink); }
 .game .check input { width: 19px; height: 19px; accent-color: var(--tyb-lime); }
 
 /* Cards and disclosures */
@@ -225,41 +226,8 @@
 .answer-status { min-height: 2lh; font-size: .8rem; color: var(--tyb-alert); }
 .answer > span { font-weight: 740; }
 .answer-row { display: flex; justify-content: center; gap: 8px; }
+.answer-row select { min-width: 90px; padding: 0 6px; }
 .answer button { padding-inline: 10px; }
-
-.number-picker { display: inline-flex; align-items: center; min-width: 0; }
-.number-picker-wheels { display: flex; gap: 4px; }
-.number-wheel {
-  box-sizing: border-box;
-  display: grid;
-  grid-template-rows: 1fr 1fr 1fr;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  overflow: hidden;
-  border: 1px solid var(--tyb-border);
-  border-radius: var(--tyb-radius-s);
-  background: var(--tyb-page);
-  color: var(--tyb-ink);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  cursor: pointer;
-  touch-action: none;
-  user-select: none;
-}
-.number-wheel-current { color: var(--tyb-lime); font-weight: 850; }
-.number-wheel-neighbor { color: var(--tyb-muted); font-size: .72em; }
-.number-wheel[aria-invalid=true] { border: 2px solid var(--tyb-alert); }
-.number-wheel[aria-disabled=true] { cursor: default; opacity: .53; }
-.number-picker-live {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  clip-path: inset(50%);
-  overflow: hidden;
-  white-space: nowrap;
-}
 
 .board-wrap { position: relative; margin: 12px auto; }
 .board {
@@ -270,33 +238,15 @@
 .grid-sum-board { position: relative; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)) clamp(44px, 10%, 60px); }
 .grid-sum-board .tile { scroll-margin-block: 5px; }
 .sum-note-picker { position: relative; display: grid; align-items: center; min-width: 44px; }
-.game button.sum-note {
+.game select.sum-note {
+  appearance: none;
   width: 100%;
+  min-width: 44px;
   padding: 0;
   border-style: dashed;
-  background: transparent;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.sum-note-popover {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 6px);
-  left: 0;
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  box-sizing: border-box;
-  width: min(240px, calc(100vw - 32px));
-  padding: 10px;
-  border: 1px solid var(--tyb-border);
-  border-radius: var(--tyb-radius-m);
-  background: var(--tyb-surface);
-  box-shadow: 0 8px 24px #0008;
-}
-.sum-note-actions { display: flex; justify-content: center; gap: 6px; width: 100%; }
-.sum-note-actions button { min-width: 44px; padding-inline: 8px; }
-.maximum-setting { display: grid; gap: 3px; font-size: .88rem; font-weight: 620; }
 .game .tile {
   width: 100%;
   min-height: 44px;
@@ -630,7 +580,7 @@
 .mode-picker span { display: grid; place-items: center; min-height: 44px; border-radius: var(--tyb-radius-pill); font-weight: 750; }
 .mode-picker input:checked + span { background: var(--tyb-lime); color: var(--tyb-on-lime); }
 .lobby-rounds { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; font-weight: 750; }
-.lobby-rounds .number-picker { flex: none; }
+.lobby-rounds select { min-width: 70px; padding: 0 8px; }
 .lobby-settings summary span { color: var(--tyb-muted); font-size: 1.3rem; }
 .lobby-settings legend { color: var(--tyb-muted); margin-bottom: 5px; }
 .lobby-form button.lobby-play {
@@ -685,7 +635,6 @@
     width: calc(100% - 16px);
     max-width: calc(100% - 4px);
   }
-  .sum-note-popover { left: 50%; transform: translateX(-50%); }
   .grid-sum-board {
     grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
     column-gap: 1px;

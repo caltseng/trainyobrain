@@ -57,11 +57,7 @@ async function main() {
 
     await game('arcade');
     await page.getByRole('radio', { name: 'Quicksum', exact: true }).check({ force: true });
-    const rounds = page.getByRole('group', { name: 'Rounds', exact: true }).getByRole('spinbutton');
-    await rounds.nth(0).press('Home');
-    await rounds.nth(1).press('ArrowUp');
-    assert.equal(await rounds.nth(0).getAttribute('aria-valuenow'), '0');
-    assert.equal(await rounds.nth(1).getAttribute('aria-valuenow'), '1');
+    await page.getByLabel('Rounds', { exact: true }).selectOption('1');
     await page.getByRole('button', { name: "Let's play", exact: true }).click();
     const prompt = await page.locator('#quicksum-numbers').innerText();
     const total = prompt.split('+').reduce((sum, number) => sum + Number(number), 0);
