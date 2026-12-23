@@ -1374,7 +1374,7 @@ async function playArcade(page, touch, screenshots, width) {
   const replayGrid = await page.getByRole('group', { name: 'Number board' }).locator('[data-tile]').allTextContents();
   assert.equal(replayGrid.length, 36);
   assert.notDeepEqual(replayGrid, grid, 'replay deals a fresh board');
-  assert.equal(await pickerValue(page, 'Your total'), 0);
+  assert.equal(await pickerValue(page, 'Your total'), null, 'a replay starts with a blank total');
   await page.clock.runFor(400);
   await setPickerValue(page, 'Your total', replayGrid.map(Number).reduce((sum, tile) => sum + tile, 0));
   await page.getByRole('button', { name: 'Check', exact: true }).click();
