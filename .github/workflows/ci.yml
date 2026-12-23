@@ -51,6 +51,8 @@ jobs:
         run: npx playwright install chromium
       - name: Browser checks on desktop and phone
         run: npm run test:browser
+      - name: Check startup and deep links at both hosting paths
+        run: npm run test:browser -- --hosting-only
       - name: Keep browser screenshots from a failed run
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
