@@ -55,23 +55,54 @@ Choose **Quicksum** from the game switcher or [open it directly](https://main-br
 
 Use clicks, taps, or Tab and Enter to answer. A wrong answer lets you try again without a time limit. A correct answer shows your time, celebrates briefly, and starts the next problem automatically.
 
-## Run and test
+## Set up and develop
 
-Use Node.js 24+. In this directory:
+Use Node.js 24 or later. From the repository root:
 
 ```sh
 npm ci
 npm run dev
-npm test
-npm run check
 ```
 
-`npm run build` makes a portable static site in `dist/`; `npm run preview` serves it locally. Deploy those files together at any path. The game uses relative bundles and has no API, accounts, or external runtime dependencies.
+`npm run dev` serves the app with live reload. The lobby lockup and browser icon use the supplied Headband Brain SVGs in [`public/brand/`](public/brand/). The wordmark is outlined from [Nunito Black](https://fonts.google.com/specimen/Nunito) (SIL Open Font License); the page does not load a font. When updating the app icon, also render it at 192 × 192 onto its opaque plum background for `apple-touch-icon.png`, which is shared by the Apple touch link and home-screen manifest.
 
-The lobby lockup and browser icon use the supplied Headband Brain SVGs in [`public/brand/`](public/brand/). The wordmark is outlined from [Nunito Black](https://fonts.google.com/specimen/Nunito) (SIL Open Font License); the page does not load a font. When updating the app icon, also render it at 192 × 192 onto its opaque plum background for `apple-touch-icon.png`, which is shared by the Apple touch link and home-screen manifest.
+## Test
 
-## Main Branch publishing
+```sh
+npm test               # unit tests in test/
+npm run check          # type checking
+npm run build          # portable static site in dist/
+npx playwright install chromium
+npm run test:browser   # browser play for all four games on desktop and phone
+```
 
-From the [repository root](../../README.md), run `npm ci --prefix trainyobrain/make-10`, then `npm run build -- --with-trainyobrain`. This produces the branded route in `dist/trainyobrain/`; the dependency-free root build without that flag omits the app. The route's sharing metadata lives in `site.config.json` under `optionalPages`. With root Playwright dependencies and a browser available, `npm run test:make-10` runs unit tests, type checking, and browser checks for all four games against that build.
+`npm run build` makes a portable static site in `dist/`; `npm run preview` serves it locally. Every URL in the build is relative, so it works unchanged at any path, including `/trainyobrain/`. The game has no API, accounts, or external runtime dependencies.
 
-The [site workflow](../../.github/workflows/site.yml) uses this same flag to build, test and publish [main-branch.com/trainyobrain/](https://main-branch.com/trainyobrain/) from `main`. To verify the deployed route with the same desktop and phone checks, run `node app/standalone/test-make-10.cjs https://main-branch.com` from the repository root.
+The browser checks serve `dist/` at `/trainyobrain/` and play every game at 1440 × 900 and 1227 × 870 on desktop and 390 × 844 and 320 × 740 on touch phones. They use Microsoft Edge by default; set `PLAYWRIGHT_CHANNEL=chromium` to use Playwright's Chromium, as CI does. Screenshots go to `.tmp/browser-check/`. To check the live site instead, pass its origin: `npm run test:browser -- https://main-branch.com`. Checks for the Main Branch header and site themes live in caltseng/churchtree, which adds that header.
+
+The [CI workflow](.github/workflows/ci.yml) runs all of these on every pull request and every push to `main` and reports one check, **Build and test**, which `main` requires.
+
+## Releases and main-branch.com
+
+Each push to `main` that passes **Build and test** publishes one GitHub release named `build-<commit>`. The [publish workflow](.github/workflows/publish.yml) attaches the exact build that CI tested as `trainyobrain-<commit>.tar.gz` and its SHA-256 checksum as `trainyobrain-<commit>.tar.gz.sha256`, and names the source commit in the release notes. A commit that fails publishes nothing. The repository has GitHub's immutable releases turned on, so once published a release's files and tag cannot change, and the workflow never replaces an existing release. Releases are not deleted, so any build stays downloadable at the same URL. Find them on the [releases page](https://github.com/caltseng/trainyobrain/releases).
+
+To verify and unpack a build:
+
+```sh
+sha256sum -c trainyobrain-<commit>.tar.gz.sha256
+mkdir trainyobrain && tar -xzf trainyobrain-<commit>.tar.gz -C trainyobrain
+```
+
+This repository does not deploy anything itself. caltseng/churchtree is the only publisher of main-branch.com and serves TrainYoBrain at [main-branch.com/trainyobrain/](https://main-branch.com/trainyobrain/) with the Main Branch header; math.main-branch.com forwards there. The address does not change, so records and settings saved in players' browsers carry over.
+
+How a merge here reaches main-branch.com:
+
+- **Today:** churchtree still builds TrainYoBrain from its own copy of this code. A change merged here goes live only once the same change is brought across to churchtree and churchtree's site workflow deploys it.
+- **Once churchtree switches to these releases:** churchtree pins one `build-<commit>` release. Its site build downloads that archive, checks the SHA-256, unpacks it at `/trainyobrain/`, adds the header, runs its header and theme checks and deploys. A merge here goes live when a churchtree change moves the pin to its release and deploys.
+
+**Roll back:**
+
+- **Today:** revert the change in churchtree's copy and let churchtree's site workflow deploy the revert. Also revert it here so the two copies stay the same.
+- **Once churchtree uses these releases:** pin churchtree to an earlier `build-<commit>` release and deploy churchtree. The old build is still published and unchanged. To fix forward instead, revert the change here; the passing revert publishes a new release to pin.
+
+Saved records and settings stay in players' browsers either way, so a rollback must not change storage keys or saved record formats.

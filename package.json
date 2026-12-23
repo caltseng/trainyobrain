@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit",
-    "test": "node --test"
+    "test": "node --test",
+    "test:browser": "node browser/play.cjs"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -18,6 +19,7 @@
   "devDependencies": {
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "playwright": "1.66.0",
     "typescript": "5.9.3",
     "vite": "7.3.8"
   }

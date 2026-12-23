@@ -1,0 +1,61 @@
+name: Publish build
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: publish-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish build
+    # Only a passing push to main in this repository publishes; failing commits and PRs publish nothing.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download the tested build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build
+          path: build
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Verify and publish the release
+        working-directory: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          set -euo pipefail
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
+          tag="build-$SHA"
+          name="trainyobrain-$SHA.tar.gz"
+          sha256sum -c "$name.sha256"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "::notice::$tag is already published and is never replaced."
+            exit 0
+          fi
+          checksum="$(cut -d ' ' -f 1 "$name.sha256")"
+          notes="TrainYoBrain static build of [\`$SHA\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$SHA), tested by [this run]($RUN_URL).
+
+          SHA-256 of \`$name\`: \`$checksum\`
+
+          Unpack it into any directory, such as \`/trainyobrain/\`; every URL in it is relative."
+          gh release create "$tag" "$name" "$name.sha256" \
+            --target "$SHA" --title "Build ${SHA:0:12}" --notes "$notes" --latest
