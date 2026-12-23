@@ -184,7 +184,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
     if (collected) {
       setShowCollected(true);
       setHint([]);
-      setFeedback(`Nice! You made ${groupTotal(collected)}.`);
+      setFeedback(`Made ${groupTotal(collected)}!`);
       pendingFocus.current = 'group';
       revealAnswer.current = next.phase === 'total';
       void chime([523, 659]);
@@ -227,7 +227,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
     }
     setElapsed(duration);
     setFeedback(
-      `Board solved in ${clock(duration)}!${personalBest} Final answer took ${secondsLabel(answerTime)}.${quick}`,
+      `Board: ${clock(duration)} · Final answer: ${secondsLabel(answerTime)}${personalBest}${quick}`,
     );
     if (focusFeedback) pendingFocus.current = 'feedback';
     void chime([523, 659, 784]);
@@ -264,9 +264,9 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
         </p>
         <div className="correct-host correct-grid-host">
         <div className="grid-sum-controls">
-          <div className="equation" aria-live="polite">
-            {game.phase === 'grouping' || selected.length > 0 ? (
-              <>
+          <div className="grid-sum-prompt">
+            <div aria-live="polite">
+              {game.phase === 'grouping' || selected.length > 0 ? (
                 <strong>
                   {selected.length > levels[prefs.level].size
                     ? `${selected.length} tiles selected`
@@ -274,19 +274,16 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
                       ? selected.join(' + ')
                       : `Find ${game.target}s to lock in`}
                 </strong>
-                {feedback && <p>{feedback}</p>}
-              </>
-            ) : complete ? (
-              <>
+              ) : complete ? (
                 <strong>You did it!</strong>
-                <p>{feedback}</p>
-              </>
-            ) : (
-              <>
-                <strong>What is the grand total?</strong>
-                <p>{feedback || '\u00a0'}</p>
-              </>
-            )}
+              ) : (
+                <strong>Grand total?</strong>
+              )}
+              {feedback && <p>{feedback}</p>}
+            </div>
+            <div className="answer-status" role="status">
+              {incorrectAnswer && <span key={answer}>Try adding again.</span>}
+            </div>
           </div>
           <div
             className="answer"
@@ -296,7 +293,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
             tabIndex={-1}
             data-ready={game.phase === 'total'}
           >
-            <label htmlFor="grid-total">{game.phase === 'total' ? 'Pick your total' : 'Your total'}</label>
+            <label htmlFor="grid-total">Total</label>
             <select
               id="grid-total"
               aria-invalid={incorrectAnswer || undefined}
@@ -343,9 +340,6 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
               <option value="">Choose</option>
               <NumberOptions min={0} max={maximumAnswer} />
             </select>
-            <div className="answer-status" role="status">
-              {incorrectAnswer && <span key={answer}>Not quite. Try adding again.</span>}
-            </div>
           </div>
         </div>
         <div className="board-wrap">
@@ -373,7 +367,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
               setHint(combination ?? []);
               setFeedback(
                 combination
-                  ? `Try the outlined tiles: ${combination.map((tile) => game.tiles[tile]).join(' + ')}.`
+                  ? `Hint: ${combination.map((tile) => game.tiles[tile]).join(' + ')}`
                   : 'No groups fit.',
               );
             }}

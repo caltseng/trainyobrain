@@ -143,7 +143,7 @@ function numberPicker(page, label) {
   return page.getByRole('combobox', { name: label, exact: true });
 }
 
-const totalLabel = /^(Pick )?your total$/i;
+const totalLabel = 'Total';
 
 async function assertPickerTargets(page, label) {
   const metrics = await numberPicker(page, label).evaluate((select) => ({
@@ -360,7 +360,7 @@ async function play(page, screenshots) {
   assert(await tile(1).evaluate((element) => element === document.activeElement));
   await page.keyboard.press('Space');
   assert.equal(await tile(1).getAttribute('aria-pressed'), 'true');
-  assert.equal(await page.locator('.equation strong').textContent(), initial[1]);
+  assert.equal(await page.locator('.grid-sum-prompt strong').textContent(), initial[1]);
   await page.clock.runFor(1100);
   await timer.filter({ hasNotText: /^0:00$/ }).waitFor();
   await page.getByRole('button', { name: 'Clear' }).click();
@@ -373,7 +373,7 @@ async function play(page, screenshots) {
   await tile(first).click();
   await tile(second).click();
   assert.equal(
-    await page.locator('.equation').innerText(),
+    await page.locator('.grid-sum-prompt').innerText(),
     `${values[first]} + ${values[second]}`,
     'unfinished selections show the addends without their sum',
   );
@@ -456,7 +456,7 @@ async function play(page, screenshots) {
   assert.equal(await pickerValue(page, totalLabel), null);
   assert.equal(await page.getByText('Add the leftover tiles', { exact: true }).count(), 0);
   assert.equal(await page.getByText('Tiles left', { exact: true }).count(), 0);
-  assert.equal(await page.locator('.equation strong').textContent(), 'What is the grand total?');
+  assert.equal(await page.locator('.grid-sum-prompt strong').textContent(), 'Grand total?');
   assert.equal(await board.locator('.tile').count(), initial.length, 'all original numbers remain visible');
   assert.equal(await rowSum.inputValue(), '24', 'row notes survive grouping and undo');
   assert.equal(await columnSum.inputValue(), '28', 'column notes remain available');
@@ -464,11 +464,11 @@ async function play(page, screenshots) {
   assert.equal(await columnSum.inputValue(), '', 'scratch notes can be cleared');
   await page.screenshot({ path: path.join(screenshots, 'grid-total-after-1440.png') });
   await setPickerValue(page, totalLabel, groups * 10 + leftover + 1);
-  await page.getByText('Not quite. Try adding again.').waitFor();
+  await page.getByText('Try adding again.').waitFor();
   await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
   await page.screenshot({ path: path.join(screenshots, 'after-total-1440.png'), fullPage: true });
   await numberPicker(page, totalLabel).selectOption(String(groups * 10 + leftover));
-  await page.getByText(/Board solved in \d+:\d{2}! Final answer took/).waitFor();
+  await page.getByText(/Board: \d+:\d{2} · Final answer:/).waitFor();
   assert.equal(await page.locator('.correct-celebration[data-board=grid]').count(), 1);
   assert.equal(await page.locator('.personal-best').count(), 0, 'a first board time quietly sets the mark');
   assert.equal(await page.locator('.completed-group').count(), groups);
@@ -1291,11 +1291,133 @@ async function checkArcadeRounds(browser, base, screenshots) {
       const tiles = page.getByRole('group', { name: 'Number board' }).locator('[data-tile]');
       await tiles.first().waitFor();
       const total = (await tiles.allTextContents()).reduce((sum, tile) => sum + Number(tile), 0);
-      await page.getByLabel(totalLabel).selectOption(String(total));
+      await numberPicker(page, totalLabel).selectOption(String(total));
       await page.getByRole('button', { name: 'Play again' }).click();
       await page.getByRole('status').filter({ hasText: /^0 of 1 rounds completed$/ }).waitFor();
     } finally {
       await page.close();
+    }
+  }
+}
+
+async function checkGridControls(browser, base, screenshots) {
+  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
+    for (const arcade of [false, true]) {
+      const touch = width < 500;
+      const page = await browser.newPage({
+        viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch,
+        reducedMotion: 'reduce',
+      });
+      try {
+        await page.addInitScript(() => {
+          localStorage.setItem('trainyobrain.make-10.v1', JSON.stringify({
+            preferences: { level: 'hard', mode: 'perfect', timed: false, sound: false },
+            records: { boards: 0, groups: 0, best: {} },
+          }));
+          // This deal reaches a ten-tile hint after earlier groups have been banked.
+          let seed = 18316;
+          Math.random = () => {
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+            return seed / 2 ** 32;
+          };
+        });
+        const activate = (button) => touch ? button.tap() : button.click();
+        await page.goto(new URL(`/trainyobrain/?game=${arcade ? 'arcade' : 'grid-sum'}`, base).href);
+        if (arcade) await activate(page.getByRole('button', { name: "Let's play", exact: true }));
+
+        const board = page.getByRole('group', { name: 'Number board' });
+        const tiles = board.locator('[data-tile]');
+        const prompt = page.locator('.grid-sum-prompt');
+        const totalPanel = page.getByRole('group', { name: 'Board total' });
+        const total = totalPanel.getByRole('combobox');
+        const position = () => board.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+        const top = await position();
+        const checkLayout = async () => {
+          const copy = await prompt.boundingBox();
+          const box = await totalPanel.boundingBox();
+          const target = await total.boundingBox();
+          assert.equal(copy.y, box.y, 'the prompt and total align in one row');
+          assert(copy.x + copy.width < box.x, 'the total sits beside the prompt');
+          assert(target.height >= 44 && target.width >= 44, `total ${target.width} × ${target.height}px at ${width}px`);
+          if (box.height > 64) {
+            const blocks = await page.locator('.grid-sum-controls :is(strong, p, .answer-status, label, select)').evaluateAll((els) =>
+              els.map((el) => ({ text: el.textContent, height: el.getBoundingClientRect().height })));
+            assert.fail(`row ${box.height}px at ${width}px for ${JSON.stringify(blocks)}`);
+          }
+          assert(Math.abs(await position() - top) < 1, 'changing the prompt must not move the board');
+          const overflow = await prompt.evaluate((el) => {
+            const bounds = el.getBoundingClientRect();
+            // Line boxes measure vertical fit; text ranges include font metrics outside the line height.
+            for (const block of el.querySelectorAll('strong, p, .answer-status')) {
+              const rect = block.getBoundingClientRect();
+              if (rect.top < bounds.top || rect.bottom > bounds.bottom) {
+                return { text: block.textContent, bounds: bounds.toJSON(), rect: rect.toJSON() };
+              }
+            }
+            const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+              const range = document.createRange();
+              range.selectNodeContents(text);
+              for (const rect of range.getClientRects()) {
+                if (rect.left < bounds.left - 1 || rect.right > bounds.right + 1) {
+                  return { text: text.textContent, bounds: bounds.toJSON(), rect: rect.toJSON() };
+                }
+              }
+            }
+            return null;
+          });
+          assert.equal(overflow, null, `prompt text must fit at ${width}px (${JSON.stringify(overflow)})`);
+          await assertFits(page);
+        };
+
+        await prompt.getByText(lockInCopy, { exact: true }).waitFor();
+        await checkLayout();
+        await page.screenshot({ path: path.join(screenshots, `grid-controls-${arcade ? 'arcade' : 'solo'}-${width}.png`) });
+        const values = (await tiles.allTextContents()).map(Number);
+        assert.equal(values.length, 36);
+        const selection = [];
+        let picked = 0;
+        for (const [index, value] of values.entries()) {
+          if ((picked + value) % 10 === 0) continue;
+          await activate(tiles.nth(index));
+          selection.push(value);
+          picked += value;
+          if (selection.length === 6 || selection.length === 7) {
+            await prompt.getByText(selection.length === 6 ? selection.join(' + ') : '7 tiles selected', { exact: true }).waitFor();
+            await checkLayout();
+          }
+          if (selection.length === 7) break;
+        }
+        assert.equal(selection.length, 7, 'fixture must allow a long unfinished selection');
+        const hint = page.getByRole('button', { name: 'Hint', exact: true });
+        await total.selectOption('0');
+        await prompt.getByRole('status').getByText('Try adding again.').waitFor();
+        let longestHint = 0;
+        while (await hint.isEnabled()) {
+          await activate(hint);
+          const outlined = board.locator('[data-hinted=true]');
+          const count = await outlined.count();
+          assert(count > 0);
+          longestHint = Math.max(longestHint, count);
+          await prompt.getByText(`Hint: ${(await outlined.allTextContents()).join(' + ')}`, { exact: true }).waitFor();
+          await checkLayout();
+          const unpicked = board.locator('[data-hinted=true]:not([aria-pressed=true])');
+          while (await unpicked.count()) await activate(unpicked.first());
+        }
+        assert.equal(longestHint, 10, 'fixture must exercise a ten-tile hint');
+        await prompt.getByText('Grand total?', { exact: true }).waitFor();
+        await checkLayout();
+        assert.equal(await total.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(205, 255, 100)');
+        await total.focus();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Shift+Tab');
+        assert(await total.evaluate((el) => el.matches(':focus-visible')));
+        await total.selectOption(String(values.reduce((sum, value) => sum + value, 0)));
+        await prompt.getByText('You did it!', { exact: true }).waitFor();
+        await checkLayout();
+      } finally {
+        await page.close();
+      }
     }
   }
 }
@@ -1992,7 +2114,7 @@ async function checkCorrectCelebration(browser, base, screenshots) {
             await page.screenshot({ path: path.join(screenshots, `correct-${mode.toLowerCase()}-${board}-${width}.png`) });
           }
           if (width === 320 && mode === 'Regular') {
-            const feedback = board === 'grid' ? play.locator('.equation strong') : play.locator('.frame-feedback strong');
+            const feedback = board === 'grid' ? play.locator('.grid-sum-prompt strong') : play.locator('.frame-feedback strong');
             await page.emulateMedia({ reducedMotion: 'reduce' });
             assert(await feedback.isVisible());
             assert(!(await fx.isVisible()));
@@ -2099,6 +2221,11 @@ async function run() {
       console.log('Correct-answer celebrations passed.');
       return;
     }
+    if (process.argv.includes('--grid-controls-only')) {
+      await checkGridControls(browser, base, screenshots);
+      console.log('GridSum compact controls passed.');
+      return;
+    }
     await checkHeaderAndQuicksum(browser, base);
     if (headerOnly) return;
     await require('./stats-reset.cjs')(browser, base, screenshots);
@@ -2106,6 +2233,7 @@ async function run() {
     await checkArcadeRounds(browser, base, screenshots);
     await checkVictoryRotation(browser, base, screenshots);
     await checkGridColors(browser, base, screenshots);
+    await checkGridControls(browser, base, screenshots);
 
     for (const [width, height, scale, touch] of [
       [1440, 900, 1, false],
@@ -2179,7 +2307,7 @@ async function run() {
       await assertSumSpace(numberBoard, 4);
       const total = numberPicker(page, totalLabel);
       const totalPanel = page.getByRole('group', { name: 'Board total', exact: true });
-      const totalStatus = totalPanel.getByRole('status');
+      const totalStatus = page.locator('.grid-sum-prompt').getByRole('status');
       const normalTotalBackground = await total.evaluate((select) => getComputedStyle(select).backgroundColor);
       assert(await total.isVisible());
       assert.equal(await pickerValue(page, totalLabel), null, 'a new board starts blank');
@@ -2187,16 +2315,12 @@ async function run() {
       assert.equal(await total.locator('option[value="144"]').count(), 1, 'Easy includes its level-wide upper bound');
       assert.equal(await total.locator('option[value="145"]').count(), 0);
       assert.equal(await page.locator('[role=spinbutton], input[type=number], .sum-note-popover').count(), 0);
-      const equationBox = await page.locator('.equation').boundingBox();
+      const promptBox = await page.locator('.grid-sum-prompt').boundingBox();
       const totalBox = await totalPanel.boundingBox();
       const numberBoardBox = await numberBoard.boundingBox();
       assert(totalBox.y + totalBox.height <= numberBoardBox.y, 'the total panel belongs above the board');
-      if (touch) {
-        assert(totalBox.y >= equationBox.y + equationBox.height, 'the total stacks under the prompt on phones');
-      } else {
-        assert.equal(totalBox.y, equationBox.y, 'the total and grouping prompt align at the top');
-        assert(totalBox.x >= equationBox.x + equationBox.width, 'the total sits beside the prompt on desktop');
-      }
+      assert.equal(totalBox.y, promptBox.y, 'the total and grouping prompt align at the top');
+      assert(totalBox.x >= promptBox.x + promptBox.width, 'the total sits beside the prompt');
       await assertFits(page);
       await page.screenshot({ path: path.join(screenshots, `grid-sum-${width}.png`) });
       if (width === 390)
@@ -2225,7 +2349,7 @@ async function run() {
         await page.locator('.completed-group strong').textContent({ timeout: 5000 }),
         `${multiple.map((index) => values[index]).join(' + ')} = 20`,
       );
-      await page.getByText('Nice! You made 20.', { exact: true }).waitFor();
+      await page.getByText('Made 20!', { exact: true }).waitFor();
       assert.equal(await page.locator('.tile.used:disabled').count(), 3);
       await assertFits(page);
       await page.screenshot({ path: path.join(screenshots, `grid-sum-multiple-${width}.png`), fullPage: true });
@@ -2240,13 +2364,13 @@ async function run() {
         assert.equal(await pickerValue(page, totalLabel), 1);
         assert.equal(await totalStatus.textContent(), '', 'closed-menu arrows must not check');
         await page.keyboard.press('Enter');
-        assert.match(await totalStatus.textContent(), /Not quite/);
+        assert.equal(await totalStatus.textContent(), 'Try adding again.');
         assert(await total.evaluate((select) => select === document.activeElement), 'wrong answer keeps focus');
         await page.keyboard.press('2');
         assert.equal(await pickerValue(page, totalLabel), 2);
         assert.equal(await totalStatus.textContent(), '', 'closed-menu typing must not check');
         await page.keyboard.press('Tab');
-        assert.match(await totalStatus.textContent(), /Not quite/);
+        assert.equal(await totalStatus.textContent(), 'Try adding again.');
         await total.selectOption('');
         assert.equal(await totalStatus.textContent(), '', 'the empty option must not check');
         await total.focus();
@@ -2256,7 +2380,7 @@ async function run() {
         assert.equal(await totalStatus.textContent(), '', 'cancelling the open menu must not check');
         await page.keyboard.press('Space');
         await page.keyboard.press('Enter');
-        assert.match(await totalStatus.textContent(), /Not quite/, 'confirming the same pending number in the menu checks it');
+        assert.equal(await totalStatus.textContent(), 'Try adding again.', 'confirming the same pending number in the menu checks it');
         await total.selectOption('');
       }
 
@@ -2309,7 +2433,7 @@ async function run() {
           'finishing the groups must not focus a typed number entry',
         );
         assert.equal(await pickerValue(page, totalLabel), null, 'grouping must not pick a total');
-        await numberPicker(page, 'Pick your total').waitFor();
+        await numberPicker(page, totalLabel).waitFor();
         assert.notEqual(await total.evaluate((select) => getComputedStyle(select).backgroundColor), normalTotalBackground);
         if (width === 390) {
           const bounds = await total.boundingBox();
@@ -2324,7 +2448,7 @@ async function run() {
         if (touch) await remaining.tap();
         else await remaining.click();
         assert.equal(await remaining.getAttribute('aria-pressed'), 'true');
-        assert.equal(await page.locator('.equation strong').textContent(), await remaining.textContent());
+        assert.equal(await page.locator('.grid-sum-prompt strong').textContent(), await remaining.textContent());
         assert.equal(await page.locator('.completed-group').count(), groupCount);
         await page.getByRole('button', { name: 'Clear', exact: true }).click();
         assert.equal(await remaining.getAttribute('aria-pressed'), 'false');
@@ -2357,14 +2481,14 @@ async function run() {
         assert.equal(await page.getByRole('timer').textContent(), '0:01', 'first picker use starts the board clock');
         const beforeIncorrect = await playPosition(page, '.actions');
         await total.selectOption(String(answer + 1));
-        await page.getByText('Not quite. Try adding again.', { exact: true }).waitFor();
+        await page.getByText('Try adding again.', { exact: true }).waitFor();
         assert.equal(await pickerValue(page, totalLabel), answer + 1, 'wrong total remains selected');
         assert.deepEqual(await playPosition(page, '.actions'), beforeIncorrect, 'incorrect answer moved the actions');
         assert.equal(await rowNote.inputValue(), '1', 'a wrong total leaves notes intact');
         await total.selectOption(String(answer));
         await page.getByText('You did it!', { exact: true }).waitFor();
         assert(await rowNote.isDisabled());
-        await page.getByText(/Board solved in 0:01!.*Final answer took 1\.5s/).waitFor();
+        await page.getByText(/Board: 0:01 · Final answer: 1\.5s/).waitFor();
         assert(await total.isDisabled());
         await page.clock.runFor(900);
         await page.getByText(lockInCopy, { exact: true }).waitFor();
@@ -2406,7 +2530,7 @@ async function run() {
           assert.deepEqual(await playPosition(page, '.board'), hardBoard, 'over-target selection moved the board');
         }
         assert.equal(
-          await page.locator('.equation strong').textContent(),
+          await page.locator('.grid-sum-prompt strong').textContent(),
           `${selected.size} tiles selected`,
           'a long selection shows its tile count, not its sum',
         );
@@ -2440,8 +2564,12 @@ async function run() {
           await undo.tap();
           assert.equal(await page.locator('.completed-group').count(), 0);
           assert.deepEqual(await playPosition(page, '.actions'), beforeUndo, 'undoing a group scrolled the board');
+          const answerViewportHeight = 180;
+          await page.setViewportSize({ width, height: answerViewportHeight });
           await total.evaluate((select) => select.scrollIntoView({ block: 'end' }));
-          assert((await tiles.first().boundingBox()).y >= 240, 'the board begins below the visible answer');
+          const picker = await total.boundingBox();
+          assert(picker.y >= 0 && picker.y + picker.height <= answerViewportHeight, 'the answer picker is visible');
+          assert((await tiles.first().boundingBox()).y >= answerViewportHeight, 'the board begins below the visible answer');
           const answerPosition = await playPosition(page, '.answer');
           await total.focus();
           await total.selectOption(String(sum - 1));
