@@ -89,8 +89,25 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
     if (current.times.length === rounds) {
       const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
       const average = averageTime(current.times);
+      let destination: string | undefined;
+      const deferLink = (event: MouseEvent) => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+        if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+        event.preventDefault();
+        destination = link.href;
+      };
+      const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+        event.preventDefault();
+        event.returnValue = true;
+      };
+      document.addEventListener('click', deferLink);
+      window.addEventListener('beforeunload', warnBeforeLeaving);
       void saveArcadeRun({ id, date: Date.now(), ...current }).then((saved) => {
+        document.removeEventListener('click', deferLink);
+        window.removeEventListener('beforeunload', warnBeforeLeaving);
         setResult({ average, ...saved });
+        if (destination && !saved.warning) window.location.assign(destination);
       });
     }
     setCompleted(current.times.length);

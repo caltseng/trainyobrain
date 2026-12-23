@@ -1316,6 +1316,44 @@ async function playArcade(page, touch, screenshots, width) {
   for (const name of ['GridSum', 'Ten Frame', 'Number Bonds']) {
     await page.getByRole('region', { name }).getByText('Runs finished: 1', { exact: true }).waitFor();
   }
+
+  await page.goto(new URL('?game=arcade', page.url()).href);
+  await selectGame('Ten Frame');
+  await setPickerValue(page, 'Rounds', 1);
+  await activate(settings);
+  await page.getByLabel('Frame size').selectOption('5');
+  await page.getByLabel('Question').selectOption('missing');
+  await activate(start);
+  await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
+  await menu.click();
+  await link.waitFor();
+  const lastAnswer = page.getByRole('group', { name: 'Number choices' })
+    .getByRole('button', { name: String(5 - await page.locator('.frame-dot').count()), exact: true });
+  const homeUrl = new URL('./', page.url()).href;
+  const navigated = page.waitForURL(homeUrl);
+  await lastAnswer.evaluate(async (button) => {
+    const home = [...document.querySelectorAll('a')].find((anchor) => anchor.textContent.trim() === 'Home');
+    let release;
+    let acquired;
+    const held = new Promise((resolve) => { acquired = resolve; });
+    const lock = navigator.locks.request('trainyobrain.arcade-stats.v1', () => new Promise((resolve) => {
+      release = resolve;
+      acquired();
+    }));
+    await held;
+    try {
+      button.click();
+      if (home.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))) {
+        throw new Error('Home navigation was not deferred while the final run was saving');
+      }
+    } finally {
+      release();
+      await lock;
+    }
+  });
+  await navigated;
+  await statsLink().click();
+  await page.getByRole('region', { name: 'Ten Frame' }).getByText('Runs finished: 2', { exact: true }).waitFor();
 }
 
 async function run() {
