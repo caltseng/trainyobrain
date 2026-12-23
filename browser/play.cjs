@@ -184,6 +184,14 @@ function playPosition(page, selector) {
   }, selector);
 }
 
+function assertSteadyGridPosition(actual, expected, message) {
+  const { y: actualY, ...actualGeometry } = actual;
+  const { y: expectedY, ...expectedGeometry } = expected;
+  assert.deepEqual(actualGeometry, expectedGeometry, message);
+  // Allow subpixel vertical layout differences without allowing any viewport scroll.
+  assert(Math.abs(actualY - expectedY) < 1, `${message}: y changed from ${expectedY} to ${actualY}`);
+}
+
 async function checkGridColors(browser, base, screenshots) {
   for (const [name, width, height, scale] of [
     ['desktop', 1440, 900, 1],
@@ -2000,10 +2008,7 @@ async function run() {
             else await tile.click();
           }
         }
-        const { y: readyActionsY, ...readyActions } = await playPosition(page, '.actions');
-        const { y: groupingActionsY, ...groupingActions } = actions;
-        assert.deepEqual(readyActions, groupingActions, 'finishing the groups resized the actions or scrolled');
-        assert(Math.abs(readyActionsY - groupingActionsY) < 1, 'finishing the groups moved the actions');
+        assertSteadyGridPosition(await playPosition(page, '.actions'), actions, 'finishing the groups moved the actions');
         assert(
           await page.evaluate(() => !document.activeElement.matches('input[type=text], input[type=number]')),
           'finishing the groups must not focus a typed number entry',
@@ -2038,7 +2043,7 @@ async function run() {
         await total.selectOption(String(originalTotal));
         await page.getByText('You did it!', { exact: true }).waitFor();
         assert.equal(await total.evaluate((select) => getComputedStyle(select).backgroundColor), normalTotalBackground);
-        assert.deepEqual(await playPosition(page, '.actions'), beforeCheck, 'checking the total moved the actions');
+        assertSteadyGridPosition(await playPosition(page, '.actions'), beforeCheck, 'checking the total moved the actions');
         if (touch)
           assert.equal(
             await page.locator('.celebrate').evaluate((element) => getComputedStyle(element).animationName),
@@ -2046,7 +2051,7 @@ async function run() {
           );
         await page.clock.runFor(900);
         await page.getByText(lockInCopy, { exact: true }).waitFor();
-        assert.deepEqual(await playPosition(page, '.board'), board, 'next GridSum board moved the play area');
+        assertSteadyGridPosition(await playPosition(page, '.board'), board, 'next GridSum board moved the play area');
         assert.equal(await page.getByRole('timer').textContent(), '0:00');
       }
       if (width === 390) {
