@@ -10,19 +10,24 @@ export function validArcadeRounds(rounds: number) {
   return Number.isSafeInteger(rounds) && rounds >= 1 && rounds <= 99;
 }
 
-export type ArcadeCelebrationVariant = 'lift' | 'flip';
+const celebrations = ['lift', 'flip', 'smash', 'blast', 'dance', 'finish'] as const;
+export type ArcadeCelebrationVariant = (typeof celebrations)[number];
 const celebrationKey = 'trainyobrain.arcade-celebration';
 let lastCelebration: ArcadeCelebrationVariant | null = null;
 
 export function nextArcadeCelebration(): ArcadeCelebrationVariant {
+  let previous: string | null = lastCelebration;
   try {
-    const previous = sessionStorage.getItem(celebrationKey) ?? lastCelebration;
-    const next = previous === 'lift' ? 'flip' : 'lift';
-    sessionStorage.setItem(celebrationKey, next);
-    lastCelebration = next;
+    previous ??= sessionStorage.getItem(celebrationKey);
+  } catch (error) {
+    console.warn('Could not read the previous arcade celebration.', error);
+  }
+  const index = celebrations.findIndex((variant) => variant === previous);
+  lastCelebration = celebrations[(index + 1) % celebrations.length];
+  try {
+    sessionStorage.setItem(celebrationKey, lastCelebration);
   } catch (error) {
     console.warn('Could not retain the arcade celebration across navigation.', error);
-    lastCelebration = lastCelebration === 'lift' ? 'flip' : 'lift';
   }
   return lastCelebration;
 }

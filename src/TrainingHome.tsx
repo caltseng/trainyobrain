@@ -71,7 +71,7 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
     return () => window.clearTimeout(timer);
   }, [finished]);
 
-  // A best run gets one combined celebration and leaves the lift/flip alternation untouched.
+  // A best run gets one combined celebration without advancing the ordinary rotation.
   useEffect(() => {
     if (summaryDue && result && !summaryCelebration) setSummaryCelebration(result.best ? 'best' : nextArcadeCelebration());
   }, [summaryDue, result, summaryCelebration]);
