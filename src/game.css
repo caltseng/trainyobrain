@@ -533,7 +533,7 @@
 .training-brand-mark { flex: none; width: clamp(42px, 14vw, 52px); }
 .training-brand-wordmark { min-width: 0; width: 252px; }
 .training-intro h2 { margin: 0; font-size: clamp(1rem, 4vw, 1.25rem); line-height: 1.2; }
-.training-intro h2 span { color: var(--tyb-lime); }
+.training-intro h2 span { display: inline-block; color: var(--tyb-lime); }
 .lobby-form, .lobby-controls { display: grid; min-width: 0; gap: 14px; align-content: start; }
 .lobby-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .visually-hidden, .lobby-form input[type=radio] {
@@ -671,6 +671,85 @@
   line-height: 1;
   text-transform: uppercase;
 }
+
+/* 9b. Players: a badge (Headband Brain) and name; looks differ by symbol as well as color. */
+.player-tag { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; margin: 0; font-weight: 800; }
+.player-tag > span { min-width: 0; overflow-wrap: anywhere; }
+.player-badge { flex: none; width: 36px; height: 32px; }
+.play-player { grid-column: 1 / -1; justify-self: start; }
+.summary-player { justify-content: center; margin-bottom: 10px; }
+.training-intro { display: grid; grid-template-columns: minmax(6.5rem, 1fr) auto; align-items: center; column-gap: 12px; margin-bottom: 12px; }
+.training-intro > :not(h2, .player-toggle) { grid-column: 1 / -1; }
+.game .player-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 16rem;
+  /* Overhangs the tagline row slightly so Play stays in a small phone's first screen. */
+  margin-block: -2px;
+  padding: 2px 12px 2px 8px;
+  border-radius: var(--tyb-radius-pill);
+  text-align: start;
+}
+.player-toggle:not(:has(svg)) { padding-inline: 16px; }
+.player-toggle-name { min-width: 0; overflow-wrap: anywhere; }
+.player-toggle::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: -3px 2px 0 2px;
+  border: solid var(--tyb-muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.player-toggle[aria-expanded=true]::after { margin-top: 3px; transform: rotate(-135deg); }
+.player-panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--tyb-border);
+  border-radius: var(--tyb-radius-m);
+  background: var(--tyb-surface);
+}
+.player-panel p { margin: 0; }
+.player-privacy { color: var(--tyb-muted); }
+.player-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.player-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.player-list form, .player-confirm { display: grid; flex: 1; gap: 8px; min-width: 0; }
+.player-confirm p { overflow-wrap: anywhere; }
+.game .player-choice {
+  display: flex;
+  flex: 1 1 10rem;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 4px 12px;
+  text-align: start;
+}
+.player-choice span { min-width: 0; overflow-wrap: anywhere; }
+/* The chosen player gets a lime ring and a check, not just a color change. */
+.game .player-choice[aria-pressed=true] { border-color: var(--tyb-lime); box-shadow: inset 0 0 0 2px var(--tyb-lime); }
+.player-choice[aria-pressed=true]::after { content: '\2713' / ''; margin-inline-start: auto; color: var(--tyb-lime); font-weight: 900; }
+.player-row-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.player-row-actions button { padding-inline: 12px; overflow-wrap: anywhere; }
+.game button.danger { border-color: var(--tyb-alert); color: var(--tyb-alert); }
+.player-add h3 { margin: 0 0 8px; font: 850 1.1rem/1.2 var(--tyb-display); }
+.player-nicknames { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 92px), 1fr)); gap: 6px; }
+.player-type { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; margin-top: 10px; }
+.player-panel label { display: grid; flex: 1 1 10rem; gap: 4px; min-width: 0; font-weight: 750; }
+.player-panel input { width: 100%; padding-inline: 10px; }
+.player-type button { padding-inline: 18px; }
+.player-earlier { display: grid; gap: 8px; }
+.player-status { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.player-status:not(:empty) { margin-top: 8px; }
+.next-player { display: grid; justify-items: center; gap: 8px; margin-top: 10px; }
+.next-player > button { min-width: 160px; padding-inline: 20px; }
+.next-player-list { width: 100%; }
+.stats-player { margin-inline-end: auto; }
 
 /* 10. Breakpoints and motion */
 @media (min-width: 721px) {

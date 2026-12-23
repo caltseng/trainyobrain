@@ -16,6 +16,7 @@ import {
   type BondSettings,
 } from './number-bonds.ts';
 import { beatsBest, secondsLabel, timeSince } from './timing.ts';
+import { bestLabel } from './players.ts';
 
 function newRound(values: number[] | undefined): BondRound | null {
   return values ? { values, selected: [], solved: false, retried: false } : null;
@@ -200,7 +201,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
               <span>
                 {secondsLabel(elapsed)}
                 {!round.retried && elapsed < 3000 ? ' ★ Quick answer!' : ''}
-                {newBest ? ' ★ Personal best!' : ''}
+                {newBest ? ` ★ ${bestLabel()}` : ''}
               </span>
             </>
           ) : round?.selected.length === 3 ? (

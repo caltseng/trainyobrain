@@ -12,6 +12,7 @@ import { readProfile, saveProfile, type Preferences } from './profile.ts';
 import { defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
 import { secondsLabel } from './timing.ts';
+import { NextPlayer, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
 
 const games = {
   grid: { tiles: ['7', '2', '5', '3', '8', '1', '9', '4', '6'], hint: 'Find 10s to lock in' },
@@ -75,6 +76,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   const [quicksum, setQuicksum] = useState(defaultQuicksumSettings);
   const [error, setError] = useState('');
   const [saveWarning, setSaveWarning] = useState('');
+  const [playerMessage, setPlayerMessage] = useState('');
   const [completed, setCompleted] = useState<number | null>(null);
   const [result, setResult] = useState<{ average: number; best: boolean; warning: string } | null>(null);
   const run = useRef<{ category: string; times: number[] } | null>(null);
@@ -151,6 +153,25 @@ export function TrainingHome({ GridSum, onActiveGame }: {
     setError('');
   }
 
+  // Each player keeps their own game settings.
+  function loadPlayerSettings() {
+    setGrid(readProfile().preferences);
+    setFrame(readFrameProfile());
+    setBonds(readBondProfile().settings);
+    setSaveWarning('');
+    setError('');
+  }
+
+  function backToLobby() {
+    replaying.current = true;
+    run.current = null;
+    setSummaryCelebration(null);
+    setSummaryDue(false);
+    setCompleted(null);
+    setResult(null);
+    setPlaying(false);
+  }
+
   function stepGame(step: number) {
     chooseGame(lobbyGameIds[(lobbyGameIds.indexOf(game) + step + lobbyGameIds.length) % lobbyGameIds.length]);
   }
@@ -191,6 +212,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
           {summaryCelebration === 'best' ? 'Arcade complete! Personal best!' : 'Arcade complete!'}
         </h2>
         <ArcadeCelebration variant={summaryCelebration} time={secondsLabel(result.average)} />
+        <PlayerTag className="summary-player" />
         <p>{gameNames[game]}: {rounds} {rounds === 1 ? 'round' : 'rounds'} completed</p>
         <p>Average time per question: <strong>{secondsLabel(result.average)}</strong></p>
         {result.warning && <p role="status">{result.warning}</p>}
@@ -201,17 +223,14 @@ export function TrainingHome({ GridSum, onActiveGame }: {
             setSummaryDue(false);
             setResult(null);
           }}>Play again</button>
-          <button type="button" onClick={() => {
-            replaying.current = true;
-            run.current = null;
-            setSummaryCelebration(null);
-            setSummaryDue(false);
-            setCompleted(null);
-            setResult(null);
-            setPlaying(false);
-          }}>Pick another game</button>
+          <button type="button" onClick={backToLobby}>Pick another game</button>
           <a className="stats-link" href="?view=stats">Stats</a>
         </div>
+        <NextPlayer onChosen={(message) => {
+          setPlayerMessage(message);
+          loadPlayerSettings();
+          backToLobby();
+        }} />
       </section>
     );
   }
@@ -221,6 +240,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
     return (
       <>
         {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
+        <PlayerTag className="play-player" />
         {completed !== null && <ArcadeProgress completed={completed} rounds={rounds} />}
         {game === 'grid' && <GridSum initialSettings={grid} arcade={play && { ...play, settings: grid }} />}
         {game === 'frame' && <TenFrame initialSettings={frame} arcade={play && { ...play, settings: frame }} />}
@@ -238,6 +258,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
           <img className="training-brand-wordmark" src="./brand/trainyobrain-wordmark.svg" width="252" height="32" alt="" />
         </div>
         <h2 id="training-lobby">Small games. <span>Big play.</span></h2>
+        <PlayerBar onChange={loadPlayerSettings} message={playerMessage} />
       </div>
       <form className="lobby-form" noValidate onChange={() => setError('')} onSubmit={(event) => {
         event.preventDefault();
@@ -252,6 +273,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
         if (mode === 'arcade') {
           startArcade();
         } else if (!saveRegularSettings()) setSaveWarning('This browser cannot save your progress.');
+        setPlayerMessage('');
         setPlaying(true);
       }}>
         <div className="game-hero" data-game={game} aria-live="polite" aria-atomic="true"

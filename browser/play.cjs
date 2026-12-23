@@ -2191,6 +2191,161 @@ async function checkLocalHosting(browser, dist, base) {
   }
 }
 
+async function playPlayers(page, touch, screenshots, width) {
+  const press = (control) => (touch ? control.tap() : control.click());
+  const nameOf = async (tag) => (await tag.textContent()).replace(/^Player: /, '');
+  const home = () => page.goto(new URL('./', page.url()).href);
+  const lobby = page.getByRole('heading', { name: 'Small games. Big play.' });
+  const toggle = page.locator('#player-toggle');
+  const bar = page.locator('.training-intro');
+  const status = page.locator('.player-status');
+  const settings = page.locator('.lobby-settings summary');
+  const pick = (name) => page.getByRole('radio', { name, exact: true });
+  const selectGame = (name) => press(pick(name).locator('..'));
+  const start = page.getByRole('button', { name: "Let's play" });
+  const frameSize = async () => {
+    await selectGame('Ten Frame');
+    await press(settings);
+    const size = await page.getByLabel('Frame size').inputValue();
+    await press(settings);
+    return size;
+  };
+  await lobby.waitFor();
+  assert.equal(await toggle.textContent(), 'Add player');
+  await assertFits(page);
+  if (touch) {
+    const play = await start.boundingBox();
+    assert(play && play.y + play.height <= page.viewportSize().height, 'the player bar keeps Play in the first screen');
+  }
+
+  // Times saved before players existed.
+  await press(pick('Regular').locator('..'));
+  await selectGame('Ten Frame');
+  await press(settings);
+  await page.getByLabel('Frame size').selectOption('5');
+  await press(settings);
+  await press(start);
+  await page.locator('.frame-dot').first().waitFor();
+  await home();
+  await lobby.waitFor();
+
+  await press(toggle);
+  await bar.getByText('Players and their times stay on this device.', { exact: true }).waitFor();
+  if (!touch) {
+    await page.keyboard.press('Escape');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert(await toggle.evaluate((button) => button.matches(':focus')), 'Escape returns to the Players button');
+    await press(toggle);
+  }
+  await assertFits(page);
+  await page.screenshot({ path: path.join(screenshots, `players-add-${width}.png`), fullPage: true });
+  await press(bar.getByRole('group', { name: 'Add a player' }).getByRole('button', { name: 'Rocket', exact: true }));
+  await bar.getByText('Times are already saved in this browser. Should Rocket take them, or start fresh?').waitFor();
+  assert(await bar.locator('#player-earlier').evaluate((text) => text.matches(':focus')));
+  await assertFits(page);
+  await press(bar.getByRole('button', { name: 'Rocket takes the saved times', exact: true }));
+  await status.getByText('Rocket added. Playing as Rocket.').waitFor();
+  assert.equal(await frameSize(), '5', 'the first player kept the earlier settings');
+  assert(await page.evaluate(() => localStorage.getItem('trainyobrain.ten-frame.v1') !== null), 'earlier data is not moved');
+
+  await press(toggle);
+  await press(bar.getByLabel('Or type a name'));
+  await bar.getByLabel('Or type a name').fill('Tiger');
+  await press(bar.getByRole('button', { name: 'Add', exact: true }));
+  await status.getByText('Tiger added. Playing as Tiger.').waitFor();
+  assert.equal(await frameSize(), '10', 'a new player starts fresh');
+  await page.reload();
+  await lobby.waitFor();
+  assert.equal(await nameOf(toggle), 'Tiger', 'the chosen player is remembered');
+
+  await press(toggle);
+  const choice = (name) => bar.getByRole('list', { name: 'Players' }).getByRole('button', { name, exact: true });
+  assert.equal(await choice('Tiger').getAttribute('aria-pressed'), 'true');
+  for (const button of await bar.locator('button:visible').all()) {
+    const box = await button.boundingBox();
+    assert(box && box.height >= 44 && box.width >= 44, 'player buttons keep 44px touch targets');
+  }
+  if (width === 390 || width === 1280) {
+    await page.screenshot({ path: path.join(screenshots, `players-list-${width}.png`), fullPage: true });
+  }
+  await press(choice('Rocket'));
+  await status.getByText('Playing as Rocket.').waitFor();
+  assert.equal(await frameSize(), '5');
+
+  // Turns on one device: each player chases their own best.
+  const arcade = pick('Arcade');
+  await press(arcade.locator('..'));
+  await selectGame('Quicksum');
+  await press(settings);
+  await page.getByLabel('Numbers to add').selectOption('2');
+  await setPickerValue(page, 'Maximum number', 1);
+  await press(settings);
+  await setPickerValue(page, 'Rounds', 1);
+  const complete = page.locator('#arcade-summary');
+  const summaryPlayer = page.locator('.summary-player');
+  const turn = async (name, milliseconds) => {
+    assert.equal(await nameOf(toggle), name);
+    await page.clock.runFor(6000);
+    await press(start);
+    assert.equal(await nameOf(page.locator('.play-player')), name);
+    const choices = page.getByRole('group', { name: 'Answer choices', exact: true });
+    await choices.locator('button:enabled').first().waitFor();
+    await page.clock.runFor(milliseconds);
+    await press(choices.getByRole('button', { name: '2', exact: true }));
+    await page.clock.runFor(950);
+    await page.getByText(`Average time per question: ${(milliseconds / 1000).toFixed(1)}s`, { exact: true }).waitFor();
+    assert.equal(await nameOf(summaryPlayer), name);
+    assert.equal(
+      await summaryPlayer.locator('.visually-hidden').evaluate((label) => getComputedStyle(label).clipPath),
+      'inset(50%)',
+      'the "Player:" label is for screen readers only',
+    );
+    return complete.textContent();
+  };
+  const nextPlayer = async (name) => {
+    await press(page.getByRole('button', { name: 'Next player', exact: true }));
+    await press(page.getByRole('list', { name: 'Next player' }).getByRole('button', { name, exact: true }));
+    await lobby.waitFor();
+    await status.getByText(`Playing as ${name}.`).waitFor();
+  };
+  assert.equal(await turn('Rocket', 500), 'Arcade complete!');
+  await nextPlayer('Tiger');
+  assert.equal(await turn('Tiger', 1000), 'Arcade complete!');
+  await assertFits(page);
+  if (width === 390 || width === 1280) {
+    await page.screenshot({ path: path.join(screenshots, `players-next-${width}.png`) });
+  }
+  await nextPlayer('Rocket');
+  assert.equal(await turn('Rocket', 800), 'Arcade complete!', 'Rocket did not beat Rocket\'s own best');
+  await nextPlayer('Tiger');
+  assert.equal(await turn('Tiger', 900), 'Arcade complete! Personal best!', 'Tiger beat Tiger\'s own best');
+  await assertFits(page);
+  if (width === 390 || width === 1280) {
+    await page.screenshot({ path: path.join(screenshots, `players-best-${width}.png`) });
+  }
+
+  await press(page.getByRole('link', { name: 'Stats', exact: true }));
+  await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
+  assert.equal(await nameOf(page.locator('.stats-player')), 'Tiger');
+  await page.getByRole('region', { name: 'Quicksum' }).getByText('Runs finished: 2', { exact: true }).waitFor();
+  await assertFits(page);
+
+  await home();
+  await lobby.waitFor();
+  const tiger = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('trainyobrain.players.v1')).players.find(({ name }) => name === 'Tiger').id,
+  );
+  await press(toggle);
+  await press(bar.getByRole('button', { name: 'Remove Tiger', exact: true }));
+  await bar.getByText("Remove Tiger? Tiger's times and stats on this device will be erased.").waitFor();
+  await assertFits(page);
+  await press(bar.getByRole('button', { name: 'Remove Tiger', exact: true }));
+  await status.getByText('Tiger removed.').waitFor();
+  assert.equal(await nameOf(toggle), 'Rocket');
+  assert.equal(await page.evaluate((id) => Object.keys(localStorage).filter((key) => key.includes(id)).length, tiger), 0);
+  assert(await page.evaluate(() => localStorage.getItem('trainyobrain.arcade-stats.v1') !== null), 'Rocket keeps the times');
+}
+
 async function run() {
   const headerOnly = process.argv.includes('--header-only');
   const hostingOnly = process.argv.includes('--hosting-only');
@@ -2309,6 +2464,13 @@ async function run() {
         await playArcade(lobbyPage, true, screenshots, width);
       }
       await lobbyContext.close();
+      if (width !== 1440) {
+        const playersContext = await browser.newContext({ ...options, isMobile: touch });
+        const playersPage = await openHome(playersContext);
+        await pauseClock(playersPage);
+        await playPlayers(playersPage, touch, screenshots, width);
+        await playersContext.close();
+      }
       const page = await openHome(context);
       await pauseClock(page);
       await page.getByRole('button', { name: 'Games', exact: true }).click();

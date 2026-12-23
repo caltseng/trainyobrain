@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import { averageTime, describeCategory, gameIds, gameNames, loadArcadeHistory, resetArcadeHistory, usualTime } from './arcade-stats.ts';
 import { secondsLabel } from './timing.ts';
+import { PlayerTag } from './PlayerProfiles.tsx';
 
 const dateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -26,6 +27,7 @@ export function ArcadeStats() {
     <section className="stats-page" aria-labelledby="stats-heading">
       <header className="stats-header">
         <h2 id="stats-heading">Arcade Stats</h2>
+        <PlayerTag className="stats-player" />
         <a className="stats-link" href="./">Back to Home</a>
       </header>
       <button type="button" onClick={resetStats} disabled={resetting || (history !== null && categories.length === 0)}>

@@ -1,0 +1,265 @@
+// Player profiles live only in this browser. Each player's saved data uses its own keys, scoped by a
+// generated id rather than the name, so renaming keeps data and two players may share a name.
+
+export const playersKey = 'trainyobrain.players.v1';
+// Keys saved before profiles existed. They are never moved or rewritten: with no players they are
+// used as before, and a first player who takes the existing times simply owns them.
+export const dataKeys = [
+  'trainyobrain.make-10.v1',
+  'trainyobrain.ten-frame.v1',
+  'trainyobrain.number-bonds.v1',
+  'trainyobrain.arcade-stats.v1',
+] as const;
+export const nameLimit = 20;
+export const playerLimit = 8;
+export const nicknames = ['Rocket', 'Tiger', 'Comet', 'Panda', 'Dino', 'Otter', 'Star', 'Koala'];
+
+// Each look pairs a color with a headband symbol, so players differ by shape as well as color.
+export const looks = [
+  { color: '#ff7a6b', symbol: 'star', label: 'coral star' },
+  { color: '#59d8ff', symbol: 'moon', label: 'blue moon' },
+  { color: '#ffd24a', symbol: 'bolt', label: 'yellow lightning bolt' },
+  { color: '#ff9ad5', symbol: 'heart', label: 'pink heart' },
+  { color: '#7cf2b0', symbol: 'flower', label: 'green flower' },
+  { color: '#c7a4ff', symbol: 'diamond', label: 'purple diamond' },
+] as const;
+
+export interface Player {
+  id: string;
+  name: string;
+  look: number;
+  // This player owns the data saved before profiles existed.
+  existing: boolean;
+}
+
+export interface Roster {
+  players: Player[];
+  current: string | null;
+}
+
+type ReadStorage = Pick<Storage, 'getItem'>;
+type WriteStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export type Result = { ok: true; player?: Player; warning: string } | { ok: false; warning: string };
+
+const unreadable = 'Players could not be loaded in this browser.';
+const unsaved = 'This browser could not save players.';
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+
+// Names display as plain text; this only removes invisible controls and keeps them short.
+export function cleanName(raw: string) {
+  const text = raw
+    .normalize('NFC')
+    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '')
+    .replace(/\s+/gu, ' ')
+    .trim();
+  const characters = segmenter ? Array.from(segmenter.segment(text), ({ segment }) => segment) : Array.from(text);
+  let name = '';
+  for (const character of characters.slice(0, nameLimit)) {
+    if (name.length + character.length > nameLimit * 3) break;
+    name += character;
+  }
+  return name.trim();
+}
+
+function readPlayer(value: unknown, index: number): Player | undefined {
+  if (!isObject(value) || typeof value.id !== 'string' || !/^[\da-f]{32}$/.test(value.id)) return;
+  const name = typeof value.name === 'string' ? cleanName(value.name) : '';
+  const look = typeof value.look === 'number' && Number.isInteger(value.look) && value.look >= 0 && value.look < looks.length
+    ? value.look
+    : index % looks.length;
+  return { id: value.id, name: name || `Player ${index + 1}`, look, existing: value.existing === true };
+}
+
+// Throws when the roster cannot be read; callers then leave it untouched.
+export function readRoster(storage: ReadStorage = localStorage): Roster {
+  const raw = storage.getItem(playersKey);
+  if (raw === null) return { players: [], current: null };
+  const data: unknown = JSON.parse(raw);
+  if (!isObject(data) || !Array.isArray(data.players)) throw new Error('Invalid players');
+  const players: Player[] = [];
+  data.players.forEach((value, index) => {
+    const player = readPlayer(value, index);
+    if (!player || players.some(({ id }) => id === player.id)) return;
+    // Only one player can own the earlier data.
+    if (player.existing && players.some(({ existing }) => existing)) player.existing = false;
+    players.push(player);
+  });
+  const current = players.find(({ id }) => id === data.current)?.id ?? players[0]?.id ?? null;
+  return { players: players.slice(0, playerLimit), current };
+}
+
+function writeRoster(roster: Roster, storage: WriteStorage) {
+  storage.setItem(playersKey, JSON.stringify(roster));
+}
+
+export function scopedKey(key: string, player: Player | null) {
+  return player && !player.existing ? key.replace(/^trainyobrain\./, `trainyobrain.player.${player.id}.`) : key;
+}
+
+export function hasEarlierData(storage?: ReadStorage) {
+  try {
+    const disk = storage ?? localStorage;
+    return dataKeys.some((key) => disk.getItem(key) !== null);
+  } catch {
+    return false;
+  }
+}
+
+// The player for this tab is chosen once and changes only here, so another tab switching players
+// never redirects saves from a game in progress.
+let session: { player: Player | null; warning: string } | undefined;
+
+export function loadPlayers(storage?: ReadStorage) {
+  try {
+    const roster = readRoster(storage ?? localStorage);
+    const kept = session?.player && roster.players.find(({ id }) => id === session!.player!.id);
+    session = { player: kept ?? roster.players.find(({ id }) => id === roster.current) ?? null, warning: '' };
+    return { roster, warning: '' };
+  } catch {
+    session ??= { player: null, warning: unreadable };
+    return { roster: null, warning: unreadable };
+  }
+}
+
+export function currentPlayer() {
+  if (!session) loadPlayers();
+  return session!.player;
+}
+
+export function resetPlayerSession() {
+  session = undefined;
+}
+
+// Saved data for the current player. Writes are refused if the player was removed in another tab,
+// so a removed player's data is never recreated or written into someone else's.
+export function playerStorage(storage?: WriteStorage): Pick<Storage, 'getItem' | 'setItem'> {
+  const player = currentPlayer();
+  return {
+    getItem: (key) => (storage ?? localStorage).getItem(scopedKey(key, player)),
+    setItem: (key, value) => {
+      const disk = storage ?? localStorage;
+      let roster: Roster | null = null;
+      try {
+        roster = readRoster(disk);
+      } catch {
+        // An unreadable roster keeps saving as before rather than stopping the game.
+      }
+      if (roster && (player ? !roster.players.some(({ id }) => id === player.id) : roster.players.length > 0)) {
+        throw new Error('The current player is no longer available');
+      }
+      disk.setItem(scopedKey(key, player), value);
+    },
+  };
+}
+
+function newId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export function addPlayer(rawName: string, takeEarlier: boolean, storage?: WriteStorage): Result {
+  const name = cleanName(rawName);
+  if (!name) return { ok: false, warning: 'Choose or type a name.' };
+  let roster: Roster;
+  let disk: WriteStorage;
+  try {
+    disk = storage ?? localStorage;
+    roster = readRoster(disk);
+  } catch {
+    return { ok: false, warning: unreadable };
+  }
+  if (roster.players.length >= playerLimit) return { ok: false, warning: `This browser can keep up to ${playerLimit} players.` };
+  const used = new Set(roster.players.map(({ look }) => look));
+  const look = looks.findIndex((_, index) => !used.has(index));
+  const player: Player = {
+    id: newId(),
+    name,
+    look: look >= 0 ? look : roster.players.length % looks.length,
+    existing: takeEarlier && roster.players.length === 0 && hasEarlierData(disk),
+  };
+  try {
+    writeRoster({ players: [...roster.players, player], current: player.id }, disk);
+  } catch {
+    return { ok: false, warning: unsaved };
+  }
+  session = { player, warning: '' };
+  return { ok: true, player, warning: '' };
+}
+
+export function renamePlayer(id: string, rawName: string, storage?: WriteStorage): Result {
+  const name = cleanName(rawName);
+  if (!name) return { ok: false, warning: 'Type a name.' };
+  try {
+    const disk = storage ?? localStorage;
+    const roster = readRoster(disk);
+    const player = roster.players.find((candidate) => candidate.id === id);
+    if (!player) return { ok: false, warning: 'That player is no longer here.' };
+    const renamed = { ...player, name };
+    writeRoster({ ...roster, players: roster.players.map((candidate) => (candidate.id === id ? renamed : candidate)) }, disk);
+    if (session?.player?.id === id) session.player = renamed;
+    return { ok: true, player: renamed, warning: '' };
+  } catch {
+    return { ok: false, warning: unsaved };
+  }
+}
+
+export function choosePlayer(id: string, storage?: WriteStorage): Result {
+  let roster: Roster;
+  let disk: WriteStorage;
+  try {
+    disk = storage ?? localStorage;
+    roster = readRoster(disk);
+  } catch {
+    return { ok: false, warning: unreadable };
+  }
+  const player = roster.players.find((candidate) => candidate.id === id);
+  if (!player) return { ok: false, warning: 'That player is no longer here.' };
+  session = { player, warning: '' };
+  try {
+    writeRoster({ ...roster, current: id }, disk);
+    return { ok: true, player, warning: '' };
+  } catch {
+    // The switch still applies in this tab; only remembering it after a reload failed.
+    return { ok: true, player, warning: 'This browser could not remember the player after a reload.' };
+  }
+}
+
+export function removePlayer(id: string, storage?: WriteStorage): Result {
+  let roster: Roster;
+  let disk: WriteStorage;
+  try {
+    disk = storage ?? localStorage;
+    roster = readRoster(disk);
+  } catch {
+    return { ok: false, warning: unreadable };
+  }
+  const player = roster.players.find((candidate) => candidate.id === id);
+  if (!player) return { ok: false, warning: 'That player is no longer here.' };
+  const players = roster.players.filter((candidate) => candidate.id !== id);
+  const current = roster.current === id ? (players[0]?.id ?? null) : roster.current;
+  try {
+    writeRoster({ players, current }, disk);
+  } catch {
+    return { ok: false, warning: 'This browser could not remove the player.' };
+  }
+  if (!session || session.player?.id === id) {
+    session = { player: players.find((candidate) => candidate.id === current) ?? null, warning: '' };
+  }
+  let warning = '';
+  for (const key of dataKeys) {
+    try {
+      disk.removeItem(scopedKey(key, player));
+    } catch {
+      warning = `Some of ${player.name}'s saved times could not be erased.`;
+    }
+  }
+  return { ok: true, player, warning };
+}
+
+export function bestLabel(player: Player | null = currentPlayer()) {
+  return player ? `Personal best for ${player.name}!` : 'Personal best!';
+}

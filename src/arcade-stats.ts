@@ -1,6 +1,7 @@
 import { validArcadeRounds } from './arcade.ts';
 import { levels, modes } from './board.ts';
 import { validBondSettings } from './number-bonds.ts';
+import { playerStorage } from './players.ts';
 import { addendCounts, largestMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode } from './ten-frame.ts';
 
@@ -112,7 +113,7 @@ export function usualTime(averages: readonly number[]) {
 
 export function loadArcadeHistory(storage?: ReadStorage) {
   try {
-    return { history: readHistory(storage ?? localStorage), warning: '' };
+    return { history: readHistory(storage ?? playerStorage()), warning: '' };
   } catch {
     return { history: null, warning: 'Arcade stats are unavailable in this browser.' };
   }
@@ -142,7 +143,7 @@ export async function saveArcadeRun(
   try {
     if (!validRun(run)) throw new Error('Invalid arcade run');
     if (!locks) throw new Error('Arcade storage locking is unavailable');
-    const target = storage ?? localStorage;
+    const target = storage ?? playerStorage();
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
       const { categories, recent } = readHistory(target);
       if (recent.some(({ id }) => id === run.id)) return { best: false, warning: '' };

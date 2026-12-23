@@ -24,6 +24,8 @@ import {
   type Records,
 } from './profile.ts';
 import { beatsBest, clock, secondsLabel, timeSince } from './timing.ts';
+import { bestLabel } from './players.ts';
+import { PlayerTag } from './PlayerProfiles.tsx';
 import './game.css';
 
 function newBoard(prefs: Preferences) {
@@ -221,7 +223,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
     else {
       const previous = persist({}, (latest) => recordBoard(recordTime(latest), prefs, next.groups.length, duration));
       if (beatsBest(previous.best, timeCategory(prefs, 'board'), duration)) {
-        personalBest = ' ★ Personal best!';
+        personalBest = ` ★ ${bestLabel()}`;
         setNewBest(duration);
       }
     }
@@ -514,5 +516,5 @@ document.addEventListener('keydown', (event) => {
 document.querySelector('h1')!.after(toggle);
 const Game = selected?.Game;
 createRoot(document.getElementById('play')!).render(
-  showStats ? <ArcadeStats /> : Game ? <Game /> : <TrainingHome GridSum={GridSum} onActiveGame={markCurrentGame} />,
+  showStats ? <ArcadeStats /> : Game ? <><PlayerTag className="play-player" /><Game /></> : <TrainingHome GridSum={GridSum} onActiveGame={markCurrentGame} />,
 );

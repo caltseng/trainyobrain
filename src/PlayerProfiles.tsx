@@ -1,0 +1,328 @@
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  addPlayer,
+  choosePlayer,
+  currentPlayer,
+  hasEarlierData,
+  loadPlayers,
+  looks,
+  nameLimit,
+  nicknames,
+  playerLimit,
+  removePlayer,
+  renamePlayer,
+  type Player,
+} from './players.ts';
+
+const ink = '#1e0f2b';
+const lime = '#ccff5a';
+export const brainPath = 'M256 67.1A70.3 70.3 0 0 1 368.6 95.2A54.2 54.2 0 0 1 433.2 153.7A104.9 104.9 0 0 1 454.3 242.1A64.8 64.8 0 0 1 440.6 348A57.5 57.5 0 0 1 373.4 417.5A73.4 73.4 0 0 1 256 445.8A73.4 73.4 0 0 1 138.6 417.5A57.5 57.5 0 0 1 71.4 348A64.8 64.8 0 0 1 57.7 242.1A104.9 104.9 0 0 1 78.8 153.7A54.2 54.2 0 0 1 143.4 95.2A70.3 70.3 0 0 1 256 67.1Z';
+export const headbandPath = 'M59.7 161.1Q256 152.1 452.4 161.1Q467.2 161.9 468 176.8L468.9 216.4Q468.9 232.1 452.4 232.1Q256 230.4 59.7 232.1Q43.2 232.1 43.2 216.4L44 176.8Q44.8 161.9 59.7 161.1Z';
+
+function starPath() {
+  return Array.from({ length: 10 }, (_, i) => {
+    const radius = i % 2 ? 24 : 58;
+    const angle = (Math.PI / 5) * i - Math.PI / 2;
+    return `${i ? 'L' : 'M'}${(Math.cos(angle) * radius).toFixed(1)} ${(Math.sin(angle) * radius).toFixed(1)}`;
+  }).join('') + 'Z';
+}
+
+const symbols: Record<(typeof looks)[number]['symbol'], string> = {
+  star: starPath(),
+  moon: 'M18-52A54 54 0 1 0 18 52A42 42 0 1 1 18-52Z',
+  bolt: 'M14-58L-34 8H-4L-16 58L34-12H4Z',
+  heart: 'M0 48C-70 4-56-52-20-52C-8-52 0-42 0-34C0-42 8-52 20-52C56-52 70 4 0 48Z',
+  flower: 'M0-20A20 20 0 1 1 0-56A20 20 0 1 1 0-20ZM19-6A20 20 0 1 1 53-17A20 20 0 1 1 19-6ZM12 16A20 20 0 1 1 33 45A20 20 0 1 1 12 16ZM-12 16A20 20 0 1 1-33 45A20 20 0 1 1-12 16ZM-19-6A20 20 0 1 1-53-17A20 20 0 1 1-19-6ZM0-14A14 14 0 1 1 0 14A14 14 0 1 1 0-14Z',
+  diamond: 'M0-58L42 0L0 58L-42 0Z',
+};
+
+// The player's headband, drawn in the Headband Brain's 512-unit space.
+export function Headband({ look }: { look: number }) {
+  const { color, symbol } = looks[look] ?? looks[0];
+  return (
+    <>
+      <path fill={color} d={headbandPath} />
+      <circle cx="256" cy="196" r="86" fill={color} stroke={ink} strokeWidth="12" />
+      <path fill={ink} transform="translate(256 196)" d={symbols[symbol]} />
+    </>
+  );
+}
+
+export function PlayerBadge({ player }: { player: Player }) {
+  return (
+    <svg className="player-badge" viewBox="38 60 436 392" aria-hidden="true" focusable="false">
+      <path fill={lime} d={brainPath} />
+      <Headband look={player.look} />
+      <g fill={ink}>
+        <ellipse cx="195.3" cy="317" rx="27.2" ry="37.9" />
+        <ellipse cx="316.7" cy="317" rx="27.2" ry="37.9" />
+      </g>
+    </svg>
+  );
+}
+
+export function PlayerTag({ player = currentPlayer(), className = '' }: { player?: Player | null; className?: string }) {
+  if (!player) return null;
+  return (
+    <p className={`player-tag ${className}`.trim()}>
+      <PlayerBadge player={player} />
+      <span><span className="visually-hidden">Player: </span>{player.name}</span>
+    </p>
+  );
+}
+
+function useFocusTarget() {
+  const pending = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!pending.current) return;
+    const element = document.querySelector<HTMLElement>(pending.current);
+    pending.current = null;
+    element?.focus();
+  });
+  return { focus: (selector: string) => { pending.current = selector; } };
+}
+
+type Row = { id: string; mode: 'rename' | 'remove' } | null;
+
+// Player management on the home page. Choosing an existing player takes two taps: Players, then the name.
+export function PlayerBar({ onChange, message = '' }: { onChange: () => void; message?: string }) {
+  const [{ roster, warning: loadWarning }, setLoaded] = useState(() => loadPlayers());
+  const [open, setOpen] = useState(false);
+  const [row, setRow] = useState<Row>(null);
+  const [draft, setDraft] = useState('');
+  const [typed, setTyped] = useState('');
+  const [pending, setPending] = useState<string | null>(null);
+  const [status, setStatus] = useState(message);
+  const { focus } = useFocusTarget();
+  const player = currentPlayer();
+  const players = roster?.players ?? [];
+  const taken = new Set(players.map(({ name }) => name.toLowerCase()));
+  const suggestions = nicknames.filter((name) => !taken.has(name.toLowerCase())).slice(0, 6);
+
+  function refresh() {
+    setLoaded(loadPlayers());
+  }
+
+  function close(message: string) {
+    setOpen(false);
+    setRow(null);
+    setPending(null);
+    setTyped('');
+    setStatus(message);
+    focus('#player-toggle');
+  }
+
+  function choose(id: string) {
+    const result = choosePlayer(id);
+    refresh();
+    if (result.ok) onChange();
+    close(result.ok ? (result.warning || `Playing as ${result.player!.name}.`) : result.warning);
+  }
+
+  function create(name: string, takeEarlier: boolean) {
+    const result = addPlayer(name, takeEarlier);
+    refresh();
+    if (!result.ok) {
+      setPending(null);
+      setStatus(result.warning);
+      return;
+    }
+    onChange();
+    close(`${result.player!.name} added. Playing as ${result.player!.name}.`);
+  }
+
+  function pick(name: string) {
+    if (players.length === 0 && hasEarlierData()) {
+      setPending(name);
+      setStatus('');
+      focus('#player-earlier');
+    } else create(name, false);
+  }
+
+  function submitTyped(event: FormEvent) {
+    event.preventDefault();
+    if (typed.trim()) pick(typed);
+  }
+
+  function submitRename(event: FormEvent, id: string) {
+    event.preventDefault();
+    const result = renamePlayer(id, draft);
+    refresh();
+    setStatus(result.ok ? `Renamed to ${result.player!.name}.` : result.warning);
+    if (result.ok) {
+      setRow(null);
+      onChange();
+      focus(`[data-player="${id}"] .player-choice`);
+    }
+  }
+
+  function confirmRemove(target: Player) {
+    const result = removePlayer(target.id);
+    refresh();
+    setRow(null);
+    if (result.ok) onChange();
+    setStatus(result.ok ? `${target.name} removed.${result.warning ? ` ${result.warning}` : ''}` : result.warning);
+    focus('#player-toggle');
+  }
+
+  const closeOnEscape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && open) {
+      event.stopPropagation();
+      close('');
+    }
+  };
+
+  // The toggle shares the tagline row so Play stays in a phone's first screen; the panel and status span below.
+  return (
+    <>
+      <button type="button" id="player-toggle" className="player-toggle" aria-expanded={open} aria-controls="player-panel"
+        onKeyDown={closeOnEscape}
+        onClick={() => {
+          if (open) close('');
+          else {
+            refresh();
+            setOpen(true);
+            setStatus('');
+          }
+        }}>
+        {player ? (
+          <>
+            <PlayerBadge player={player} />
+            <span className="player-toggle-name"><span className="visually-hidden">Player: </span>{player.name}</span>
+          </>
+        ) : players.length ? 'Players' : 'Add player'}
+      </button>
+      {open && (
+        <div className="player-panel" id="player-panel" role="region" aria-label="Players" onKeyDown={closeOnEscape}>
+          <p className="player-privacy">Players and their times stay on this device.</p>
+          {loadWarning && <p role="alert">{loadWarning}</p>}
+          {players.length > 0 && (
+            <ul className="player-list" aria-label="Players">
+              {players.map((entry) => (
+                <li key={entry.id} data-player={entry.id}>
+                  {row?.id === entry.id && row.mode === 'rename' ? (
+                    <form className="player-rename" onSubmit={(event) => submitRename(event, entry.id)}>
+                      <label>
+                        <span>New name for {entry.name}</span>
+                        <input value={draft} maxLength={nameLimit} autoComplete="off" spellCheck={false}
+                          onChange={(event) => setDraft(event.target.value)} />
+                      </label>
+                      <div className="player-row-actions">
+                        <button type="submit" className="primary" disabled={!draft.trim()}>Save</button>
+                        <button type="button" onClick={() => {
+                          setRow(null);
+                          focus(`[data-player="${entry.id}"] .player-choice`);
+                        }}>Cancel</button>
+                      </div>
+                    </form>
+                  ) : row?.id === entry.id && row.mode === 'remove' ? (
+                    <div className="player-confirm" role="group" aria-labelledby={`remove-${entry.id}`}>
+                      <p id={`remove-${entry.id}`} tabIndex={-1}>
+                        Remove {entry.name}? {entry.name}'s times and stats on this device will be erased.
+                      </p>
+                      <div className="player-row-actions">
+                        <button type="button" className="danger" onClick={() => confirmRemove(entry)}>Remove {entry.name}</button>
+                        <button type="button" onClick={() => {
+                          setRow(null);
+                          focus(`[data-player="${entry.id}"] .player-choice`);
+                        }}>Keep {entry.name}</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <button type="button" className="player-choice" aria-pressed={entry.id === player?.id}
+                        onClick={() => choose(entry.id)}>
+                        <PlayerBadge player={entry} />
+                        <span>{entry.name}</span>
+                      </button>
+                      <div className="player-row-actions">
+                        <button type="button" aria-label={`Rename ${entry.name}`} onClick={() => {
+                          setRow({ id: entry.id, mode: 'rename' });
+                          setDraft(entry.name);
+                          setStatus('');
+                          focus(`[data-player="${entry.id}"] input`);
+                        }}>Rename</button>
+                        <button type="button" aria-label={`Remove ${entry.name}`} onClick={() => {
+                          setRow({ id: entry.id, mode: 'remove' });
+                          setStatus('');
+                          focus(`#remove-${entry.id}`);
+                        }}>Remove</button>
+                      </div>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {roster && players.length >= playerLimit && <p>This browser can keep up to {playerLimit} players.</p>}
+          {roster && players.length < playerLimit && (pending ? (
+            <div className="player-earlier" role="group" aria-labelledby="player-earlier">
+              <p id="player-earlier" tabIndex={-1}>
+                Times are already saved in this browser. Should {pending} take them, or start fresh?
+              </p>
+              <div className="player-row-actions">
+                <button type="button" onClick={() => create(pending, true)}>{pending} takes the saved times</button>
+                <button type="button" onClick={() => create(pending, false)}>{pending} starts fresh</button>
+                <button type="button" onClick={() => {
+                  setPending(null);
+                  focus('.player-add button');
+                }}>Cancel</button>
+              </div>
+            </div>
+          ) : (
+            <div className="player-add">
+              <h3 id="player-add-heading">Add a player</h3>
+              <div className="player-nicknames" role="group" aria-labelledby="player-add-heading">
+                {suggestions.map((name) => (
+                  <button type="button" key={name} onClick={() => pick(name)}>{name}</button>
+                ))}
+              </div>
+              <form className="player-type" onSubmit={submitTyped}>
+                <label>
+                  <span>Or type a name</span>
+                  <input value={typed} maxLength={nameLimit} autoComplete="off" spellCheck={false}
+                    onChange={(event) => setTyped(event.target.value)} />
+                </label>
+                <button type="submit" disabled={!typed.trim()}>Add</button>
+              </form>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="player-status" role="status">{status}</p>
+    </>
+  );
+}
+
+// On the end-of-run screen: the next player is two taps away.
+export function NextPlayer({ onChosen }: { onChosen: (message: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const { focus } = useFocusTarget();
+  const { roster } = loadPlayers();
+  const player = currentPlayer();
+  const others = roster?.players.filter(({ id }) => id !== player?.id) ?? [];
+  if (!others.length) return null;
+  return (
+    <div className="next-player">
+      <button type="button" id="next-player-toggle" aria-expanded={open} aria-controls="next-player-list" onClick={() => {
+        setOpen(!open);
+        if (!open) focus('#next-player-list button');
+      }}>Next player</button>
+      {open && (
+        <ul className="player-list next-player-list" id="next-player-list" aria-label="Next player">
+          {others.map((entry) => (
+            <li key={entry.id}>
+              <button type="button" className="player-choice" onClick={() => {
+                const result = choosePlayer(entry.id);
+                onChosen(result.ok ? (result.warning || `Playing as ${entry.name}.`) : result.warning);
+              }}>
+                <PlayerBadge player={entry} />
+                <span>{entry.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

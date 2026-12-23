@@ -126,8 +126,24 @@
   z-index: 8;
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 8px;
   pointer-events: none;
 }
+.best-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(300px, 88%);
+  margin: 0;
+  padding: 4px 14px 4px 8px;
+  border-radius: var(--tyb-radius-pill);
+  background: var(--tyb-page);
+  color: var(--tyb-ink);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.best-player .player-badge { width: 32px; height: 29px; }
 .best-celebration {
   display: block;
   width: min(300px, 88%);
