@@ -684,6 +684,8 @@
 
 @media (max-width: 340px) {
   .board { gap: 4px; }
+  .lobby-form, .lobby-controls { gap: 8px; }
+  .game-hero { min-height: 208px; }
 }
 
 @media (max-width: 375px) {
