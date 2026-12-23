@@ -165,6 +165,27 @@ async function setPickerValue(page, label, value) {
   assert.equal(await pickerValue(page, label), value);
 }
 
+// Number Bonds offers preset maximums; Custom reveals a picker for any other maximum.
+const bondMaximumPresets = [10, 20, 50];
+const bondMaximumGroup = (page) => page.getByRole('group', { name: 'Maximum number', exact: true });
+
+async function bondMaximum(page) {
+  const group = bondMaximumGroup(page);
+  if (await group.getByRole('radio', { name: 'Custom', exact: true }).isChecked()) return pickerValue(page, 'Custom maximum');
+  for (const preset of bondMaximumPresets) {
+    if (await group.getByRole('radio', { name: String(preset), exact: true }).isChecked()) return preset;
+  }
+  return null;
+}
+
+async function setBondMaximum(page, value) {
+  const group = bondMaximumGroup(page);
+  const preset = bondMaximumPresets.includes(value);
+  await group.getByRole('radio', { name: preset ? String(value) : 'Custom', exact: true }).locator('..').click();
+  if (!preset) await setPickerValue(page, 'Custom maximum', value);
+  assert.equal(await bondMaximum(page), value);
+}
+
 async function assertSumSpace(board, size) {
   const sumNotes = board.locator('.sum-note');
   const narrow = await board.evaluate(() => window.innerWidth <= 375);
@@ -674,7 +695,7 @@ async function playNumberBonds(page, touch, screenshots, width) {
   await page.evaluate(() => scrollTo(0, 0));
   let values = await numbers();
   assert.equal(values.length, 5);
-  assert(values.every((value) => value >= 1 && value <= 20));
+  assert(values.every((value) => value >= 1 && value <= 10));
   assert.equal(findBonds(values).length, 1);
   assert.equal(await board.locator('[aria-pressed=true]').count(), 0);
   assert.equal(
@@ -807,9 +828,16 @@ async function playNumberBonds(page, touch, screenshots, width) {
   assert.equal(await page.locator('.personal-best').count(), 0, 'retried solves are never personal bests');
 
   await page.getByText('Game settings', { exact: true }).click();
+  assert.equal(await bondMaximum(page), 10, 'Number Bonds defaults to a maximum of 10');
+  assert.equal(await numberPicker(page, 'Custom maximum').count(), 0, 'the custom picker stays hidden until Custom is chosen');
+  for (const choice of await bondMaximumGroup(page).locator('.max-choices span').all()) {
+    assert((await choice.boundingBox()).height >= 44, 'maximum choices need 44px touch targets');
+  }
+  await assertFits(page);
+  await page.screenshot({ path: path.join(screenshots, `number-bonds-maximum-${width}.png`), fullPage: true });
   const settings = async (tiles, maximum) => {
     await page.getByLabel('Tiles to show').selectOption(String(tiles));
-    await setPickerValue(page, 'Maximum number', maximum);
+    await setBondMaximum(page, maximum);
     await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
   };
   await settings(8, 3);
@@ -818,7 +846,7 @@ async function playNumberBonds(page, touch, screenshots, width) {
     .filter({ hasText: /at least 13/ })
     .waitFor();
   assert.equal(await board.getByRole('button').count(), 0);
-  assert.equal(await pickerValue(page, 'Maximum number'), 3);
+  assert.equal(await bondMaximum(page), 3);
   await page.clock.runFor(1000);
   assert.equal(await board.getByRole('button').count(), 0, 'changing settings cancels the celebration timer');
   await settings(8, 13);
@@ -848,8 +876,8 @@ async function playNumberBonds(page, touch, screenshots, width) {
   await page.getByRole('button', { name: 'Start', exact: true }).waitFor();
   await page.getByText('Game settings', { exact: true }).click();
   assert.equal(await page.getByLabel('Tiles to show').inputValue(), '3');
-  assert.equal(await pickerValue(page, 'Maximum number'), 3);
-  await settings(5, 20);
+  assert.equal(await bondMaximum(page), 3, 'a saved custom maximum reopens with Custom selected');
+  await settings(5, 10);
   await page.getByText('My records', { exact: true }).click();
   assert.equal(await record().textContent(), '0.2s', 'original settings records survive reload and settings changes');
 
@@ -891,7 +919,7 @@ async function playNumberBonds(page, touch, screenshots, width) {
   await page.getByText('Game settings', { exact: true }).click();
   assert.equal(await page.getByLabel('Layout').inputValue(), 'petals', 'layout is saved');
   await page.getByLabel('Layout').selectOption('rows');
-  await settings(5, 20);
+  await settings(5, 10);
   await page.getByText('My records', { exact: true }).click();
   assert.equal(await record().textContent(), '0.2s');
 }
@@ -1583,7 +1611,7 @@ async function playArcade(page, touch, screenshots, width) {
   await setPickerValue(page, 'Rounds', 1);
   await activate(settings);
   await page.getByLabel('Tiles to show').selectOption('5');
-  await setPickerValue(page, 'Maximum number', 3);
+  await setBondMaximum(page, 3);
   await activate(start);
   await page.getByRole('alert').filter({ hasText: 'maximum of at least 7' }).waitFor();
   await page.getByLabel('Tiles to show').selectOption('3');
@@ -2006,6 +2034,11 @@ async function run() {
     });
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    if (process.argv.includes('--stats-reset-only')) {
+      await require('./stats-reset.cjs')(browser, base, screenshots);
+      console.log('Stats reset checks passed.');
+      return;
+    }
     if (process.argv.includes('--arcade-rounds-only')) {
       await checkArcadeRounds(browser, base, screenshots);
       console.log('Arcade round choices passed.');
@@ -2028,6 +2061,7 @@ async function run() {
     }
     await checkHeaderAndQuicksum(browser, base);
     if (headerOnly) return;
+    await require('./stats-reset.cjs')(browser, base, screenshots);
     await checkCorrectCelebration(browser, base, screenshots);
     await checkArcadeRounds(browser, base, screenshots);
     await checkVictoryRotation(browser, base, screenshots);

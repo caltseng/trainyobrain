@@ -118,6 +118,22 @@ export function loadArcadeHistory(storage?: ReadStorage) {
   }
 }
 
+export async function resetArcadeHistory(
+  storage?: WriteStorage,
+  locks: Pick<LockManager, 'request'> | undefined = globalThis.navigator?.locks,
+) {
+  try {
+    if (!locks) throw new Error('Arcade storage locking is unavailable');
+    const target = storage ?? localStorage;
+    return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
+      target.setItem(arcadeStatsKey, JSON.stringify({ categories: {}, recent: [] }));
+      return { warning: '' };
+    });
+  } catch {
+    return { warning: 'This browser could not reset your arcade stats. Please try again.' };
+  }
+}
+
 export async function saveArcadeRun(
   run: ArcadeRun,
   storage?: WriteStorage,

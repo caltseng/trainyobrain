@@ -1,46 +1,55 @@
 # <img src="public/brand/trainyobrain-icon.svg" alt="" width="44"> TrainYoBrain
 
-TrainYoBrain is a free set of browser games for kids learning to add and work with numbers.
-
 **[Play TrainYoBrain](https://main-branch.com/trainyobrain/)**
 
-![TrainYoBrain home with GridSum and Arcade selected and five rounds shown](docs/screenshots/home.jpg)
+Four free browser games help kids count dots, see how numbers fit together, and build fluency with addition.
+
+## Choose how to play
+
+Pick a game in the lobby, choose a mode, then select **Let's play**.
+
+- **Arcade**: Choose 1 to 99 rounds. Finish the run to see your average time per question and a celebration. Beat your previous best average at the same settings to see a crowned Headband Brain.
+- **Regular**: Practice at your own pace without a fixed round count. The site's **Games** menu also takes you directly to a game's Regular mode.
+
+![TrainYoBrain lobby with four game cards, the Regular and Arcade choices, and a Let's play button](docs/screenshots/home.jpg)
+
+*Example lobby: GridSum selected for a five-round Arcade run.*
 
 ## Games
 
-Pick a game on the home page and select **Let's play** to start Arcade, or choose **Regular** for ongoing practice. Use **Games** to jump directly into a game's regular mode.
-
 ### [GridSum](https://main-branch.com/trainyobrain/?game=grid-sum)
 
-Add up every number on the board and choose the sum from the native **Your total** menu. Scratch-note menus can be set or cleared directly. To make the addition easier, you can group tiles into 10s (20s on Advanced), but you don't have to group them all.
+Add every tile on the board and pick the answer under **Your total**. You can group tiles into multiples of 10 (20 on **Advanced**) to make the addition easier.
 
-![GridSum number board with an 8 selected and the Your total picker above it](docs/screenshots/gridsum.jpg)
+![GridSum number grid with the top-left 8 selected and the Your total menu above it](docs/screenshots/gridsum.jpg)
 
 ### [Ten Frame](https://main-branch.com/trainyobrain/?game=ten-frame)
 
-Count the dots in a frame of five or ten spaces and select the matching number. Switch to **Missing from 5/10** to count empty spaces instead.
+Count the dots in a five- or ten-frame. Choose **Missing from 5/10** to count the empty spaces instead.
 
-![Ten Frame asking how many dots are in a two-row frame, with answer buttons from 1 to 10](docs/screenshots/ten-frame.jpg)
+![Ten Frame puzzle with six dots in ten spaces and answer buttons from 1 to 10](docs/screenshots/ten-frame.jpg)
 
 ### [Number Bonds](https://main-branch.com/trainyobrain/?game=number-bonds)
 
-Pick three tiles in any order: two numbers and the number they add up to. There's only one matching trio on each board. Under **Layout**, choose **Rows** or **Petals**, which arranges the numbers like the petals of a flower.
+Find the one trio that fits: two numbers and their sum. Pick them in any order. Under **Layout**, choose **Rows** or **Petals**.
 
-![Number Bonds board with five tiles and one selected](docs/screenshots/number-bonds.jpg)
+![Number Bonds puzzle in the Rows layout with five tiles and 16 selected](docs/screenshots/number-bonds.jpg)
 
 ### [Quicksum](https://main-branch.com/trainyobrain/?game=quicksum)
 
-Add the numbers shown and pick the right sum from four choices. If you miss, try again; there's no time limit.
+Add the numbers shown and pick the sum from four choices. Try again if you miss; there's no time limit.
 
 ![Quicksum showing 6 plus 3 plus 4 plus 1 and four answer choices](docs/screenshots/quicksum.jpg)
 
-### [Arcade](https://main-branch.com/trainyobrain/?game=arcade)
+## Replay and track your progress
 
-GridSum starts at 5 rounds; other games start at 10. Pick 1 to 99 rounds for each game, and the lobby remembers each choice until you leave the page. **Play again** uses the same round count. Finish the run to see your average time per question and one of six rotating celebrations. Beating your best average at the same settings shows a crowned Headband Brain instead.
+After an Arcade run, choose **Play again** to start another run with the same game, settings, and round count, or **Pick another game** to return to the lobby. Select the celebration to replay just the animation if motion is enabled.
 
-![Arcade finish showing one completed Quicksum round, its average time, and the Headband Brain lifting a barbell](docs/screenshots/arcade-finish.jpg)
+![Arcade complete screen with Headband Brain lifting a barbell and an average of 0.2 seconds per question](docs/screenshots/arcade-finish.jpg)
 
-Open **Stats** from the lobby or arcade summary to see finished runs, usual time per question, best run average, and fastest single question for each game. Times are compared only at the same difficulty settings. Usual time is the median of up to the last 10 run averages at those settings. Recent runs show their date and length. The most recent 30 runs have full details, and older runs still count toward totals and all-time bests. Stats stay in this browser and are separate from regular play records.
+*Example finish: one completed Quicksum round.*
+
+Open [**Stats**](https://main-branch.com/trainyobrain/?view=stats) from the lobby or finish screen to see completed runs, usual and best averages, and your fastest single answer. Times are grouped by game and challenge settings. Older runs still count toward totals and bests after they leave the recent runs list. Arcade stats stay in this browser and are separate from Regular play records. **Reset stats** asks for confirmation before deleting arcade runs and best times; Regular play records and settings stay unchanged.
 
 ## Set up and develop
 
@@ -72,4 +81,6 @@ To regenerate these six README images, run `npm run build` followed by `node bro
 
 Each passing `main` commit publishes an immutable [`build-<commit>` release](https://github.com/caltseng/trainyobrain/releases). The [publish workflow](.github/workflows/publish.yml) attaches the tested `trainyobrain-<commit>.tar.gz` archive and its `.sha256` checksum. Run `sha256sum -c` on the downloaded checksum file beside its archive before extracting the build.
 
-This repository does not deploy the live site. [Churchtree](https://github.com/caltseng/churchtree) currently builds its own copy, adds the Main Branch header, and deploys to `/trainyobrain/`. To ship or roll back a change on the live site, bring it across to churchtree or revert it there, then deploy churchtree. Keep browser storage compatible with the previous build.
+This repository publishes builds; [Churchtree's site workflow](https://github.com/caltseng/churchtree/actions/workflows/site.yml) deploys them. Churchtree checks for a new release, verifies the archive, and tests it with the Main Branch header before deploying to `/trainyobrain/`. If the newest build fails the TrainYoBrain site checks, the workflow tries the currently deployed build instead.
+
+To roll back, set Churchtree's `TRAINYOBRAIN_COMMIT` repository variable to the full commit SHA of a known-good published build and run its site workflow on `main`. Clear the variable to resume automatic updates. Keep browser storage compatible with the previous build.

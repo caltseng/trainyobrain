@@ -144,7 +144,7 @@ test('petals stay apart, inside the flower and touch-sized on a 304px phone boar
 });
 
 test('fresh visits default to Petals, layout is saved, older profiles load as Rows with records intact, and layouts share records', () => {
-  assert.deepEqual(readBondProfile({ getItem: () => null }).settings, { tiles: 5, maximum: 20, layout: 'petals' });
+  assert.deepEqual(readBondProfile({ getItem: () => null }).settings, { tiles: 5, maximum: 10, layout: 'petals' });
   const best = { '5:20': 1000, '8:13': 2500 };
   const older = JSON.stringify({ settings: { tiles: 8, maximum: 13 }, best });
   assert.deepEqual(readBondProfile({ getItem: () => older }), {
