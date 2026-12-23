@@ -328,12 +328,15 @@ body:has(.training-home) :is(.page-header, #standalone-header) :focus-visible { 
   white-space: nowrap;
 }
 
-.lobby-form [data-game=grid] { --art-light: #69eaff; --art-deep: #144982; --art-mid: #2279dc; }
+.lobby-form [data-game=grid] { --art-light: #69eaff; --art-deep: #144982; --art-mid: #2279dc; --art-scale: .77; }
 .lobby-form [data-game=frame] { --art-light: #ffb9d8; --art-deep: #8e2256; --art-mid: #d84583; }
 .lobby-form [data-game=bonds] { --art-light: #e2b6ff; --art-deep: #50228c; --art-mid: #8450c5; }
 .lobby-form [data-game=quicksum] { --art-light: #ffdf85; --art-deep: #7c4008; --art-mid: #bc7315; }
 .game-hero {
+  --art-size: clamp(2rem, 10vw, 3.5rem);
   display: grid;
+  /* Reserve room for GridSum's three rows regardless of the selected game. */
+  grid-template-rows: calc(var(--art-size) * 2.6) auto auto;
   justify-items: center;
   align-content: center;
   gap: 6px;
@@ -355,9 +358,9 @@ body:has(.training-home) :is(.page-header, #standalone-header) :focus-visible { 
   grid-template-columns: repeat(3, 1em);
   justify-content: center;
   gap: .09em;
-  font: 950 1rem/1 var(--tyb-display);
+  font: 950 calc(var(--art-size) * var(--art-scale, 1))/1 var(--tyb-display);
 }
-.game-hero .game-art { font-size: clamp(2rem, 10vw, 3.5rem); margin-block: 0 .22em; }
+.game-hero .game-art { align-self: center; }
 .game-art > span {
   display: grid;
   place-items: center;
@@ -367,7 +370,6 @@ body:has(.training-home) :is(.page-header, #standalone-header) :focus-visible { 
   color: var(--tyb-on-lime);
   box-shadow: inset 0 -.12em 0 #23093630, inset 0 .07em 0 #ffffff66;
 }
-[data-game=grid] .game-art { grid-template-columns: repeat(3, .77em); }
 [data-game=grid] .game-art span:nth-child(3n + 2) { background: #ddadff; }
 [data-game=grid] .game-art span:is(:nth-child(4), :nth-child(9)) { background: var(--tyb-lime); }
 [data-game=frame] .game-art {
@@ -393,6 +395,7 @@ body:has(.training-home) :is(.page-header, #standalone-header) :focus-visible { 
 .game-shelf label {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 6px;
   min-height: 44px;
@@ -406,13 +409,15 @@ body:has(.training-home) :is(.page-header, #standalone-header) :focus-visible { 
   position: relative;
   display: grid;
   place-items: center;
+  container-type: inline-size;
   min-height: 52px;
   aspect-ratio: .95;
   border-radius: 14px;
   border: 2px solid var(--art-light);
   background: linear-gradient(145deg, var(--art-mid), var(--art-deep));
 }
-.shelf-art .game-art { font-size: clamp(.82rem, 4.1vw, 1.35rem); }
+/* Ten Frame's five columns, gaps, and frame span 3.79em. */
+.shelf-art .game-art { --art-size: min(clamp(.82rem, 4.1vw, 1.35rem), 26cqi); }
 .shelf-selected {
   display: none;
   position: absolute;
