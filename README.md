@@ -40,7 +40,7 @@ GridSum starts at 5 rounds; other games start at 10. Pick 1 to 99 rounds for eac
 
 ![Arcade finish showing one completed Quicksum round, its average time, and the Headband Brain lifting a barbell](docs/screenshots/arcade-finish.jpg)
 
-Open **Stats** from the lobby or arcade summary to see finished runs, usual time per question, best run average, and fastest single question for each game. Times are compared only at the same difficulty settings. Usual time is the median of up to the last 10 run averages at those settings. Recent runs show their date and length. The most recent 30 runs have full details, and older runs still count toward totals and all-time bests. Stats stay in this browser and are separate from regular play records.
+Open **Stats** from the lobby or arcade summary to see finished runs, usual time per question, best run average, and fastest single question for each game. Times are compared only at the same difficulty settings. Usual time is the median of up to the last 10 run averages at those settings. Recent runs show their date and length. The most recent 30 runs have full details, and older runs still count toward totals and all-time bests. Stats stay in this browser and are separate from regular play records. **Reset stats** asks for confirmation before deleting arcade runs and best times; regular-play records and settings stay unchanged.
 
 ## Set up and develop
 
