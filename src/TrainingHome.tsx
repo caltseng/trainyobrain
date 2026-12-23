@@ -172,6 +172,17 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
     }
   }
 
+  function startArcade() {
+    const categories = {
+      grid: `grid:${grid.level}:${grid.mode}`,
+      frame: `frame:${frame.size}:${frame.mode}`,
+      bonds: `bonds:${bonds.tiles}:${bonds.maximum}`,
+      quicksum: `quicksum:${quicksum.addends}:${quicksum.maximum}`,
+    };
+    run.current = { category: categories[game], times: [] };
+    setCompleted(0);
+  }
+
   if (summaryCelebration && result) {
     return (
       <section className="card arcade-panel" data-game={game} aria-labelledby="arcade-summary">
@@ -184,6 +195,12 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
         {result.warning && <p role="status">{result.warning}</p>}
         <div className="arcade-summary-actions">
           <button type="button" className="primary" onClick={() => {
+            startArcade();
+            setSummaryCelebration(null);
+            setSummaryDue(false);
+            setResult(null);
+          }}>Play again</button>
+          <button type="button" onClick={() => {
             replaying.current = true;
             run.current = null;
             setSummaryCelebration(null);
@@ -191,7 +208,7 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
             setCompleted(null);
             setResult(null);
             setPlaying(false);
-          }}>Play again</button>
+          }}>Pick another game</button>
           <a className="stats-link" href="?view=stats">Stats</a>
         </div>
       </section>
@@ -232,14 +249,7 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
           return;
         }
         if (mode === 'arcade') {
-          const categories = {
-            grid: `grid:${grid.level}:${grid.mode}`,
-            frame: `frame:${frame.size}:${frame.mode}`,
-            bonds: `bonds:${bonds.tiles}:${bonds.maximum}`,
-            quicksum: `quicksum:${quicksum.addends}:${quicksum.maximum}`,
-          };
-          run.current = { category: categories[game], times: [] };
-          setCompleted(0);
+          startArcade();
         } else if (!saveRegularSettings()) setSaveWarning('This browser cannot save your progress.');
         setPlaying(true);
       }}>
