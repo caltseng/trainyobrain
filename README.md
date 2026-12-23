@@ -12,7 +12,7 @@ Pick a game on the home page, or use **Games** to jump directly to one.
 
 ### [GridSum](https://main-branch.com/trainyobrain/?game=grid-sum)
 
-Add up every number on the board and enter the sum in **Your total**. To make the addition easier, you can group tiles into 10s (20s on Advanced), but you don't have to group them all.
+Add up every number on the board and choose the sum from the native **Your total** menu. Scratch-note menus can be set or cleared directly. To make the addition easier, you can group tiles into 10s (20s on Advanced), but you don't have to group them all.
 
 ![GridSum number board with an 8 selected and the Your total picker above it](docs/screenshots/gridsum.jpg)
 

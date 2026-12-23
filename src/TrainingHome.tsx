@@ -3,7 +3,7 @@ import { ArcadeCelebration } from './ArcadeCelebration.tsx';
 import { BondSettings, FrameSettings, GridSettings, QuicksumSettings } from './GameSettings.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
-import { NumberPicker } from './NumberPicker.tsx';
+import { NumberOptions } from './NumberOptions.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant, type ArcadePlay } from './arcade.ts';
 import { averageTime, gameIds, gameNames, saveArcadeRun, type GameId } from './arcade-stats.ts';
@@ -258,10 +258,12 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
             <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Regular</span></label>
             <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => setMode('arcade')} /><span>Arcade</span></label>
           </fieldset>
-          {mode === 'arcade' && <div className="lobby-rounds card">
+          {mode === 'arcade' && <label className="lobby-rounds card">
             <span>Rounds</span>
-            <NumberPicker label="Rounds" min={1} max={99} value={rounds} onChange={setRounds} />
-          </div>}
+            <select value={rounds} onChange={(event) => setRounds(Number(event.target.value))}>
+              <NumberOptions min={1} max={99} />
+            </select>
+          </label>}
           <details className="lobby-settings card">
             <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
             <fieldset className="settings">

@@ -115,74 +115,27 @@ async function checkHeaderAndQuicksum(browser, base) {
 }
 
 function numberPicker(page, label) {
-  return page.getByRole('group', { name: label, exact: true });
+  return page.getByRole('combobox', { name: label, exact: true });
 }
 
 async function assertPickerTargets(page, label) {
-  const boxes = await numberPicker(page, label)
-    .getByRole('spinbutton')
-    .evaluateAll((wheels) =>
-      wheels.map((wheel) => {
-        const { width, height } = wheel.getBoundingClientRect();
-        return { width, height };
-      }),
-    );
-  assert(
-    boxes.length > 0 && boxes.every(({ width, height }) => width >= 44 && height >= 44),
-    `${label} wheels need touch-sized targets`,
-  );
+  const metrics = await numberPicker(page, label).evaluate((select) => ({
+    width: select.getBoundingClientRect().width,
+    height: select.getBoundingClientRect().height,
+    font: parseFloat(getComputedStyle(select).fontSize),
+  }));
+  assert(metrics.width >= 44 && metrics.height >= 44 && metrics.font >= 16, `${label} needs a readable touch target`);
 }
 
 async function pickerValue(page, label) {
-  const text = await numberPicker(page, label).locator('.number-picker-live').textContent();
-  return Number(text.match(/: (\d+)$/)[1]);
+  const value = await numberPicker(page, label).inputValue();
+  return value === '' ? null : Number(value);
 }
 
 async function setPickerValue(page, label, value) {
-  const picker = numberPicker(page, label);
-  const wheels = picker.getByRole('spinbutton');
-  const count = await wheels.count();
-  const digits = String(value).padStart(count, '0');
-  assert.equal(digits.length, count, `${label} value fits its wheels`);
-  for (let index = 0; index < count; index++) {
-    const wheel = wheels.nth(index);
-    const current = Number(await wheel.getAttribute('aria-valuenow'));
-    const target = Number(digits[index]);
-    if (current === target) continue;
-    await wheel.focus();
-    if (target === 0) {
-      await wheel.press('Home');
-    } else if (target === 9) {
-      await wheel.press('End');
-    } else {
-      const up = (target - current + 10) % 10;
-      const down = (current - target + 10) % 10;
-      const key = up <= down ? 'ArrowUp' : 'ArrowDown';
-      for (let step = 0; step < Math.min(up, down); step++) await wheel.press(key);
-    }
-  }
+  await numberPicker(page, label).focus();
+  await numberPicker(page, label).selectOption(String(value));
   assert.equal(await pickerValue(page, label), value);
-}
-
-async function swipeWheel(page, wheel, deltaY, holdMs = 0) {
-  const box = await wheel.boundingBox();
-  assert(box);
-  const session = await page.context().newCDPSession(page);
-  try {
-    const x = Math.round(box.x + box.width / 2);
-    const y = Math.round(box.y + box.height / 2);
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    for (let step = 1; step <= 4; step++) {
-      await session.send('Input.dispatchTouchEvent', {
-        type: 'touchMove',
-        touchPoints: [{ x, y: y + (deltaY * step) / 4 }],
-      });
-    }
-    if (holdMs) await page.clock.runFor(holdMs);
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  } finally {
-    await session.detach();
-  }
 }
 
 async function assertSumSpace(board, size) {
@@ -202,10 +155,10 @@ async function assertSumSpace(board, size) {
     const firstTile = await board.locator(`[data-tile="${index}"]`).boundingBox();
     const rightTile = await board.locator(`[data-tile="${index * size + size - 1}"]`).boundingBox();
     const bottomTile = await board.locator(`[data-tile="${size * (size - 1) + index}"]`).boundingBox();
-    const row = board.getByRole('button', { name: `Row ${index + 1} sum`, exact: true });
-    const column = board.getByRole('button', { name: `Column ${index + 1} sum`, exact: true });
-    assert.equal((await row.innerText()).trim(), '');
-    assert.equal((await column.innerText()).trim(), '');
+    const row = board.getByRole('combobox', { name: `Row ${index + 1} sum`, exact: true });
+    const column = board.getByRole('combobox', { name: `Column ${index + 1} sum`, exact: true });
+    assert.equal(await row.inputValue(), '');
+    assert.equal(await column.inputValue(), '');
     const rowBox = await row.boundingBox();
     const columnBox = await column.boundingBox();
     if (narrow) {
@@ -271,26 +224,14 @@ async function play(page, screenshots) {
   await tile(second).click();
   assert.equal(await tile(second).getAttribute('aria-pressed'), 'false');
 
-  const rowSum = board.getByRole('button', { name: 'Row 1 sum', exact: true });
-  const columnSum = board.getByRole('button', { name: 'Column 1 sum', exact: true });
+  const rowSum = board.getByRole('combobox', { name: 'Row 1 sum', exact: true });
+  const columnSum = board.getByRole('combobox', { name: 'Column 1 sum', exact: true });
   const boardBeforeNote = await playPosition(page, '.board');
-  await rowSum.click();
-  const scratchDialog = page.getByRole('dialog', { name: 'Row 1 sum picker', exact: true });
-  assert(await scratchDialog.isVisible());
   await assertPickerTargets(page, 'Row 1 sum');
-  assert.deepEqual(await playPosition(page, '.board'), boardBeforeNote, 'opening a scratch picker moved the board');
-  assert((await rowSum.isVisible()) && (await columnSum.isVisible()), 'opening a scratch picker hid a row or column');
-  assert.equal(await scratchDialog.getByRole('spinbutton').count(), 2);
-  if (page.viewportSize().width === 390) {
-    await swipeWheel(page, scratchDialog.getByRole('spinbutton').first(), -30);
-    await page.screenshot({ path: path.join(screenshots, 'number-picker-scratch-390.png'), fullPage: true });
-  }
   await setPickerValue(page, 'Row 1 sum', 24);
-  await scratchDialog.getByRole('button', { name: 'Done', exact: true }).click();
-  await columnSum.click();
   await setPickerValue(page, 'Column 1 sum', 28);
-  assert.equal((await columnSum.innerText()).trim(), '28');
-  await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
+  assert.deepEqual(await playPosition(page, '.board'), boardBeforeNote, 'setting notes moved the board');
+  assert.equal(await columnSum.inputValue(), '28');
   await page.getByRole('button', { name: 'Hint' }).click();
   const hinted = board.locator('[data-hinted=true]');
   const hint = await hinted.evaluateAll((elements) => elements.map((element) => Number(element.dataset.tile)));
@@ -353,17 +294,15 @@ async function play(page, screenshots) {
     await board.locator('button[tabindex="0"]').evaluate((element) => element === document.activeElement),
     'keyboard grouping should leave focus on an unused tile, not the total entry',
   );
-  assert.equal(await pickerValue(page, 'Your total'), 0);
+  assert.equal(await pickerValue(page, 'Your total'), null);
   assert.equal(await page.getByText('Add the leftover tiles', { exact: true }).count(), 0);
   assert.equal(await page.getByText('Tiles left', { exact: true }).count(), 0);
   assert.equal(await page.locator('.equation strong').textContent(), 'What is the grand total?');
   assert.equal(await board.locator('.tile').count(), initial.length, 'all original numbers remain visible');
-  assert.equal((await rowSum.innerText()).trim(), '24', 'row notes survive grouping and undo');
-  assert.equal((await columnSum.innerText()).trim(), '28', 'column notes are available while adding the grand total');
-  await columnSum.click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Clear note', exact: true }).click();
-  assert.equal((await columnSum.innerText()).trim(), '', 'scratch notes can be cleared');
-  await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
+  assert.equal(await rowSum.inputValue(), '24', 'row notes survive grouping and undo');
+  assert.equal(await columnSum.inputValue(), '28', 'column notes remain available');
+  await columnSum.selectOption('');
+  assert.equal(await columnSum.inputValue(), '', 'scratch notes can be cleared');
   await setPickerValue(page, 'Your total', groups * 10 + leftover + 1);
   await page.getByRole('button', { name: 'Check', exact: true }).click();
   await page.getByText('Not quite. Try adding again.').waitFor();
@@ -376,8 +315,8 @@ async function play(page, screenshots) {
   assert.equal(await page.locator('.completed-group').count(), groups);
   await page.clock.runFor(900);
   await page.getByText(lockInCopy, { exact: true }).waitFor();
-  assert.equal((await rowSum.innerText()).trim(), '');
-  assert.equal((await columnSum.innerText()).trim(), '');
+  assert.equal(await rowSum.inputValue(), '');
+  assert.equal(await columnSum.inputValue(), '');
   assert.equal(await page.locator('.completed-group').count(), 0, 'correct total automatically starts a new board');
   assert.equal(await timer.textContent(), '0:00', 'celebration does not start the new board clock');
   assert(await board.locator('button[tabindex="0"]').evaluate((element) => element === document.activeElement));
@@ -1260,19 +1199,11 @@ async function playArcade(page, touch, screenshots, width) {
     assert.equal(await pickerValue(page, 'Maximum number'), 100);
     await page.screenshot({ path: path.join(screenshots, 'number-picker-maximum-390.png'), fullPage: true });
   }
-  await setPickerValue(page, 'Maximum number', 0);
-  await activate(settings);
-  await activate(start);
-  await page.getByRole('alert').filter({ hasText: 'Quicksum: enter a whole-number maximum' }).waitFor();
-  assert.equal(await settings.locator('..').getAttribute('open'), null);
-  await activate(settings);
+  assert.equal(await numberPicker(page, 'Maximum number').locator('option[value="0"]').count(), 0);
   await setPickerValue(page, 'Maximum number', 1);
   await activate(settings);
   await page.screenshot({ path: path.join(screenshots, `arcade-setup-${width}.png`), fullPage: true });
-  await setPickerValue(page, 'Rounds', 0);
-  await start.click();
-  await page.getByRole('alert').filter({ hasText: 'Enter a whole number of rounds from 1 to 99.' }).waitFor();
-  assert.equal(await rounds.getByRole('spinbutton').first().getAttribute('aria-invalid'), 'true');
+  assert.equal(await rounds.locator('option[value="0"]').count(), 0);
   await setPickerValue(page, 'Rounds', 10);
   await setPickerValue(page, 'Rounds', 99);
   assert.equal(await pickerValue(page, 'Rounds'), 99, 'Arcade Rounds permits its 99-round maximum');
@@ -1585,9 +1516,11 @@ async function run() {
       await assertSumSpace(numberBoard, 4);
       const total = numberPicker(page, 'Your total');
       assert(await total.isVisible());
-      assert.equal(await total.getByRole('spinbutton').count(), 2);
-      assert.equal(await pickerValue(page, 'Your total'), 0, 'a new board starts at zero rather than hinting its sum');
-      assert(await total.getByRole('spinbutton').first().isVisible());
+      assert.equal(await pickerValue(page, 'Your total'), null, 'a new board starts blank');
+      assert(await page.getByRole('button', { name: 'Check', exact: true }).isDisabled());
+      assert.equal(await total.locator('option[value="144"]').count(), 1, 'Easy includes its level-wide upper bound');
+      assert.equal(await total.locator('option[value="145"]').count(), 0);
+      assert.equal(await page.locator('[role=spinbutton], input[type=number], .sum-note-popover').count(), 0);
       const equationBox = await page.locator('.equation').boundingBox();
       const totalBox = await page.getByRole('form', { name: 'Board total', exact: true }).boundingBox();
       const numberBoardBox = await numberBoard.boundingBox();
@@ -1709,115 +1642,33 @@ async function run() {
       if (width === 390) {
         await assertPickerTargets(page, 'Your total');
         const check = page.getByRole('button', { name: 'Check', exact: true });
-        const rowNote = page.getByRole('button', { name: 'Row 1 sum', exact: true });
+        const rowNote = numberPicker(page, 'Row 1 sum');
         const original = (await page.locator('[data-tile]').allTextContents()).map(Number);
         const answer = original.reduce((sum, tile) => sum + tile, 0);
-        await rowNote.tap();
         const boardBeforeScratch = await playPosition(page, '.board');
         await setPickerValue(page, 'Row 1 sum', 1);
-        assert.deepEqual(
-          await playPosition(page, '.board'),
-          boardBeforeScratch,
-          'opening the scratch picker moved the board',
-        );
-        assert(await rowNote.isVisible(), 'the active row stays visible beside the scratch picker');
-        assert(await page.getByRole('button', { name: 'Column 1 sum', exact: true }).isVisible());
-        await page.screenshot({ path: path.join(screenshots, 'number-picker-scratch-390.png'), fullPage: true });
-        await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).tap();
-        const firstWheel = total.getByRole('spinbutton').first();
-        await firstWheel.focus();
-        assert(
-          await firstWheel.evaluate((wheel) => wheel.matches(':focus')),
-          'focusing a picker wheel starts the answer timer',
-        );
-        const scrollBeforeSwipe = await page.evaluate(() => window.scrollY);
-        const beforeSwipe = await pickerValue(page, 'Your total');
-        const firstDigitStep = 10 ** ((await total.getByRole('spinbutton').count()) - 1);
-        const clicks = await firstWheel.evaluateHandle((wheel) => {
-          const observed = [];
-          wheel.addEventListener('click', (event) => observed.push(event.isTrusted && event.pointerType === 'touch'), {
-            once: true,
-          });
-          return observed;
-        });
-        const swipeHold = 150;
-        await swipeWheel(page, firstWheel, -12, swipeHold);
-        const afterSwipe = await pickerValue(page, 'Your total');
-        assert.deepEqual(await clicks.jsonValue(), [true], 'the short swipe generates a native touch click');
-        await clicks.dispose();
-        assert.equal(afterSwipe, beforeSwipe + firstDigitStep, 'the short swipe advances the total wheel once');
-        assert.equal(
-          await page.evaluate(() => window.scrollY),
-          scrollBeforeSwipe,
-          'swiping a picker does not scroll the page',
-        );
-        const wheelBox = await firstWheel.boundingBox();
-        assert(wheelBox);
-        const x = wheelBox.x + wheelBox.width / 2;
-        const y = wheelBox.y + wheelBox.height / 2;
-        await page.mouse.move(x, y);
-        await page.mouse.down({ button: 'right' });
-        await page.mouse.move(x, y - 25);
-        await page.mouse.up({ button: 'right' });
-        assert.equal(
-          await pickerValue(page, 'Your total'),
-          afterSwipe,
-          'a secondary-button drag does not change the total',
-        );
-        await firstWheel.locator('[data-step="-1"]').tap();
-        assert.equal(
-          await pickerValue(page, 'Your total'),
-          afterSwipe - firstDigitStep,
-          'tapping the upper digit moves the total wheel',
-        );
-        await setPickerValue(page, 'Your total', 0);
-        await page.clock.runFor(1500 - swipeHold);
+        assert.deepEqual(await playPosition(page, '.board'), boardBeforeScratch, 'setting a note moved the board');
+        await total.focus();
+        await page.clock.runFor(1500);
         assert.equal(await page.getByRole('timer').textContent(), '0:01', 'first picker use starts the board clock');
         await setPickerValue(page, 'Your total', answer + 1);
-        await page.screenshot({ path: path.join(screenshots, 'number-picker-total-390.png'), fullPage: true });
         const beforeIncorrect = await playPosition(page, '.actions');
         await check.tap();
         await page.getByText('Not quite. Try adding again.', { exact: true }).waitFor();
-        assert(
-          await total
-            .getByRole('spinbutton')
-            .evaluateAll((wheels) => wheels.every((wheel) => !wheel.matches(':focus'))),
-          'checking a wrong answer by touch must not refocus the picker',
-        );
+        assert.equal(await pickerValue(page, 'Your total'), answer + 1, 'wrong total remains selected');
         assert.deepEqual(await playPosition(page, '.actions'), beforeIncorrect, 'incorrect answer moved the actions');
-        assert.deepEqual((await page.locator('[data-tile]').allTextContents()).map(Number), original);
-        assert.equal((await rowNote.innerText()).trim(), '1', 'a wrong grand total leaves scratch notes intact');
+        assert.equal(await rowNote.inputValue(), '1', 'a wrong total leaves notes intact');
         await setPickerValue(page, 'Your total', answer);
-        await rowNote.tap();
-        const openNote = page.getByRole('dialog', { name: 'Row 1 sum picker', exact: true });
-        assert(await openNote.isVisible());
         await check.tap();
         await page.getByText('You did it!', { exact: true }).waitFor();
-        assert.equal(await openNote.count(), 0, 'solving closes the open scratch-note picker');
-        assert(await rowNote.isDisabled(), 'scratch notes cannot be reopened on the solved board');
+        assert(await rowNote.isDisabled());
         await page.getByText(/Board solved in 0:01!.*Final answer took 1\.5s/).waitFor();
-        assert(await total.isVisible());
-        assert.equal(await total.getByRole('spinbutton').first().getAttribute('aria-disabled'), 'true');
+        assert(await total.isDisabled());
         assert(await check.isDisabled());
         await page.clock.runFor(900);
         await page.getByText(lockInCopy, { exact: true }).waitFor();
-        assert.equal(await total.getByRole('spinbutton').first().getAttribute('aria-disabled'), null);
-        assert.equal(await pickerValue(page, 'Your total'), 0);
-        assert.equal(
-          (await rowNote.innerText()).trim(),
-          '',
-          'an early solve still clears scratch notes on the next board',
-        );
-      }
-      if (width === 320) {
-        for (const axis of ['Row', 'Column']) {
-          const label = `${axis} 4 sum`;
-          await page.getByRole('button', { name: label, exact: true }).tap();
-          const picker = page.getByRole('dialog', { name: `${label} picker`, exact: true });
-          const box = await picker.boundingBox();
-          assert(box.x >= 0 && box.x + box.width <= width, `${label} picker stays within the viewport`);
-          await picker.getByRole('button', { name: 'Done', exact: true }).tap();
-        }
+        assert.equal(await pickerValue(page, 'Your total'), null);
+        assert.equal(await rowNote.inputValue(), '', 'next board clears notes');
       }
       if (touch) {
         const tiles = page.locator('[data-tile]');
@@ -1832,7 +1683,8 @@ async function run() {
           assert(box.width >= 44 && box.height >= 44, 'Hard tiles must retain 44px touch targets');
         }
         await assertSumSpace(page.getByRole('group', { name: 'Number board' }), 6);
-        assert.equal(await total.getByRole('spinbutton').count(), 3, 'hard difficulty always uses three total wheels');
+        assert.equal(await total.locator('option[value="324"]').count(), 1, 'hard menu covers the level-wide bound');
+        assert.equal(await total.locator('option[value="325"]').count(), 0);
         await page.evaluate(() => window.scrollTo(0, 0));
         const hardBoard = await playPosition(page, '.board');
         const values = (await tiles.allTextContents()).map(Number);
@@ -1887,10 +1739,7 @@ async function run() {
           await undo.tap();
           assert.equal(await page.locator('.completed-group').count(), 0);
           assert.deepEqual(await playPosition(page, '.actions'), beforeUndo, 'undoing a group scrolled the board');
-          await total
-            .getByRole('spinbutton')
-            .first()
-            .evaluate((wheel) => wheel.scrollIntoView({ block: 'end' }));
+          await total.evaluate((select) => select.scrollIntoView({ block: 'end' }));
           await setPickerValue(page, 'Your total', sum);
           assert((await tiles.first().boundingBox()).y >= 240, 'the board begins below the visible answer');
           const answerPosition = await playPosition(page, '.answer');
@@ -1902,10 +1751,7 @@ async function run() {
           assert.deepEqual(await playPosition(page, '.answer'), answerPosition, 'automatic advance scrolled');
           await page.keyboard.press('Tab');
           assert(
-            await total
-              .getByRole('spinbutton')
-              .first()
-              .evaluate((wheel) => wheel.matches(':focus')),
+            await total.evaluate((select) => select.matches(':focus')),
             'Tab returns to the visible answer picker',
           );
           const scrollbarStyle = await page.addStyleTag({

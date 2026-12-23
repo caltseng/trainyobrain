@@ -8,7 +8,7 @@ import { GridSettings } from './GameSettings.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
-import { NumberPicker } from './NumberPicker.tsx';
+import { NumberOptions } from './NumberOptions.tsx';
 import { generateBoard, levels, modes } from './board.ts';
 import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, isInGameViewport } from './focus.ts';
@@ -37,7 +37,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   const [boardVersion, setBoardVersion] = useState(0);
   const [hint, setHint] = useState<number[]>([]);
   const [showCollected, setShowCollected] = useState(false);
-  const [answer, setAnswer] = useState(0);
+  const [answer, setAnswer] = useState<number | null>(null);
   const [incorrectAnswer, setIncorrectAnswer] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [storageWarning, setStorageWarning] = useState(profile.warning);
@@ -55,8 +55,8 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   const complete = game.phase === 'finished';
   const best = records.best[timeCategory(prefs, 'board')];
   const bestTotal = records.best[timeCategory(prefs, 'total')];
-  const maximumAnswer = prefs.level === 'medium' || prefs.level === 'hard' || prefs.level === 'advanced' ? 999 : 99;
-  const validAnswer = Number.isInteger(answer) && answer >= 0 && answer <= maximumAnswer;
+  const maximumAnswer = levels[prefs.level].size ** 2 * levels[prefs.level].max;
+  const validAnswer = answer !== null && Number.isInteger(answer) && answer >= 0 && answer <= maximumAnswer;
 
   useEffect(() => {
     return () => {
@@ -122,7 +122,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
     setHint([]);
     setShowCollected(false);
     setFeedback('');
-    setAnswer(0);
+    setAnswer(null);
     setIncorrectAnswer(false);
     answerStart.current = null;
     setStarted(null);
@@ -186,7 +186,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
       return;
     }
     setGame(next);
-    setAnswer(0);
+    setAnswer(null);
     setIncorrectAnswer(false);
     const now = performance.now();
     const answerTime = timeSince(answerStart.current ?? now, now);
@@ -265,31 +265,29 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
           <form className="answer" aria-label="Board total" ref={answerFormRef} tabIndex={-1} onSubmit={handleAnswer}>
             <span id="answer-label">Your total</span>
             <div className="answer-row">
-              <NumberPicker
-                label="Your total"
-                labelledBy="answer-label"
-                min={0}
-                max={maximumAnswer}
-                value={answer}
+              <select
+                aria-labelledby="answer-label"
+                value={answer ?? ''}
                 disabled={complete}
-                onChange={(value) => {
-                  setAnswer(value);
+                onChange={(event) => {
+                  setAnswer(event.target.value === '' ? null : Number(event.target.value));
                   setIncorrectAnswer(false);
                 }}
-                onUse={() => {
+                onFocus={() => {
                   const now = performance.now();
                   answerStart.current ??= now;
                   if (started === null) setStarted(now);
                 }}
-              />
+              >
+                <option value="">Choose</option>
+                <NumberOptions min={0} max={maximumAnswer} />
+              </select>
               <button type="submit" className="primary" disabled={complete || !validAnswer}>
                 Check
               </button>
             </div>
             <div className="answer-status" role="status">
-              {!validAnswer
-                ? `Choose a total from 0 to ${maximumAnswer}.`
-                : incorrectAnswer
+              {incorrectAnswer
                   ? 'Not quite. Try adding again.'
                   : ''}
             </div>
