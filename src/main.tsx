@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Board } from './Board.tsx';
 import { TrainingHome } from './TrainingHome.tsx';
@@ -30,6 +30,10 @@ function newBoard(prefs: Preferences) {
   return createGame(generateBoard(prefs.level, prefs.mode), levels[prefs.level].target);
 }
 
+function isNumberMenuOpen(select: HTMLSelectElement) {
+  return CSS.supports('selector(:open)') && select.matches(':open');
+}
+
 function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }) {
   const [profile] = useState(readProfile);
   const [prefs, setPrefs] = useState(arcade?.settings ?? initialSettings ?? profile.preferences);
@@ -38,7 +42,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   const [boardVersion, setBoardVersion] = useState(0);
   const [hint, setHint] = useState<number[]>([]);
   const [showCollected, setShowCollected] = useState(false);
-  const [answer, setAnswer] = useState<number | null>(null);
+  const [answer, setAnswer] = useState('');
   const [incorrectAnswer, setIncorrectAnswer] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [storageWarning, setStorageWarning] = useState(profile.warning);
@@ -47,8 +51,11 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   const [elapsed, setElapsed] = useState(0);
   const [newBest, setNewBest] = useState<number | null>(null);
   const answerStart = useRef<number | null>(null);
+  const keyboardStep = useRef(false);
+  const pendingAnswer = useRef<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
-  const answerFormRef = useRef<HTMLFormElement>(null);
+  const answerPanelRef = useRef<HTMLDivElement>(null);
+  const revealAnswer = useRef(false);
   const newRef = useRef<HTMLButtonElement>(null);
   const audio = useRef<AudioContext | null>(null);
   const pendingFocus = useRef<'tile' | 'group' | 'actions' | 'feedback' | 'advance' | null>(arcade || initialSettings ? 'tile' : null);
@@ -58,7 +65,6 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   const best = records.best[timeCategory(prefs, 'board')];
   const bestTotal = records.best[timeCategory(prefs, 'total')];
   const maximumAnswer = levels[prefs.level].size ** 2 * levels[prefs.level].max;
-  const validAnswer = answer !== null && Number.isInteger(answer) && answer >= 0 && answer <= maximumAnswer;
 
   useEffect(() => {
     return () => {
@@ -79,7 +85,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   useEffect(() => {
     if (!complete || arcade?.finished) return;
     const timer = window.setTimeout(() => {
-      if (document.activeElement === answerFormRef.current) pendingFocus.current = 'advance';
+      if (document.activeElement === answerPanelRef.current) pendingFocus.current = 'advance';
       start(prefs);
     }, 900);
     return () => window.clearTimeout(timer);
@@ -91,6 +97,11 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   }, [boardVersion, inArcade]);
 
   useLayoutEffect(() => {
+    const panel = answerPanelRef.current;
+    if (revealAnswer.current && panel && !isInGameViewport(panel.querySelector('select'))) {
+      panel.scrollIntoView({ block: 'nearest' });
+    }
+    revealAnswer.current = false;
     const board = boardRef.current;
     const tile = board?.querySelector<HTMLButtonElement>('button[tabindex="0"]');
     if (pendingFocus.current === 'tile') focusGameControl(tile);
@@ -102,7 +113,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
       const fallback = pendingFocus.current === 'group' ? board : (newRef.current ?? board);
       (visible ?? fallback)?.focus({ preventScroll: true });
     }
-    if (pendingFocus.current === 'feedback') answerFormRef.current?.focus({ preventScroll: true });
+    if (pendingFocus.current === 'feedback') panel?.focus({ preventScroll: true });
     pendingFocus.current = null;
   }, [game]);
 
@@ -124,9 +135,11 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
     setHint([]);
     setShowCollected(false);
     setFeedback('');
-    setAnswer(null);
+    setAnswer('');
     setIncorrectAnswer(false);
     answerStart.current = null;
+    keyboardStep.current = false;
+    pendingAnswer.current = null;
     setStarted(null);
     setElapsed(0);
     setNewBest(null);
@@ -173,6 +186,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
       setHint([]);
       setFeedback(`Nice! You made ${groupTotal(collected)}.`);
       pendingFocus.current = 'group';
+      revealAnswer.current = next.phase === 'total';
       void chime([523, 659]);
     } else {
       if (!hint.includes(index)) setHint([]);
@@ -180,18 +194,24 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
     }
   }
 
-  function handleAnswer(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (complete || !validAnswer) return;
-    const next = submitAnswer(game, String(answer));
+  function beginAnswer(now = performance.now()) {
+    answerStart.current ??= now;
+    if (started === null) setStarted(now);
+  }
+
+  function checkAnswer(value: string, focusFeedback: boolean) {
+    pendingAnswer.current = null;
+    if (complete || value === '') return;
+    const next = submitAnswer(game, value);
+    const now = performance.now();
+    beginAnswer(now);
     if (next === game) {
       setIncorrectAnswer(true);
       return;
     }
     setGame(next);
-    setAnswer(null);
+    setAnswer('');
     setIncorrectAnswer(false);
-    const now = performance.now();
     const answerTime = timeSince(answerStart.current ?? now, now);
     const recordTime = (latest: Records) => recordAnswer(latest, prefs, 'total', answerTime);
     const quick = answerTime < 10000 ? ' ★ Quick answer!' : '';
@@ -209,7 +229,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
     setFeedback(
       `Board solved in ${clock(duration)}!${personalBest} Final answer took ${secondsLabel(answerTime)}.${quick}`,
     );
-    pendingFocus.current = 'feedback';
+    if (focusFeedback) pendingFocus.current = 'feedback';
     void chime([523, 659, 784]);
   }
 
@@ -267,36 +287,65 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
               </>
             )}
           </div>
-          <form className="answer" aria-label="Board total" ref={answerFormRef} tabIndex={-1} onSubmit={handleAnswer}>
-            <span id="answer-label">Your total</span>
-            <div className="answer-row">
-              <select
-                aria-labelledby="answer-label"
-                value={answer ?? ''}
-                disabled={complete}
-                onChange={(event) => {
-                  setAnswer(event.target.value === '' ? null : Number(event.target.value));
-                  setIncorrectAnswer(false);
-                }}
-                onFocus={() => {
-                  const now = performance.now();
-                  answerStart.current ??= now;
-                  if (started === null) setStarted(now);
-                }}
-              >
-                <option value="">Choose</option>
-                <NumberOptions min={0} max={maximumAnswer} />
-              </select>
-              <button type="submit" className="primary" disabled={complete || !validAnswer}>
-                Check
-              </button>
-            </div>
+          <div
+            className="answer"
+            role="group"
+            aria-label="Board total"
+            ref={answerPanelRef}
+            tabIndex={-1}
+            data-ready={game.phase === 'total'}
+          >
+            <label htmlFor="grid-total">{game.phase === 'total' ? 'Pick your total' : 'Your total'}</label>
+            <select
+              id="grid-total"
+              aria-invalid={incorrectAnswer || undefined}
+              value={answer}
+              disabled={complete}
+              onFocus={() => beginAnswer()}
+              onPointerDown={() => { keyboardStep.current = false; }}
+              onKeyDown={(event) => {
+                keyboardStep.current = false;
+                if (isNumberMenuOpen(event.currentTarget)) return;
+                if (event.key === 'Enter' && pendingAnswer.current !== null) {
+                  event.preventDefault();
+                  if (!event.repeat) checkAnswer(pendingAnswer.current, true);
+                } else if (!event.altKey && !event.ctrlKey && !event.metaKey) {
+                  // Closed native selects change value as the player moves through options.
+                  keyboardStep.current = /^(Arrow(Up|Down|Left|Right)|Home|End|Page(Up|Down)|[0-9])$/.test(event.key);
+                }
+              }}
+              onKeyUp={() => { keyboardStep.current = false; }}
+              onClick={(event) => {
+                // Native popup confirmation can click the select without changing its value.
+                if (pendingAnswer.current !== null && CSS.supports('selector(:open)') && !isNumberMenuOpen(event.currentTarget)) {
+                  checkAnswer(pendingAnswer.current, true);
+                }
+              }}
+              onChange={(event) => {
+                const { value } = event.currentTarget;
+                setAnswer(value);
+                setIncorrectAnswer(false);
+                if (keyboardStep.current) pendingAnswer.current = value || null;
+                else checkAnswer(value, document.activeElement === event.currentTarget);
+              }}
+              onBlur={(event) => {
+                keyboardStep.current = false;
+                if (pendingAnswer.current !== null) {
+                  const destination = event.relatedTarget;
+                  const restoreFocus = !destination || (
+                    destination !== newRef.current && destination.matches('[data-tile], .sum-note, .actions button')
+                  );
+                  checkAnswer(pendingAnswer.current, restoreFocus);
+                }
+              }}
+            >
+              <option value="">Choose</option>
+              <NumberOptions min={0} max={maximumAnswer} />
+            </select>
             <div className="answer-status" role="status">
-              {incorrectAnswer
-                  ? 'Not quite. Try adding again.'
-                  : ''}
+              {incorrectAnswer && <span key={answer}>Not quite. Try adding again.</span>}
             </div>
-          </form>
+          </div>
         </div>
         <div className="board-wrap">
           <Board
