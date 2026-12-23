@@ -6,18 +6,30 @@ import { TenFrame } from './TenFrame.tsx';
 import { defaultArcadeRounds, validArcadeRounds, type ArcadePlay } from './arcade.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
 import { readProfile, saveProfile, type Preferences } from './profile.ts';
-import { defaultQuicksumSettings } from './quicksum.ts';
+import { defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
 import { secondsLabel } from './timing.ts';
 
 const games = {
-  grid: { name: 'GridSum', tiles: ['2', '8', '4', '6'], hint: 'Find 10s to lock in' },
-  frame: { name: 'Ten Frame', tiles: ['●', '●', '●', '○'], hint: 'Count dots or fill the frame' },
-  bonds: { name: 'Number Bonds', tiles: ['3', '+', '2', '='], hint: 'Find three numbers that fit' },
+  grid: { name: 'GridSum', tiles: ['7', '2', '5', '3', '8', '1', '9', '4', '6'], hint: 'Find 10s to lock in' },
+  frame: { name: 'Ten Frame', tiles: ['1', '1', '1', '1', '1', '1', '1', '0', '0', '0'], hint: 'Count dots or fill the frame' },
+  bonds: { name: 'Number Bonds', tiles: ['3', '2', '5'], hint: 'Find three numbers that fit' },
   quicksum: { name: 'Quicksum', tiles: ['1', '+', '4', '?'], hint: 'Add fast, pick the total' },
 };
 type GameId = keyof typeof games;
 const gameIds: GameId[] = ['grid', 'frame', 'bonds', 'quicksum'];
+
+function GameArt({ game }: { game: GameId }) {
+  return (
+    <span className="game-art" aria-hidden="true">
+      {games[game].tiles.map((tile, index) => (
+        <span key={index} data-filled={game === 'frame' ? tile === '1' : undefined}>
+          {game !== 'frame' && tile}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 export function TrainingHome({ GridSum, startInArcade }: {
   GridSum: ComponentType<{ arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }>;
@@ -38,7 +50,8 @@ export function TrainingHome({ GridSum, startInArcade }: {
   const summary = useRef<HTMLHeadingElement>(null);
   const gamePicker = useRef<HTMLFieldSetElement>(null);
   const replaying = useRef(false);
-  const carousel = useRef<HTMLDivElement>(null);
+  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
+  const alert = useRef<HTMLParagraphElement>(null);
   const finished = progress !== null && progress.completed === rounds;
 
   useEffect(() => {
@@ -50,12 +63,14 @@ export function TrainingHome({ GridSum, startInArcade }: {
   useLayoutEffect(() => {
     if (showSummary) summary.current?.focus();
     else if (!playing && replaying.current) {
-      const screen = carousel.current;
-      if (screen) screen.scrollLeft = gameIds.indexOf(game) * screen.clientWidth;
       gamePicker.current?.querySelector<HTMLInputElement>('input:checked')?.focus();
       replaying.current = false;
     }
   }, [showSummary, playing, game]);
+
+  useLayoutEffect(() => {
+    if (error) alert.current?.focus();
+  }, [error]);
 
   function onComplete(milliseconds: number) {
     setProgress((current) => current && current.completed < rounds
@@ -64,14 +79,21 @@ export function TrainingHome({ GridSum, startInArcade }: {
   }
 
   function chooseGame(id: GameId) {
-    const screen = carousel.current;
-    if (screen) screen.scrollLeft = gameIds.indexOf(id) * screen.clientWidth;
     setGame(id);
     setError('');
   }
 
   function stepGame(step: number) {
     chooseGame(gameIds[(gameIds.indexOf(game) + step + gameIds.length) % gameIds.length]);
+  }
+
+  function settingsError() {
+    if (game === 'bonds') return bondSettingsError(bonds);
+    if (game === 'quicksum' &&
+        (!Number.isInteger(quicksum.maximum) || quicksum.maximum < 1 || quicksum.maximum > largestMaximum)) {
+      return `Quicksum: enter a whole-number maximum from 1 to ${largestMaximum} in Settings.`;
+    }
+    return '';
   }
 
   function saveRegularSettings() {
@@ -115,79 +137,78 @@ export function TrainingHome({ GridSum, startInArcade }: {
 
   return (
     <section className="training-home" aria-labelledby="training-lobby">
-      <header className="lobby-marquee">
-        <span className="marquee-lights" aria-hidden="true" />
-        <h2 id="training-lobby">Training Lobby</h2>
-        <span className="marquee-lights" aria-hidden="true" />
-      </header>
-      <form className="lobby-console" onChange={() => setError('')} onSubmit={(event) => {
+      <h2 id="training-lobby">Small games. <span>Big play.</span></h2>
+      <form className="lobby-form" noValidate onChange={() => setError('')} onSubmit={(event) => {
         event.preventDefault();
         const problem = mode === 'arcade' && !validArcadeRounds(rounds)
           ? 'Enter a positive whole number of rounds.'
-          : game === 'bonds' ? bondSettingsError(bonds) : '';
+          : settingsError();
         if (problem) {
           setError(problem);
+          if (problem === error) alert.current?.focus();
           return;
         }
         if (mode === 'arcade') setProgress({ completed: 0, total: 0 });
         else if (!saveRegularSettings()) setSaveWarning('This browser cannot save your progress.');
         setPlaying(true);
       }}>
-        <fieldset className="game-picker" ref={gamePicker}>
-          <legend>Choose a game</legend>
-          <div className="game-cabinet" data-cabinet={game}>
-            <div className="cabinet-screen" ref={carousel} tabIndex={-1} aria-hidden="true" onScroll={(event) => {
-              const { scrollLeft, clientWidth } = event.currentTarget;
-              const next = gameIds[Math.round(scrollLeft / clientWidth)];
-              if (next && next !== game) {
-                setGame(next);
-                setError('');
-              }
-            }}>
-              {gameIds.map((id) => (
-                <div className="cabinet-slide" data-game={id} key={id}>
-                  {games[id].tiles.map((tile, index) => <span key={index}>{tile}</span>)}
-                </div>
-              ))}
-            </div>
-            <div className="cabinet-controls">
-              <button type="button" onClick={() => stepGame(-1)} aria-label="Previous game">‹</button>
-              <div aria-live="polite">
-                <strong>{games[game].name}</strong>
-                <small>{games[game].hint}</small>
-              </div>
-              <button type="button" onClick={() => stepGame(1)} aria-label="Next game">›</button>
-            </div>
-          </div>
-          <div className="game-stations">
+        <div className="game-hero" data-game={game} aria-live="polite" aria-atomic="true"
+          onPointerDown={(event) => {
+            if (event.pointerType === 'touch' && event.isPrimary) {
+              swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+            }
+          }}
+          onPointerCancel={(event) => {
+            if (swipe.current?.id === event.pointerId) swipe.current = null;
+          }}
+          onPointerUp={(event) => {
+            const start = swipe.current;
+            if (!start || start.id !== event.pointerId) return;
+            swipe.current = null;
+            const dx = event.clientX - start.x;
+            const dy = event.clientY - start.y;
+            if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.5) stepGame(dx < 0 ? 1 : -1);
+          }}>
+          <GameArt game={game} />
+          <h3>{games[game].name}</h3>
+          <p>{games[game].hint}</p>
+        </div>
+        <div className="lobby-controls">
+          <fieldset className="game-shelf" ref={gamePicker}>
+            <legend className="lobby-visually-hidden">Choose a game</legend>
             {gameIds.map((id) => (
-              <label key={id}>
+              <label key={id} data-game={id}>
                 <input type="radio" name="game" checked={game === id} onChange={() => chooseGame(id)} />
+                <span className="shelf-art">
+                  <GameArt game={id} />
+                  <span className="shelf-selected" aria-hidden="true">&#10003;</span>
+                </span>
                 {games[id].name}
               </label>
             ))}
-          </div>
-        </fieldset>
-        <div className="card lobby-settings settings">
-          <fieldset className="mode-picker">
-            <legend>Play mode</legend>
-            <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /> Regular</label>
-            <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => setMode('arcade')} /> Arcade</label>
           </fieldset>
-          {mode === 'arcade' && <label>
+          <fieldset className="mode-picker">
+            <legend className="lobby-visually-hidden">Play mode</legend>
+            <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Regular</span></label>
+            <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => setMode('arcade')} /><span>Arcade</span></label>
+          </fieldset>
+          {mode === 'arcade' && <label className="lobby-rounds">
             Rounds
             <input type="number" min={1} step={1} required value={Number.isNaN(rounds) ? '' : rounds}
               onChange={(event) => setRounds(event.target.valueAsNumber)} />
           </label>}
-          <fieldset className="settings">
-            <legend>{games[game].name} settings</legend>
-            {game === 'grid' && <GridSettings value={grid} onChange={(changes) => setGrid({ ...grid, ...changes })} />}
-            {game === 'frame' && <FrameSettings value={frame} onChange={(changes) => setFrame({ ...frame, ...changes })} />}
-            {game === 'bonds' && <BondSettings value={bonds} onChange={setBonds} />}
-            {game === 'quicksum' && <QuicksumSettings value={quicksum} onChange={setQuicksum} />}
-          </fieldset>
-          {error && <p role="alert">{error}</p>}
-          <button type="submit" className="primary">{mode === 'arcade' ? 'Start arcade' : 'Start game'}</button>
+          <details className="lobby-settings">
+            <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
+            <fieldset className="settings">
+              <legend>{games[game].name} settings</legend>
+              {game === 'grid' && <GridSettings value={grid} onChange={(changes) => setGrid({ ...grid, ...changes })} />}
+              {game === 'frame' && <FrameSettings value={frame} onChange={(changes) => setFrame({ ...frame, ...changes })} />}
+              {game === 'bonds' && <BondSettings value={bonds} onChange={setBonds} />}
+              {game === 'quicksum' && <QuicksumSettings value={quicksum} onChange={setQuicksum} />}
+            </fieldset>
+          </details>
+          {error && <p className="lobby-error" role="alert" ref={alert} tabIndex={-1}>{error}</p>}
+          <button type="submit" className="lobby-play">Let's play</button>
         </div>
       </form>
     </section>

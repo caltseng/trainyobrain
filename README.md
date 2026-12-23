@@ -8,7 +8,7 @@ Keep the play area steady when selections, answer entry, feedback, and the next 
 
 ## Training Lobby
 
-On the [TrainYoBrain home page](https://main-branch.com/trainyobrain/), swipe the cabinet, use its Previous and Next buttons, or pick a game by name. Choose **Regular** for continuing practice or **Arcade** for a set number of rounds, and adjust the selected game's settings before starting.
+On the [TrainYoBrain home page](https://main-branch.com/trainyobrain/), swipe the illustrated hero or choose one of the four games on the shelf. With a keyboard, tab to the shelf and use the arrow keys to select a game. Choose **Regular** for continuing practice or **Arcade** for a set number of rounds, open **Settings** to adjust the selected game, then select **Let's play**. The header's **Games** menu gives you direct links to each game.
 
 Starting Regular play saves your selected GridSum, Ten Frame, or Number Bonds settings in this browser without resetting records. Quicksum settings last for the current game.
 
