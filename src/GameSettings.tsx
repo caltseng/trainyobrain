@@ -1,5 +1,6 @@
+import { useId, useState } from 'react';
 import { levels, modes, type Level, type Mode } from './board.ts';
-import { bondLayouts, isBondLayout, type BondSettings } from './number-bonds.ts';
+import { bondLayouts, bondMaximumPresets, isBondLayout, type BondSettings } from './number-bonds.ts';
 import type { Preferences } from './profile.ts';
 import { addendCounts, defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode, type FrameMode, type FrameSize } from './ten-frame.ts';
@@ -79,7 +80,7 @@ export function BondSettings({ value, onChange }: { value: BondSettings; onChang
           {[3, 4, 5, 6, 7, 8].map((tiles) => <option key={tiles}>{tiles}</option>)}
         </select>
       </label>
-      <Maximum value={value.maximum} min={3} max={100} onChange={(maximum) => onChange({ ...value, maximum })} />
+      <BondMaximum value={value.maximum} onChange={(maximum) => onChange({ ...value, maximum })} />
       <label>
         Layout
         <select value={value.layout} onChange={(event) => {
@@ -105,6 +106,40 @@ export function QuicksumSettings({ value, onChange }: { value: QuicksumSettings;
       </label>
       <Maximum value={value.maximum} min={1} max={largestMaximum} onChange={(maximum) => onChange({ ...value, maximum })} />
     </>
+  );
+}
+
+function BondMaximum({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  const name = useId();
+  const [chosenCustom, setChosenCustom] = useState(false);
+  const custom = chosenCustom || !bondMaximumPresets.includes(value);
+  return (
+    <fieldset className="max-picker">
+      <legend>Maximum number</legend>
+      <div className="max-choices">
+        {bondMaximumPresets.map((preset) => (
+          <label key={preset}>
+            <input type="radio" name={name} checked={!custom && value === preset} onChange={() => {
+              setChosenCustom(false);
+              onChange(preset);
+            }} />
+            <span>{preset}</span>
+          </label>
+        ))}
+        <label>
+          <input type="radio" name={name} checked={custom} onChange={() => setChosenCustom(true)} />
+          <span>Custom</span>
+        </label>
+      </div>
+      {custom && (
+        <label>
+          Custom maximum
+          <select value={value} onChange={(event) => onChange(Number(event.target.value))}>
+            <NumberOptions min={3} max={100} />
+          </select>
+        </label>
+      )}
+    </fieldset>
   );
 }
 
