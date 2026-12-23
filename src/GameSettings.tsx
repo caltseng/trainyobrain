@@ -3,7 +3,7 @@ import { bondLayouts, isBondLayout, type BondSettings } from './number-bonds.ts'
 import type { Preferences } from './profile.ts';
 import { addendCounts, defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode, type FrameMode, type FrameSize } from './ten-frame.ts';
-import { NumberPicker } from './NumberPicker.tsx';
+import { NumberOptions } from './NumberOptions.tsx';
 
 type FrameSettings = { mode: FrameMode; size: FrameSize };
 type QuicksumSettings = typeof defaultQuicksumSettings;
@@ -110,9 +110,11 @@ export function QuicksumSettings({ value, onChange }: { value: QuicksumSettings;
 
 function Maximum({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (value: number) => void }) {
   return (
-    <div className="maximum-setting">
-      <span>Maximum number</span>
-      <NumberPicker label="Maximum number" min={min} max={max} value={value} onChange={onChange} />
-    </div>
+    <label>
+      Maximum number
+      <select value={value} onChange={(event) => onChange(Number(event.target.value))}>
+        <NumberOptions min={min} max={max} />
+      </select>
+    </label>
   );
 }
