@@ -2,8 +2,6 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
-// Serves a build under a subpath, as main-branch.com does, so any root-relative URL fails the checks.
-const prefix = '/trainyobrain/';
 const types = {
   '.css': 'text/css',
   '.js': 'application/javascript',
@@ -13,7 +11,7 @@ const types = {
   '.json': 'application/json',
 };
 
-function createServer(root) {
+function createServer(root, prefix = '/trainyobrain/') {
   root = path.resolve(root);
   return http.createServer((request, response) => {
     let pathname;

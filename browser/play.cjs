@@ -1983,10 +1983,51 @@ async function checkCorrectCelebration(browser, base, screenshots) {
   }
 }
 
+async function checkHosting(browser, home) {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('requestfailed', (request) => errors.push(`${request.failure().errorText} ${request.url()}`));
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
+  });
+  try {
+    assert.equal((await page.goto(new URL('?game=quicksum', home).href)).status(), 200);
+    await page.locator('.quicksum-problem strong').waitFor();
+    assert.equal((await page.goto(new URL('?view=stats', home).href)).status(), 200);
+    await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
+    await page.getByRole('link', { name: 'Back to Home' }).click();
+    await page.locator('.training-home').waitFor();
+    assert.equal(page.url(), home);
+    const wordmark = page.locator('.training-brand-wordmark');
+    await wordmark.evaluate((image) => image.decode());
+    await page.getByRole('button', { name: 'Games', exact: true }).click();
+    await page.getByRole('link', { name: 'Quicksum', exact: true }).click();
+    await page.locator('.quicksum-problem strong').waitFor();
+    assert.equal(page.url(), new URL('?game=quicksum', home).href);
+    assert.deepEqual(errors, [], `startup and navigation errors at ${home}`);
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkLocalHosting(browser, dist, base) {
+  const rootSite = createServer(dist, '/');
+  await new Promise((resolve) => rootSite.listen(0, '127.0.0.1', resolve));
+  try {
+    await checkHosting(browser, `http://127.0.0.1:${rootSite.address().port}/`);
+    await checkHosting(browser, new URL('/trainyobrain/', base).href);
+  } finally {
+    rootSite.close();
+  }
+}
+
 async function run() {
   const headerOnly = process.argv.includes('--header-only');
+  const hostingOnly = process.argv.includes('--hosting-only');
   const siteUrl = process.argv.slice(2).find((arg) => !arg.startsWith('--'));
-  const site = siteUrl ? null : createServer(path.resolve(__dirname, '../dist'));
+  const dist = path.resolve(__dirname, '../dist');
+  const site = siteUrl ? null : createServer(dist);
   let browser;
   try {
     if (site) await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve));
@@ -1997,6 +2038,12 @@ async function run() {
       ignoreDefaultArgs: ['--hide-scrollbars'],
       args: ['--disable-features=OverlayScrollbar,FluentOverlayScrollbar'],
     });
+    if (hostingOnly) {
+      if (site) await checkLocalHosting(browser, dist, base);
+      else await checkHosting(browser, new URL(siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`).href);
+      console.log('TrainYoBrain hosting checks passed.');
+      return;
+    }
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
     if (process.argv.includes('--stats-reset-only')) {

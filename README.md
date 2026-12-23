@@ -73,6 +73,8 @@ npm run test:browser
 
 The browser tests use Microsoft Edge by default. To use Chromium instead, run `npx playwright install chromium` and set `PLAYWRIGHT_CHANNEL=chromium` in your environment, as in [CI](.github/workflows/ci.yml). Tests play all four games at desktop and phone sizes, serve the build at `/trainyobrain/`, and save screenshots in `.tmp/browser-check/`. To test the live site instead, run `npm run test:browser -- https://main-branch.com`.
 
+Run `npm run test:browser -- --hosting-only` after building to check startup, assets, and deep links at both `/` and `/trainyobrain/`. To check a deployed build, append its full app URL, including its subpath if it has one.
+
 To regenerate these six README images, run `npm run build` followed by `node browser/screenshots.cjs` with the same browser setup. The script plays the built app in a fresh browser context with sample puzzles and writes to `docs/screenshots/`, outside `dist/`.
 
 ## Build and deploy
@@ -81,6 +83,10 @@ To regenerate these six README images, run `npm run build` followed by `node bro
 
 Each passing `main` commit publishes an immutable [`build-<commit>` release](https://github.com/caltseng/trainyobrain/releases). The [publish workflow](.github/workflows/publish.yml) attaches the tested `trainyobrain-<commit>.tar.gz` archive and its `.sha256` checksum. Run `sha256sum -c` on the downloaded checksum file beside its archive before extracting the build.
 
-This repository publishes builds; [Churchtree's site workflow](https://github.com/caltseng/churchtree/actions/workflows/site.yml) deploys them. Churchtree checks for a new release, verifies the archive, and tests it with the Main Branch header before deploying to `/trainyobrain/`. If the newest build fails the TrainYoBrain site checks, the workflow tries the currently deployed build instead.
+The [Pages workflow](.github/workflows/pages.yml) deploys the tested build from `main` to GitHub Pages. If deployment fails, rerun the failed Pages jobs while that commit is still the tip of `main` and its artifacts are available. If the artifacts have expired, rerun CI for the current `main` commit to regenerate them.
 
-To roll back, set Churchtree's `TRAINYOBRAIN_COMMIT` repository variable to the full commit SHA of a known-good published build and run its site workflow on `main`. Clear the variable to resume automatic updates. Keep browser storage compatible with the previous build.
+GitHub Pages is a separate host, not a redirect or replacement for Main Branch. Each origin keeps its own browser data: settings, records, and Arcade stats do not transfer between hosts. `trainyobrain.com` is planned as the standalone address; the play links above stay on Main Branch until the new address works over HTTPS.
+
+[Churchtree's site workflow](https://github.com/caltseng/churchtree/actions/workflows/site.yml) continues to consume the published releases. It verifies the archive and tests it with the Main Branch header before deploying to `/trainyobrain/`. If the newest build fails the TrainYoBrain site checks, the workflow tries the currently deployed build instead.
+
+To roll back on Main Branch, set Churchtree's `TRAINYOBRAIN_COMMIT` repository variable to the full commit SHA of a known-good published build and run its site workflow on `main`. Clear the variable to resume automatic updates. Keep browser storage compatible with the previous build.
