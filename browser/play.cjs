@@ -310,8 +310,9 @@ async function play(page, screenshots) {
   await page.screenshot({ path: path.join(screenshots, 'after-total-1440.png'), fullPage: true });
   await setPickerValue(page, 'Your total', groups * 10 + leftover);
   await page.getByRole('button', { name: 'Check', exact: true }).click();
-  await page.getByText(/Board solved in \d+:\d{2}.*Personal best.*Final answer took/).waitFor();
+  await page.getByText(/Board solved in \d+:\d{2}! Final answer took/).waitFor();
   assert.equal(await page.locator('.confetti').count(), 1);
+  assert.equal(await page.locator('.personal-best').count(), 0, 'a first board time quietly sets the mark');
   assert.equal(await page.locator('.completed-group').count(), groups);
   await page.clock.runFor(900);
   await page.getByText(lockInCopy, { exact: true }).waitFor();
@@ -623,9 +624,21 @@ async function playNumberBonds(page, touch, screenshots, width) {
   values = await numbers();
   const nextBond = findBonds(values)[0];
   await page.clock.runFor(200);
+  const bestPosition = await playPosition(page, '.bond-board');
   for (const index of nextBond) await pick(index);
-  assert.match(await status.textContent(), /0.2s/, 'timing must exclude celebration');
+  assert.match(await status.textContent(), /0.2s.*Personal best!/, 'timing must exclude celebration');
   assert.equal(await record().textContent(), '0.2s');
+  const personalBest = page.locator('.personal-best');
+  assert.equal(await personalBest.count(), 1, 'beating 0.5s is a personal best');
+  assert.equal(await page.locator('.confetti').count(), 0, 'the personal best replaces the confetti');
+  assert.equal(await personalBest.getAttribute('aria-hidden'), 'true', 'the status announces it once');
+  assert.equal(await personalBest.locator('text').allTextContents().then((text) => text.join(' / ')), 'Personal best / 0.2s');
+  assert.deepEqual(await playPosition(page, '.bond-board'), bestPosition, 'the personal best moved the board');
+  const bestAnimations = () => personalBest.evaluate((overlay) => overlay.getAnimations({ subtree: true }).length);
+  if (touch) assert.equal(await bestAnimations(), 0, 'reduced motion shows a still pose');
+  else assert((await bestAnimations()) > 0, 'the personal best is animated');
+  await assertFits(page);
+  await page.screenshot({ path: path.join(screenshots, `number-bonds-personal-best-${width}.png`), fullPage: true });
   await tile(0).dispatchEvent('pointerdown', { pointerId: 1, pointerType: 'mouse' });
   await page.clock.runFor(900);
   await tile(0).dispatchEvent('click', { detail: 1 });
@@ -655,6 +668,7 @@ async function playNumberBonds(page, touch, screenshots, width) {
     'unchosen tiles dim after a solve, like the other games',
   );
   assert.equal(await record().textContent(), '0.2s', 'retried solves do not replace first-try records');
+  assert.equal(await page.locator('.personal-best').count(), 0, 'retried solves are never personal bests');
 
   await page.getByText('Game settings', { exact: true }).click();
   const settings = async (tiles, maximum) => {
@@ -1118,11 +1132,13 @@ async function playArcade(page, touch, screenshots, width) {
     await statsLink().click();
     await statsHeading.waitFor();
     await page.reload();
-    await quicksumStats.getByText('Runs finished: 3', { exact: true }).waitFor();
+    await quicksumStats.getByText('Runs finished: 4', { exact: true }).waitFor();
     await quicksumStats.getByText('2 numbers to add / maximum 1', { exact: true }).waitFor();
     await quicksumStats.getByText('10 rounds / 0.2s per question', { exact: true }).waitFor();
+    await quicksumStats.getByText('10 rounds / 0.3s per question', { exact: true }).waitFor();
     await quicksumStats.getByText('2 rounds / 1.0s per question', { exact: true }).waitFor();
-    assert.equal(await quicksumStats.locator('time[datetime]').count(), 3);
+    await quicksumStats.getByText('1 round / 0.1s per question', { exact: true }).waitFor();
+    assert.equal(await quicksumStats.locator('time[datetime]').count(), 4);
     await assertFits(page);
     await page.screenshot({ path: path.join(screenshots, `stats-with-runs-${width}.png`), fullPage: true });
     if (width === 390 || width === 1280) {
@@ -1234,7 +1250,13 @@ async function playArcade(page, touch, screenshots, width) {
     await page.clock.runFor(300);
     await activate(correct);
     await progress(count, 10).waitFor();
-    await advance();
+    if (count === 10) {
+      await page.clock.runFor(850);
+      assert.equal(await celebration.count(), 0, 'replayed runs wait for final answer feedback');
+      await page.clock.runFor(100);
+    } else {
+      await advance();
+    }
   }
   await average('0.3s');
   await restart();
@@ -1286,6 +1308,27 @@ async function playArcade(page, touch, screenshots, width) {
   assert.equal(await choices.count(), 0);
   await assertFits(page);
   await page.screenshot({ path: path.join(screenshots, `arcade-summary-${width}.png`) });
+  assert.equal(await complete.textContent(), 'Arcade complete!', 'a slower run is not a personal best');
+
+  await restart();
+  await setPickerValue(page, 'Rounds', 1);
+  await page.clock.runFor(6000);
+  await activate(start);
+  await choices.locator('button:enabled').first().waitFor();
+  await page.clock.runFor(100);
+  await activate(correct);
+  await progress(1, 1).waitFor();
+  assert.equal(await page.locator('.personal-best').count(), 0, 'a best is never celebrated mid-run');
+  await advance();
+  await average('0.1s');
+  assert.equal(await complete.textContent(), 'Arcade complete! Personal best!');
+  assert(await complete.evaluate((heading) => heading.matches(':focus')), 'screen readers hear the best once');
+  assert.equal(await celebration.count(), 1, 'a best run shows one combined celebration');
+  assert.equal(await celebration.locator('text').allTextContents().then((text) => text.join(' / ')), 'Personal best / 0.1s');
+  await checkCelebration('best');
+  await page.clock.runFor(5000);
+  assert.equal(await celebration.getAttribute('data-variant'), 'best', 'the best is not followed by another celebration');
+  await page.screenshot({ path: path.join(screenshots, `arcade-personal-best-${width}.png`) });
 
   if (width !== 1440) {
     await checkSavedStats();

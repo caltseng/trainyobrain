@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Celebration } from './Celebration.tsx';
+import { PersonalBest } from './ArcadeCelebration.tsx';
 import { BondSettings as BondSettingsFields } from './GameSettings.tsx';
 import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
@@ -14,7 +15,7 @@ import {
   type BondRound,
   type BondSettings,
 } from './number-bonds.ts';
-import { secondsLabel, timeSince } from './timing.ts';
+import { beatsBest, secondsLabel, timeSince } from './timing.ts';
 
 function newRound(values: number[] | undefined): BondRound | null {
   return values ? { values, selected: [], solved: false, retried: false } : null;
@@ -30,6 +31,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   const [round, setRound] = useState(() => settings ? newRound(generateBonds(profile.settings).values) : null);
   const [error, setError] = useState('');
   const [elapsed, setElapsed] = useState(0);
+  const [newBest, setNewBest] = useState(false);
   const started = useRef(0);
   const board = useRef<HTMLDivElement>(null);
   const currentRound = useRef(round);
@@ -84,6 +86,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
     const generated = generateBonds(settings);
     setError(generated.error ?? '');
     setElapsed(0);
+    setNewBest(false);
     setRound(newRound(generated.values));
   }
 
@@ -93,6 +96,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
     const next = { settings, best: solved ? recordBond(latest.best, settings, solved, duration) : latest.best };
     const warning = saveBondProfile(next) ? '' : 'This browser cannot save your progress.';
     setProfile({ ...next, warning });
+    return latest.best;
   }
 
   function pick(index: number) {
@@ -105,7 +109,10 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
       const duration = timeSince(started.current);
       setElapsed(duration);
       if (arcade) arcade.onComplete(duration);
-      else persist(profile.settings, next, duration);
+      else {
+        const previous = persist(profile.settings, next, duration);
+        setNewBest(!next.retried && beatsBest(previous, bondCategory(profile.settings), duration));
+      }
     }
   }
 
@@ -177,8 +184,9 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
               </button>
             ))}
           </div>
-          {round?.solved && <Celebration />}
+          {round?.solved && !newBest && <Celebration />}
         </div>
+        {round?.solved && newBest && <PersonalBest time={secondsLabel(elapsed)} />}
         <div className="frame-feedback" role="status">
           {round?.solved ? (
             <>
@@ -192,6 +200,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
               <span>
                 {secondsLabel(elapsed)}
                 {!round.retried && elapsed < 3000 ? ' ★ Quick answer!' : ''}
+                {newBest ? ' ★ Personal best!' : ''}
               </span>
             </>
           ) : round?.selected.length === 3 ? (

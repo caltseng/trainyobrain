@@ -92,10 +92,59 @@ function Flip() {
   );
 }
 
-export function ArcadeCelebration({ variant }: { variant: ArcadeCelebrationVariant }) {
+const gold = '#ffd24a';
+const star = 'M0-22L6-6L22 0L6 6L0 22L-6 6L-22 0L-6-6Z';
+const sparks = [
+  [140, 132, lime], [462, 118, sky], [108, 252, gold], [494, 238, '#fff'], [206, 72, coral], [398, 64, purple],
+] as const;
+
+// A crowned Headband Brain holding a "Personal best" banner, distinct from the run-finish lift and flip.
+function Best({ time }: { time: string }) {
   return (
-    <svg className="arcade-celebration" data-variant={variant} viewBox="0 0 600 430" aria-hidden="true" focusable="false">
-      {variant === 'lift' ? <Lift /> : <Flip />}
+    <>
+      {sparks.map(([x, y, color], i) => (
+        <g key={i} transform={`translate(${x} ${y})`}>
+          <path className="spark" d={star} fill={color} style={{ '--w': `${(i % 3) * 70}ms` } as CSSProperties} />
+        </g>
+      ))}
+      <g className="best-brain"><g transform="translate(0 -50)"><Brain /></g></g>
+      <g className="crown">
+        <g transform="rotate(-8 300 178)">
+          <path fill={gold} stroke={ink} strokeWidth="6" strokeLinejoin="round"
+            d="M238 180L244 116L272 148L300 98L328 148L356 116L362 180Z" />
+          <circle cx="244" cy="116" r="9" fill={gold} stroke={ink} strokeWidth="5" />
+          <circle cx="300" cy="98" r="9" fill={gold} stroke={ink} strokeWidth="5" />
+          <circle cx="356" cy="116" r="9" fill={gold} stroke={ink} strokeWidth="5" />
+          <circle cx="268" cy="164" r="8" fill={sky} />
+          <circle cx="300" cy="160" r="9" fill={purple} />
+          <circle cx="332" cy="164" r="8" fill={coral} />
+        </g>
+      </g>
+      <g className="banner">
+        <path fill={purple} d="M138 344H86L104 374L86 404H138ZM462 344H514L496 374L514 404H462Z" />
+        <rect x="120" y="326" width="360" height="98" rx="20" fill={lime} stroke={ink} strokeWidth="6" />
+        <text x="300" y="368" fontSize="38">Personal best</text>
+        <text x="300" y="410" fontSize="34">{time}</text>
+      </g>
+    </>
+  );
+}
+
+export function PersonalBest({ time }: { time: string }) {
+  return (
+    <div className="personal-best" aria-hidden="true">
+      <svg className="best-celebration" data-variant="best" viewBox="60 40 480 392" focusable="false">
+        <Best time={time} />
+      </svg>
+    </div>
+  );
+}
+
+export function ArcadeCelebration({ variant, time = '' }: { variant: ArcadeCelebrationVariant | 'best'; time?: string }) {
+  return (
+    <svg className="arcade-celebration" data-variant={variant} viewBox={variant === 'best' ? '0 30 600 400' : '0 0 600 430'}
+      aria-hidden="true" focusable="false">
+      {variant === 'best' ? <Best time={time} /> : variant === 'lift' ? <Lift /> : <Flip />}
     </svg>
   );
 }
