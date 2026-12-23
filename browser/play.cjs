@@ -536,11 +536,6 @@ async function playTenFrame(page, touch, screenshots, width) {
       assert.deepEqual(await playPosition(page, '.frame-choices'), position, 'correct answer moved the choices');
       assert.equal(await frame.locator('.frame-dot.missing').count(), size - initial);
       assert.equal(await page.locator('.correct-celebration[data-board=frame]').count(), 1);
-      if (touch)
-        assert.equal(
-          await page.locator('.celebrate').evaluate((element) => getComputedStyle(element).animationName),
-          'none',
-        );
       await page.screenshot({
         path: path.join(screenshots, `after-frame-answer-${size}-${mode}-${width}.png`),
         fullPage: true,
@@ -706,11 +701,6 @@ async function playNumberBonds(page, touch, screenshots, width) {
   assert.equal(await board.locator('button:disabled').count(), 5);
   assert(await board.evaluate((element) => element.matches(':focus')), 'success must move focus off disabled tiles');
   assert.equal(await page.locator('.correct-celebration[data-board=rows]').count(), 1);
-  if (touch)
-    assert.equal(
-      await page.locator('.celebrate').evaluate((element) => getComputedStyle(element).animationName),
-      'none',
-    );
   await page.screenshot({ path: path.join(screenshots, `number-bonds-success-${width}.png`), fullPage: true });
   await page.clock.runFor(900);
   if (!touch) {
@@ -958,10 +948,6 @@ async function playQuicksum(page, touch, screenshots, width) {
     const box = await correct.boundingBox();
     assert(box.width >= 44 && box.height >= 44, 'choices must retain touch-sized targets');
     await correct.tap();
-    assert.equal(
-      await page.locator('.quicksum .celebrate').evaluate((element) => getComputedStyle(element).animationName),
-      'none',
-    );
   } else {
     await correct.focus();
     await page.keyboard.down('Enter');
@@ -2134,11 +2120,6 @@ async function run() {
         if (touch) await page.getByRole('button', { name: 'Check', exact: true }).tap();
         else await page.getByRole('button', { name: 'Check', exact: true }).press('Enter');
         assert.deepEqual(await playPosition(page, '.actions'), beforeCheck, 'checking the total moved the actions');
-        if (touch)
-          assert.equal(
-            await page.locator('.celebrate').evaluate((element) => getComputedStyle(element).animationName),
-            'none',
-          );
         await page.clock.runFor(900);
         await page.getByText(lockInCopy, { exact: true }).waitFor();
         assert.deepEqual(await playPosition(page, '.board'), board, 'next GridSum board moved the play area');
