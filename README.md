@@ -8,6 +8,8 @@ Keep the play area steady when selections, answer entry, feedback, and the next 
 
 ## GridSum
 
+Unused tiles stay selectable even when no more groups fit. Enter **Your total** above the board, next to the grouping prompt or directly below it on narrow screens. Select the total or a scratch box when you want to type; the game does not open the keyboard on its own.
+
 TrainYoBrain's first game is a number-bonds puzzle for ages 5–8. Enter the original board's grand total whenever you're ready. Grouping is optional: tiles bank as soon as the selection reaches a positive multiple of the target. For example, 9 + 6 + 5 banks 20 on a target-10 board. Scratch boxes to the right of each row and below each column stay available until the board is solved and clear for the next board. The game does not check these notes. Unused tiles have no group color. Used numbers stay dimmed in their original positions, disabled, with a matching group color and label; the bank shows each group's equation and actual sum. No banked total or separate leftover-counting step is shown. The default is **Easy · With leftovers · Practice** with a target of 10. Exact groups starts with a board that can be used up completely, but both modes let you finish with whatever your choices leave. Advanced changes the group target to 20, so a group such as 6 + 6 + 8 is valid.
 
 An unfinished selection shows the addends, or just the tile count for longer selections, so players calculate the sum themselves.

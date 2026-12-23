@@ -13,7 +13,6 @@ interface Props {
 export function Board({ game, size, hint, latest, boardRef, onSelect }: Props) {
   const [cursor, setCursor] = useState(0);
   const active = game.tiles[cursor] != null ? cursor : game.tiles.findIndex((tile) => tile !== null);
-  const playing = game.phase === 'grouping';
 
   function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: size, ArrowUp: -size }[event.key];
@@ -56,7 +55,7 @@ export function Board({ game, size, hint, latest, boardRef, onSelect }: Props) {
             </button>
           );
         }
-        if (!playing)
+        if (game.phase === 'finished')
           return (
             <div key={index} className="tile remainder" aria-label={`${value}, unused`}>
               {value}

@@ -32,7 +32,7 @@ export function createGame(tiles: number[], target: number): Game {
 }
 
 export function selectTile(game: Game, index: number): Game {
-  if (game.phase !== 'grouping' || game.tiles[index] == null) return game;
+  if (game.phase === 'finished' || game.tiles[index] == null) return game;
   const selected = game.selected.includes(index)
     ? game.selected.filter((tile) => tile !== index)
     : [...game.selected, index];

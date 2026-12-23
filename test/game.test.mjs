@@ -82,6 +82,10 @@ test('alternate groups can leave more than a target ungroupable, without blockin
   const leftover = [0, 2, 5, 6, 7].reduce(selectTile, start);
   assert.equal(leftover.phase, 'total');
   assert.deepEqual(leftover.tiles, [null, 9, null, 8, 4, null, null, null]);
+  const picked = [1, 3, 4].reduce(selectTile, leftover);
+  assert.deepEqual(picked.selected, [1, 3, 4]);
+  assert.equal(picked.groups, leftover.groups, 'a non-multiple must not bank another group');
+  assert.deepEqual(selectTile(picked, 3).selected, [1, 4]);
   for (const wrong of ['', '2e1', '020.0', '21', '20']) assert.equal(submitAnswer(leftover, wrong), leftover);
   assert.deepEqual(undoGroup(leftover).tiles, [null, 9, null, 8, 4, null, 5, 5]);
   assert.equal(submitAnswer(leftover, '41').phase, 'finished');
