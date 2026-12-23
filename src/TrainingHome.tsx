@@ -59,13 +59,12 @@ function ArcadeProgress({ completed, rounds }: { completed: number; rounds: numb
   );
 }
 
-export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
+export function TrainingHome({ GridSum, onActiveGame }: {
   GridSum: ComponentType<{ arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }>;
-  startInArcade: boolean;
   onActiveGame: (id?: string) => void;
 }) {
   const [game, setGame] = useState<GameId>('grid');
-  const [mode, setMode] = useState(startInArcade ? 'arcade' : 'regular');
+  const [mode, setMode] = useState<'arcade' | 'regular'>('arcade');
   const [playing, setPlaying] = useState(false);
   const [roundsByGame, setRoundsByGame] = useState<Partial<Record<GameId, number>>>({});
   const rounds = roundsByGame[game] ?? defaultArcadeRounds(game);

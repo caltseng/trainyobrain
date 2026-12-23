@@ -517,5 +517,5 @@ document.addEventListener('keydown', (event) => {
 document.querySelector('h1')!.after(toggle);
 const Game = selected?.Game;
 createRoot(document.getElementById('play')!).render(
-  showStats ? <ArcadeStats /> : Game ? <Game /> : <TrainingHome GridSum={GridSum} startInArcade={exercise === 'arcade'} onActiveGame={markCurrentGame} />,
+  showStats ? <ArcadeStats /> : Game ? <Game /> : <TrainingHome GridSum={GridSum} onActiveGame={markCurrentGame} />,
 );
