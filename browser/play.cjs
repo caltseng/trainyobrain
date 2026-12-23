@@ -435,7 +435,7 @@ async function play(page, screenshots) {
   assert.equal(await pickerValue(page, totalLabel), null);
   assert.equal(await page.getByText('Add the leftover tiles', { exact: true }).count(), 0);
   assert.equal(await page.getByText('Tiles left', { exact: true }).count(), 0);
-  assert.equal(await page.locator('.grid-sum-prompt strong').textContent(), 'Find the grand total');
+  assert.equal(await page.locator('.grid-sum-prompt strong').textContent(), 'Grand total?');
   assert.equal(await board.locator('.tile').count(), initial.length, 'all original numbers remain visible');
   assert.equal(await rowSum.inputValue(), '24', 'row notes survive grouping and undo');
   assert.equal(await columnSum.inputValue(), '28', 'column notes remain available');
@@ -1310,7 +1310,10 @@ async function checkGridControls(browser, base, screenshots) {
           const target = await total.boundingBox();
           assert.equal(copy.y, box.y, 'the prompt and total align in one row');
           assert(copy.x + copy.width < box.x, 'the total sits beside the prompt');
-          assert(box.height <= 64 && target.height >= 44 && target.width >= 44, `row ${box.height}px; total ${target.width} × ${target.height}px at ${width}px`);
+          assert(target.height >= 44 && target.width >= 44, `total ${target.width} × ${target.height}px at ${width}px`);
+          if (box.height > 64) {
+            assert.fail(`row ${box.height}px at ${width}px for ${JSON.stringify(await prompt.innerText())}`);
+          }
           assert(Math.abs(await position() - top) < 1, 'changing the prompt must not move the board');
           const overflow = await prompt.evaluate((el) => {
             const bounds = el.getBoundingClientRect();
@@ -1372,7 +1375,7 @@ async function checkGridControls(browser, base, screenshots) {
           while (await unpicked.count()) await activate(unpicked.first());
         }
         assert.equal(longestHint, 10, 'fixture must exercise a ten-tile hint');
-        await prompt.getByText('Find the grand total', { exact: true }).waitFor();
+        await prompt.getByText('Grand total?', { exact: true }).waitFor();
         await checkLayout();
         assert.equal(await total.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(205, 255, 100)');
         await total.focus();
