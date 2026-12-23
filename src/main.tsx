@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Board } from './Board.tsx';
 import { TrainingHome } from './TrainingHome.tsx';
 import { ArcadeStats } from './ArcadeStats.tsx';
-import { Celebration } from './Celebration.tsx';
+import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { GridSettings } from './GameSettings.tsx';
 import { TenFrame } from './TenFrame.tsx';
@@ -262,6 +262,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
               ? 'Set your first best time!'
               : 'Find your fastest time. No time limit.'}
         </p>
+        <div className="correct-host correct-grid-host">
         <div className="grid-sum-controls">
           <div className="equation" aria-live="polite">
             {game.phase === 'grouping' || selected.length > 0 ? (
@@ -277,7 +278,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
               </>
             ) : complete ? (
               <>
-                <strong className="celebrate">You did it!</strong>
+                <strong>You did it!</strong>
                 <p>{feedback}</p>
               </>
             ) : (
@@ -357,7 +358,9 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
             boardRef={boardRef}
             onSelect={pick}
           />
-          {complete && (newBest === null ? <Celebration /> : <PersonalBest time={clock(newBest)} />)}
+          {complete && newBest !== null && <PersonalBest time={clock(newBest)} />}
+        </div>
+          {complete && newBest === null && <CorrectCelebration board="grid" />}
         </div>
         <div className="actions" role="group" aria-label="Game actions">
           <button

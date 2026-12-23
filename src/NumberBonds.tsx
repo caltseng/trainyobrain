@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { Celebration } from './Celebration.tsx';
+import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { BondSettings as BondSettingsFields } from './GameSettings.tsx';
 import type { ArcadePlay } from './arcade.ts';
@@ -138,7 +138,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
         </p>}
         <div className="board-wrap">
           <div
-            className={petals ? 'board bond-board petal-board' : 'board bond-board'}
+            className={`board bond-board correct-host${petals ? ' petal-board' : ''}`}
             role="group"
             aria-label="Number bond tiles"
             ref={board}
@@ -183,14 +183,14 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
                 {petals ? <span>{value}</span> : value}
               </button>
             ))}
+            {round?.solved && !newBest && <CorrectCelebration board={petals ? 'petals' : 'rows'} />}
           </div>
-          {round?.solved && !newBest && <Celebration />}
         </div>
         {round?.solved && newBest && <PersonalBest time={secondsLabel(elapsed)} />}
         <div className="frame-feedback" role="status">
           {round?.solved ? (
             <>
-              <strong className="celebrate">You found it!</strong>
+              <strong>You found it!</strong>
               <span>
                 {[...round.selected.map((i) => round.values[i])]
                   .sort((a, b) => a - b)

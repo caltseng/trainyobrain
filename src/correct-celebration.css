@@ -1,0 +1,108 @@
+.correct-host { position: relative; }
+.correct-frame-host { width: min(100%, 410px); margin: 0 auto 12px; }
+.correct-frame-host .dot-frame { width: 100%; margin-bottom: 0; }
+.correct-grid-host { display: flow-root; }
+.game .quicksum-problem:not([data-size=default]) { padding-inline-end: clamp(56px, 16vw, 76px); }
+.game .quicksum-problem[data-size=default] {
+  --correct-badge-bottom: 15px;
+  padding-block-end: 30px;
+}
+@media (max-width: 420px) {
+  .game .quicksum-problem[data-size=long] {
+    /* Reserve four 28px lines plus panel padding so shorter sums never move the choices. */
+    min-height: 152px;
+  }
+}
+.correct-celebration {
+  --hit: 300ms;
+  --clear: 890ms;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow-x: clip;
+  clip-path: inset(-128px 0 -48px);
+}
+.correct-peek {
+  position: absolute;
+  inset: -128px 0 0;
+  clip-path: inset(0 0 calc(100% - 128px));
+}
+[data-board=petals] .correct-peek {
+  clip-path: none;
+  mask-image: radial-gradient(circle at center calc(50% + 64px), transparent calc(var(--flower-radius) - 1px), #000 var(--flower-radius));
+}
+.correct-brain {
+  position: absolute;
+  left: 50%;
+  top: 128px;
+  translate: -50% 0;
+  width: 152px;
+  height: 128px;
+  overflow: visible;
+  animation: correct-peek calc(var(--clear) - var(--hit) - 15ms) calc(var(--hit) + 15ms) both;
+}
+.correct-brain .eyes-open { display: none; }
+.correct-lap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke: #cdff64;
+  animation: correct-glow var(--clear) both;
+}
+.correct-lap path {
+  stroke-dasharray: 1 2;
+  animation: correct-lap var(--hit) cubic-bezier(.4, 0, .7, 1) both;
+}
+.correct-badge-spot { position: absolute; translate: -50% -50%; }
+.correct-badge {
+  display: block;
+  width: 100%;
+  animation: correct-stamp calc(var(--clear) - var(--hit) + 148ms) calc(var(--hit) - 148ms) both;
+}
+[data-board=quicksum] .correct-badge { --entry-scale: 1.18; --rebound-scale: 1.05; }
+.correct-star {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  width: 26px;
+  translate: -50% -50%;
+  animation: correct-spark 380ms calc(var(--hit) + 10ms) cubic-bezier(.15, .7, .3, 1) both;
+}
+
+@keyframes correct-lap {
+  from { stroke-dashoffset: 1.02; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes correct-glow {
+  0%, 34%, 88% { opacity: 1; filter: drop-shadow(0 0 6px #cdff64); }
+  44% { opacity: 1; filter: drop-shadow(0 0 18px #cdff64); }
+  100% { opacity: 0; }
+}
+@keyframes correct-stamp {
+  0% { opacity: 0; transform: scale(var(--entry-scale, 2.6)) rotate(-24deg); animation-timing-function: ease-in; }
+  20% { opacity: 1; transform: scale(.88) rotate(-8deg); animation-timing-function: ease-out; }
+  33% { opacity: 1; transform: scale(var(--rebound-scale, 1.08)) rotate(-8deg); }
+  44%, 86% { opacity: 1; transform: scale(1) rotate(-8deg); }
+  100% { opacity: 0; transform: scale(.7) rotate(-8deg); }
+}
+@keyframes correct-peek {
+  0% { opacity: 0; transform: translateY(12px) scale(1, .8); animation-timing-function: cubic-bezier(.15, .7, .3, 1); }
+  1% { opacity: 1; }
+  28% { transform: translateY(-104px) scale(.95, 1.08); animation-timing-function: ease-in-out; }
+  46% { transform: translateY(-91px) rotate(-7deg); animation-timing-function: ease-in-out; }
+  66% { transform: translateY(-96px) rotate(7deg); animation-timing-function: ease-in-out; }
+  80% { opacity: 1; transform: translateY(-92px); animation-timing-function: ease-in; }
+  100% { opacity: 0; transform: translateY(12px); }
+}
+@keyframes correct-spark {
+  0% { opacity: 0; transform: scale(.3); }
+  10%, 60% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(120deg) scale(.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .correct-celebration { display: none; }
+}

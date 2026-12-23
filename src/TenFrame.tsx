@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Celebration } from './Celebration.tsx';
+import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { FrameSettings } from './GameSettings.tsx';
 import type { ArcadePlay } from './arcade.ts';
@@ -123,24 +123,27 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
         <h2 id="frame-prompt">
           {profile.mode === 'missing' ? `How many more make ${profile.size}?` : 'How many dots?'}
         </h2>
-        {answer && (newBest === null ? <Celebration /> : <PersonalBest time={secondsLabel(newBest)} />)}
-        <div
-          id="dot-frame"
-          className="dot-frame"
-          role="img"
-          aria-label={
-            frame
-              ? profile.size === 5
-                ? `Five frame: ${rowLabel(0)}.`
-                : `Ten frame. Top: ${rowLabel(0)}. Bottom: ${rowLabel(5)}.`
-              : `${profile.size === 5 ? 'Five' : 'Ten'} frame not started`
-          }
-        >
-          {(frame?.cells ?? Array<boolean>(profile.size).fill(false)).map((filled, index) => (
-            <div className="frame-cell" key={index} aria-hidden="true">
-              {filled ? <span className="frame-dot" /> : answer || (frame && profile.mode === 'missing') ? <span className="frame-dot missing" /> : null}
-            </div>
-          ))}
+        {answer && newBest !== null && <PersonalBest time={secondsLabel(newBest)} />}
+        <div className="correct-host correct-frame-host">
+          <div
+            id="dot-frame"
+            className="dot-frame"
+            role="img"
+            aria-label={
+              frame
+                ? profile.size === 5
+                  ? `Five frame: ${rowLabel(0)}.`
+                  : `Ten frame. Top: ${rowLabel(0)}. Bottom: ${rowLabel(5)}.`
+                : `${profile.size === 5 ? 'Five' : 'Ten'} frame not started`
+            }
+          >
+            {(frame?.cells ?? Array<boolean>(profile.size).fill(false)).map((filled, index) => (
+              <div className="frame-cell" key={index} aria-hidden="true">
+                {filled ? <span className="frame-dot" /> : answer || (frame && profile.mode === 'missing') ? <span className="frame-dot missing" /> : null}
+              </div>
+            ))}
+          </div>
+          {answer && newBest === null && <CorrectCelebration board="frame" />}
         </div>
         <div
           className="frame-choices"
@@ -171,7 +174,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
         </div>
         <div className="frame-feedback" role="status">
           {answer && (
-            <strong className="celebrate">
+            <strong>
               {frame?.count} + {answer.missing} = {profile.size}
             </strong>
           )}

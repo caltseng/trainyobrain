@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Celebration } from './Celebration.tsx';
+import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { QuicksumSettings } from './GameSettings.tsx';
 import type { ArcadePlay } from './arcade.ts';
 import { defaultQuicksumSettings, generateQuicksum } from './quicksum.ts';
@@ -55,11 +55,11 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
         }}
       >
         <h2 id="quicksum-prompt">Add the numbers</h2>
-        <div className="equation quicksum-problem" id="quicksum-numbers"
+        <div className="equation quicksum-problem correct-host" id="quicksum-numbers"
           data-size={settings.addends <= 4 && settings.maximum <= 9 ? 'default' : settings.maximum <= 9 ? 'medium' : 'long'}>
           <strong>{problem.numbers.join(' + ')}</strong>
+          {solved && <CorrectCelebration board="quicksum" />}
         </div>
-        {solved && <Celebration />}
         <div className="frame-choices quicksum-choices" role="group" aria-label="Answer choices">
           {problem.choices.map((choice, index) => (
             <button
@@ -88,7 +88,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
         <div className="frame-feedback" role="status" tabIndex={-1} ref={feedback}>
           {solved ? (
             <>
-              <strong className="celebrate">Correct!</strong>
+              <strong>Correct!</strong>
               <span>{secondsLabel(elapsed)}</span>
             </>
           ) : incorrect ? (

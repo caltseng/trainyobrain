@@ -18,10 +18,10 @@ async function assertTryAgain(status) {
   );
 }
 
-async function assertFits(page) {
+async function assertFits(page, context = 'page') {
   assert(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
-    'page overflows horizontally',
+    `${context} overflows horizontally`,
   );
 }
 
@@ -93,6 +93,23 @@ async function checkHeaderAndQuicksum(browser, base) {
       metrics.height <= metrics.line + 1,
       `default problem must fit on one line at ${width}px: ${JSON.stringify(metrics)}`,
     );
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    const total = (await prompt.textContent()).split(' + ').reduce((sum, number) => sum + Number(number), 0);
+    await page.locator('.quicksum-choices').getByRole('button', { name: String(total), exact: true }).click();
+    const badge = page.locator('.correct-badge');
+    await badge.waitFor();
+    const position = await badge.evaluate((element) => {
+      for (const animation of element.getAnimations()) {
+        animation.pause();
+        animation.currentTime = 300;
+      }
+      return element.getBoundingClientRect().top;
+    });
+    assert(position >= (await prompt.boundingBox()).y + metrics.height, 'the badge clears the one-line sum');
+    await assertFits(page);
+    await page.clock.runFor(900);
+    await page.clock.resume();
     await page.getByText('Game settings', { exact: true }).click();
     await page.getByLabel('Numbers to add').selectOption('8');
     await setPickerValue(page, 'Maximum number', 100);
@@ -431,7 +448,7 @@ async function play(page, screenshots) {
   await page.screenshot({ path: path.join(screenshots, 'after-total-1440.png'), fullPage: true });
   await numberPicker(page, totalLabel).selectOption(String(groups * 10 + leftover));
   await page.getByText(/Board solved in \d+:\d{2}! Final answer took/).waitFor();
-  assert.equal(await page.locator('.confetti').count(), 1);
+  assert.equal(await page.locator('.correct-celebration[data-board=grid]').count(), 1);
   assert.equal(await page.locator('.personal-best').count(), 0, 'a first board time quietly sets the mark');
   assert.equal(await page.locator('.completed-group').count(), groups);
   await page.clock.runFor(900);
@@ -555,12 +572,7 @@ async function playTenFrame(page, touch, screenshots, width) {
       assert.match(await status.textContent(), new RegExp(`${initial} \\+ ${size - initial} = ${size}`));
       assert.deepEqual(await playPosition(page, '.frame-choices'), position, 'correct answer moved the choices');
       assert.equal(await frame.locator('.frame-dot.missing').count(), size - initial);
-      assert.equal(await page.locator('.confetti').count(), 1);
-      if (touch)
-        assert.equal(
-          await page.locator('.celebrate').evaluate((element) => getComputedStyle(element).animationName),
-          'none',
-        );
+      assert.equal(await page.locator('.correct-celebration[data-board=frame]').count(), 1);
       await page.screenshot({
         path: path.join(screenshots, `after-frame-answer-${size}-${mode}-${width}.png`),
         fullPage: true,
@@ -725,12 +737,7 @@ async function playNumberBonds(page, touch, screenshots, width) {
   assert.deepEqual(await playPosition(page, '.number-bonds .frame-next'), nextButton, 'feedback moved New game');
   assert.equal(await board.locator('button:disabled').count(), 5);
   assert(await board.evaluate((element) => element.matches(':focus')), 'success must move focus off disabled tiles');
-  assert.equal(await page.locator('.confetti').count(), 1);
-  if (touch)
-    assert.equal(
-      await page.locator('.celebrate').evaluate((element) => getComputedStyle(element).animationName),
-      'none',
-    );
+  assert.equal(await page.locator('.correct-celebration[data-board=rows]').count(), 1);
   await page.screenshot({ path: path.join(screenshots, `number-bonds-success-${width}.png`), fullPage: true });
   await page.clock.runFor(900);
   if (!touch) {
@@ -752,7 +759,7 @@ async function playNumberBonds(page, touch, screenshots, width) {
   assert.equal(await record().textContent(), '0.2s');
   const personalBest = page.locator('.personal-best');
   assert.equal(await personalBest.count(), 1, 'beating 0.5s is a personal best');
-  assert.equal(await page.locator('.confetti').count(), 0, 'the personal best replaces the confetti');
+  assert.equal(await page.locator('.correct-celebration').count(), 0, 'the personal best replaces the usual celebration');
   assert.equal(await personalBest.getAttribute('aria-hidden'), 'true', 'the status announces it once');
   assert.equal(await personalBest.locator('text').allTextContents().then((text) => text.join(' / ')), 'Personal best / 0.2s');
   assert.deepEqual(await playPosition(page, '.bond-board'), bestPosition, 'the personal best moved the board');
@@ -866,7 +873,7 @@ async function playNumberBonds(page, touch, screenshots, width) {
   await page.screenshot({ path: path.join(screenshots, `number-bonds-petals-selected-${width}.png`), fullPage: true });
   await pick(petalBond[2]);
   assert.match(await status.textContent(), /You found it/);
-  assert.equal(await page.locator('.confetti').count(), 1);
+  assert.equal(await page.locator('.correct-celebration[data-board=petals]').count(), 1);
   assert.equal(await board.locator('button:disabled').count(), 8);
   await page.screenshot({ path: path.join(screenshots, `number-bonds-petals-success-${width}.png`), fullPage: true });
   await page.clock.runFor(900);
@@ -978,10 +985,6 @@ async function playQuicksum(page, touch, screenshots, width) {
     const box = await correct.boundingBox();
     assert(box.width >= 44 && box.height >= 44, 'choices must retain touch-sized targets');
     await correct.tap();
-    assert.equal(
-      await page.locator('.quicksum .celebrate').evaluate((element) => getComputedStyle(element).animationName),
-      'none',
-    );
   } else {
     await correct.focus();
     await page.keyboard.down('Enter');
@@ -1842,6 +1845,144 @@ async function checkVictoryRotation(browser, base, screenshots) {
   }
 }
 
+async function checkCorrectCelebration(browser, base, screenshots) {
+  const games = [
+    ['frame', 'Ten Frame'],
+    ['quicksum', 'Quicksum'],
+    ['grid', 'GridSum'],
+    ['rows', 'Number Bonds'],
+    ['petals', 'Number Bonds'],
+  ];
+  for (const [width, height, scale] of [[390, 844, 1], [320, 740, 1], [1227, 870, 1.5], [1440, 900, 1]]) {
+    for (const mode of ['Regular', 'Arcade']) {
+      const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: width < 500 });
+      try {
+        await page.addInitScript(() => {
+          let seed = 15;
+          Math.random = () => {
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+            return seed / 2 ** 32;
+          };
+        });
+        await page.clock.install();
+        await page.clock.pauseAt(new Date(Date.now() + 1000));
+        for (const [board, name] of games) {
+          await page.goto(new URL('/trainyobrain/', base).href);
+          await page.getByRole('radio', { name, exact: true }).check({ force: true });
+          await page.getByRole('radio', { name: mode, exact: true }).check({ force: true });
+          if (board === 'quicksum' || board === 'petals' || (board === 'rows' && width === 320)) {
+            await page.locator('.lobby-settings summary').click();
+            if (board === 'quicksum') {
+              await page.getByLabel('Numbers to add').selectOption('8');
+              await setPickerValue(page, 'Maximum number', 100);
+              await page.evaluate(() => { Math.random = () => 0.99999; });
+            } else if (board === 'petals') {
+              await page.getByLabel('Layout').selectOption('petals');
+            } else {
+              await page.getByLabel('Tiles to show').selectOption('3');
+            }
+          }
+          await page.getByRole('button', { name: "Let's play" }).click();
+          const play = page.locator('.play-area');
+          await play.waitFor();
+          const label = `${mode} ${board} at ${width}px`;
+          await assertFits(page, `${label} before answering`);
+          const activate = (button) => width < 500 ? button.tap() : button.press('Enter');
+          if (board === 'frame') {
+            const dots = await play.locator('.frame-dot:not(.missing)').count();
+            const missing = (await play.locator('h2').textContent()).includes('more');
+            const size = await play.locator('.frame-cell').count();
+            await activate(play.getByRole('button', { name: String(missing ? size - dots : dots), exact: true }));
+          } else if (board === 'quicksum') {
+            assert.equal(await play.locator('.quicksum-problem strong').textContent(), Array(8).fill('100').join(' + '));
+            await activate(play.getByRole('button', { name: '800', exact: true }));
+          } else if (board === 'grid') {
+            const tiles = play.locator('[data-tile]');
+            const values = (await tiles.allTextContents()).map(Number);
+            const remaining = [...values];
+            for (let group; (group = findGroup(remaining, 10));) {
+              for (const index of group) {
+                await activate(play.locator(`[data-tile="${index}"]`));
+                remaining[index] = null;
+              }
+            }
+            await numberPicker(page, totalLabel).selectOption(String(values.reduce((a, b) => a + b, 0)));
+          } else {
+            const tiles = play.locator('[data-tile]');
+            const values = (await tiles.allTextContents()).map(Number);
+            for (const index of findBonds(values)[0]) await activate(tiles.nth(index));
+          }
+          const fx = play.locator(`.correct-celebration[data-board=${board}]`);
+          await fx.locator('.correct-badge').waitFor();
+          assert.equal(await fx.getAttribute('aria-hidden'), 'true');
+          const evidence = await fx.evaluate((element) => {
+            const animations = element.getAnimations({ subtree: true });
+            const at = (time) => animations.forEach((animation) => {
+              animation.pause();
+              animation.currentTime = time;
+            });
+            const box = (el) => el.getBoundingClientRect();
+            const host = element.parentElement;
+            const lap = element.querySelector('.correct-lap');
+            const badge = element.querySelector('.correct-badge');
+            const brain = element.querySelector('.correct-brain');
+            const opacity = (el) => Number(getComputedStyle(el).opacity);
+            const overlaps = (a, b) => a.right > b.left && b.right > a.left && a.top < b.bottom && b.top < a.bottom;
+            at(300);
+            const onBeat = parseFloat(getComputedStyle(lap.querySelector('path')).strokeDashoffset) === 0 && opacity(badge) > .99;
+            at(890);
+            const cleared = [lap, badge, brain, ...element.querySelectorAll('.correct-star')].every((el) => opacity(el) === 0);
+            at(475);
+            const b = box(brain);
+            const brainVisible = opacity(brain) === 1 && b.bottom > 0 && Math.max(0, b.top) + 35 < Math.min(innerHeight, box(host).top);
+            const check = box(badge);
+            let fits;
+            if (element.dataset.board === 'quicksum') {
+              const text = document.createRange();
+              text.selectNodeContents(host.querySelector('strong'));
+              fits = [...text.getClientRects()].every((rect) => rect.right <= check.left);
+            } else if (element.dataset.board === 'rows') {
+              const tiles = [...host.querySelectorAll('[aria-pressed=false]')];
+              fits = tiles.length
+                ? tiles.some((tile) => overlaps(check, box(tile)))
+                : Math.abs((check.top + check.bottom) / 2 - box(host).bottom) < 1;
+            } else if (element.dataset.board === 'grid') {
+              const controls = host.querySelector('.grid-sum-controls');
+              fits = !overlaps(check, box(controls)) && box(lap).top <= box(controls).top &&
+                box(lap).bottom >= box(host.querySelector('.grid-sum-board')).bottom;
+            } else {
+              const center = box(host.querySelector('.flower-center') ?? host);
+              fits = Math.abs(check.left + check.right - center.left - center.right) < 1 &&
+                Math.abs(check.top + check.bottom - center.top - center.bottom) < 1;
+            }
+            return { onBeat, cleared, brainVisible, fits, interactive: getComputedStyle(element).pointerEvents };
+          });
+          assert.deepEqual(evidence, { onBeat: true, cleared: true, brainVisible: true, fits: true, interactive: 'none' },
+            label);
+          await assertFits(page, label);
+          if (width === 390 || width === 1440) {
+            await page.screenshot({ path: path.join(screenshots, `correct-${mode.toLowerCase()}-${board}-${width}.png`) });
+          }
+          if (width === 320 && mode === 'Regular') {
+            const feedback = board === 'grid' ? play.locator('.equation strong') : play.locator('.frame-feedback strong');
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+            assert(await feedback.isVisible());
+            assert(!(await fx.isVisible()));
+            assert.equal(await play.evaluate((element) => element.getAnimations({ subtree: true }).length), 0);
+            await page.emulateMedia({ reducedMotion: 'no-preference' });
+          }
+          await page.clock.runFor(899);
+          assert.equal(await fx.count(), 1);
+          await page.clock.runFor(1);
+          await fx.waitFor({ state: 'detached' });
+        }
+      } finally {
+        await page.close();
+      }
+    }
+  }
+}
+
 async function run() {
   const headerOnly = process.argv.includes('--header-only');
   const siteUrl = process.argv.slice(2).find((arg) => !arg.startsWith('--'));
@@ -1873,8 +2014,14 @@ async function run() {
       console.log('GridSum group colors passed.');
       return;
     }
+    if (process.argv.includes('--correct-celebration-only')) {
+      await checkCorrectCelebration(browser, base, screenshots);
+      console.log('Correct-answer celebrations passed.');
+      return;
+    }
     await checkHeaderAndQuicksum(browser, base);
     if (headerOnly) return;
+    await checkCorrectCelebration(browser, base, screenshots);
     await checkArcadeRounds(browser, base, screenshots);
     await checkVictoryRotation(browser, base, screenshots);
     await checkGridColors(browser, base, screenshots);
@@ -2111,11 +2258,6 @@ async function run() {
         await page.getByText('You did it!', { exact: true }).waitFor();
         assert.equal(await total.evaluate((select) => getComputedStyle(select).backgroundColor), normalTotalBackground);
         assertSteadyGridPosition(await playPosition(page, '.actions'), beforeCheck, 'checking the total moved the actions');
-        if (touch)
-          assert.equal(
-            await page.locator('.celebrate').evaluate((element) => getComputedStyle(element).animationName),
-            'none',
-          );
         await page.clock.runFor(900);
         await page.getByText(lockInCopy, { exact: true }).waitFor();
         assertSteadyGridPosition(await playPosition(page, '.board'), board, 'next GridSum board moved the play area');
