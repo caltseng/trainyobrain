@@ -93,6 +93,16 @@ sha256sum -c trainyobrain-<commit>.tar.gz.sha256
 mkdir trainyobrain && tar -xzf trainyobrain-<commit>.tar.gz -C trainyobrain
 ```
 
-This repository does not deploy anything itself. caltseng/churchtree is the only publisher of main-branch.com. Its site build downloads the TrainYoBrain release it is pinned to, checks the SHA-256, unpacks it at `/trainyobrain/`, adds the Main Branch header, runs its header and theme checks and deploys [main-branch.com/trainyobrain/](https://main-branch.com/trainyobrain/). math.main-branch.com forwards there. The address does not change, so records and settings saved in players' browsers carry over. A merge here therefore reaches main-branch.com when churchtree's pin moves to its `build-<commit>` release and that churchtree change deploys. Until churchtree's site build switches to these releases, it still builds TrainYoBrain from its own copy of this code, so changes merged here also have to be brought across to churchtree to go live.
+This repository does not deploy anything itself. caltseng/churchtree is the only publisher of main-branch.com and serves TrainYoBrain at [main-branch.com/trainyobrain/](https://main-branch.com/trainyobrain/) with the Main Branch header; math.main-branch.com forwards there. The address does not change, so records and settings saved in players' browsers carry over.
 
-**Roll back** by pinning churchtree to an earlier `build-<commit>` release and deploying churchtree; the old build is still published and unchanged. To fix forward, revert the change here; the passing revert publishes a new release to pin. Saved records and settings stay in players' browsers either way, so a rollback must not change storage keys or saved record formats.
+How a merge here reaches main-branch.com:
+
+- **Today:** churchtree still builds TrainYoBrain from its own copy of this code. A change merged here goes live only once the same change is brought across to churchtree and churchtree's site workflow deploys it.
+- **Once churchtree switches to these releases:** churchtree pins one `build-<commit>` release. Its site build downloads that archive, checks the SHA-256, unpacks it at `/trainyobrain/`, adds the header, runs its header and theme checks and deploys. A merge here goes live when a churchtree change moves the pin to its release and deploys.
+
+**Roll back:**
+
+- **Today:** revert the change in churchtree's copy and let churchtree's site workflow deploy the revert. Also revert it here so the two copies stay the same.
+- **Once churchtree uses these releases:** pin churchtree to an earlier `build-<commit>` release and deploy churchtree. The old build is still published and unchanged. To fix forward instead, revert the change here; the passing revert publishes a new release to pin.
+
+Saved records and settings stay in players' browsers either way, so a rollback must not change storage keys or saved record formats.
