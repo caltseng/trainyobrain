@@ -1263,7 +1263,7 @@ async function checkArcadeRounds(browser, base, screenshots) {
       const tiles = page.getByRole('group', { name: 'Number board' }).locator('[data-tile]');
       await tiles.first().waitFor();
       const total = (await tiles.allTextContents()).reduce((sum, tile) => sum + Number(tile), 0);
-      await page.getByLabel(totalLabel).selectOption(String(total));
+      await numberPicker(page, totalLabel).selectOption(String(total));
       await page.getByRole('button', { name: 'Play again' }).click();
       await page.getByRole('status').filter({ hasText: /^0 of 1 rounds completed$/ }).waitFor();
     } finally {
