@@ -24,7 +24,7 @@ Count the dots in a frame of five or ten spaces and select the matching number. 
 
 ### [Number Bonds](https://main-branch.com/trainyobrain/?game=number-bonds)
 
-Pick three tiles in any order: two numbers and the number they add up to. There's only one matching trio on each board.
+Pick three tiles in any order: two numbers and the number they add up to. There's only one matching trio on each board. Under **Layout**, choose **Rows** or **Petals**, which arranges the numbers like the petals of a flower.
 
 ![Number Bonds board with five tiles and one selected](docs/screenshots/number-bonds.jpg)
 

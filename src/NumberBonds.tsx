@@ -6,6 +6,7 @@ import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import {
   bondCategory,
   generateBonds,
+  petalGeometry,
   readBondProfile,
   recordBond,
   saveBondProfile,
@@ -37,7 +38,22 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   const [cursor, setCursor] = useState(0);
   const best = profile.best[bondCategory(profile.settings)];
   const tileCount = profile.settings.tiles;
+  const petals = profile.settings.layout === 'petals';
   const columns = tileCount <= 4 ? tileCount : Math.ceil(tileCount / 2);
+  const flower = petalGeometry(tileCount);
+  const percent = (fraction: number) => `${fraction * 100}%`;
+  const boardStyle = petals
+    ? { '--petal-size': flower.width, '--petal-length': flower.length, '--flower-center': flower.inner * 1.7 }
+    : { '--columns': columns };
+  const petalStyle = (index: number) => {
+    const angle = (index * 360) / tileCount;
+    const radians = (angle * Math.PI) / 180;
+    return {
+      '--angle': `${angle}deg`,
+      left: percent(0.5 + flower.radius * Math.sin(radians)),
+      top: percent(0.5 - flower.radius * Math.cos(radians)),
+    } as CSSProperties;
+  };
 
   useLayoutEffect(() => {
     currentRound.current = round;
@@ -115,31 +131,36 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
         </p>}
         <div className="board-wrap">
           <div
-            className="board bond-board"
+            className={petals ? 'board bond-board petal-board' : 'board bond-board'}
             role="group"
             aria-label="Number bond tiles"
             ref={board}
             tabIndex={-1}
-            style={{ '--columns': columns } as CSSProperties}
+            style={boardStyle as CSSProperties}
           >
+            {petals && <span className="flower-center" aria-hidden="true" />}
             {round?.values.map((value, index) => (
               <button
                 type="button"
                 className="tile"
                 key={index}
                 data-tile={index}
+                style={petals ? petalStyle(index) : undefined}
                 aria-label={`${value}, tile ${index + 1}`}
                 aria-pressed={round.selected.includes(index)}
                 disabled={round.solved}
                 tabIndex={cursor === index ? 0 : -1}
                 onFocus={() => setCursor(index)}
                 onKeyDown={(event) => {
-                  const step = {
-                    ArrowRight: 1,
-                    ArrowLeft: -1,
-                    ArrowDown: columns,
-                    ArrowUp: -columns,
-                  }[event.key];
+                  // Petals go clockwise from the top, so every arrow moves to a neighbouring petal.
+                  const step = petals
+                    ? { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
+                    : {
+                        ArrowRight: 1,
+                        ArrowLeft: -1,
+                        ArrowDown: columns,
+                        ArrowUp: -columns,
+                      }[event.key];
                   if (!step) return;
                   event.preventDefault();
                   const next = (index + step + round.values.length) % round.values.length;
@@ -152,7 +173,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
                   if (event.detail === 0 || pressedRound.current === round) pick(index);
                 }}
               >
-                {value}
+                {petals ? <span>{value}</span> : value}
               </button>
             ))}
           </div>
@@ -216,12 +237,13 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
           </p>
           <p>
             Tap again to deselect. After a wrong trio, change a tile or start a fresh trio with an unselected tile. Use
-            arrow keys to move and Space or Enter to select.
+            arrow keys to move and Space or Enter to select. Layout shows the tiles in Rows or as Petals around a
+            flower; in Petals, the arrows go around the flower.
           </p>
           <p>
             A correct selection celebrates and automatically starts the next problem. There is no Next click. Timing
             starts when the tiles appear and excludes the celebration. First-try records are saved on this device,
-            separately for each tile count and maximum. Under three seconds earns a star!
+            separately for each tile count and maximum, and shared by both layouts. Under three seconds earns a star!
           </p>
         </details>
         {profile.warning && <p role="status">{profile.warning}</p>}

@@ -1,20 +1,43 @@
 import { keepBest, type BestTimes } from './timing.ts';
 import { shuffle } from './shuffle.ts';
 
+export const bondLayouts = { rows: 'Rows', petals: 'Petals' } as const;
+export type BondLayout = keyof typeof bondLayouts;
+
 export interface BondSettings {
   tiles: number;
   maximum: number;
+  layout: BondLayout;
 }
+type BondPuzzle = Pick<BondSettings, 'tiles' | 'maximum'>;
 
 export type Bond = readonly [number, number, number];
 const key = 'trainyobrain.number-bonds.v1';
-export const defaultBondSettings: BondSettings = { tiles: 5, maximum: 20 };
+export const defaultBondSettings: BondSettings = { tiles: 5, maximum: 20, layout: 'rows' };
+
+export function isBondLayout(value: unknown): value is BondLayout {
+  return value === 'rows' || value === 'petals';
+}
+
+/*
+ * Petal geometry as fractions of the square flower's width. Petals are spaced evenly from the top,
+ * clockwise, each pointing away from the center. The inner end stays far enough out that
+ * neighbouring petals cannot touch: at radius r, half a petal's width spans less than half the
+ * angle between petals.
+ */
+export function petalGeometry(count: number) {
+  const width = ({ 3: 0.28, 4: 0.26, 5: 0.24, 6: 0.22, 7: 0.2 } as Record<number, number>)[count] ?? 0.18;
+  const inner = Math.max(0.14, ((width / 2) / Math.tan(Math.PI / count)) * 1.08);
+  const length = Math.min(0.47 - inner, width * 1.4);
+  return { width, length, radius: inner + length / 2, inner };
+}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-export function validBondSettings(value: unknown): value is BondSettings {
+// Layout is read separately: profiles saved before it existed have none and load as Rows.
+export function validBondSettings(value: unknown): value is BondPuzzle {
   return (
     isObject(value) &&
     typeof value.tiles === 'number' &&
@@ -41,7 +64,7 @@ export function findBonds(values: readonly number[]): Bond[] {
   return found;
 }
 
-export function bondSettingsError(settings: BondSettings) {
+export function bondSettingsError(settings: BondPuzzle) {
   if (!validBondSettings(settings)) return 'Choose 3–8 tiles and a whole-number maximum from 3–100.';
   const { tiles, maximum } = settings;
   const minimum = 2 * tiles - 3;
@@ -52,7 +75,7 @@ export function bondSettingsError(settings: BondSettings) {
 }
 
 export function generateBonds(
-  settings: BondSettings,
+  settings: BondPuzzle,
   random = Math.random,
 ): { values: number[]; bond: Bond; error?: never } | { error: string; values?: never; bond?: never } {
   const error = bondSettingsError(settings);
@@ -102,11 +125,12 @@ export function selectBondTile(round: BondRound, index: number): BondRound {
   return { ...round, selected, solved, retried: round.retried || (selected.length === 3 && !solved) };
 }
 
-export function bondCategory(settings: BondSettings) {
+// Layout only arranges the tiles, so both layouts share best times.
+export function bondCategory(settings: BondPuzzle) {
   return `${settings.tiles}:${settings.maximum}`;
 }
 
-export function recordBond(best: BestTimes, settings: BondSettings, round: BondRound, elapsed: number) {
+export function recordBond(best: BestTimes, settings: BondPuzzle, round: BondRound, elapsed: number) {
   return round.solved && !round.retried ? keepBest(best, bondCategory(settings), elapsed) : best;
 }
 
@@ -136,7 +160,9 @@ export function readBondProfile(storage?: Pick<Storage, 'getItem'>): BondProfile
         throw new Error('Invalid Number Bonds record');
       best[category] = time;
     }
-    return { settings: data.settings, best, warning: '' };
+    const { tiles, maximum } = data.settings;
+    const layout = (data.settings as { layout?: unknown }).layout;
+    return { settings: { tiles, maximum, layout: isBondLayout(layout) ? layout : 'rows' }, best, warning: '' };
   } catch {
     return { ...initial, warning: 'Saved progress could not be loaded.' };
   }

@@ -1,5 +1,5 @@
 import { levels, modes, type Level, type Mode } from './board.ts';
-import type { BondSettings } from './number-bonds.ts';
+import { bondLayouts, isBondLayout, type BondSettings } from './number-bonds.ts';
 import type { Preferences } from './profile.ts';
 import { addendCounts, defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode, type FrameMode, type FrameSize } from './ten-frame.ts';
@@ -80,6 +80,16 @@ export function BondSettings({ value, onChange }: { value: BondSettings; onChang
         </select>
       </label>
       <Maximum value={value.maximum} min={3} max={100} onChange={(maximum) => onChange({ ...value, maximum })} />
+      <label>
+        Layout
+        <select value={value.layout} onChange={(event) => {
+          const layout = event.target.value;
+          if (!isBondLayout(layout)) throw new Error(`Unknown Number Bonds layout: ${layout}`);
+          onChange({ ...value, layout });
+        }}>
+          {Object.entries(bondLayouts).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>
     </>
   );
 }
