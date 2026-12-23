@@ -1,4 +1,4 @@
-import { useId, type CSSProperties } from 'react';
+import { useId, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import './arcade-celebration.css';
 import './arcade-victory-scenes.css';
 import type { ArcadeCelebrationVariant } from './arcade.ts';
@@ -279,12 +279,31 @@ export function PersonalBest({ time }: { time: string }) {
 const scenes = { lift: Lift, flip: Flip, smash: Smash, blast: Blast, dance: Dance, finish: Finish } satisfies
   Record<ArcadeCelebrationVariant, () => React.JSX.Element>;
 
+const motionQuery = '(prefers-reduced-motion: no-preference)';
+
+function subscribeToMotion(onChange: () => void) {
+  const media = window.matchMedia(motionQuery);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
+function allowsMotion() {
+  return window.matchMedia(motionQuery).matches;
+}
+
 export function ArcadeCelebration({ variant, time = '' }: { variant: ArcadeCelebrationVariant | 'best'; time?: string }) {
+  const canReplay = useSyncExternalStore(subscribeToMotion, allowsMotion);
+  const [play, setPlay] = useState(0);
   const Scene = variant === 'best' ? Best : scenes[variant];
-  return (
-    <svg className="arcade-celebration" data-variant={variant} viewBox={variant === 'best' ? '0 30 600 400' : '0 0 600 430'}
+  const art = (
+    <svg key={play} className="arcade-celebration" data-variant={variant} viewBox={variant === 'best' ? '0 30 600 400' : '0 0 600 430'}
       aria-hidden="true" focusable="false">
       <Scene time={time} />
     </svg>
   );
+  return canReplay ? (
+    <button type="button" className="arcade-replay" aria-label="Replay animation" onClick={() => setPlay((play) => play + 1)}>
+      {art}
+    </button>
+  ) : art;
 }

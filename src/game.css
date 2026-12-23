@@ -219,10 +219,17 @@
 .equation p { margin: 4px 0 0; color: var(--tyb-muted); font-weight: 620; font-size: .88rem; }
 .answer { display: grid; align-content: center; gap: 4px; padding: 6px 8px; text-align: center; }
 .answer-status { min-height: 2lh; font-size: .8rem; color: var(--tyb-alert); }
-.answer > span { font-weight: 740; }
-.answer-row { display: flex; justify-content: center; gap: 8px; }
-.answer-row select { min-width: 90px; padding: 0 6px; }
-.answer button { padding-inline: 10px; }
+.answer label { font-weight: 740; }
+.answer select { width: 100%; padding: 0 10px; }
+.game .answer[data-ready=true] {
+  border-color: var(--tyb-lime);
+  box-shadow: inset 0 0 0 1px var(--tyb-lime);
+}
+.game .answer[data-ready=true] select {
+  background: var(--tyb-lime);
+  color: var(--tyb-on-lime);
+  font-weight: 800;
+}
 
 .board-wrap { position: relative; margin: 12px auto; }
 .board {
@@ -649,7 +656,7 @@
   #standalone-header .long-label { display: none; }
   #standalone-header .short-label { display: inline; }
   .grid-sum-controls { grid-template-columns: minmax(0, 1fr); }
-  .answer { grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 8px; }
+  .answer { grid-template-columns: 1fr 1fr; align-items: center; column-gap: 8px; }
   .answer-status { grid-column: 1 / -1; min-height: 1lh; }
 }
 

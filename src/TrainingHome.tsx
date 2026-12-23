@@ -186,11 +186,11 @@ export function TrainingHome({ GridSum, startInArcade, onActiveGame }: {
 
   if (summaryCelebration && result) {
     return (
-      <section className="card arcade-panel" data-game={game} aria-labelledby="arcade-summary">
-        <ArcadeCelebration variant={summaryCelebration} time={secondsLabel(result.average)} />
+      <section className="card arcade-panel arcade-summary" data-game={game} aria-labelledby="arcade-summary">
         <h2 id="arcade-summary" ref={summary} tabIndex={-1}>
           {summaryCelebration === 'best' ? 'Arcade complete! Personal best!' : 'Arcade complete!'}
         </h2>
+        <ArcadeCelebration variant={summaryCelebration} time={secondsLabel(result.average)} />
         <p>{gameNames[game]}: {rounds} {rounds === 1 ? 'round' : 'rounds'} completed</p>
         <p>Average time per question: <strong>{secondsLabel(result.average)}</strong></p>
         {result.warning && <p role="status">{result.warning}</p>}
