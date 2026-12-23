@@ -14,7 +14,9 @@ interface Props {
 export function Board({ game, size, hint, latest, boardRef, onSelect }: Props) {
   const [cursor, setCursor] = useState(0);
   const [notes, setNotes] = useState<Record<string, number | null>>({});
-  const [activeNote, setActiveNote] = useState<string | null>(null);
+  const [openNote, setActiveNote] = useState<string | null>(null);
+  const finished = game.phase === 'finished';
+  const activeNote = finished ? null : openNote;
   const noteTriggers = useRef<Record<string, HTMLButtonElement | null>>({});
   const previousActiveNote = useRef<string | null>(null);
   const active = game.tiles[cursor] != null ? cursor : game.tiles.findIndex((tile) => tile !== null);
@@ -35,11 +37,11 @@ export function Board({ game, size, hint, latest, boardRef, onSelect }: Props) {
   useLayoutEffect(() => {
     if (activeNote) {
       boardRef.current?.querySelector<HTMLDivElement>('.sum-note-popover [role="spinbutton"]')?.focus({ preventScroll: true });
-    } else if (previousActiveNote.current) {
+    } else if (!finished && previousActiveNote.current) {
       noteTriggers.current[previousActiveNote.current]?.focus({ preventScroll: true });
     }
     previousActiveNote.current = activeNote;
-  }, [activeNote, boardRef]);
+  }, [activeNote, boardRef, finished]);
 
   const activeNoteLabel = activeNote
     ? `${activeNote.split('-')[0]} ${Number(activeNote.split('-')[1]) + 1} sum`
@@ -73,7 +75,7 @@ export function Board({ game, size, hint, latest, boardRef, onSelect }: Props) {
             </button>
           );
         }
-        if (game.phase === 'finished')
+        if (finished)
           return (
             <div key={index} className="tile remainder" aria-label={`${value}, unused`}>
               {value}
@@ -114,7 +116,7 @@ export function Board({ game, size, hint, latest, boardRef, onSelect }: Props) {
               aria-label={`${axis} ${index + 1} sum`}
               aria-describedby={`sum-note-${axis}-${index}`}
               aria-expanded={activeNote === `${axis}-${index}`}
-              disabled={game.phase === 'finished'}
+              disabled={finished}
               ref={(element) => {
                 noteTriggers.current[`${axis}-${index}`] = element;
               }}

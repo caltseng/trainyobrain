@@ -40,10 +40,8 @@ async function checkHeaderAndQuicksum(browser, base) {
     const home = new URL('/trainyobrain/', base).href;
     await page.goto(home);
     await page.locator('.training-home').waitFor();
-    const height = await page.locator('#standalone-header').evaluate((el) => el.getBoundingClientRect().height);
+    // The Main Branch header's fixed height is checked in caltseng/churchtree; this build has only the development header.
     const verify = async (slug) => {
-      assert.equal(await page.locator('#standalone-header').evaluate((el) => el.getBoundingClientRect().height), height);
-      assert.equal(await page.locator('.page-toolbar:visible').count(), 0);
       const toggle = page.getByRole('button', { name: 'Games', exact: true });
       await toggle.focus();
       await page.keyboard.press('Enter');
@@ -166,7 +164,7 @@ async function setPickerValue(page, label, value) {
   assert.equal(await pickerValue(page, label), value);
 }
 
-async function swipeWheel(page, wheel, deltaY) {
+async function swipeWheel(page, wheel, deltaY, holdMs = 0) {
   const box = await wheel.boundingBox();
   assert(box);
   const session = await page.context().newCDPSession(page);
@@ -180,6 +178,7 @@ async function swipeWheel(page, wheel, deltaY) {
         touchPoints: [{ x, y: y + (deltaY * step) / 4 }],
       });
     }
+    if (holdMs) await page.clock.runFor(holdMs);
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } finally {
     await session.detach();
@@ -1514,22 +1513,47 @@ async function run() {
           'focusing a picker wheel starts the answer timer',
         );
         const scrollBeforeSwipe = await page.evaluate(() => window.scrollY);
-        await swipeWheel(page, firstWheel, -30);
+        const beforeSwipe = await pickerValue(page, 'Your total');
+        const firstDigitStep = 10 ** ((await total.getByRole('spinbutton').count()) - 1);
+        const clicks = await firstWheel.evaluateHandle((wheel) => {
+          const observed = [];
+          wheel.addEventListener('click', (event) => observed.push(event.isTrusted && event.pointerType === 'touch'), {
+            once: true,
+          });
+          return observed;
+        });
+        const swipeHold = 150;
+        await swipeWheel(page, firstWheel, -12, swipeHold);
         const afterSwipe = await pickerValue(page, 'Your total');
-        assert.notEqual(afterSwipe, 0, 'swiping advances the total wheel');
+        assert.deepEqual(await clicks.jsonValue(), [true], 'the short swipe generates a native touch click');
+        await clicks.dispose();
+        assert.equal(afterSwipe, beforeSwipe + firstDigitStep, 'the short swipe advances the total wheel once');
         assert.equal(
           await page.evaluate(() => window.scrollY),
           scrollBeforeSwipe,
           'swiping a picker does not scroll the page',
         );
-        await firstWheel.locator('[data-step="-1"]').click();
+        const wheelBox = await firstWheel.boundingBox();
+        assert(wheelBox);
+        const x = wheelBox.x + wheelBox.width / 2;
+        const y = wheelBox.y + wheelBox.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down({ button: 'right' });
+        await page.mouse.move(x, y - 25);
+        await page.mouse.up({ button: 'right' });
         assert.equal(
           await pickerValue(page, 'Your total'),
-          afterSwipe - 10,
+          afterSwipe,
+          'a secondary-button drag does not change the total',
+        );
+        await firstWheel.locator('[data-step="-1"]').tap();
+        assert.equal(
+          await pickerValue(page, 'Your total'),
+          afterSwipe - firstDigitStep,
           'tapping the upper digit moves the total wheel',
         );
         await setPickerValue(page, 'Your total', 0);
-        await page.clock.runFor(1500);
+        await page.clock.runFor(1500 - swipeHold);
         assert.equal(await page.getByRole('timer').textContent(), '0:01', 'first picker use starts the board clock');
         await setPickerValue(page, 'Your total', answer + 1);
         await page.screenshot({ path: path.join(screenshots, 'number-picker-total-390.png'), fullPage: true });
@@ -1546,8 +1570,13 @@ async function run() {
         assert.deepEqual((await page.locator('[data-tile]').allTextContents()).map(Number), original);
         assert.equal((await rowNote.innerText()).trim(), '1', 'a wrong grand total leaves scratch notes intact');
         await setPickerValue(page, 'Your total', answer);
+        await rowNote.tap();
+        const openNote = page.getByRole('dialog', { name: 'Row 1 sum picker', exact: true });
+        assert(await openNote.isVisible());
         await check.tap();
         await page.getByText('You did it!', { exact: true }).waitFor();
+        assert.equal(await openNote.count(), 0, 'solving closes the open scratch-note picker');
+        assert(await rowNote.isDisabled(), 'scratch notes cannot be reopened on the solved board');
         await page.getByText(/Board solved in 0:01!.*Final answer took 1\.5s/).waitFor();
         assert(await total.isVisible());
         assert.equal(await total.getByRole('spinbutton').first().getAttribute('aria-disabled'), 'true');

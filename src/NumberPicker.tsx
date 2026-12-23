@@ -65,9 +65,9 @@ export function NumberPicker({ label, min, max, value, onChange, onUse, labelled
   }
 
   function onWheelPointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (disabled) return;
+    if (disabled || !event.isPrimary || event.button !== 0) return;
+    suppressClick.current = false;
     onUse?.();
-    if (!event.isPrimary) return;
     pointer.current = { id: event.pointerId, y: event.clientY, at: performance.now() };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
@@ -76,12 +76,11 @@ export function NumberPicker({ label, min, max, value, onChange, onUse, labelled
     const start = pointer.current;
     if (!start || start.id !== event.pointerId) return;
     pointer.current = null;
+    if (disabled) return;
     const distance = start.y - event.clientY;
     if (Math.abs(distance) < 8) return;
+    // The browser can dispatch click after pointerup's microtasks have run.
     suppressClick.current = true;
-    queueMicrotask(() => {
-      suppressClick.current = false;
-    });
     const elapsed = Math.max(1, performance.now() - start.at);
     const steps = Math.min(9, Math.max(1, Math.round(Math.abs(distance) / 22), Math.round((Math.abs(distance) / elapsed) * 8)));
     stepDigit(position, distance > 0 ? 1 : -1, steps);
@@ -119,12 +118,12 @@ export function NumberPicker({ label, min, max, value, onChange, onUse, labelled
               onKeyDown={(event) => onWheelKeyDown(event, position)}
               onPointerDown={onWheelPointerDown}
               onPointerUp={(event) => onWheelPointerUp(event, position)}
-              onPointerCancel={() => {
-                pointer.current = null;
+              onLostPointerCapture={(event) => {
+                if (pointer.current?.id === event.pointerId) pointer.current = null;
               }}
               onClick={(event) => {
                 if (disabled) return;
-                if (suppressClick.current) {
+                if (suppressClick.current && event.detail > 0) {
                   suppressClick.current = false;
                   return;
                 }

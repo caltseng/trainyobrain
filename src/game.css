@@ -84,8 +84,9 @@
 .tyb .page-header .game-nav .toolbar-link { min-height: 44px; padding-inline: 12px; font-family: var(--tyb-display); }
 .tyb .page-header .game-nav .toolbar-link[aria-current=page] { border-color: var(--tyb-lime); box-shadow: inset 3px 0 var(--tyb-lime); }
 .tyb:has(.lobby-nav-toggle[aria-expanded=false]) :is(.page-toolbar:has(.game-nav), #standalone-header .game-nav) { display: none; }
-#standalone-header { position: relative; }
-#standalone-header .game-nav { position: absolute; z-index: 20; right: 0; display: grid; padding: 8px; border: 1px solid var(--tyb-border); border-radius: var(--tyb-radius-m); background: var(--tyb-page); }
+#standalone-header { position: relative; display: flex; align-items: center; gap: var(--tyb-gap); }
+#standalone-header h1 { flex: 1; min-width: 0; }
+#standalone-header .game-nav { position: absolute; z-index: 20; top: 100%; right: 0; display: grid; padding: 8px; border: 1px solid var(--tyb-border); border-radius: var(--tyb-radius-m); background: var(--tyb-page); }
 
 /* 3. Shared primitives */
 .game :is(button, input, select) { color: inherit; font: inherit; }
