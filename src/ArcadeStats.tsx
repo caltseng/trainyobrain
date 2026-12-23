@@ -1,11 +1,22 @@
 import { Fragment, useState } from 'react';
-import { averageTime, describeCategory, gameIds, gameNames, loadArcadeHistory, usualTime } from './arcade-stats.ts';
+import { averageTime, describeCategory, gameIds, gameNames, loadArcadeHistory, resetArcadeHistory, usualTime } from './arcade-stats.ts';
 import { secondsLabel } from './timing.ts';
 
 const dateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 export function ArcadeStats() {
-  const [{ history, warning }] = useState(() => loadArcadeHistory());
+  const [{ history, warning }, setHistory] = useState(() => loadArcadeHistory());
+  const [resetting, setResetting] = useState(false);
+  const [resetMessage, setResetMessage] = useState('');
+  async function resetStats() {
+    if (!window.confirm('Reset arcade stats? This permanently deletes finished runs and arcade best times in this browser. Regular-play records and settings will stay.')) return;
+    setResetting(true);
+    setResetMessage('');
+    const result = await resetArcadeHistory();
+    if (!result.warning) setHistory(loadArcadeHistory());
+    setResetMessage(result.warning || 'Arcade stats reset.');
+    setResetting(false);
+  }
   const categories = Object.entries(history?.categories ?? {}).flatMap(([key, stats]) => {
     const description = describeCategory(key);
     return description ? [{ key, stats, ...description }] : [];
@@ -17,6 +28,10 @@ export function ArcadeStats() {
         <h2 id="stats-heading">Arcade Stats</h2>
         <a className="stats-link" href="./">Back to Home</a>
       </header>
+      <button type="button" onClick={resetStats} disabled={resetting || (history !== null && categories.length === 0)}>
+        {resetting ? 'Resetting stats...' : 'Reset stats'}
+      </button>
+      {resetMessage && <p role="status">{resetMessage}</p>}
       {warning ? <p role="status">{warning}</p> : (
         <>
           <p className="stats-explainer">Usual time is the median of up to 10 recent run averages for the same settings.</p>

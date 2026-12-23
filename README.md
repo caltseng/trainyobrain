@@ -49,7 +49,7 @@ After an Arcade run, choose **Play again** to start another run with the same ga
 
 *Example finish: one completed Quicksum round.*
 
-Open [**Stats**](https://main-branch.com/trainyobrain/?view=stats) from the lobby or finish screen to see completed runs, usual and best averages, and your fastest single answer. Times are grouped by game and challenge settings. Older runs still count toward totals and bests after they leave the recent runs list. Arcade stats stay in this browser and are separate from Regular play records.
+Open [**Stats**](https://main-branch.com/trainyobrain/?view=stats) from the lobby or finish screen to see completed runs, usual and best averages, and your fastest single answer. Times are grouped by game and challenge settings. Older runs still count toward totals and bests after they leave the recent runs list. Arcade stats stay in this browser and are separate from Regular play records. **Reset stats** asks for confirmation before deleting arcade runs and best times; Regular play records and settings stay unchanged.
 
 ## Set up and develop
 

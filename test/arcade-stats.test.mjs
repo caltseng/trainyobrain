@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { arcadeStatsKey, loadArcadeHistory, recentRunLimit, saveArcadeRun, usualTime } from '../src/arcade-stats.ts';
+import { arcadeStatsKey, loadArcadeHistory, recentRunLimit, resetArcadeHistory, saveArcadeRun, usualTime } from '../src/arcade-stats.ts';
 
 function storage() {
   const entries = new Map();
@@ -92,4 +92,41 @@ test('only a faster run than the saved best average is a new best', async () => 
   assert.equal((await saveArcadeRun(run(2, [2500]), disk, immediateLock)).best, false, 'slower');
   assert.equal((await saveArcadeRun(run(3, [2000]), disk, immediateLock)).best, false, 'equal');
   assert.equal((await saveArcadeRun(run(4, [1000, 2999]), disk, immediateLock)).best, true, 'better average');
+});
+
+test('reset clears all arcade totals and bests, preserves unrelated data, and accepts fresh runs', async () => {
+  const disk = storage();
+  disk.setItem('regular-play', '{"settings":"saved","best":800}');
+  for (const [index, category] of ['grid:easy:leftovers', 'frame:5:count', 'bonds:5:20', quicksum].entries()) {
+    assert.equal((await saveArcadeRun(run(index + 1, [1000]), disk, immediateLock)).warning, '');
+  }
+  assert.deepEqual(await resetArcadeHistory(disk, immediateLock), { warning: '' });
+  assert.deepEqual(loadArcadeHistory(disk).history, { categories: {}, recent: [] });
+  assert.equal(disk.getItem('regular-play'), '{"settings":"saved","best":800}');
+  assert.deepEqual(await saveArcadeRun(run(5, [2000]), disk, immediateLock), { best: false, warning: '' });
+  assert.equal(loadArcadeHistory(disk).history.categories[quicksum].count, 1);
+});
+
+test('reset serializes with saves, and storage or locking failures preserve saved history and warn', async () => {
+  const disk = storage();
+  await saveArcadeRun(run(1, [1000]), disk, immediateLock);
+  const saved = disk.getItem(arcadeStatsKey);
+  const blocked = { getItem: disk.getItem, setItem: () => { throw new Error('denied'); } };
+  assert.ok((await resetArcadeHistory(blocked, immediateLock)).warning);
+  const unavailableLock = { request: () => Promise.reject(new Error('timeout')) };
+  assert.ok((await resetArcadeHistory(disk, unavailableLock)).warning);
+  assert.ok((await resetArcadeHistory(disk, null)).warning);
+  assert.equal(disk.getItem(arcadeStatsKey), saved);
+  let release;
+  let queue = new Promise((resolve) => { release = resolve; });
+  const locks = { request: (name, _options, write) => {
+    assert.equal(name, arcadeStatsKey);
+    queue = queue.then(write);
+    return queue;
+  } };
+  const pendingSave = saveArcadeRun(run(2, [900]), disk, locks);
+  const reset = resetArcadeHistory(disk, locks);
+  release();
+  await Promise.all([pendingSave, reset]);
+  assert.deepEqual(loadArcadeHistory(disk).history, { categories: {}, recent: [] });
 });

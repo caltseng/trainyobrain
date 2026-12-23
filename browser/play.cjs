@@ -1999,6 +1999,11 @@ async function run() {
     });
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    if (process.argv.includes('--stats-reset-only')) {
+      await require('./stats-reset.cjs')(browser, base, screenshots);
+      console.log('Stats reset checks passed.');
+      return;
+    }
     if (process.argv.includes('--arcade-rounds-only')) {
       await checkArcadeRounds(browser, base, screenshots);
       console.log('Arcade round choices passed.');
@@ -2021,6 +2026,7 @@ async function run() {
     }
     await checkHeaderAndQuicksum(browser, base);
     if (headerOnly) return;
+    await require('./stats-reset.cjs')(browser, base, screenshots);
     await checkCorrectCelebration(browser, base, screenshots);
     await checkArcadeRounds(browser, base, screenshots);
     await checkVictoryRotation(browser, base, screenshots);
