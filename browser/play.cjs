@@ -3002,7 +3002,7 @@ async function run() {
       await menu.click();
       await menuStats.click();
       await statsPage.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
-      assert.equal(await statsPage.getByText('Play an arcade run to start your stats!', { exact: true }).count(), 4);
+      assert.equal(await statsPage.getByText('Play an arcade run to start your stats!', { exact: true }).count(), 5);
       await assertFits(statsPage);
       await statsPage.screenshot({ path: path.join(screenshots, `stats-empty-${width}.png`), fullPage: true });
       await statsPage.getByRole('link', { name: 'Back to Home' }).click();
