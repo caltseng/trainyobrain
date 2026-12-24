@@ -968,8 +968,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 420px) {
-  .game .answer select { padding: 0 36px 0 14px; }
-  .answer::after { right: 14px; }
+  /* Compact picker and instruction so the row fits even with wide system fonts. */
+  .game .answer select { padding: 0 26px 0 10px; }
+  .answer::after { right: 10px; width: 7px; height: 7px; }
+  .grid-sum-prompt strong { font-size: .9375rem; }
   .game-hero {
     --art-size: 1.65rem;
     grid-template: "art copy" auto "art rules" auto / calc(var(--art-size) * 3.2) minmax(0, 1fr);
