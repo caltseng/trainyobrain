@@ -160,17 +160,31 @@ async function checkHeaderAndQuicksum(browser, base) {
     await page.locator('.training-home').waitFor();
     // The Main Branch header's fixed height is checked in caltseng/churchtree; this build has only the development header.
     const verify = async (slug) => {
-      const toggle = page.getByRole('button', { name: 'Games', exact: true });
-      await toggle.focus();
-      await page.keyboard.press('Enter');
-      const current = page.locator('.game-nav [aria-current=page]');
+      assert.equal(await page.getByRole('button', { name: 'Games', exact: true, includeHidden: true }).count(), 0);
+      const nav = page.getByRole('navigation', { name: 'Direct game links' });
+      const current = nav.locator('[aria-current=page]');
       assert.equal(await current.getAttribute('href'), slug ? `?game=${slug}` : './');
-      assert.equal(await page.locator('.game-nav a:visible').count(), 5);
+      const links = nav.getByRole('link');
+      assert.deepEqual(await links.evaluateAll((elements) => elements.map((el) => el.getAttribute('href'))), [
+        './', ...games.map(([, game]) => `?game=${game}`),
+      ]);
+      for (const link of await links.all()) {
+        const box = await link.boundingBox();
+        assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
+      }
       await assertFits(page);
-      await page.keyboard.press('Escape');
-      assert(await toggle.evaluate((el) => el.matches(':focus')));
     };
     await verify();
+    const nav = page.getByRole('navigation', { name: 'Direct game links' });
+    const maxTabs = await page.locator('a[href], button, input, select, textarea, [tabindex]').count();
+    for (let tab = 0; tab < maxTabs && !(await nav.locator(':focus').count()); tab++) {
+      await page.keyboard.press('Tab');
+    }
+    for (const [index, name] of ['Home', ...games.map(([name]) => name)].entries()) {
+      if (index > 0) await page.keyboard.press('Tab');
+      const link = nav.getByRole('link', { name, exact: true });
+      assert(await link.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'));
+    }
     for (const [name, slug] of games) {
       await page.goto(`${home}?game=${slug}`);
       await page.locator('.play-area').waitFor();
@@ -623,7 +637,6 @@ async function play(page, screenshots) {
 
 async function playTenFrame(page, touch, screenshots, width) {
   const games = page.locator('.game-nav');
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   const tenFrame = games.locator('a[href="?game=ten-frame"]');
   if (touch) await tenFrame.tap();
   else await tenFrame.click();
@@ -781,13 +794,11 @@ async function playTenFrame(page, touch, screenshots, width) {
     );
     await page.setViewportSize(viewport);
   }
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await games.getByRole('link', { name: 'GridSum' }).click();
   await page.getByRole('heading', { name: 'TrainYoBrain · GridSum', exact: true }).waitFor();
 }
 
 async function playNumberBonds(page, touch, screenshots, width) {
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   const link = page.locator('.game-nav a[href="?game=number-bonds"]');
   await link.click();
   await page.getByRole('heading', { name: 'TrainYoBrain · Number Bonds', exact: true }).waitFor();
@@ -1095,7 +1106,6 @@ async function assertPetals(page, board, count, width) {
 }
 
 async function playQuicksum(page, touch, screenshots, width) {
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   const link = page.locator('.game-nav a[href="?game=quicksum"]');
   await link.click();
   await page.getByRole('heading', { name: 'TrainYoBrain · Quicksum', exact: true }).waitFor();
@@ -1116,18 +1126,6 @@ async function playQuicksum(page, touch, screenshots, width) {
   assert.equal(new Set(options).size, 4);
   assert(options.includes(total));
   await assertFits(page);
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
-  const navLinksFit = await page
-    .getByRole('navigation', { name: 'Direct game links' })
-    .getByRole('link')
-    .evaluateAll((links) =>
-      links.every((link) => {
-        const { left, right, height } = link.getBoundingClientRect();
-        return left >= 0 && right <= document.documentElement.clientWidth && height > 0;
-      }),
-    );
-  assert(navLinksFit, 'game navigation must stay visible inside the viewport');
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.screenshot({ path: path.join(screenshots, `quicksum-${width}.png`) });
 
   const wrong = group.getByRole('button', { name: String(options.find((option) => option !== total)), exact: true });
@@ -1253,7 +1251,6 @@ async function playLobby(page, touch, screenshots, width) {
   const activate = (control) => (touch ? control.tap() : control.press('Enter'));
   const pick = (name) => page.getByRole('radio', { name, exact: true });
   const lobby = page.getByRole('heading', { name: 'Small games. Big play.' });
-  const menu = page.getByRole('button', { name: 'Games', exact: true });
   const settings = page.locator('.lobby-settings summary');
   const hero = page.locator('.game-hero');
   const tapGame = (name) => pick(name).locator('..').tap();
@@ -1268,9 +1265,7 @@ async function playLobby(page, touch, screenshots, width) {
     assert(box && box.width > 0 && box.x >= 0 && box.x + box.width <= width);
   }
   if (width === 1440) await assertBrandIcons(page);
-  await activate(menu);
   assert.equal(await link.getAttribute('aria-current'), 'page');
-  await activate(menu);
   assert.equal(await page.getByRole('group', { name: 'Number board' }).count(), 0);
   assert(await pick('Arcade').isChecked());
   assert.equal(await numberPicker(page, 'Rounds').inputValue(), '10');
@@ -1369,7 +1364,6 @@ async function playLobby(page, touch, screenshots, width) {
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
   assert.equal(await page.getByRole('status').filter({ hasText: 'rounds completed' }).count(), 0);
-  await activate(menu);
   await activate(link);
   await lobby.waitFor();
   if (touch) await page.setViewportSize(viewport);
@@ -1564,11 +1558,6 @@ async function checkGridControls(browser, base, screenshots) {
 }
 
 async function playArcade(page, touch, screenshots, width) {
-  const menu = page.getByRole('button', { name: 'Games', exact: true });
-  if (await menu.isVisible()) {
-    if (touch) await menu.tap();
-    else await menu.click();
-  }
   const link = page.getByRole('link', { name: 'Home', exact: true });
   await link.click();
   await page.getByRole('heading', { name: 'Small games. Big play.' }).waitFor();
@@ -1770,7 +1759,6 @@ async function playArcade(page, touch, screenshots, width) {
     await progress(0, 2).waitFor();
     await activate(correct);
     await progress(1, 2).waitFor();
-    await activate(menu);
     await link.click();
     await start.waitFor();
     await advance();
@@ -1948,7 +1936,6 @@ async function playArcade(page, touch, screenshots, width) {
   await page.getByLabel('Question').selectOption('missing');
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
-  await menu.click();
   await link.waitFor();
   const lastAnswer = page.getByRole('group', { name: 'Number choices' })
     .getByRole('button', { name: String(5 - await page.locator('.frame-dot:not(.missing)').count()), exact: true });
@@ -2458,7 +2445,6 @@ async function checkHosting(browser, home) {
     assert.equal(page.url(), home);
     const wordmark = page.locator('.training-brand-wordmark');
     await wordmark.evaluate((image) => image.decode());
-    await page.getByRole('button', { name: 'Games', exact: true }).click();
     await page.getByRole('link', { name: 'Quicksum', exact: true }).click();
     await page.locator('.quicksum-problem strong').waitFor();
     assert.equal(page.url(), new URL('?game=quicksum', home).href);
@@ -2517,28 +2503,46 @@ async function playPlayers(page, touch, screenshots, width) {
   await home();
   await lobby.waitFor();
 
+  const lobbyTop = () => page.locator('.lobby-form').evaluate((form) => form.getBoundingClientRect().top + scrollY);
+  const steadyTop = await lobbyTop();
   await press(toggle);
+  const panel = page.getByRole('dialog', { name: 'Players', exact: true });
+  const closePanel = panel.getByRole('button', { name: 'Close', exact: true });
+  const notice = panel.locator('.player-notice');
   await bar.getByText('Players and their times stay on this device.', { exact: true }).waitFor();
+  assert.equal(await lobbyTop(), steadyTop, 'opening the players dialog does not move the lobby');
+  assert(await closePanel.evaluate((button) => button === document.activeElement), 'Close receives initial focus');
+  const card = await panel.boundingBox();
+  const viewport = page.viewportSize();
+  assert(card && card.x >= 0 && card.y >= 0 && card.x + card.width <= viewport.width
+    && card.y + card.height <= viewport.height, 'the players dialog fits the viewport');
   if (!touch) {
     await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
     assert(await toggle.evaluate((button) => button.matches(':focus')), 'Escape returns to the Players button');
     await press(toggle);
+    await page.keyboard.press('Shift+Tab');
+    assert(await page.evaluate(() => !document.querySelector('.lobby-form').contains(document.activeElement)
+      && document.activeElement?.id !== 'player-toggle'), 'focus stays out of the lobby while the dialog is open');
+    await closePanel.focus();
+  } else {
+    await press(closePanel);
+    await panel.waitFor({ state: 'hidden' });
+    assert(await toggle.evaluate((button) => button === document.activeElement), 'Close returns to the Players button');
+    await press(toggle);
   }
+  assert.equal(await lobbyTop(), steadyTop, 'opening and closing the players dialog leaves the lobby in place');
   await assertFits(page);
   await page.screenshot({ path: path.join(screenshots, `players-add-${width}.png`), fullPage: true });
-  const panel = bar.locator('#player-panel');
   const addForm = panel.getByRole('form', { name: 'Add a player' });
   const nameInput = addForm.getByLabel('Player name');
   const addPlayer = addForm.getByRole('button', { name: 'Add player', exact: true });
-  assert.equal(await panel.getByRole('button').count(), 1, 'only the add action is available before the first player');
-  const card = await panel.boundingBox();
-  const trigger = await toggle.boundingBox();
-  const intro = await bar.boundingBox();
-  assert(card && trigger && intro);
-  assert(Math.abs(card.x + card.width - trigger.x - trigger.width) <= 2, 'the panel aligns with its trigger');
-  if (width <= 720) assert(Math.abs(card.width - intro.width) <= 1, 'the panel fills the available width on phones');
-  else assert(card.width < intro.width * .65, 'the panel is compact on desktop');
+  assert.deepEqual(
+    await panel.getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent.trim())),
+    ['Close', 'Add player'],
+    'only Close and the add action are available before the first player',
+  );
   assert(await addPlayer.isDisabled(), 'adding requires a typed name');
   if (!touch) {
     await page.keyboard.press('Tab');
@@ -2592,7 +2596,7 @@ async function playPlayers(page, touch, screenshots, width) {
     assert(await field.evaluate((input) => input.matches(':focus')), 'Rename moves focus to the name field');
     await field.fill(to);
     await press(bar.getByRole('button', { name: 'Save', exact: true }));
-    await status.getByText(`Renamed to ${to}.`).waitFor();
+    await notice.getByText(`Renamed to ${to}.`).waitFor();
   };
   await rename('Tiger', 'Tigger');
   assert.equal(await nameOf(toggle), 'Tigger', 'renaming keeps the current player');
@@ -2696,7 +2700,8 @@ async function playPlayers(page, touch, screenshots, width) {
   await bar.getByText("Remove Tiger? Tiger's times and stats on this device will be erased.").waitFor();
   await assertFits(page);
   await press(bar.getByRole('button', { name: 'Remove Tiger', exact: true }));
-  await status.getByText('Tiger removed.').waitFor();
+  await notice.getByText('Tiger removed.').waitFor();
+  assert(await closePanel.evaluate((button) => button === document.activeElement), 'removing keeps focus in the dialog');
   assert.equal(await nameOf(toggle), 'Rocket');
   assert.equal(await page.evaluate((id) => Object.keys(localStorage).filter((key) => key.includes(id)).length, tiger), 0);
   assert(await page.evaluate(() => localStorage.getItem('trainyobrain.arcade-stats.v1') !== null), 'Rocket keeps the times');
@@ -2823,6 +2828,7 @@ async function checkGridSound(browser, base, screenshots) {
     await page.close();
   }
   await checkUnreadableGridSoundProfile(browser, base);
+  await checkTwoTabGridMute(browser, base);
 }
 
 async function checkUnreadableGridSoundProfile(browser, base) {
@@ -2848,8 +2854,112 @@ async function checkUnreadableGridSoundProfile(browser, base) {
     assert.equal(await sound.isChecked(), false, 'the Arcade sound setting still applies in memory');
     await page.getByText('Saved progress could not be loaded. The sound setting was not saved.', { exact: true }).waitFor();
     assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable);
+
+    // Regular launches and in-play board changes must not replace the unreadable save with fallback records.
+    await page.reload();
+    await page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    await page.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
+    await page.getByRole('button', { name: "Let's play" }).click();
+    await page.locator('.board').waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable, 'Regular launch skips the write');
+    await page.locator('details').filter({ has: page.locator('summary', { hasText: 'Game settings' }) }).locator('summary').click();
+    await page.getByRole('combobox', { name: 'Difficulty', exact: true }).selectOption('hard');
+    await page.locator('.board [data-tile]').nth(35).waitFor();
+    await page.getByText('Saved progress could not be loaded.', { exact: true }).waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable, 'in-play board save skips the write');
   } finally {
     await page.close();
+  }
+}
+
+const lobbyViewports = [
+  [1440, 900, 1, false],
+  [1227, 870, 1.5, false],
+  [390, 844, 1, true],
+  [320, 740, 1, true],
+];
+
+async function checkLobbyFeedback(browser, base, screenshots) {
+  const destination = 'https://github.com/caltseng/trainyobrain/issues/new';
+  for (const [width, height, deviceScaleFactor, hasTouch] of lobbyViewports) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch });
+    try {
+      await page.goto(new URL('/trainyobrain/', base).href);
+      const menu = page.getByRole('button', { name: 'Menu', exact: true });
+      const feedback = page.getByRole('link', { name: 'Feedback and requests', exact: true });
+      assert.equal(await feedback.count(), 0, 'feedback waits in the closed menu');
+      if (hasTouch) await menu.tap();
+      else await menu.press('Enter');
+      const topLevel = page.locator('#lobby-menu-list > li > a');
+      assert.deepEqual(await topLevel.allTextContents(), ['Stats', 'Feedback and requests']);
+      assert.equal(await feedback.getAttribute('href'), destination);
+      const box = await feedback.boundingBox();
+      assert(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= width
+        && box.y >= 0 && box.y + box.height <= height, 'feedback fits as a full-height touch target');
+      await assertFits(page);
+      await menu.focus();
+      await page.keyboard.press('Tab');
+      assert(await topLevel.first().evaluate((link) => link === document.activeElement), 'Tab reaches Stats');
+      await page.keyboard.press('Tab');
+      assert(await page.locator('.lobby-about summary').evaluate((summary) => summary === document.activeElement), 'Tab reaches About & contact');
+      await page.keyboard.press('Tab');
+      assert(await feedback.evaluate((link) => link === document.activeElement && link.matches(':focus-visible')), 'Tab visibly focuses feedback');
+      await page.screenshot({ path: path.join(screenshots, `lobby-feedback-${width}.png`) });
+
+      await feedback.evaluate((link) => link.addEventListener('click', (event) => {
+        link.dataset.activatedHref = link.href;
+        event.preventDefault();
+      }, { once: true }));
+      await page.keyboard.press('Enter');
+      assert.equal(await feedback.getAttribute('data-activated-href'), destination, 'Enter activates the issue link');
+    } finally {
+      await page.close();
+    }
+  }
+}
+
+// An explicit mute from another open tab survives this tab's Regular launch and in-play board save.
+async function checkTwoTabGridMute(browser, base) {
+  const context = await browser.newContext();
+  try {
+    const key = 'trainyobrain.make-10.v1';
+    const home = new URL('/trainyobrain/', base).href;
+    const records = { boards: 7, groups: 9, best: {} };
+    const stale = await context.newPage();
+    await stale.goto(home);
+    await stale.evaluate(({ key, records }) => localStorage.setItem(key, JSON.stringify({
+      preferences: { level: 'easy', mode: 'leftovers', timed: false, sound: true, soundChosen: true },
+      records,
+    })), { key, records });
+    await stale.reload();
+    await stale.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+
+    const muting = await context.newPage();
+    await muting.goto(home);
+    await muting.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    const sound = muting.getByRole('switch', { name: 'Sound', exact: true });
+    await sound.click();
+    assert.equal(await sound.isChecked(), false);
+    await muting.close();
+
+    const saved = () => stale.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+    const muted = { sound: false, soundChosen: true };
+    await stale.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
+    await stale.getByRole('button', { name: "Let's play" }).click();
+    await stale.locator('.board').waitFor();
+    assert.deepEqual(await saved(), {
+      preferences: { level: 'easy', mode: 'leftovers', timed: false, ...muted },
+      records,
+    }, 'Regular launch keeps the other tab\'s mute');
+    await stale.locator('details').filter({ has: stale.locator('summary', { hasText: 'Game settings' }) }).locator('summary').click();
+    await stale.getByRole('combobox', { name: 'Difficulty', exact: true }).selectOption('medium');
+    await stale.locator('.board [data-tile]').nth(24).waitFor();
+    assert.deepEqual(await saved(), {
+      preferences: { level: 'medium', mode: 'leftovers', timed: false, ...muted },
+      records,
+    }, 'in-play board save keeps the other tab\'s mute');
+  } finally {
+    await context.close();
   }
 }
 
@@ -2877,6 +2987,11 @@ async function run() {
     }
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    if (process.argv.includes('--lobby-feedback-only')) {
+      await checkLobbyFeedback(browser, base, screenshots);
+      console.log('Lobby feedback checks passed.');
+      return;
+    }
     if (process.argv.includes('--game-rules-only')) {
       await checkGameRules(browser, base, screenshots);
       console.log('Game rules checks passed.');
@@ -2925,6 +3040,7 @@ async function run() {
     }
     await checkHeaderAndQuicksum(browser, base);
     if (headerOnly) return;
+    await checkLobbyFeedback(browser, base, screenshots);
     await checkGameRules(browser, base, screenshots);
     await require('./stats-reset.cjs')(browser, base, screenshots);
     await checkCorrectCelebration(browser, base, screenshots);
@@ -2935,12 +3051,7 @@ async function run() {
     await checkGridSound(browser, base, screenshots);
     await checkQuit(browser, base, screenshots);
 
-    for (const [width, height, scale, touch] of [
-      [1440, 900, 1, false],
-      [1227, 870, 1.5, false],
-      [390, 844, 1, true],
-      [320, 740, 1, true],
-    ]) {
+    for (const [width, height, scale, touch] of lobbyViewports) {
       const options = {
         viewport: { width, height },
         deviceScaleFactor: scale,
@@ -3031,7 +3142,6 @@ async function run() {
       }
       const page = await openHome(context);
       await pauseClock(page);
-      await page.getByRole('button', { name: 'Games', exact: true }).click();
       await page.getByRole('link', { name: 'GridSum', exact: true }).click();
       await page.getByRole('heading', { name: 'TrainYoBrain · GridSum', exact: true }).waitFor();
       assert.equal(await page.locator('h1').count(), 1);

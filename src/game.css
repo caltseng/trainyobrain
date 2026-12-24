@@ -49,13 +49,11 @@
 /* Development-only header; the published route uses the Main Branch header. */
 #standalone-header { width: var(--tyb-width); margin: auto; padding-top: 6px; color: var(--tyb-ink); }
 #standalone-header h1 { display: inline-flex; align-items: center; min-height: 44px; margin: 0; font: 850 1.25rem/1.2 var(--tyb-display); }
-#standalone-header .game-nav { display: flex; flex-wrap: wrap; gap: 6px; }
-#standalone-header a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 8px; color: var(--tyb-ink); }
+.tyb .game-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+#standalone-header a { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding-inline: 8px; color: var(--tyb-ink); }
 #standalone-header [aria-current=page] { font-weight: 750; }
 #standalone-header .short-label { display: none; }
-#standalone-header .lobby-nav-toggle { float: right; min-height: 44px; padding-inline: 12px; border: 1px solid var(--tyb-border); border-radius: var(--tyb-radius-s); background: var(--tyb-surface); color: var(--tyb-ink); font: inherit; }
 
-/* The game menu floats below the single header row on every screen. */
 .tyb .page-header {
   --ct-text: var(--tyb-ink);
   --ct-text-muted: var(--tyb-muted);
@@ -70,18 +68,9 @@
 }
 .tyb .page-header :is(.page-name, .main-branch-brand) { font-family: var(--tyb-display); font-weight: 850; }
 .tyb .page-header .page-bar button { border-radius: var(--tyb-radius-s); background: var(--tyb-surface); font-family: var(--tyb-display); font-weight: 700; }
-.tyb .page-header .page-toolbar:has(.game-nav) {
-  position: absolute; top: 100%; right: var(--page-gutter); z-index: 20;
-  display: block; min-height: 0; padding: 8px; border: 1px solid var(--tyb-border);
-  border-radius: var(--tyb-radius-m); background: var(--tyb-page); box-shadow: 0 12px 30px #0009;
-}
-.tyb .page-header .game-nav { display: grid; gap: 4px; }
-.tyb .page-header .game-nav .toolbar-link { min-height: 44px; padding-inline: 12px; font-family: var(--tyb-display); }
+.tyb .page-header .game-nav .toolbar-link { justify-content: center; min-width: 44px; min-height: 44px; padding-inline: 8px; font-family: var(--tyb-display); }
 .tyb .page-header .game-nav .toolbar-link[aria-current=page] { border-color: var(--tyb-lime); box-shadow: inset 3px 0 var(--tyb-lime); }
-.tyb:has(.lobby-nav-toggle[aria-expanded=false]) :is(.page-toolbar:has(.game-nav), #standalone-header .game-nav) { display: none; }
-#standalone-header { position: relative; display: flex; align-items: center; gap: var(--tyb-gap); }
-#standalone-header h1 { flex: 1; min-width: 0; }
-#standalone-header .game-nav { position: absolute; z-index: 20; top: 100%; right: 0; display: grid; padding: 8px; border: 1px solid var(--tyb-border); border-radius: var(--tyb-radius-m); background: var(--tyb-page); }
+.tyb .page-header .game-nav .toolbar-link::after { content: none; }
 
 /* 3. Shared primitives */
 .game :is(button, input, select) { color: inherit; font: inherit; }
@@ -533,6 +522,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   top: calc(100% + 6px);
   right: 0;
   display: grid;
+  width: max-content;
   min-width: 10rem;
   margin: 0;
   padding: 6px;
@@ -542,12 +532,11 @@ svg.arcade-runner { width: 28px; height: 28px; }
   list-style: none;
 }
 .lobby-menu-list[hidden] { display: none; }
-.lobby-menu-list .stats-link { display: flex; }
 .lobby-menu-list:has(.lobby-about[open]) { width: min(20rem, calc(100vw - 32px)); box-sizing: border-box; }
 .game .lobby-about summary { padding-inline: 12px; color: var(--tyb-lime); }
 .lobby-about p { margin: 0 12px 4px; color: var(--tyb-muted); }
 .lobby-about ul { margin: 0; padding: 0; list-style: none; }
-.lobby-about a { display: flex; align-items: center; min-height: 44px; padding-inline: 12px; color: var(--tyb-lime); font-weight: 750; overflow-wrap: anywhere; }
+.lobby-menu-list a { display: flex; align-items: center; min-height: 44px; padding-inline: 12px; color: var(--tyb-lime); font-weight: 750; overflow-wrap: anywhere; }
 .stats-page { grid-column: 1 / -1; min-width: 0; display: grid; gap: 16px; }
 .stats-header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
 .stats-header h2 { margin: 0; font-size: clamp(1.75rem, 6vw, 2.6rem); }
@@ -605,7 +594,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .training-brand-wordmark { min-width: 0; width: 252px; }
 .training-intro h2 { margin: 0; font-size: clamp(1rem, 4vw, 1.25rem); line-height: 1.2; }
 .training-intro h2 span { display: inline-block; color: var(--tyb-lime); }
-.lobby-form, .lobby-controls { display: grid; min-width: 0; gap: 14px; align-content: start; }
+.lobby-form, .lobby-controls { display: grid; min-width: 0; gap: 12px; align-content: start; }
 .lobby-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .visually-hidden, .lobby-form input[type=radio] {
   position: absolute;
@@ -654,7 +643,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 .game .rules-trigger:hover, .game .quit-game:hover:enabled { background: var(--tyb-accent-deep); }
 .game .quit-game:disabled { opacity: .5; cursor: default; }
-.game-rules {
+/* Modal dialogs (How to play, Players) share one surface above the page. */
+.game-rules, .player-panel {
   box-sizing: border-box;
   width: min(28rem, calc(100% - 2rem));
   max-height: calc(100% - 2rem);
@@ -668,7 +658,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   touch-action: auto;
   user-select: text;
 }
-.game-rules::backdrop, .quit-dialog::backdrop { background: rgb(0 0 0 / .72); }
+.game-rules::backdrop, .player-panel::backdrop, .quit-dialog::backdrop { background: rgb(0 0 0 / .72); }
 .game .quit-dialog {
   box-sizing: border-box;
   width: min(360px, calc(100% - 2rem));
@@ -776,10 +766,22 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .mode-picker label { position: relative; cursor: pointer; }
 .mode-picker span { display: grid; place-items: center; min-height: 44px; border-radius: var(--tyb-radius-pill); font-weight: 750; }
 .mode-picker input:checked + span { background: var(--tyb-lime); color: var(--tyb-on-lime); }
-.lobby-rounds { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; font-weight: 750; }
-.lobby-rounds select { min-width: 70px; padding: 0 8px; }
+/* Rounds and Settings share one card; every field uses the same label and control columns. */
+.lobby-options { --lobby-control: min(12rem, 50%); display: grid; padding: 0 16px; }
+.lobby-options > * + * { border-top: 1px solid var(--tyb-border); }
+.lobby-rounds, .lobby-options :is(.settings, .max-picker) > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--lobby-control);
+  align-items: center;
+  gap: 12px;
+}
+.lobby-rounds { min-height: 56px; font-weight: 750; }
+.lobby-rounds select { width: 100%; padding: 0 8px; }
+.lobby-settings summary { min-height: 56px; }
 .lobby-settings summary span { color: var(--tyb-muted); font-size: 1.3rem; }
-.lobby-settings legend { color: var(--tyb-muted); margin-bottom: 5px; }
+.lobby-options .settings { gap: 10px; padding: 2px 0 16px; }
+.lobby-options :is(.settings, .max-picker) > label { font-size: .95rem; }
+.lobby-options .max-picker legend { margin-bottom: 8px; font-size: .95rem; }
 .lobby-form button.lobby-play {
   flex: 1;
   min-height: 58px;
@@ -824,20 +826,13 @@ svg.arcade-runner { width: 28px; height: 28px; }
   transform: rotate(45deg);
 }
 .player-toggle[aria-expanded=true]::after { margin-top: 3px; transform: rotate(-135deg); }
-.player-panel {
-  box-sizing: border-box;
-  display: grid;
-  gap: 12px;
-  justify-self: end;
-  width: min(100%, 26rem);
-  min-width: 0;
-  margin-top: 10px;
-  padding: 14px;
-  border: 1px solid var(--tyb-border);
-  border-radius: var(--tyb-radius-m);
-  background: var(--tyb-surface);
-}
+.player-panel[open] { display: grid; align-content: start; gap: 12px; overscroll-behavior: contain; }
+.player-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.training-intro .player-panel h2 { margin: 0; font-size: clamp(1.25rem, 5vw, 1.5rem); }
 .player-panel p { margin: 0; }
+.player-notice { font-weight: 700; overflow-wrap: anywhere; }
+/* Kept rendered so screen readers hear new notices; empty, it stays out of the grid. */
+.player-notice:empty { position: absolute; }
 .player-privacy { color: var(--tyb-muted); font-size: .85rem; line-height: 1.4; }
 .player-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .player-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
@@ -899,7 +894,6 @@ svg.arcade-runner { width: 28px; height: 28px; }
 @media (max-width: 720px) {
   .game { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
   .game:has(.training-home) { width: calc(100% - 32px); }
-  .player-panel { width: 100%; }
   .board { gap: 6px; }
   .game .tile { aspect-ratio: 1.28; }
   .actions button { font-size: .9rem; }
@@ -910,22 +904,32 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 420px) {
-  #standalone-header .game-nav { gap: 3px; }
+  .tyb .game-nav { gap: 3px; }
   #standalone-header a { padding-inline: 5px; font-size: .875rem; }
+  .tyb .page-header .game-nav .toolbar-link { padding-inline: 3px; }
   #standalone-header .long-label { display: none; }
   #standalone-header .short-label { display: inline; }
+  .game-hero {
+    --art-size: 1.65rem;
+    grid-template: "art copy" auto "art rules" auto / calc(var(--art-size) * 3.2) minmax(0, 1fr);
+    min-height: 146px;
+    padding: 10px;
+  }
+  .game-hero .game-art { grid-area: art; }
+  .game-hero-copy { grid-area: copy; align-self: end; }
+  .game-hero .rules-trigger { grid-area: rules; align-self: start; }
+  .game-hero h3 { font-size: clamp(1.2rem, 5.5vw, 1.45rem); }
   .player-type { grid-template-columns: minmax(0, 1fr); }
   .player-name-error { grid-row: 2; }
 }
 
 @media (max-width: 360px) {
-  .page-header .page-toolbar .game-nav .toolbar-link { padding-inline: 3px; }
+  .lobby-options :is(.settings, .max-picker) > label { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 
 @media (max-width: 340px) {
   .board { gap: 4px; }
   .lobby-form, .lobby-controls { gap: 8px; }
-  .game-hero { --art-size: 1.75rem; min-height: 192px; padding-block: 4px; gap: 4px; }
 }
 
 @media (max-width: 375px) {
