@@ -488,7 +488,8 @@ async function play(page, screenshots) {
   await page.reload();
   await page.getByText('Game settings', { exact: true }).click();
   assert.equal(await page.getByLabel('Play style').inputValue(), 'timed');
-  assert.equal(await page.getByRole('switch', { name: 'Sound' }).isChecked(), false);
+  const sound = page.getByRole('switch', { name: 'Sound' });
+  assert.equal(await sound.isChecked(), false);
   await page.getByText(/Beat your best:/).waitFor();
   await page.getByText('My records', { exact: true }).click();
   assert.equal(
@@ -497,6 +498,7 @@ async function play(page, screenshots) {
   );
   const best = page.getByText('Fastest grand-total answer', { exact: true }).locator('xpath=following-sibling::dd');
   assert.match(await best.textContent(), /^\d+\.\ds$/);
+  await sound.click();
 }
 
 async function playTenFrame(page, touch, screenshots, width) {
@@ -1774,8 +1776,7 @@ async function playArcade(page, touch, screenshots, width) {
   await activate(settings);
   await page.getByLabel('Difficulty').selectOption('hard');
   await page.getByLabel('Play style').selectOption('timed');
-  const sound = page.getByRole('switch', { name: 'Sound' });
-  if (!await sound.isChecked()) await activate(sound);
+  assert(await page.getByRole('switch', { name: 'Sound' }).isChecked());
   await page.evaluate(() => {
     const close = AudioContext.prototype.close;
     AudioContext.prototype.close = async function () {
