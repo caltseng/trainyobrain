@@ -2584,7 +2584,7 @@ async function checkGridSound(browser, base, screenshots) {
     await page.getByRole('radio', { name: 'Quicksum', exact: true }).check({ force: true });
     assert.equal(await sound.count(), 0);
     await chooseGrid();
-    await page.getByRole('radio', { name: 'Regular', exact: true }).check({ force: true });
+    await page.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
     await page.getByRole('button', { name: "Let's play" }).click();
     await assertSound(false);
     await page.goto(`${home}?game=grid-sum`);
