@@ -611,7 +611,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 .game .rules-trigger:hover, .game .quit-game:hover:enabled { background: var(--tyb-accent-deep); }
 .game .quit-game:disabled { opacity: .5; cursor: default; }
-.game-rules {
+/* Modal dialogs (How to play, Players) share one surface above the page. */
+.game-rules, .player-panel {
   box-sizing: border-box;
   width: min(28rem, calc(100% - 2rem));
   max-height: calc(100% - 2rem);
@@ -625,7 +626,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   touch-action: auto;
   user-select: text;
 }
-.game-rules::backdrop, .quit-dialog::backdrop { background: rgb(0 0 0 / .72); }
+.game-rules::backdrop, .player-panel::backdrop, .quit-dialog::backdrop { background: rgb(0 0 0 / .72); }
 .game .quit-dialog {
   box-sizing: border-box;
   width: min(360px, calc(100% - 2rem));
@@ -781,20 +782,13 @@ svg.arcade-runner { width: 28px; height: 28px; }
   transform: rotate(45deg);
 }
 .player-toggle[aria-expanded=true]::after { margin-top: 3px; transform: rotate(-135deg); }
-.player-panel {
-  box-sizing: border-box;
-  display: grid;
-  gap: 12px;
-  justify-self: end;
-  width: min(100%, 26rem);
-  min-width: 0;
-  margin-top: 10px;
-  padding: 14px;
-  border: 1px solid var(--tyb-border);
-  border-radius: var(--tyb-radius-m);
-  background: var(--tyb-surface);
-}
+.player-panel[open] { display: grid; align-content: start; gap: 12px; overscroll-behavior: contain; }
+.player-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.training-intro .player-panel h2 { margin: 0; font-size: clamp(1.25rem, 5vw, 1.5rem); }
 .player-panel p { margin: 0; }
+.player-notice { font-weight: 700; overflow-wrap: anywhere; }
+/* Kept rendered so screen readers hear new notices; empty, it stays out of the grid. */
+.player-notice:empty { position: absolute; }
 .player-privacy { color: var(--tyb-muted); font-size: .85rem; line-height: 1.4; }
 .player-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .player-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
@@ -856,7 +850,6 @@ svg.arcade-runner { width: 28px; height: 28px; }
 @media (max-width: 720px) {
   .game { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
   .game:has(.training-home) { width: calc(100% - 32px); }
-  .player-panel { width: 100%; }
   .board { gap: 6px; }
   .game .tile { aspect-ratio: 1.28; }
   .actions button { font-size: .9rem; }

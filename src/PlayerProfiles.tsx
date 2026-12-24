@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   addPlayer,
   choosePlayer,
@@ -103,6 +103,7 @@ function useFocusTarget() {
 type Row = { id: string; mode: 'rename' | 'remove' } | null;
 
 // Player management on the home page. Choosing an existing player takes two taps: Players, then the name.
+// The players open in a modal dialog so the lobby below never moves.
 export function PlayerBar({ onChange, message = '' }: { onChange: () => void; message?: string }) {
   const [{ roster, warning: loadWarning }, setLoaded] = useState(() => loadPlayers());
   const [open, setOpen] = useState(false);
@@ -110,7 +111,18 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
   const [draft, setDraft] = useState('');
   const [typed, setTyped] = useState('');
   const [pending, setPending] = useState<string | null>(null);
-  const [status, setStatus] = useState(message);
+  // Lobby confirmations are announced without taking space; warnings stay visible.
+  const [status, setStatus] = useState({ text: message, shown: true });
+  const [notice, setNotice] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  // Declared before the focus target so a pending focus lands after the dialog opens or closes.
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (open && !element.open) element.showModal();
+    else if (!open && element.open) element.close();
+  }, [open]);
   const { focus } = useFocusTarget();
   const player = currentPlayer();
   const players = roster?.players ?? [];
@@ -121,12 +133,13 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
     setLoaded(loadPlayers());
   }
 
-  function close(message: string) {
+  function close(message = '', shown = false) {
     setOpen(false);
     setRow(null);
     setPending(null);
     setTyped('');
-    setStatus(message);
+    setNotice('');
+    setStatus({ text: message, shown });
     focus('#player-toggle');
   }
 
@@ -134,7 +147,8 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
     const result = choosePlayer(id);
     refresh();
     if (result.ok) onChange();
-    close(result.ok ? (result.warning || `Playing as ${result.player!.name}.`) : result.warning);
+    if (result.ok && !result.warning) close(`Playing as ${result.player!.name}.`);
+    else close(result.warning, true);
   }
 
   function create(name: string, takeEarlier: boolean) {
@@ -142,7 +156,8 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
     refresh();
     if (!result.ok) {
       setPending(null);
-      setStatus(result.warning);
+      setNotice(result.warning);
+      focus('.player-add input');
       return;
     }
     onChange();
@@ -152,7 +167,7 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
   function pick(name: string) {
     if (players.length === 0 && hasEarlierData()) {
       setPending(name);
-      setStatus('');
+      setNotice('');
       focus('#player-earlier');
     } else create(name, false);
   }
@@ -166,7 +181,7 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
     event.preventDefault();
     const result = renamePlayer(id, draft);
     refresh();
-    setStatus(result.ok ? `Renamed to ${result.player!.name}.` : result.warning);
+    setNotice(result.ok ? `Renamed to ${result.player!.name}.` : result.warning);
     if (result.ok) {
       setRow(null);
       onChange();
@@ -179,29 +194,29 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
     refresh();
     setRow(null);
     if (result.ok) onChange();
-    setStatus(result.ok ? `${target.name} removed.${result.warning ? ` ${result.warning}` : ''}` : result.warning);
-    focus('#player-toggle');
+    setNotice(result.ok ? `${target.name} removed.${result.warning ? ` ${result.warning}` : ''}` : result.warning);
+    focus('#player-close');
   }
 
+  // Handling Escape here also covers browsers that skip a repeated cancel event.
   const closeOnEscape = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && open) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
       event.stopPropagation();
-      close('');
+      close();
     }
   };
 
-  // The toggle shares the tagline row so Play stays in a phone's first screen; the panel and status span below.
+  // The toggle shares the tagline row so Play stays in a phone's first screen; the status spans below.
   return (
     <>
-      <button type="button" id="player-toggle" className="player-toggle" aria-expanded={open} aria-controls="player-panel"
-        onKeyDown={closeOnEscape}
+      <button type="button" id="player-toggle" className="player-toggle" aria-haspopup="dialog" aria-expanded={open}
+        aria-controls="player-panel"
         onClick={() => {
-          if (open) close('');
-          else {
-            refresh();
-            setOpen(true);
-            setStatus('');
-          }
+          refresh();
+          setOpen(true);
+          setNotice('');
+          setStatus({ text: '', shown: false });
         }}>
         {player ? (
           <>
@@ -215,8 +230,17 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
           </>
         )}
       </button>
-      {open && (
-        <div className="player-panel" id="player-panel" role="region" aria-label="Players" onKeyDown={closeOnEscape}>
+      <dialog ref={dialog} className="player-panel" id="player-panel" aria-labelledby={title} onKeyDown={closeOnEscape}
+        onCancel={(event) => {
+          event.preventDefault();
+          close();
+        }}>
+        {open && (<>
+          <div className="player-panel-head">
+            <h2 id={title}>Players</h2>
+            <button type="button" id="player-close" className="icon-button" aria-label="Close" title="Close"
+              onClick={() => close()}><Icon name="cancel" /></button>
+          </div>
           {loadWarning && <p role="alert">{loadWarning}</p>}
           {players.length > 0 && (
             <ul className="player-list" aria-label="Players">
@@ -265,13 +289,13 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
                           title={`Rename ${entry.name}`} onClick={() => {
                             setRow({ id: entry.id, mode: 'rename' });
                             setDraft(entry.name);
-                            setStatus('');
+                            setNotice('');
                             focus(`[data-player="${entry.id}"] input`);
                           }}><Icon name="rename" /></button>
                         <button type="button" className="icon-button" aria-label={`Remove ${entry.name}`}
                           title={`Remove ${entry.name}`} onClick={() => {
                             setRow({ id: entry.id, mode: 'remove' });
-                            setStatus('');
+                            setNotice('');
                             focus(`#remove-${entry.id}`);
                           }}><Icon name="remove" /></button>
                       </div>
@@ -315,9 +339,10 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
             </div>
           ))}
           <p className="player-privacy" id="player-privacy">Players and their times stay on this device.</p>
-        </div>
-      )}
-      <p className="player-status" role="status">{status}</p>
+        </>)}
+        <p className="player-notice" role="status">{notice}</p>
+      </dialog>
+      <p className={`player-status${status.shown ? '' : ' visually-hidden'}`} role="status">{status.text}</p>
     </>
   );
 }

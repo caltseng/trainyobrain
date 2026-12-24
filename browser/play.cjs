@@ -2499,28 +2499,46 @@ async function playPlayers(page, touch, screenshots, width) {
   await home();
   await lobby.waitFor();
 
+  const lobbyTop = () => page.locator('.lobby-form').evaluate((form) => form.getBoundingClientRect().top + scrollY);
+  const steadyTop = await lobbyTop();
   await press(toggle);
+  const panel = page.getByRole('dialog', { name: 'Players', exact: true });
+  const closePanel = panel.getByRole('button', { name: 'Close', exact: true });
+  const notice = panel.locator('.player-notice');
   await bar.getByText('Players and their times stay on this device.', { exact: true }).waitFor();
+  assert.equal(await lobbyTop(), steadyTop, 'opening the players dialog does not move the lobby');
+  assert(await closePanel.evaluate((button) => button === document.activeElement), 'Close receives initial focus');
+  const card = await panel.boundingBox();
+  const viewport = page.viewportSize();
+  assert(card && card.x >= 0 && card.y >= 0 && card.x + card.width <= viewport.width
+    && card.y + card.height <= viewport.height, 'the players dialog fits the viewport');
   if (!touch) {
     await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
     assert(await toggle.evaluate((button) => button.matches(':focus')), 'Escape returns to the Players button');
     await press(toggle);
+    await page.keyboard.press('Shift+Tab');
+    assert(await page.evaluate(() => !document.querySelector('.lobby-form').contains(document.activeElement)
+      && document.activeElement?.id !== 'player-toggle'), 'focus stays out of the lobby while the dialog is open');
+    await closePanel.focus();
+  } else {
+    await press(closePanel);
+    await panel.waitFor({ state: 'hidden' });
+    assert(await toggle.evaluate((button) => button === document.activeElement), 'Close returns to the Players button');
+    await press(toggle);
   }
+  assert.equal(await lobbyTop(), steadyTop, 'opening and closing the players dialog leaves the lobby in place');
   await assertFits(page);
   await page.screenshot({ path: path.join(screenshots, `players-add-${width}.png`), fullPage: true });
-  const panel = bar.locator('#player-panel');
   const addForm = panel.getByRole('form', { name: 'Add a player' });
   const nameInput = addForm.getByLabel('Player name');
   const addPlayer = addForm.getByRole('button', { name: 'Add player', exact: true });
-  assert.equal(await panel.getByRole('button').count(), 1, 'only the add action is available before the first player');
-  const card = await panel.boundingBox();
-  const trigger = await toggle.boundingBox();
-  const intro = await bar.boundingBox();
-  assert(card && trigger && intro);
-  assert(Math.abs(card.x + card.width - trigger.x - trigger.width) <= 2, 'the panel aligns with its trigger');
-  if (width <= 720) assert(Math.abs(card.width - intro.width) <= 1, 'the panel fills the available width on phones');
-  else assert(card.width < intro.width * .65, 'the panel is compact on desktop');
+  assert.deepEqual(
+    await panel.getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent.trim())),
+    ['Close', 'Add player'],
+    'only Close and the add action are available before the first player',
+  );
   assert(await addPlayer.isDisabled(), 'adding requires a typed name');
   if (!touch) {
     await page.keyboard.press('Tab');
@@ -2574,7 +2592,7 @@ async function playPlayers(page, touch, screenshots, width) {
     assert(await field.evaluate((input) => input.matches(':focus')), 'Rename moves focus to the name field');
     await field.fill(to);
     await press(bar.getByRole('button', { name: 'Save', exact: true }));
-    await status.getByText(`Renamed to ${to}.`).waitFor();
+    await notice.getByText(`Renamed to ${to}.`).waitFor();
   };
   await rename('Tiger', 'Tigger');
   assert.equal(await nameOf(toggle), 'Tigger', 'renaming keeps the current player');
@@ -2677,7 +2695,8 @@ async function playPlayers(page, touch, screenshots, width) {
   await bar.getByText("Remove Tiger? Tiger's times and stats on this device will be erased.").waitFor();
   await assertFits(page);
   await press(bar.getByRole('button', { name: 'Remove Tiger', exact: true }));
-  await status.getByText('Tiger removed.').waitFor();
+  await notice.getByText('Tiger removed.').waitFor();
+  assert(await closePanel.evaluate((button) => button === document.activeElement), 'removing keeps focus in the dialog');
   assert.equal(await nameOf(toggle), 'Rocket');
   assert.equal(await page.evaluate((id) => Object.keys(localStorage).filter((key) => key.includes(id)).length, tiger), 0);
   assert(await page.evaluate(() => localStorage.getItem('trainyobrain.arcade-stats.v1') !== null), 'Rocket keeps the times');
