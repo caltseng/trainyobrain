@@ -5,7 +5,8 @@ import { TrainingHome } from './TrainingHome.tsx';
 import { ArcadeStats } from './ArcadeStats.tsx';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
-import { GridSettings } from './GameSettings.tsx';
+import { GridSettings, SoundToggle } from './GameSettings.tsx';
+import { GameWithRules, useGameClock, useGamePaused } from './GameRules.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
@@ -19,13 +20,13 @@ import {
   recordAnswer,
   recordBoard,
   saveProfile,
+  saveSoundPreference,
   timeCategory,
   type Preferences,
   type Records,
 } from './profile.ts';
 import { beatsBest, clock, secondsLabel, timeSince } from './timing.ts';
 import { bestLabel } from './players.ts';
-import { PlayerTag } from './PlayerProfiles.tsx';
 import './game.css';
 
 function newBoard(prefs: Preferences) {
@@ -36,7 +37,13 @@ function isNumberMenuOpen(select: HTMLSelectElement) {
   return CSS.supports('selector(:open)') && select.matches(':open');
 }
 
-function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }) {
+function GridSum({ arcade, initialSettings, onSoundChange }: {
+  arcade?: ArcadePlay<Preferences>;
+  initialSettings?: Preferences;
+  onSoundChange?: (sound: boolean) => void;
+}) {
+  const gameNow = useGameClock();
+  const paused = useGamePaused();
   const [profile] = useState(readProfile);
   const [prefs, setPrefs] = useState(arcade?.settings ?? initialSettings ?? profile.preferences);
   const [records, setRecords] = useState(profile.records);
@@ -80,23 +87,23 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
 
   useEffect(() => {
     if (started === null || complete) return;
-    const timer = window.setInterval(() => setElapsed(timeSince(started)), 250);
+    const timer = window.setInterval(() => setElapsed(timeSince(started, gameNow())), 250);
     return () => window.clearInterval(timer);
-  }, [complete, started]);
+  }, [complete, started, gameNow]);
 
   useEffect(() => {
-    if (!complete || arcade?.finished) return;
+    if (paused || !complete || arcade?.finished) return;
     const timer = window.setTimeout(() => {
       if (document.activeElement === answerPanelRef.current) pendingFocus.current = 'advance';
       start(prefs);
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [complete, prefs, arcade?.finished]);
+  }, [paused, complete, prefs, arcade?.finished]);
 
   const inArcade = Boolean(arcade);
   useLayoutEffect(() => {
-    if (inArcade) setStarted(performance.now());
-  }, [boardVersion, inArcade]);
+    if (inArcade) setStarted(gameNow());
+  }, [boardVersion, inArcade, gameNow]);
 
   useLayoutEffect(() => {
     const panel = answerPanelRef.current;
@@ -148,9 +155,14 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   }
 
   function changeBoardSettings(changes: Partial<Preferences>) {
-    if (changes.sound !== undefined) setPrefs({ ...prefs, ...changes });
-    else start({ ...prefs, ...changes });
+    start({ ...prefs, ...changes });
     persist(changes);
+  }
+
+  function changeSound(sound: boolean) {
+    setPrefs({ ...prefs, sound, soundChosen: true });
+    setStorageWarning(saveSoundPreference(sound));
+    onSoundChange?.(sound);
   }
 
   async function chime(notes: number[]) {
@@ -179,7 +191,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   }
 
   function pick(index: number) {
-    if (started === null) setStarted(performance.now());
+    if (started === null) setStarted(gameNow());
     const next = selectTile(game, index);
     setGame(next);
     const collected = next.groups.length > game.groups.length ? next.groups.at(-1) : undefined;
@@ -196,7 +208,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
     }
   }
 
-  function beginAnswer(now = performance.now()) {
+  function beginAnswer(now = gameNow()) {
     answerStart.current ??= now;
     if (started === null) setStarted(now);
   }
@@ -205,7 +217,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
     pendingAnswer.current = null;
     if (complete || value === '') return;
     const next = submitAnswer(game, value);
-    const now = performance.now();
+    const now = gameNow();
     beginAnswer(now);
     if (next === game) {
       setIncorrectAnswer(true);
@@ -255,15 +267,18 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
             </time>
           </div>
         </div>
-        <p className="pace">
-          {arcade && best === undefined
-            ? 'No time limit.'
-            : best !== undefined
-            ? `${prefs.timed ? 'Beat your best' : 'Your best'}: ${clock(best)}`
-            : prefs.timed
-              ? 'Set your first best time!'
-              : 'Find your fastest time. No time limit.'}
-        </p>
+        <div className="grid-sum-tools">
+          <p className="pace">
+            {arcade && best === undefined
+              ? 'No time limit.'
+              : best !== undefined
+              ? `${prefs.timed ? 'Beat your best' : 'Your best'}: ${clock(best)}`
+              : prefs.timed
+                ? 'Set your first best time!'
+                : 'Find your fastest time. No time limit.'}
+          </p>
+          <SoundToggle enabled={prefs.sound} onChange={changeSound} />
+        </div>
         <div className="correct-host correct-grid-host">
         <div className="grid-sum-controls">
           <div className="grid-sum-prompt">
@@ -332,6 +347,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
                 keyboardStep.current = false;
                 if (pendingAnswer.current !== null) {
                   const destination = event.relatedTarget;
+                  if (destination?.matches('.rules-trigger')) return;
                   const restoreFocus = !destination || (
                     destination !== newRef.current && destination.matches('[data-tile], .sum-note, .actions button')
                   );
@@ -363,7 +379,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
             type="button"
             disabled={game.phase !== 'grouping'}
             onClick={() => {
-              if (started === null) setStarted(performance.now());
+              if (started === null) setStarted(gameNow());
               setGame(clearSelection(game));
               const combination = findGroup(game.tiles, game.target);
               setHint(combination ?? []);
@@ -476,12 +492,12 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
 const params = new URLSearchParams(location.search);
 const exercise = params.get('game');
 const showStats = params.get('view') === 'stats';
-const selected = [
-  { id: 'grid-sum', name: 'GridSum', Game: GridSum },
-  { id: 'ten-frame', name: 'Ten Frame', Game: TenFrame },
-  { id: 'number-bonds', name: 'Number Bonds', Game: NumberBonds },
-  { id: 'quicksum', name: 'Quicksum', Game: Quicksum },
-].find(({ id }) => id === exercise);
+const selected = ([
+  { id: 'grid-sum', game: 'grid', name: 'GridSum', Game: GridSum },
+  { id: 'ten-frame', game: 'frame', name: 'Ten Frame', Game: TenFrame },
+  { id: 'number-bonds', game: 'bonds', name: 'Number Bonds', Game: NumberBonds },
+  { id: 'quicksum', game: 'quicksum', name: 'Quicksum', Game: Quicksum },
+] as const).find(({ id }) => id === exercise);
 function markCurrentGame(id?: string) {
   const nav = document.querySelector<HTMLElement>('.game-nav')!;
   nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
@@ -516,5 +532,7 @@ document.addEventListener('keydown', (event) => {
 document.querySelector('h1')!.after(toggle);
 const Game = selected?.Game;
 createRoot(document.getElementById('play')!).render(
-  showStats ? <ArcadeStats /> : Game ? <><PlayerTag className="play-player" /><Game /></> : <TrainingHome GridSum={GridSum} onActiveGame={markCurrentGame} />,
+  showStats ? <ArcadeStats /> : selected && Game ? (
+    <GameWithRules game={selected.game}><Game /></GameWithRules>
+  ) : <TrainingHome GridSum={GridSum} onActiveGame={markCurrentGame} />,
 );
