@@ -22,6 +22,9 @@ const params = new URLSearchParams(location.search);
 const exercise = params.get('game');
 const showStats = params.get('view') === 'stats';
 const selected = gameIds.find((id) => gameCatalog[id].slug === exercise);
+function goToLobby() {
+  window.location.assign(new URL('./', window.location.href).href);
+}
 function markCurrentGame(id?: string) {
   const nav = document.querySelector<HTMLElement>('.game-nav')!;
   nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
@@ -44,7 +47,7 @@ createRoot(document.getElementById('play')!).render(
       {selected && Game ? (
         <>
           <GameSoundWarning />
-          <GameWithRules game={selected}><Game /></GameWithRules>
+          <GameWithRules game={selected} onQuit={goToLobby}><Game /></GameWithRules>
         </>
       ) : <TrainingHome onActiveGame={markCurrentGame} />}
     </GameSoundProvider>

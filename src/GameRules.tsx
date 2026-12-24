@@ -80,11 +80,6 @@ export function GameRules({ game, onOpen, onClose }: {
   );
 }
 
-// The lobby on the same host: the standalone root or the Main Branch subpath.
-export function goToLobby() {
-  window.location.assign(new URL('./', window.location.href).href);
-}
-
 function QuitGame({ arcade, disabled, onOpen, onClose, onQuit }: {
   arcade: boolean;
   disabled: boolean;
@@ -129,13 +124,13 @@ function QuitGame({ arcade, disabled, onOpen, onClose, onQuit }: {
   );
 }
 
-export function GameWithRules({ game, children, onPauseChange, arcade = false, finished = false, onQuit = goToLobby }: {
+export function GameWithRules({ game, children, onPauseChange, arcade = false, finished = false, onQuit }: {
   game: GameId;
   children: ReactNode;
   onPauseChange?: (paused: boolean) => void;
   arcade?: boolean;
   finished?: boolean;
-  onQuit?: () => void;
+  onQuit: () => void;
 }) {
   const [paused, setPaused] = useState(false);
   const pausedAt = useRef<number | null>(null);

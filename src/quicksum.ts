@@ -1,7 +1,7 @@
 import { sum } from './game.ts';
 import { shuffle } from './shuffle.ts';
 
-export interface QuicksumSettings {
+interface QuicksumSettings {
   addends: number;
   maximum: number;
 }

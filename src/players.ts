@@ -6,7 +6,7 @@ import { isObject } from './guards.ts';
 export const playersKey = 'trainyobrain.players.v1';
 // Keys saved before profiles existed. They are never moved or rewritten: with no players they are
 // used as before, and a first player who takes the existing times simply owns them.
-export const dataKeys = [
+const dataKeys = [
   'trainyobrain.make-10.v1',
   'trainyobrain.ten-frame.v1',
   'trainyobrain.number-bonds.v1',
@@ -34,14 +34,14 @@ export interface Player {
   existing: boolean;
 }
 
-export interface Roster {
+interface Roster {
   players: Player[];
   current: string | null;
 }
 
 type ReadStorage = Pick<Storage, 'getItem'>;
 type WriteStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-export type Result = { ok: true; player?: Player; warning: string } | { ok: false; warning: string };
+type Result = { ok: true; player?: Player; warning: string } | { ok: false; warning: string };
 
 const unreadable = 'Players could not be loaded in this browser.';
 const unsaved = 'This browser could not save players.';
@@ -97,7 +97,7 @@ function writeRoster(roster: Roster, storage: WriteStorage) {
   storage.setItem(playersKey, JSON.stringify(roster));
 }
 
-export function scopedKey(key: string, player: Player | null) {
+function scopedKey(key: string, player: Player | null) {
   return player && !player.existing ? key.replace(/^trainyobrain\./, `trainyobrain.player.${player.id}.`) : key;
 }
 

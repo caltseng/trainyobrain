@@ -14,9 +14,9 @@ export interface BondSettings {
 }
 type BondPuzzle = Pick<BondSettings, 'tiles' | 'maximum'>;
 
-export type Bond = readonly [number, number, number];
+type Bond = readonly [number, number, number];
 const key = 'trainyobrain.number-bonds.v1';
-export const defaultBondSettings: BondSettings = { tiles: 5, maximum: 10, layout: 'petals' };
+const defaultBondSettings: BondSettings = { tiles: 5, maximum: 10, layout: 'petals' };
 // Quick choices for the maximum; Custom offers any whole number from 3 to 100.
 export const bondMaximumPresets: readonly number[] = [10, 20, 50];
 
