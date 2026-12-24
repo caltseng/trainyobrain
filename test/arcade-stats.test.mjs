@@ -94,6 +94,23 @@ test('only a faster run than the saved best average is a new best', async () => 
   assert.equal((await saveArcadeRun(run(4, [1000, 2999]), disk, immediateLock)).best, true, 'better average');
 });
 
+test('each arcade game sets and beats its own personal best', async () => {
+  const disk = storage();
+  const games = ['grid:easy:leftovers', 'frame:5:count', 'bonds:5:20', 'quicksum:5:20'];
+  for (const [index, category] of games.entries()) {
+    const time = 4000 - index * 1000;
+    assert.deepEqual(await saveArcadeRun(run(index + 1, [time], category), disk, immediateLock),
+      { best: false, warning: '' }, `the first ${category} run sets the mark even when faster than other games`);
+  }
+  for (const [index, category] of games.entries()) {
+    const time = 3900 - index * 1000;
+    assert.deepEqual(await saveArcadeRun(run(games.length + index + 1, [time], category), disk, immediateLock),
+      { best: true, warning: '' }, `beating the ${category} record does not require beating another game's time`);
+  }
+  const { history } = loadArcadeHistory(disk);
+  assert.deepEqual(games.map((category) => history.categories[category].bestAverage), [3900, 2900, 1900, 900]);
+});
+
 test('reset clears all arcade totals and bests, preserves unrelated data, and accepts fresh runs', async () => {
   const disk = storage();
   disk.setItem('regular-play', '{"settings":"saved","best":800}');
