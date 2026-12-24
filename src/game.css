@@ -787,7 +787,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .training-intro .player-panel h2 { margin: 0; font-size: clamp(1.25rem, 5vw, 1.5rem); }
 .player-panel p { margin: 0; }
 .player-notice { font-weight: 700; overflow-wrap: anywhere; }
-.player-notice:empty { display: none; }
+/* Kept rendered so screen readers hear new notices; empty, it stays out of the grid. */
+.player-notice:empty { position: absolute; }
 .player-privacy { color: var(--tyb-muted); font-size: .85rem; line-height: 1.4; }
 .player-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .player-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
