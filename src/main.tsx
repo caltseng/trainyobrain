@@ -19,6 +19,7 @@ import {
   recordAnswer,
   recordBoard,
   saveProfile,
+  saveSoundPreference,
   timeCategory,
   type Preferences,
   type Records,
@@ -158,7 +159,7 @@ function GridSum({ arcade, initialSettings, onSoundChange }: {
 
   function changeSound(sound: boolean) {
     setPrefs({ ...prefs, sound, soundChosen: true });
-    persist({ sound, soundChosen: true });
+    setStorageWarning(saveSoundPreference(sound));
     onSoundChange?.(sound);
   }
 

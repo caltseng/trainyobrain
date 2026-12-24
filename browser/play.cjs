@@ -2466,6 +2466,7 @@ async function checkGridSound(browser, base, screenshots) {
     await assertSound(false);
     await page.close();
   }
+  await checkUnreadableGridSoundProfile(browser, base);
 }
 
 async function checkUnreadableGridSoundProfile(browser, base) {
@@ -2479,6 +2480,16 @@ async function checkUnreadableGridSoundProfile(browser, base) {
     const sound = page.getByRole('switch', { name: 'Sound', exact: true });
     await sound.click();
     assert.equal(await sound.isChecked(), false, 'the sound setting still applies in memory');
+    await page.getByText('Saved progress could not be loaded. The sound setting was not saved.', { exact: true }).waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable);
+    await page.reload();
+    await page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    await page.getByRole('radio', { name: 'Arcade', exact: true }).check({ force: true });
+    await page.getByRole('button', { name: "Let's play" }).click();
+    await page.locator('.board').waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable);
+    await sound.click();
+    assert.equal(await sound.isChecked(), false, 'the Arcade sound setting still applies in memory');
     await page.getByText('Saved progress could not be loaded. The sound setting was not saved.', { exact: true }).waitFor();
     assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable);
   } finally {
@@ -2512,7 +2523,6 @@ async function run() {
     fs.mkdirSync(screenshots, { recursive: true });
     if (process.argv.includes('--grid-sound-only')) {
       await checkGridSound(browser, base, screenshots);
-      await checkUnreadableGridSoundProfile(browser, base);
       console.log('GridSum sound checks passed.');
       return;
     }
@@ -2555,7 +2565,7 @@ async function run() {
     await checkVictoryRotation(browser, base, screenshots);
     await checkGridColors(browser, base, screenshots);
     await checkGridControls(browser, base, screenshots);
-    await checkUnreadableGridSoundProfile(browser, base);
+    await checkGridSound(browser, base, screenshots);
 
     for (const [width, height, scale, touch] of [
       [1440, 900, 1, false],

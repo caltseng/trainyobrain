@@ -8,7 +8,7 @@ import { TenFrame } from './TenFrame.tsx';
 import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant, type ArcadePlay } from './arcade.ts';
 import { averageTime, gameIds, gameNames, saveArcadeRun, type GameId } from './arcade-stats.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
-import { readProfile, saveProfile, type Preferences } from './profile.ts';
+import { readProfile, saveProfile, saveSoundPreference, type Preferences } from './profile.ts';
 import { defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
 import { secondsLabel } from './timing.ts';
@@ -200,12 +200,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
 
   function changeLobbySound(sound: boolean) {
     setGridSound(sound);
-    const saved = readProfile();
-    if (saved.warning) {
-      setSaveWarning(`${saved.warning} The sound setting was not saved.`);
-      return;
-    }
-    setSaveWarning(saveProfile({ ...saved.preferences, sound, soundChosen: true }, saved.records) ? '' : 'This browser cannot save your progress.');
+    setSaveWarning(saveSoundPreference(sound));
   }
 
   function startArcade() {

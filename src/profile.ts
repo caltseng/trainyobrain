@@ -97,6 +97,14 @@ export function saveProfile(preferences: Preferences, records: Records, storage?
   }
 }
 
+export function saveSoundPreference(sound: boolean) {
+  const saved = readProfile();
+  if (saved.warning) return `${saved.warning} The sound setting was not saved.`;
+  return saveProfile({ ...saved.preferences, sound, soundChosen: true }, saved.records)
+    ? ''
+    : 'This browser cannot save your progress.';
+}
+
 export function recordBoard(records: Records, preferences: Preferences, groups: number, elapsed: number): Records {
   return {
     boards: records.boards + 1,
