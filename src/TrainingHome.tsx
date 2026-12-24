@@ -11,7 +11,7 @@ import { TenFrame } from './TenFrame.tsx';
 import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant, type ArcadePlay } from './arcade.ts';
 import { averageTime, gameIds, gameNames, saveArcadeRun, type GameId } from './arcade-stats.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
-import { readProfile, saveProfile, type Preferences } from './profile.ts';
+import { readProfile, saveBoardProfile, type Preferences } from './profile.ts';
 import { defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
 import { secondsLabel } from './timing.ts';
@@ -199,9 +199,9 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   function saveRegularSettings() {
     switch (game) {
       case 'grid': {
-        const saved = readProfile();
         const { level, mode, timed } = grid;
-        return saveProfile({ ...saved.preferences, level, mode, timed }, saved.records);
+        // GridSum reports an unreadable save itself.
+        return saveBoardProfile({ level, mode, timed }).status !== 'failed';
       }
       case 'frame': return saveFrameProfile({ size: frame.size, mode: frame.mode, best: readFrameProfile().best });
       case 'bonds': return saveBondProfile({ settings: bonds, best: readBondProfile().best });
@@ -259,7 +259,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
       <>
         {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
         <GameSoundWarning />
-        <GameWithRules game={game} onPauseChange={(open) => {
+        <GameWithRules game={game} arcade={completed !== null} finished={finished} onQuit={backToLobby} onPauseChange={(open) => {
           setPaused(open);
           if (open) setSummaryDue(false);
         }}>

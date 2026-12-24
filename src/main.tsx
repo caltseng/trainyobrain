@@ -20,7 +20,7 @@ import {
   readProfile,
   recordAnswer,
   recordBoard,
-  saveProfile,
+  saveBoardProfile,
   timeCategory,
   type Preferences,
   type Records,
@@ -28,6 +28,8 @@ import {
 import { beatsBest, clock, secondsLabel, timeSince } from './timing.ts';
 import { bestLabel } from './players.ts';
 import './game.css';
+
+const cannotSave = 'This browser cannot save your progress.';
 
 function newBoard(prefs: Preferences) {
   return createGame(generateBoard(prefs.level, prefs.mode), levels[prefs.level].target);
@@ -115,13 +117,19 @@ function GridSum({ arcade, initialSettings }: {
   }, [game]);
 
   function persist(changes: Partial<Preferences>, updateRecords = (latest: Records) => latest) {
-    const saved = readProfile();
-    const previous = storageWarning || saved.warning ? { preferences: prefs, records } : saved;
-    const updated = updateRecords(previous.records);
-    setRecords(updated);
-    const savedChanges = saveProfile({ ...previous.preferences, ...changes }, updated);
-    setStorageWarning(savedChanges ? '' : 'This browser cannot save your progress.');
-    return previous.records;
+    const { level, mode, timed } = changes;
+    // After a failed write, this tab's records hold progress the save is missing.
+    const unsaved = storageWarning === cannotSave;
+    const result = saveBoardProfile({ level, mode, timed }, (latest) => updateRecords(unsaved ? records : latest));
+    if (result.status === 'unreadable') {
+      // Keep playing from memory; never replace an unreadable save with these records.
+      setRecords(updateRecords(records));
+      setStorageWarning(result.warning);
+      return records;
+    }
+    setRecords(result.records);
+    setStorageWarning(result.status === 'saved' ? '' : cannotSave);
+    return unsaved ? records : result.previous;
   }
 
   function start(settings: Preferences, focusBoard = false) {
@@ -311,7 +319,7 @@ function GridSum({ arcade, initialSettings }: {
                 keyboardStep.current = false;
                 if (pendingAnswer.current !== null) {
                   const destination = event.relatedTarget;
-                  if (destination?.matches('.rules-trigger')) return;
+                  if (destination?.matches('.rules-trigger, .quit-game')) return;
                   const restoreFocus = !destination || (
                     destination !== newRef.current && destination.matches('[data-tile], .sum-note, .actions button')
                   );
@@ -475,24 +483,6 @@ if (showStats) {
   document.querySelector('meta[property="og:title"]')?.setAttribute('content', `${selected.name} · TrainYoBrain`);
   markCurrentGame(selected.id);
 }
-const nav = document.querySelector<HTMLElement>('.game-nav')!;
-nav.id = 'trainyobrain-nav';
-const toggle = document.createElement('button');
-toggle.type = 'button';
-toggle.className = 'lobby-nav-toggle';
-toggle.textContent = 'Games';
-toggle.setAttribute('aria-controls', nav.id);
-toggle.setAttribute('aria-expanded', 'false');
-toggle.addEventListener('click', () => {
-  toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') === 'false'));
-});
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
-    toggle.setAttribute('aria-expanded', 'false');
-    toggle.focus();
-  }
-});
-document.querySelector('h1')!.after(toggle);
 const Game = selected?.Game;
 createRoot(document.getElementById('play')!).render(
   showStats ? <ArcadeStats /> : (
