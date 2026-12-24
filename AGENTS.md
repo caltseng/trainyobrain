@@ -3,6 +3,7 @@
 ## Deliver changes through pull requests
 
 - Work on a topic branch, never directly on `main`. A task that changes files is finished only when the branch is pushed and a pull request targets `main`. Push follow-up commits to the open PR for that branch instead of opening a duplicate.
+- When choosing a new branch, use a short, descriptive lowercase kebab-case topic name (for example, `fix/gridsum-answer-picker`), not an opaque ID alone. Add a short suffix if needed for uniqueness. Keep existing branches and use the branch already provisioned by automation.
 - Keep unrelated tasks in separate branches and PRs. In a shared checkout, preserve other work and stage only the files for your task.
 - `main` requires the **Build and test** check. Run the checks that fit the change (see [Test](README.md#test)) and report their results and limits in the PR description.
 - A commit, a pushed branch, an open PR, a merge, a published release and a main-branch.com deployment are different states. Describe the one you verified. Commit sources, not `dist/` or release archives.
