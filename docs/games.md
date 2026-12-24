@@ -8,7 +8,7 @@ Keep the play area steady when selections, answer entry, feedback, and the next 
 
 ## Design system
 
-App styles are scoped to TrainYoBrain. [`src/game.css`](../src/game.css) defines the tokens on `<html class="tyb">`; arcade and personal-best celebration styles live in [`src/arcade-celebration.css`](../src/arcade-celebration.css). The Main Branch header uses the app's dark palette and display type in every site theme. Its Games menu stays in one header row on the lobby and games.
+App styles are scoped to TrainYoBrain. [`src/game.css`](../src/game.css) defines the tokens on `<html class="tyb">`; arcade and personal-best celebration styles live in [`src/arcade-celebration.css`](../src/arcade-celebration.css). The Main Branch header uses the app's dark palette and display type in every site theme. Home and the direct game links are visible without opening a menu.
 
 - **Tokens:** `--tyb-page`, `--tyb-surface`, `--tyb-ink`, `--tyb-muted`, `--tyb-border`, `--tyb-lime` (with `--tyb-on-lime` text), `--tyb-alert`, the `--tyb-display` and `--tyb-body` fonts, `--tyb-radius-s/m/l/pill`, `--tyb-gap`, `--tyb-bevel` and `--tyb-motion`.
 - **One accent per game:** `data-game="grid|frame|bonds|quicksum"` on a game's play section, or on lobby art, sets `--tyb-accent`, `--tyb-accent-mid` and `--tyb-accent-deep`. Register a new game's accent there.
@@ -28,7 +28,7 @@ The lobby lockup and browser icon use the Headband Brain SVGs in [`public/brand/
 
 On the [TrainYoBrain home page](https://main-branch.com/trainyobrain/), swipe the illustrated hero or choose one of the four games on the shelf. **Quicksum** comes first and is selected by default. With a keyboard, tab to the shelf and use the arrow keys to select a game. **Arcade** is selected by default and plays a set number of rounds. Choose **Practice** to play without a round limit or open **Settings** to adjust the selected game, then select **Let's play**.
 
-Starting Practice saves your selected GridSum, Ten Frame, or Number Bonds settings in this browser without resetting records. Quicksum settings last for the current game. Use **Games** to open a game directly. The **Menu** button (three lines) beside the TrainYoBrain lockup holds **Stats** and **About & contact**, which expands to a short description with links to the creator's GitHub profile and the TrainYoBrain source; Escape, Tab past the last link or a click elsewhere closes it.
+Starting Practice saves your selected GridSum, Ten Frame, or Number Bonds settings in this browser without resetting records. Quicksum settings last for the current game. Use a header link to open a game directly. The **Menu** button (three lines) beside the TrainYoBrain lockup holds **Stats** and **About & contact**, which expands to a short description with links to the creator's GitHub profile and the TrainYoBrain source; Escape, Tab past the last link or a click elsewhere closes it.
 
 Short sound effects accompany play and celebrations in every game, including when you replay an Arcade animation. Sound defaults to on. The **Sound on/off** switch in the lobby, during play, and on the Arcade summary applies to all games and remembers each player's choice in this browser. Opening a page doesn't play a sound.
 

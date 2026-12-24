@@ -160,17 +160,31 @@ async function checkHeaderAndQuicksum(browser, base) {
     await page.locator('.training-home').waitFor();
     // The Main Branch header's fixed height is checked in caltseng/churchtree; this build has only the development header.
     const verify = async (slug) => {
-      const toggle = page.getByRole('button', { name: 'Games', exact: true });
-      await toggle.focus();
-      await page.keyboard.press('Enter');
-      const current = page.locator('.game-nav [aria-current=page]');
+      assert.equal(await page.getByRole('button', { name: 'Games', exact: true, includeHidden: true }).count(), 0);
+      const nav = page.getByRole('navigation', { name: 'Direct game links' });
+      const current = nav.locator('[aria-current=page]');
       assert.equal(await current.getAttribute('href'), slug ? `?game=${slug}` : './');
-      assert.equal(await page.locator('.game-nav a:visible').count(), 5);
+      const links = nav.getByRole('link');
+      assert.deepEqual(await links.evaluateAll((elements) => elements.map((el) => el.getAttribute('href'))), [
+        './', ...games.map(([, game]) => `?game=${game}`),
+      ]);
+      for (const link of await links.all()) {
+        const box = await link.boundingBox();
+        assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
+      }
       await assertFits(page);
-      await page.keyboard.press('Escape');
-      assert(await toggle.evaluate((el) => el.matches(':focus')));
     };
     await verify();
+    const nav = page.getByRole('navigation', { name: 'Direct game links' });
+    const maxTabs = await page.locator('a[href], button, input, select, textarea, [tabindex]').count();
+    for (let tab = 0; tab < maxTabs && !(await nav.locator(':focus').count()); tab++) {
+      await page.keyboard.press('Tab');
+    }
+    for (const [index, name] of ['Home', ...games.map(([name]) => name)].entries()) {
+      if (index > 0) await page.keyboard.press('Tab');
+      const link = nav.getByRole('link', { name, exact: true });
+      assert(await link.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'));
+    }
     for (const [name, slug] of games) {
       await page.goto(`${home}?game=${slug}`);
       await page.locator('.play-area').waitFor();
@@ -623,7 +637,6 @@ async function play(page, screenshots) {
 
 async function playTenFrame(page, touch, screenshots, width) {
   const games = page.locator('.game-nav');
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   const tenFrame = games.locator('a[href="?game=ten-frame"]');
   if (touch) await tenFrame.tap();
   else await tenFrame.click();
@@ -781,13 +794,11 @@ async function playTenFrame(page, touch, screenshots, width) {
     );
     await page.setViewportSize(viewport);
   }
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await games.getByRole('link', { name: 'GridSum' }).click();
   await page.getByRole('heading', { name: 'TrainYoBrain · GridSum', exact: true }).waitFor();
 }
 
 async function playNumberBonds(page, touch, screenshots, width) {
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   const link = page.locator('.game-nav a[href="?game=number-bonds"]');
   await link.click();
   await page.getByRole('heading', { name: 'TrainYoBrain · Number Bonds', exact: true }).waitFor();
@@ -1095,7 +1106,6 @@ async function assertPetals(page, board, count, width) {
 }
 
 async function playQuicksum(page, touch, screenshots, width) {
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   const link = page.locator('.game-nav a[href="?game=quicksum"]');
   await link.click();
   await page.getByRole('heading', { name: 'TrainYoBrain · Quicksum', exact: true }).waitFor();
@@ -1116,18 +1126,6 @@ async function playQuicksum(page, touch, screenshots, width) {
   assert.equal(new Set(options).size, 4);
   assert(options.includes(total));
   await assertFits(page);
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
-  const navLinksFit = await page
-    .getByRole('navigation', { name: 'Direct game links' })
-    .getByRole('link')
-    .evaluateAll((links) =>
-      links.every((link) => {
-        const { left, right, height } = link.getBoundingClientRect();
-        return left >= 0 && right <= document.documentElement.clientWidth && height > 0;
-      }),
-    );
-  assert(navLinksFit, 'game navigation must stay visible inside the viewport');
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.screenshot({ path: path.join(screenshots, `quicksum-${width}.png`) });
 
   const wrong = group.getByRole('button', { name: String(options.find((option) => option !== total)), exact: true });
@@ -1253,7 +1251,6 @@ async function playLobby(page, touch, screenshots, width) {
   const activate = (control) => (touch ? control.tap() : control.press('Enter'));
   const pick = (name) => page.getByRole('radio', { name, exact: true });
   const lobby = page.getByRole('heading', { name: 'Small games. Big play.' });
-  const menu = page.getByRole('button', { name: 'Games', exact: true });
   const settings = page.locator('.lobby-settings summary');
   const hero = page.locator('.game-hero');
   const tapGame = (name) => pick(name).locator('..').tap();
@@ -1268,9 +1265,7 @@ async function playLobby(page, touch, screenshots, width) {
     assert(box && box.width > 0 && box.x >= 0 && box.x + box.width <= width);
   }
   if (width === 1440) await assertBrandIcons(page);
-  await activate(menu);
   assert.equal(await link.getAttribute('aria-current'), 'page');
-  await activate(menu);
   assert.equal(await page.getByRole('group', { name: 'Number board' }).count(), 0);
   assert(await pick('Arcade').isChecked());
   assert.equal(await numberPicker(page, 'Rounds').inputValue(), '10');
@@ -1369,7 +1364,6 @@ async function playLobby(page, touch, screenshots, width) {
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
   assert.equal(await page.getByRole('status').filter({ hasText: 'rounds completed' }).count(), 0);
-  await activate(menu);
   await activate(link);
   await lobby.waitFor();
   if (touch) await page.setViewportSize(viewport);
@@ -1564,11 +1558,6 @@ async function checkGridControls(browser, base, screenshots) {
 }
 
 async function playArcade(page, touch, screenshots, width) {
-  const menu = page.getByRole('button', { name: 'Games', exact: true });
-  if (await menu.isVisible()) {
-    if (touch) await menu.tap();
-    else await menu.click();
-  }
   const link = page.getByRole('link', { name: 'Home', exact: true });
   await link.click();
   await page.getByRole('heading', { name: 'Small games. Big play.' }).waitFor();
@@ -1768,7 +1757,6 @@ async function playArcade(page, touch, screenshots, width) {
     await progress(0, 2).waitFor();
     await activate(correct);
     await progress(1, 2).waitFor();
-    await activate(menu);
     await link.click();
     await start.waitFor();
     await advance();
@@ -1945,7 +1933,6 @@ async function playArcade(page, touch, screenshots, width) {
   await page.getByLabel('Question').selectOption('missing');
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
-  await menu.click();
   await link.waitFor();
   const lastAnswer = page.getByRole('group', { name: 'Number choices' })
     .getByRole('button', { name: String(5 - await page.locator('.frame-dot:not(.missing)').count()), exact: true });
@@ -2454,7 +2441,6 @@ async function checkHosting(browser, home) {
     assert.equal(page.url(), home);
     const wordmark = page.locator('.training-brand-wordmark');
     await wordmark.evaluate((image) => image.decode());
-    await page.getByRole('button', { name: 'Games', exact: true }).click();
     await page.getByRole('link', { name: 'Quicksum', exact: true }).click();
     await page.locator('.quicksum-problem strong').waitFor();
     assert.equal(page.url(), new URL('?game=quicksum', home).href);
@@ -3026,7 +3012,6 @@ async function run() {
       }
       const page = await openHome(context);
       await pauseClock(page);
-      await page.getByRole('button', { name: 'Games', exact: true }).click();
       await page.getByRole('link', { name: 'GridSum', exact: true }).click();
       await page.getByRole('heading', { name: 'TrainYoBrain · GridSum', exact: true }).waitFor();
       assert.equal(await page.locator('h1').count(), 1);
