@@ -11,6 +11,7 @@ import { GameWithRules, useGameClock, useGamePaused } from './GameRules.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
+import { WordMix } from './WordMix.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
 import { generateBoard, levels, modes } from './board.ts';
 import type { ArcadePlay } from './arcade.ts';
@@ -460,6 +461,7 @@ const selected = ([
   { id: 'ten-frame', game: 'frame', name: 'Ten Frame', Game: TenFrame },
   { id: 'number-bonds', game: 'bonds', name: 'Number Bonds', Game: NumberBonds },
   { id: 'quicksum', game: 'quicksum', name: 'Quicksum', Game: Quicksum },
+  { id: 'wordmix', game: 'wordmix', name: 'WordMix', Game: WordMix },
 ] as const).find(({ id }) => id === exercise);
 function markCurrentGame(id?: string) {
   const nav = document.querySelector<HTMLElement>('.game-nav')!;

@@ -2,7 +2,7 @@
 
 **[Play TrainYoBrain](https://main-branch.com/trainyobrain/)**
 
-Four free browser games help kids count dots, see how numbers fit together, and build fluency with addition.
+Five free browser games help kids count dots, see how numbers fit together, practice addition, and spell words.
 
 ## Choose how to play
 
@@ -11,7 +11,7 @@ Pick a game in the lobby, choose a mode, then select **Let's play**.
 - **Arcade**: Choose 1 to 99 rounds. Finish the run to see your average time per question and a celebration. Beat your previous best average at the same settings to see a crowned Headband Brain.
 - **Practice**: Play at your own pace without a fixed round count. The site's **Games** menu also takes you directly to a game's Practice mode.
 
-![TrainYoBrain lobby with four game cards, the Practice and Arcade choices, and a Let's play button](docs/screenshots/home.jpg)
+![TrainYoBrain lobby with game cards, the Practice and Arcade choices, and a Let's play button](docs/screenshots/home.jpg)
 
 *Example lobby: Quicksum selected for a ten-round Arcade run.*
 
@@ -42,6 +42,10 @@ Find the one trio that fits: two numbers and their sum. Pick them in any order. 
 Add the numbers shown and pick the sum from four choices. Try again if you miss; there's no time limit.
 
 ![Quicksum showing 6 plus 3 plus 4 and four answer choices](docs/screenshots/quicksum.jpg)
+
+### [WordMix](https://main-branch.com/trainyobrain/?game=wordmix)
+
+Read the clue and put the mixed-up letters in order. Use **Undo** or **Clear** to make another try. **Max letters** lets you choose a cap of 3–7 letters; shorter words can still appear. Arcade stats are tracked separately for each cap.
 
 ## Replay and track your progress
 
@@ -77,7 +81,7 @@ npm run build
 npm run test:browser
 ```
 
-The browser tests use Microsoft Edge by default. To use Chromium instead, run `npx playwright install chromium` and set `PLAYWRIGHT_CHANNEL=chromium` in your environment, as in [CI](.github/workflows/ci.yml). Tests play all four games at desktop and phone sizes, serve the build at `/trainyobrain/`, and save screenshots in `.tmp/browser-check/`. To test the live site instead, run `npm run test:browser -- https://main-branch.com`.
+The browser tests use Microsoft Edge by default. To use Chromium instead, run `npx playwright install chromium` and set `PLAYWRIGHT_CHANNEL=chromium` in your environment, as in [CI](.github/workflows/ci.yml). Tests play all five games at desktop and phone sizes, serve the build at `/trainyobrain/`, and save screenshots in `.tmp/browser-check/`. To test the live site instead, run `npm run test:browser -- https://main-branch.com`.
 
 Run `npm run test:browser -- --hosting-only` after building to check startup, assets, and deep links at both `/` and `/trainyobrain/`. To check a deployed build, append its full app URL, including its subpath if it has one.
 

@@ -1,0 +1,104 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+module.exports = async function checkWordMix(browser, base, screenshots) {
+  const home = new URL('/trainyobrain/', base).href;
+  for (const [width, height, deviceScaleFactor] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
+    const touch = width < 500;
+    const page = await browser.newPage({
+      viewport: { width, height }, deviceScaleFactor, hasTouch: touch, isMobile: touch,
+      reducedMotion: touch ? 'reduce' : 'no-preference',
+    });
+    page.setDefaultTimeout(10000);
+    try {
+      await page.addInitScript(() => { Math.random = () => 0.99999; });
+      const activate = (locator) => touch ? locator.tap() : locator.click();
+      const getTile = (letter) => page.getByRole('group', { name: 'Letter tiles' })
+        .getByRole('button', { name: letter, exact: true }).and(page.locator('[aria-disabled=false]')).first();
+      const answer = async (word) => {
+        for (const letter of word) await activate(getTile(letter));
+      };
+      const fits = async () => {
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px page overflowed`);
+      };
+      await page.goto(home);
+      assert(await page.getByRole('radio', { name: 'Quicksum', exact: true }).isChecked());
+      assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked());
+      await page.screenshot({ path: path.join(screenshots, `wordmix-after-${width}.png`), fullPage: true });
+      const choice = page.getByRole('radio', { name: 'WordMix', exact: true });
+      await activate(choice.locator('..'));
+      assert(await choice.isChecked());
+      await fits();
+      await page.screenshot({ path: path.join(screenshots, `wordmix-lobby-${width}.png`), fullPage: true });
+      await activate(page.locator('.lobby-settings summary'));
+      const cap = page.getByRole('combobox', { name: /^Max letters\b/ });
+      assert.equal(await cap.inputValue(), '5');
+      await cap.selectOption('7');
+      await activate(page.locator('.lobby-settings summary'));
+      await page.getByRole('combobox', { name: /^Rounds\b/ }).selectOption('1');
+      await activate(page.getByRole('button', { name: "Let's play", exact: true }));
+      const clue = page.locator('#wordmix-clue');
+      await clue.filter({ hasText: /helps students learn/ }).waitFor();
+      const slots = page.getByRole('list', { name: 'Word slots' }).getByRole('listitem');
+      assert.equal(await slots.count(), 7);
+      assert((await slots.allTextContents()).every((letter) => letter === ''));
+      const bank = page.getByRole('group', { name: 'Letter tiles' });
+      const allTiles = bank.getByRole('button');
+      assert.notEqual((await allTiles.allTextContents()).join(''), 'TEACHER');
+      for (const tile of await allTiles.all()) {
+        const box = await tile.boundingBox();
+        assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
+      }
+      await fits();
+      await page.screenshot({ path: path.join(screenshots, `wordmix-play-${width}.png`), fullPage: true });
+      if (!touch) {
+        const first = allTiles.first();
+        await first.focus();
+        await page.keyboard.press('Tab');
+        assert(await allTiles.nth(1).evaluate((button) => button.matches(':focus-visible')));
+        await page.keyboard.press('Enter');
+        assert(await allTiles.nth(2).evaluate((button) => button.matches(':focus-visible')));
+        assert.equal(await slots.first().textContent(), await allTiles.nth(1).textContent());
+        await activate(page.getByRole('button', { name: 'Clear', exact: true }));
+      }
+      await page.context().setOffline(true);
+      await answer('ETACHER');
+      const status = page.locator('.wordmix .frame-feedback');
+      await status.getByText('Not quite. Try another order.').waitFor();
+      assert.equal((await slots.allTextContents()).join(''), 'ETACHER');
+      await activate(page.getByRole('button', { name: 'Undo', exact: true }));
+      assert.equal(await slots.last().textContent(), '');
+      assert.equal(await getTile('R').count(), 1);
+      await activate(page.getByRole('button', { name: 'Clear', exact: true }));
+      assert((await slots.allTextContents()).every((letter) => letter === ''));
+      await answer('TEACHE');
+      await Promise.all([
+        status.getByText('Correct!', { exact: true }).waitFor(),
+        answer('R'),
+      ]);
+      await page.getByRole('heading', { name: /^Arcade complete!/ }).waitFor();
+      await page.context().setOffline(false);
+      await activate(page.locator('.arcade-summary').getByRole('link', { name: 'Stats', exact: true }));
+      const stats = page.getByRole('region', { name: 'WordMix', exact: true });
+      await stats.getByText('Max letters: 7', { exact: true }).waitFor();
+      await stats.getByText('Fastest single question', { exact: true }).waitFor();
+
+      await page.goto(`${home}?game=wordmix`);
+      await page.getByRole('heading', { name: 'TrainYoBrain · WordMix', exact: true }).waitFor();
+      assert.equal(await page.locator('.arcade-progress').count(), 0);
+      await activate(page.locator('.side summary', { hasText: 'Game settings' }));
+      await cap.selectOption('3');
+      await activate(page.getByRole('button', { name: 'Apply settings', exact: true }));
+      await clue.filter({ hasText: /play with/ }).waitFor();
+      assert.equal(await slots.count(), 3);
+      await answer('TOY');
+      await clue.filter({ hasText: /knock/ }).waitFor();
+      await fits();
+    } catch (error) {
+      console.error(`WordMix check failed at ${width}px:`, error);
+      throw error;
+    } finally {
+      await page.close();
+    }
+  }
+};

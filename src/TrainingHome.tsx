@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
-import { BondSettings, FrameSettings, GridSettings, QuicksumSettings } from './GameSettings.tsx';
+import { BondSettings, FrameSettings, GridSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { GameRules, GameWithRules } from './GameRules.tsx';
 import { LobbyMenu } from './LobbyMenu.tsx';
@@ -8,6 +8,7 @@ import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
 import { TenFrame } from './TenFrame.tsx';
+import { WordMix } from './WordMix.tsx';
 import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant, type ArcadePlay } from './arcade.ts';
 import { averageTime, gameIds, gameNames, saveArcadeRun, type GameId } from './arcade-stats.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
@@ -17,12 +18,14 @@ import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
 import { secondsLabel } from './timing.ts';
 import { NextPlayer, PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
 import { currentPlayer } from './players.ts';
+import { defaultWordMixMaximum } from './wordmix.ts';
 
 const games = {
   grid: { tiles: ['7', '2', '5', '3', '8', '1', '9', '4', '6'], hint: 'Find 10s to lock in' },
   frame: { tiles: ['1', '1', '1', '1', '1', '1', '1', '0', '0', '0'], hint: 'Count dots or fill the frame' },
   bonds: { tiles: ['3', '2', '5'], hint: 'Find three numbers that fit' },
   quicksum: { tiles: ['1', '+', '4', '?'], hint: 'Add fast, pick the total' },
+  wordmix: { tiles: ['A', 'T', 'C'], hint: 'Use the clue to make a word' },
 };
 const roundsError = 'Enter a whole number of rounds from 1 to 99.';
 const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
@@ -82,6 +85,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   const [frame, setFrame] = useState(readFrameProfile);
   const [bonds, setBonds] = useState(() => readBondProfile().settings);
   const [quicksum, setQuicksum] = useState(defaultQuicksumSettings);
+  const [wordmix, setWordMix] = useState(defaultWordMixMaximum);
   const [error, setError] = useState('');
   const [saveWarning, setSaveWarning] = useState('');
   const [playerMessage, setPlayerMessage] = useState('');
@@ -99,7 +103,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   const finished = completed === rounds;
 
   useLayoutEffect(() => {
-    const ids: Record<GameId, string> = { grid: 'grid-sum', frame: 'ten-frame', bonds: 'number-bonds', quicksum: 'quicksum' };
+    const ids: Record<GameId, string> = { grid: 'grid-sum', frame: 'ten-frame', bonds: 'number-bonds', quicksum: 'quicksum', wordmix: 'wordmix' };
     onActiveGame(playing ? ids[game] : undefined);
   }, [game, playing, onActiveGame]);
 
@@ -205,7 +209,8 @@ export function TrainingHome({ GridSum, onActiveGame }: {
       }
       case 'frame': return saveFrameProfile({ size: frame.size, mode: frame.mode, best: readFrameProfile().best });
       case 'bonds': return saveBondProfile({ settings: bonds, best: readBondProfile().best });
-      case 'quicksum': return true;
+      case 'quicksum':
+      case 'wordmix': return true;
     }
   }
 
@@ -216,6 +221,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
       frame: `frame:${frame.size}:${frame.mode}`,
       bonds: `bonds:${bonds.tiles}:${bonds.maximum}`,
       quicksum: `quicksum:${quicksum.addends}:${quicksum.maximum}`,
+      wordmix: `wordmix:${wordmix}`,
     };
     run.current = { category: categories[game], times: [] };
     setCompleted(0);
@@ -268,6 +274,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
           {game === 'frame' && <TenFrame initialSettings={frame} arcade={play && { ...play, settings: frame }} />}
           {game === 'bonds' && <NumberBonds initialSettings={bonds} arcade={play && { ...play, settings: bonds }} />}
           {game === 'quicksum' && <Quicksum initialSettings={quicksum} arcade={play && { ...play, settings: quicksum }} />}
+          {game === 'wordmix' && <WordMix initialSettings={wordmix} arcade={play && { ...play, settings: wordmix }} />}
         </GameWithRules>
       </>
     );
@@ -361,6 +368,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
               {game === 'frame' && <FrameSettings value={frame} onChange={(changes) => setFrame({ ...frame, ...changes })} />}
               {game === 'bonds' && <BondSettings value={bonds} onChange={setBonds} />}
               {game === 'quicksum' && <QuicksumSettings value={quicksum} onChange={setQuicksum} />}
+              {game === 'wordmix' && <WordMixSettings value={wordmix} onChange={setWordMix} />}
             </fieldset>
           </details>
           {error && <p className="lobby-error" role="alert" ref={alert} tabIndex={-1}>{error}</p>}
