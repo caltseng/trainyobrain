@@ -30,7 +30,7 @@ On the [TrainYoBrain home page](https://main-branch.com/trainyobrain/), swipe th
 
 Starting Practice saves your selected GridSum, Ten Frame, or Number Bonds settings in this browser without resetting records. Quicksum settings last for the current game. Add `?game=grid-sum`, `?game=ten-frame`, `?game=number-bonds` or `?game=quicksum` to the address to open a game directly. The **Menu** button (three lines) beside the TrainYoBrain lockup holds **Stats**, **About & contact** (a short description and GitHub links), and **Feedback and requests** (opens a new issue on GitHub). Escape, Tab past the last link, or a click elsewhere closes the menu.
 
-Short sound effects accompany play and celebrations in every game, including when you replay an Arcade animation. Sound defaults to on. The **Sound on/off** switch in the lobby, during play, and on the Arcade summary applies to all games and remembers each player's choice in this browser. Opening a page doesn't play a sound.
+Short sound effects accompany play and celebrations in every game. In GridSum and Number Bonds, each tile added to a selection plays a higher note than the last, and taking a tile out plays a lower note. Arcade finishes and animation replays play a fanfare, with a higher ending for a personal best. Sound defaults to on. The **Sound on/off** switch in the lobby, during play, and on the Arcade summary applies to all games and remembers each player's choice in this browser. Opening a page doesn't play a sound.
 
 ### Players
 

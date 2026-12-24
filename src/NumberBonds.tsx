@@ -112,19 +112,20 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
     if (next === round) return;
     currentRound.current = next;
     setRound(next);
+    const tile = round.selected.includes(index) ? 'deselect' : next.selected.length;
     if (next.solved) {
       const duration = timeSince(started.current, gameNow());
       setElapsed(duration);
       if (arcade) {
         arcade.onComplete(duration);
-        play('correct');
+        play('correct', { tile });
       } else {
         const previous = persist(profile.settings, next, duration);
         const best = !next.retried && beatsBest(previous, bondCategory(profile.settings), duration);
         setNewBest(best);
-        play(best ? 'best' : 'correct');
+        play(best ? 'best' : 'correct', { tile });
       }
-    } else play(next.selected.length === 3 ? 'retry' : 'select');
+    } else play(next.selected.length === 3 ? 'retry' : 'tile', { tile });
   }
 
   function applySettings(event: FormEvent<HTMLFormElement>) {

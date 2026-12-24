@@ -157,17 +157,19 @@ function GridSum({ arcade, initialSettings }: {
   }
 
   function pick(index: number) {
-    if (started === null) setStarted(gameNow());
     const next = selectTile(game, index);
+    if (next === game) return;
+    if (started === null) setStarted(gameNow());
     setGame(next);
     const collected = next.groups.length > game.groups.length ? next.groups.at(-1) : undefined;
+    const tile = game.selected.includes(index) ? 'deselect' : (collected ?? next.selected).length;
+    play(collected ? 'group' : 'tile', { tile });
     if (collected) {
       setShowCollected(true);
       setHint([]);
       setFeedback(`Made ${groupTotal(collected)}!`);
       pendingFocus.current = 'group';
       revealAnswer.current = next.phase === 'total';
-      play('group');
     } else {
       if (!hint.includes(index)) setHint([]);
       setFeedback('');

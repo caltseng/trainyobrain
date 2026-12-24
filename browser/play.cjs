@@ -2007,8 +2007,13 @@ async function checkVictoryRotation(browser, base, screenshots) {
       const afterAnswer = await expectNotes(page, beforeAnswer, [523, 659, 784]);
       await page.clock.runFor(950);
       await summary.waitFor();
-      const victory = [523, 659, 784, variant === 'best' ? 1047 : 880];
+      const victory = variant === 'best'
+        ? [523, 659, 784, 1047, 1319, 523, 784, 1047, 1568]
+        : [523, 659, 784, 1047, 523, 659, 784, 1047];
       let afterVictory = await expectNotes(page, afterAnswer, victory);
+      const starts = await page.evaluate((offset) => window.audioStarts.slice(offset), afterAnswer);
+      assert(starts.at(-5) < starts.at(-4), 'the finishing chord follows the rising fanfare');
+      assert(starts.slice(-4).every((start) => start === starts.at(-1)), 'the finishing chord plays together');
       assert.equal(await scene.getAttribute('data-variant'), variant);
       assert.equal(await scene.getAttribute('aria-hidden'), 'true');
       assert(await summary.evaluate((element) => element.matches(':focus')));
@@ -2191,12 +2196,14 @@ async function checkCorrectCelebration(browser, base, screenshots) {
             const [first, second, last] = findBonds(values)[0];
             await activate(tiles.nth(first));
             await activate(tiles.nth(second));
-            beforeAnswer = await expectNotes(page, 0, [523, 523]);
+            beforeAnswer = await expectNotes(page, 0, [523, 659]);
             await activate(tiles.nth(last));
           }
           const fx = play.locator(`.correct-celebration[data-board=${board}]`);
           await fx.locator('.correct-badge').waitFor();
-          await expectNotes(page, beforeAnswer, [523, 659, 784]);
+          await expectNotes(page, beforeAnswer, board === 'petals' || board === 'rows'
+            ? [784, 523, 659, 784]
+            : [523, 659, 784]);
           assert.equal(await fx.getAttribute('aria-hidden'), 'true');
           const evidence = await fx.evaluate((element) => {
             const animations = element.getAnimations({ subtree: true });
@@ -2703,9 +2710,11 @@ async function playPlayers(page, touch, screenshots, width) {
 async function trackSound(page) {
   await page.addInitScript(() => {
     window.audioNotes = [];
+    window.audioStarts = [];
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function (...args) {
       window.audioNotes.push([this.frequency.value, this.context.state]);
+      window.audioStarts.push(args[0]);
       window.lastSoundContext = this.context;
       return start.apply(this, args);
     };
@@ -2764,11 +2773,23 @@ async function checkGridSound(browser, base, screenshots) {
     const values = (await tiles.allTextContents()).map(Number);
     const group = findCombination(values, 10);
     assert(group);
-    for (const index of group) {
+    const activate = (tile) => touch ? tile.tap() : tile.click();
+    const first = tiles.nth(group[0]);
+    await activate(first);
+    await expectNotes(page, 0, [523]);
+    await activate(first);
+    const offset = await expectNotes(page, 1, [392]);
+    for (const [position, index] of group.entries()) {
       const tile = tiles.nth(index);
-      await (touch ? tile.tap() : tile.click());
+      await activate(tile);
+      await page.waitForFunction((count) => window.audioNotes.length >= count, offset + position + 1);
     }
-    const noteCount = await expectNotes(page, 0, [523, 659]);
+    const pitches = await page.evaluate(([offset, count]) =>
+      window.audioNotes.slice(offset, offset + count).map(([pitch]) => pitch), [offset, group.length],
+    );
+    assert.equal(pitches[0], 523, 'a fresh GridSum selection starts at the first pitch');
+    assert(pitches.every((pitch, i) => i === 0 || pitch > pitches[i - 1]), 'GridSum picks climb through the banking click');
+    const noteCount = await expectNotes(page, offset + group.length, [523, 659]);
     const boardTop = () => page.locator('.board').evaluate((el) => el.getBoundingClientRect().top + scrollY);
     const beforeMute = await boardTop();
     if (touch) await sound.tap();

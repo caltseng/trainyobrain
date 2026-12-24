@@ -301,7 +301,7 @@ export function ArcadeCelebration({ variant, time = '' }: { variant: ArcadeCeleb
   const canReplay = useSyncExternalStore(subscribeToMotion, allowsMotion);
   const [replay, setReplay] = useState(0);
   const { play } = useGameSound();
-  const cue = variant === 'best' ? 'best' : 'victory';
+  const cue = variant === 'best' ? 'arcadeBest' : 'victory';
   const started = useRef(false);
   useLayoutEffect(() => {
     if (started.current) return;
