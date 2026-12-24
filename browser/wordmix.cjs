@@ -94,6 +94,17 @@ module.exports = async function checkWordMix(browser, base, screenshots) {
       await answer('TOY');
       await clue.filter({ hasText: /knock/ }).waitFor();
       await fits();
+      if (width === 320) {
+        const quit = page.getByRole('button', { name: 'Quit', exact: true });
+        const dialog = page.getByRole('dialog', { name: 'Quit this game?' });
+        await activate(quit);
+        await activate(dialog.getByRole('button', { name: 'Keep playing' }));
+        await clue.filter({ hasText: /knock/ }).waitFor();
+        await activate(quit);
+        await activate(dialog.getByRole('button', { name: 'Quit game' }));
+        await page.locator('.game-shelf').waitFor();
+        assert.equal(page.url(), home);
+      }
     } catch (error) {
       console.error(`WordMix check failed at ${width}px:`, error);
       throw error;
