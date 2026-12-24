@@ -1,61 +1,38 @@
 # <img src="public/brand/trainyobrain-icon.svg" alt="" width="44"> TrainYoBrain
 
-**[Play TrainYoBrain](https://main-branch.com/trainyobrain/)**
+**[Play TrainYoBrain](https://trainyobrain.com/)**
 
-Four free browser games help kids count dots, see how numbers fit together, and build fluency with addition.
+TrainYoBrain makes free, focused educational games that help kids practice important skills, without the fluff or the high price tag. [Feedback and feature requests](https://github.com/caltseng/trainyobrain/issues) are welcome.
+
+You can also [play on Main Branch](https://main-branch.com/trainyobrain/). Player profiles, settings, and records are saved in your browser and don't transfer between sites.
 
 ## Choose how to play
 
 Pick a game in the lobby, choose a mode, then select **Let's play**.
 
-- **Arcade**: Choose 1 to 99 rounds. Finish the run to see your average time per question and a celebration. Beat your previous best average at the same settings to see a crowned Headband Brain.
-- **Practice**: Play at your own pace without a fixed round count. The site's **Games** menu also takes you directly to a game's Practice mode.
+- **Practice** (called **Regular** in older versions): Play at your own pace without a fixed round count.
+- **Arcade**: Choose a round count, then finish the run to see your average time per question. Beat your best average at the same settings to earn a crown.
 
-![TrainYoBrain lobby with four game cards, the Practice and Arcade choices, and a Let's play button](docs/screenshots/home.jpg)
-
-*Example lobby: Quicksum selected for a ten-round Arcade run.*
+<img src="docs/screenshots/home.jpg" width="280" alt="TrainYoBrain lobby with Quicksum selected and Practice and Arcade mode choices">
 
 ## Games
 
-### [GridSum](https://main-branch.com/trainyobrain/?game=grid-sum)
+- [**GridSum**](https://trainyobrain.com/?game=grid-sum): Add every tile and select the sum from the **Total** menu. Group tiles to make the addition easier.
+- [**Ten Frame**](https://trainyobrain.com/?game=ten-frame): Count dots in a five- or ten-frame, or count empty spaces in **Missing from 5** or **Missing from 10**.
+- [**Number Bonds**](https://trainyobrain.com/?game=number-bonds): Pick two numbers and their sum, in any order. Start with **Petals** or switch to **Rows**.
+- [**Quicksum**](https://trainyobrain.com/?game=quicksum): Add the numbers and choose the sum. If you miss, try again.
 
-Add every tile on the board and pick the answer under **Your total**. You can group tiles into multiples of 10 (20 on **Advanced**) to make the addition easier.
+<img src="docs/screenshots/ten-frame.jpg" width="280" alt="Ten Frame puzzle with dots in a two-row grid and numbered answer buttons">
 
-![GridSum number grid with the top-left 8 selected and the Your total menu above it](docs/screenshots/gridsum.jpg)
-
-### [Ten Frame](https://main-branch.com/trainyobrain/?game=ten-frame)
-
-Count the dots in a five- or ten-frame. Choose **Missing from 5/10** to count the empty spaces instead.
-
-![Ten Frame puzzle with six dots in ten spaces and answer buttons from 1 to 10](docs/screenshots/ten-frame.jpg)
-
-### [Number Bonds](https://main-branch.com/trainyobrain/?game=number-bonds)
-
-Find the one trio that fits: two numbers and their sum. Pick them in any order. The game starts in **Petals**; use **Layout** to switch to **Rows**.
-
-![Number Bonds puzzle with five numbered petals arranged around a circle and the 4 petal selected](docs/screenshots/number-bonds.jpg)
-
-*Default setup: five tiles in the Petals layout, with values up to 10.*
-
-### [Quicksum](https://main-branch.com/trainyobrain/?game=quicksum)
-
-Add the numbers shown and pick the sum from four choices. Try again if you miss; there's no time limit.
-
-![Quicksum showing 6 plus 3 plus 4 and four answer choices](docs/screenshots/quicksum.jpg)
+More screenshots: [GridSum](docs/screenshots/gridsum.jpg), [Number Bonds](docs/screenshots/number-bonds.jpg), [Quicksum](docs/screenshots/quicksum.jpg), and [Arcade finish](docs/screenshots/arcade-finish.jpg).
 
 ## Replay and track your progress
 
-After an Arcade run, choose **Play again** to start another run with the same game, settings, and round count, or **Pick another game** to return to the lobby. Select the celebration to replay just the animation if motion is enabled.
+After an Arcade run, choose **Play again** to keep the same settings or **Pick another game** to return to the lobby.
 
-![Arcade complete screen with Headband Brain lifting a barbell and an average of 0.2 seconds per question](docs/screenshots/arcade-finish.jpg)
+Open [**Stats**](https://trainyobrain.com/?view=stats) from the lobby's **Menu** or the Arcade finish screen to see completed runs and best times by game and challenge settings. Older versions show **Stats** directly in the lobby. Practice records are separate.
 
-*Example finish: one completed Quicksum round.*
-
-Open [**Stats**](https://main-branch.com/trainyobrain/?view=stats) from the lobby's **Menu** button or the finish screen to see completed runs, usual and best averages, and your fastest single answer. Times are grouped by game and challenge settings. Older runs still count toward totals and bests after they leave the recent runs list. Arcade stats stay in this browser and are separate from Practice records. **Reset stats** asks for confirmation before deleting arcade runs and best times; Practice records, settings and other players' stats stay unchanged.
-
-### Players
-
-Sharing a browser? Use the button beside "Small games. Big play." to add players, so each person keeps their own settings, bests and stats. Each player gets a Headband Brain badge with a color and a symbol. Choosing a player takes two taps, and the arcade summary offers **Next player** for taking turns. Times saved before players existed can go to the first player or stay put. Players and their times stay on this device. See [docs/games.md](docs/games.md#players) for details.
+Sharing a browser? Add [player profiles](docs/games.md#players) to keep everyone's settings and records separate. Use **Next player** after an Arcade run to take turns.
 
 ## Set up and develop
 
@@ -81,7 +58,7 @@ The browser tests use Microsoft Edge by default. To use Chromium instead, run `n
 
 Run `npm run test:browser -- --hosting-only` after building to check startup, assets, and deep links at both `/` and `/trainyobrain/`. To check a deployed build, append its full app URL, including its subpath if it has one.
 
-To regenerate these six README images, run `npm run build` followed by `node browser/screenshots.cjs` with the same browser setup. The script plays the built app in a fresh browser context with sample puzzles and writes to `docs/screenshots/`, outside `dist/`.
+To refresh the screenshots, run `npm run build` followed by `node browser/screenshots.cjs` with the same browser setup. The script writes sample gameplay to `docs/screenshots/`, outside `dist/`.
 
 ## Build and deploy
 
@@ -91,7 +68,7 @@ Each passing `main` commit publishes an immutable [`build-<commit>` release](htt
 
 The [Pages workflow](.github/workflows/pages.yml) deploys the tested build from `main` to GitHub Pages. If deployment fails, rerun the failed Pages jobs while that commit is still the tip of `main` and its artifacts are available. If the artifacts have expired, rerun CI for the current `main` commit to regenerate them.
 
-GitHub Pages is a separate host, not a redirect or replacement for Main Branch. Each origin keeps its own browser data: settings, records, and Arcade stats do not transfer between hosts. `trainyobrain.com` is planned as the standalone address; the play links above stay on Main Branch until the new address works over HTTPS.
+GitHub Pages serves the standalone site at [trainyobrain.com](https://trainyobrain.com/) over HTTPS. Main Branch remains a separate deployment.
 
 [Churchtree's site workflow](https://github.com/caltseng/churchtree/actions/workflows/site.yml) continues to consume the published releases. It verifies the archive and tests it with the Main Branch header before deploying to `/trainyobrain/`. If the newest build fails the TrainYoBrain site checks, the workflow tries the currently deployed build instead.
 
