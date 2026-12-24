@@ -234,17 +234,6 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
             }} />
           </div>
         </details>}
-        <details className="card help">
-          <summary>How to play</summary>
-          <p>
-            Choose a five-frame or ten-frame and count dots or find how many are missing. A correct answer starts the
-            next frame.
-          </p>
-          <p>
-            A right answer on your first try can set a best time. Under 3 seconds earns a star!
-          </p>
-          <p>Use Tab and Enter, or press 1–9 or T for ten while a number button is focused.</p>
-        </details>
         {profile.warning && <p role="status">{profile.warning}</p>}
       </aside>
     </>

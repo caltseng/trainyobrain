@@ -370,7 +370,6 @@
 .max-choices input:focus-visible + span { outline: 2px dashed var(--tyb-ink); outline-offset: 2px; }
 .records { display: grid; gap: 6px; margin: 0 0 12px; font-size: .86rem; }
 .records div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.help p { margin: 0 0 10px; font-size: .9rem; }
 
 /* 6. Ten Frame, Number Bonds and Quicksum */
 .ten-frame, .quicksum, .number-bonds { position: relative; text-align: center; }
