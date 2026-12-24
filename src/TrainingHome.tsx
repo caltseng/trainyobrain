@@ -1,18 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
 import { BondSettings, FrameSettings, GridSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { GameRules, GameWithRules } from './GameRules.tsx';
+import { GridSum } from './GridSum.tsx';
 import { LobbyMenu } from './LobbyMenu.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { WordMix } from './WordMix.tsx';
-import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant, type ArcadePlay } from './arcade.ts';
+import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant } from './arcade.ts';
 import { averageTime, gameIds, gameNames, saveArcadeRun, type GameId } from './arcade-stats.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
-import { readProfile, saveBoardProfile, type Preferences } from './profile.ts';
+import { readProfile, saveBoardProfile } from './profile.ts';
 import { defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
 import { secondsLabel } from './timing.ts';
@@ -71,10 +72,7 @@ function ArcadeProgress({ completed, rounds }: { completed: number; rounds: numb
   );
 }
 
-export function TrainingHome({ GridSum, onActiveGame }: {
-  GridSum: ComponentType<{ arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }>;
-  onActiveGame: (id?: string) => void;
-}) {
+export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => void }) {
   const { prepare, cancel, release, reset } = useGameSound();
   const [game, setGame] = useState<GameId>('quicksum');
   const [mode, setMode] = useState<'arcade' | 'regular'>('arcade');
