@@ -111,9 +111,29 @@ async function checkGameRules(browser, base, screenshots) {
       }
       assert.equal(await prompt.textContent(), original, 'help keeps the current problem');
       await advance(300);
-      const total = original.split(' + ').reduce((sum, addend) => sum + Number(addend), 0);
-      await page.getByRole('group', { name: 'Answer choices' }).getByRole('button', { name: String(total), exact: true }).click();
+      const choices = page.getByRole('group', { name: 'Answer choices' });
+      const answer = async () => {
+        const total = (await prompt.textContent()).split(' + ').reduce((sum, addend) => sum + Number(addend), 0);
+        await choices.getByRole('button', { name: String(total), exact: true }).click();
+      };
+      await answer();
       await page.getByRole('status').getByText('0.5s', { exact: true }).waitFor();
+      const holdHelp = async () => {
+        const help = await open('Quicksum', games[0][2]);
+        await new Promise((resolve) => setTimeout(resolve, 1100));
+        assert(await help.dialog.isVisible(), 'help stays open past the celebration delay');
+        return help;
+      };
+      const betweenRounds = await holdHelp();
+      assert.equal(await prompt.textContent(), original, 'the solved round remains behind help');
+      await dismiss(betweenRounds);
+      await choices.locator('button:enabled').first().waitFor();
+      await advance(500);
+      await answer();
+      const afterLastRound = await holdHelp();
+      assert.equal(await page.locator('.arcade-summary').count(), 0, 'the summary waits for help to close');
+      await dismiss(afterLastRound, false);
+      await page.getByRole('heading', { name: /^Arcade complete!/ }).waitFor();
     } finally {
       await page.close();
     }

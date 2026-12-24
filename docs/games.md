@@ -22,7 +22,7 @@ The lobby lockup and browser icon use the Headband Brain SVGs in [`public/brand/
 
 ## Training Lobby
 
-**How to play** shows the selected game's rules without starting a round. The same help is available while playing, including from direct game links. Close it with **Close** or Escape to return to play; time spent reading does not count toward your score.
+**How to play** shows the selected game's rules without starting a round. The same help is available while playing, including from direct game links. Close it with **Close** or Escape to return to play. Time spent reading does not count toward your score, and the next round or Arcade summary waits until you close help.
 
 On the [TrainYoBrain home page](https://main-branch.com/trainyobrain/), swipe the illustrated hero or choose one of the four games on the shelf. **Quicksum** comes first and is selected by default. With a keyboard, tab to the shelf and use the arrow keys to select a game. **Arcade** is selected by default and plays a set number of rounds. Choose **Regular** for continuing practice or open **Settings** to adjust the selected game, then select **Let's play**.
 

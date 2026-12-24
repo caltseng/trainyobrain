@@ -87,6 +87,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   const run = useRef<{ category: string; times: number[] } | null>(null);
   const [summaryCelebration, setSummaryCelebration] = useState<ArcadeCelebrationVariant | 'best' | null>(null);
   const [summaryDue, setSummaryDue] = useState(false);
+  const [paused, setPaused] = useState(false);
   const summary = useRef<HTMLHeadingElement>(null);
   const gamePicker = useRef<HTMLFieldSetElement>(null);
   const replaying = useRef(false);
@@ -100,15 +101,15 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   }, [game, playing, onActiveGame]);
 
   useEffect(() => {
-    if (!finished) return;
+    if (!finished || paused) return;
     const timer = window.setTimeout(() => setSummaryDue(true), 900);
     return () => window.clearTimeout(timer);
-  }, [finished]);
+  }, [finished, paused]);
 
   // A best run gets one combined celebration without advancing the ordinary rotation.
   useEffect(() => {
-    if (summaryDue && result && !summaryCelebration) setSummaryCelebration(result.best ? 'best' : nextArcadeCelebration());
-  }, [summaryDue, result, summaryCelebration]);
+    if (!paused && summaryDue && result && !summaryCelebration) setSummaryCelebration(result.best ? 'best' : nextArcadeCelebration());
+  }, [paused, summaryDue, result, summaryCelebration]);
 
   useLayoutEffect(() => {
     if (summaryCelebration && result) summary.current?.focus();
@@ -245,7 +246,10 @@ export function TrainingHome({ GridSum, onActiveGame }: {
     return (
       <>
         {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
-        <GameWithRules game={game}>
+        <GameWithRules game={game} onPauseChange={(open) => {
+          setPaused(open);
+          if (open) setSummaryDue(false);
+        }}>
           {completed !== null && <ArcadeProgress completed={completed} rounds={rounds} />}
           {game === 'grid' && <GridSum initialSettings={grid} arcade={play && { ...play, settings: grid }} />}
           {game === 'frame' && <TenFrame initialSettings={frame} arcade={play && { ...play, settings: frame }} />}

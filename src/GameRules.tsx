@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useId, useRef, useState, type ReactNode } from 'react';
 import { gameNames, type GameId } from './arcade-stats.ts';
 import { PlayerTag } from './PlayerProfiles.tsx';
 
@@ -26,9 +26,14 @@ const rules: Record<GameId, readonly string[]> = {
 };
 
 const GameClock = createContext(() => performance.now());
+const GamePaused = createContext(false);
 
 export function useGameClock() {
   return useContext(GameClock);
+}
+
+export function useGamePaused() {
+  return useContext(GamePaused);
 }
 
 export function GameRules({ game, onOpen, onClose }: {
@@ -70,10 +75,12 @@ export function GameRules({ game, onOpen, onClose }: {
   );
 }
 
-export function GameWithRules({ game, children }: {
+export function GameWithRules({ game, children, onPauseChange }: {
   game: GameId;
   children: ReactNode;
+  onPauseChange?: (paused: boolean) => void;
 }) {
+  const [paused, setPaused] = useState(false);
   const pausedAt = useRef<number | null>(null);
   const pausedTime = useRef(0);
   const now = useRef(() => (pausedAt.current ?? performance.now()) - pausedTime.current);
@@ -81,12 +88,18 @@ export function GameWithRules({ game, children }: {
     <GameClock.Provider value={now.current}>
       <div className="play-tools" data-game={game}>
         <PlayerTag className="play-player" />
-        <GameRules game={game} onOpen={() => { pausedAt.current = performance.now(); }} onClose={() => {
+        <GameRules game={game} onOpen={() => {
+          pausedAt.current = performance.now();
+          setPaused(true);
+          onPauseChange?.(true);
+        }} onClose={() => {
           if (pausedAt.current !== null) pausedTime.current += performance.now() - pausedAt.current;
           pausedAt.current = null;
+          setPaused(false);
+          onPauseChange?.(false);
         }} />
       </div>
-      {children}
+      <GamePaused.Provider value={paused}>{children}</GamePaused.Provider>
     </GameClock.Provider>
   );
 }

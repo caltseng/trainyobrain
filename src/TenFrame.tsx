@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { FrameSettings } from './GameSettings.tsx';
-import { useGameClock } from './GameRules.tsx';
+import { useGameClock, useGamePaused } from './GameRules.tsx';
 import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import {
@@ -25,6 +25,7 @@ type FrameSettingsValue = { mode: FrameMode; size: FrameSize };
 
 export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<FrameSettingsValue>; initialSettings?: FrameSettingsValue }) {
   const gameNow = useGameClock();
+  const paused = useGamePaused();
   const settings = arcade?.settings ?? initialSettings;
   const [profile, setProfile] = useState(() => ({ ...readFrameProfile(), ...settings }));
   const [frame, setFrame] = useState<Frame | null>(() => settings ? generateFrame(profile.mode, profile.size) : null);
@@ -53,14 +54,14 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   }, [answer]);
 
   useEffect(() => {
-    if (!answer || !frame || arcade?.finished) return;
+    if (paused || !answer || !frame || arcade?.finished) return;
     const timer = window.setTimeout(() => {
       advancing.current = true;
       setFrame(generateFrame(profile.mode, profile.size, frame.count));
       resetAnswer();
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [answer, frame, profile.mode, profile.size, arcade?.finished]);
+  }, [paused, answer, frame, profile.mode, profile.size, arcade?.finished]);
 
   function persist(changes: { mode?: FrameMode; size?: FrameSize } = {}, updateBest = (best: BestTimes) => best) {
     const saved = readFrameProfile();

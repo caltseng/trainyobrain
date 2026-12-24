@@ -6,7 +6,7 @@ import { ArcadeStats } from './ArcadeStats.tsx';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { GridSettings } from './GameSettings.tsx';
-import { GameWithRules, useGameClock } from './GameRules.tsx';
+import { GameWithRules, useGameClock, useGamePaused } from './GameRules.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
@@ -38,6 +38,7 @@ function isNumberMenuOpen(select: HTMLSelectElement) {
 
 function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }) {
   const gameNow = useGameClock();
+  const paused = useGamePaused();
   const [profile] = useState(readProfile);
   const [prefs, setPrefs] = useState(arcade?.settings ?? initialSettings ?? profile.preferences);
   const [records, setRecords] = useState(profile.records);
@@ -86,13 +87,13 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   }, [complete, started, gameNow]);
 
   useEffect(() => {
-    if (!complete || arcade?.finished) return;
+    if (paused || !complete || arcade?.finished) return;
     const timer = window.setTimeout(() => {
       if (document.activeElement === answerPanelRef.current) pendingFocus.current = 'advance';
       start(prefs);
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [complete, prefs, arcade?.finished]);
+  }, [paused, complete, prefs, arcade?.finished]);
 
   const inArcade = Boolean(arcade);
   useLayoutEffect(() => {

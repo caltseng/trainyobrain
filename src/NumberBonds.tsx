@@ -16,7 +16,7 @@ import {
   type BondSettings,
 } from './number-bonds.ts';
 import { beatsBest, secondsLabel, timeSince } from './timing.ts';
-import { useGameClock } from './GameRules.tsx';
+import { useGameClock, useGamePaused } from './GameRules.tsx';
 import { bestLabel } from './players.ts';
 
 function newRound(values: number[] | undefined): BondRound | null {
@@ -25,6 +25,7 @@ function newRound(values: number[] | undefined): BondRound | null {
 
 export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<BondSettings>; initialSettings?: BondSettings }) {
   const gameNow = useGameClock();
+  const paused = useGamePaused();
   const settings = arcade?.settings ?? initialSettings;
   const [profile, setProfile] = useState(() => {
     const saved = readBondProfile();
@@ -77,13 +78,13 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   }, [values, gameNow]);
 
   useEffect(() => {
-    if (!round?.solved || arcade?.finished) return;
+    if (paused || !round?.solved || arcade?.finished) return;
     const timer = window.setTimeout(() => {
       advancing.current = true;
       start(profile.settings);
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [round, profile.settings, arcade?.finished]);
+  }, [paused, round, profile.settings, arcade?.finished]);
 
   function start(settings: BondSettings) {
     const generated = generateBonds(settings);
