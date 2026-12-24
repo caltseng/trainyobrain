@@ -10,7 +10,7 @@ You can also [play on Main Branch](https://main-branch.com/trainyobrain/). Playe
 
 Pick a game in the lobby, choose a mode, then select **Let's play**.
 
-- **Practice** (called **Regular** in older versions): Play at your own pace without a fixed round count. The game links in the header open Practice directly.
+- **Practice** (called **Regular** in older versions): Play at your own pace without a fixed round count. Direct game links such as `?game=quicksum` open Practice directly.
 - **Arcade**: Choose a round count, then finish the run to see your average time per question. Beat your best average at the same settings to earn a crown.
 
 <img src="docs/screenshots/home.jpg" width="280" alt="TrainYoBrain lobby with Quicksum selected and Practice and Arcade mode choices">
@@ -21,6 +21,7 @@ Pick a game in the lobby, choose a mode, then select **Let's play**.
 - [**Ten Frame**](https://trainyobrain.com/?game=ten-frame): Count dots in a five- or ten-frame, or count empty spaces in **Missing from 5** or **Missing from 10**.
 - [**Number Bonds**](https://trainyobrain.com/?game=number-bonds): Pick two numbers and their sum, in any order. Start with **Petals** or switch to **Rows**.
 - [**Quicksum**](https://trainyobrain.com/?game=quicksum): Add the numbers and choose the sum. If you miss, try again.
+- [**WordMix**](https://trainyobrain.com/?game=wordmix): Read the clue and put the mixed-up letters in order. Use **Undo** or **Clear** to make another try. **Max letters** lets you choose a cap of 3–7 letters; shorter words can still appear. Arcade stats are tracked separately for each cap.
 
 <img src="docs/screenshots/ten-frame.jpg" width="280" alt="Ten Frame puzzle with dots in a two-row grid and numbered answer buttons">
 
@@ -30,7 +31,7 @@ More screenshots: [GridSum](docs/screenshots/gridsum.jpg), [Number Bonds](docs/s
 
 After an Arcade run, choose **Play again** to keep the same settings or **Pick another game** to return to the lobby.
 
-Open [**Stats**](https://trainyobrain.com/?view=stats) from the lobby's **Menu** or the Arcade finish screen to see completed runs and best times by game and challenge settings. Older versions show **Stats** directly in the lobby. Practice records are separate.
+Open [**Stats**](https://trainyobrain.com/?view=stats) from the lobby's **Menu** or the Arcade finish screen to see your player’s progress. Choose a game and challenge settings to see your personal best and usual time. Once you have two recent runs with those settings, select a bar to inspect a run’s rounds and times. Stats stay in this browser and are separate from Practice records.
 
 Sharing a browser? Add [player profiles](docs/games.md#players) to keep everyone's settings and records separate. Use **Next player** after an Arcade run to take turns.
 
@@ -54,7 +55,7 @@ npm run build
 npm run test:browser
 ```
 
-The browser tests use Microsoft Edge by default. To use Chromium instead, run `npx playwright install chromium` and set `PLAYWRIGHT_CHANNEL=chromium` in your environment, as in [CI](.github/workflows/ci.yml). Tests play all four games at desktop and phone sizes, serve the build at `/trainyobrain/`, and save screenshots in `.tmp/browser-check/`. To test the live site instead, run `npm run test:browser -- https://main-branch.com`.
+The browser tests use Microsoft Edge by default. To use Chromium instead, run `npx playwright install chromium` and set `PLAYWRIGHT_CHANNEL=chromium` in your environment, as in [CI](.github/workflows/ci.yml). Tests play all five games at desktop and phone sizes, serve the build at `/trainyobrain/`, and save screenshots in `.tmp/browser-check/`. To test the live site instead, run `npm run test:browser -- https://main-branch.com`.
 
 Run `npm run test:browser -- --hosting-only` after building to check startup, assets, and deep links at both `/` and `/trainyobrain/`. To check a deployed build, append its full app URL, including its subpath if it has one.
 
@@ -63,6 +64,8 @@ To refresh the screenshots, run `npm run build` followed by `node browser/screen
 ## Build and deploy
 
 `npm run build` writes a portable static site to `dist/`; `npm run preview` serves it locally. All build URLs are relative, and the app needs no API, accounts, or external runtime dependencies.
+
+The Stats chart bundles Graphiti from the checked-in tarball. It is pinned to [the upstream build](https://github.com/caltseng/graphiti/actions/runs/51501133875) by commit and lockfile integrity. To update it, verify the new build artifact against its `provenance.json` and update the tarball, manifest, and lockfile together.
 
 Each passing `main` commit publishes an immutable [`build-<commit>` release](https://github.com/caltseng/trainyobrain/releases). The [publish workflow](.github/workflows/publish.yml) attaches the tested `trainyobrain-<commit>.tar.gz` archive and its `.sha256` checksum. Run `sha256sum -c` on the downloaded checksum file beside its archive before extracting the build.
 

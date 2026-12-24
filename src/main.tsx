@@ -11,6 +11,7 @@ import { GameWithRules, useGameClock, useGamePaused } from './GameRules.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
+import { WordMix } from './WordMix.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
 import { generateBoard, levels } from './board.ts';
 import type { ArcadePlay } from './arcade.ts';
@@ -319,7 +320,7 @@ function GridSum({ arcade, initialSettings }: {
                   const destination = event.relatedTarget;
                   if (destination?.matches('.rules-trigger, .quit-game')) return;
                   const restoreFocus = !destination || (
-                    destination !== newRef.current && destination.matches('[data-tile], .sum-note, .actions button')
+                    destination !== newRef.current && destination.matches('[data-tile], .actions button')
                   );
                   checkAnswer(pendingAnswer.current, restoreFocus);
                 }
@@ -444,8 +445,7 @@ function GridSum({ arcade, initialSettings }: {
             their group's color and label.
           </p>
           <p>
-            Use the optional boxes on the right and bottom to pick row and column sums. Pick the total of the original
-            board whenever you are ready. A correct answer starts the next board.
+            Pick the total of the original board whenever you are ready. A correct answer starts the next board.
           </p>
           <p>
             Use Left and Right to move through all remaining tiles, or Up and Down to stay in a column. Press Space or
@@ -466,6 +466,7 @@ const selected = ([
   { id: 'ten-frame', game: 'frame', name: 'Ten Frame', Game: TenFrame },
   { id: 'number-bonds', game: 'bonds', name: 'Number Bonds', Game: NumberBonds },
   { id: 'quicksum', game: 'quicksum', name: 'Quicksum', Game: Quicksum },
+  { id: 'wordmix', game: 'wordmix', name: 'WordMix', Game: WordMix },
 ] as const).find(({ id }) => id === exercise);
 function markCurrentGame(id?: string) {
   const nav = document.querySelector<HTMLElement>('.game-nav')!;

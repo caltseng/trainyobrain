@@ -23,6 +23,11 @@ const rules: Record<GameId, readonly string[]> = {
     'In Rows the tiles line up. In Petals the tiles circle the flower; the center is not a tile.',
     'Example: Pick 2, 3, and 5 because 2 + 3 makes 5.',
   ],
+  wordmix: [
+    'Read the clue, then pick letter tiles in order to spell the word.',
+    'Use Undo to take back the last letter or Clear to start the word again.',
+    'Example: For a pet that purrs, pick C, A, then T.',
+  ],
 };
 
 const GameClock = createContext(() => performance.now());

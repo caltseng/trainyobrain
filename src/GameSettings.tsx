@@ -4,6 +4,18 @@ import { bondLayouts, bondMaximumPresets, isBondLayout, type BondSettings } from
 import type { Preferences } from './profile.ts';
 import { addendCounts, defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode, type FrameMode, type FrameSize } from './ten-frame.ts';
+import { maxWordLength, minWordLength } from './wordmix.ts';
+
+export function WordMixSettings({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  return (
+    <label>
+      Max letters
+      <select value={value} onChange={(event) => onChange(Number(event.target.value))}>
+        <NumberOptions min={minWordLength} max={maxWordLength} />
+      </select>
+    </label>
+  );
+}
 import { NumberOptions } from './NumberOptions.tsx';
 
 type FrameSettings = { mode: FrameMode; size: FrameSize };
@@ -41,14 +53,13 @@ export function GridSettings({ value, onChange }: { value: GridBoardSettings; on
 
 export function SoundToggle({ enabled, onChange }: { enabled: boolean; onChange: (enabled: boolean) => void }) {
   return (
-    <button type="button" className="sound-toggle" role="switch" aria-checked={enabled}
+    <button type="button" className="icon-button sound-toggle" role="switch" aria-checked={enabled}
       aria-label="Sound" onClick={() => onChange(!enabled)}>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
         strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M11 4 6 8H3v8h3l5 4z" />
         {enabled ? <path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" /> : <path d="m15 9 6 6m0-6-6 6" />}
       </svg>
-      Sound {enabled ? 'on' : 'off'}
     </button>
   );
 }

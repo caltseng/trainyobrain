@@ -13,6 +13,7 @@
     "test:browser": "node browser/play.cjs"
   },
   "dependencies": {
+    "graphiti": "file:graphiti-93ff6c0f7020bb74b6d98780c0e5746f3655443f.tgz",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
