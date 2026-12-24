@@ -2408,7 +2408,7 @@ async function checkHosting(browser, home) {
     await page.getByRole('heading', { name: 'Make the word', exact: true }).waitFor();
     assert.equal((await page.goto(new URL('?view=stats', home).href)).status(), 200);
     await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
-    await page.getByRole('link', { name: 'Back to Home' }).click();
+    await page.getByRole('link', { name: 'Back to lobby', exact: true }).click();
     await page.locator('.training-home').waitFor();
     assert.equal(page.url(), home);
     const wordmark = page.locator('.training-brand-wordmark');
@@ -3210,7 +3210,7 @@ async function run() {
       await statsPage.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
       await assertFits(statsPage);
       await statsPage.screenshot({ path: path.join(screenshots, `stats-empty-${width}.png`), fullPage: true });
-      await statsPage.getByRole('link', { name: 'Back to Home' }).click();
+      await statsPage.getByRole('link', { name: 'Back to lobby', exact: true }).click();
       await statsPage.getByRole('heading', { name: 'Small games. Big play.' }).waitFor();
       await statsPage.close();
       if (touch) {
