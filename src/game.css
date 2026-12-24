@@ -738,7 +738,6 @@
 .player-row-actions button { padding-inline: 12px; overflow-wrap: anywhere; }
 .game button.danger { border-color: var(--tyb-alert); color: var(--tyb-alert); }
 .player-add h3 { margin: 0 0 8px; font: 850 1.1rem/1.2 var(--tyb-display); }
-.player-nicknames { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 92px), 1fr)); gap: 6px; }
 .player-type { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; margin-top: 10px; }
 .player-panel label { display: grid; flex: 1 1 10rem; gap: 4px; min-width: 0; font-weight: 750; }
 .player-panel input { width: 100%; padding-inline: 10px; }

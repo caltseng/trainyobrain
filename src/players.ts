@@ -12,7 +12,6 @@ export const dataKeys = [
 ] as const;
 export const nameLimit = 20;
 export const playerLimit = 8;
-export const nicknames = ['Rocket', 'Tiger', 'Comet', 'Panda', 'Dino', 'Otter', 'Star', 'Koala'];
 
 // Each look pairs a color with a headband symbol, so players differ by shape as well as color.
 export const looks = [

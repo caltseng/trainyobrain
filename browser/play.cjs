@@ -2239,7 +2239,22 @@ async function playPlayers(page, touch, screenshots, width) {
   }
   await assertFits(page);
   await page.screenshot({ path: path.join(screenshots, `players-add-${width}.png`), fullPage: true });
-  await press(bar.getByRole('group', { name: 'Add a player' }).getByRole('button', { name: 'Rocket', exact: true }));
+  const nameInput = bar.getByLabel('Player name');
+  const addPlayer = bar.getByRole('button', { name: 'Add', exact: true });
+  assert.deepEqual(await page.locator('#player-panel button').allTextContents(), ['Add']);
+  assert(await addPlayer.isDisabled(), 'adding requires a typed name');
+  if (!touch) {
+    await page.keyboard.press('Tab');
+    assert(await nameInput.evaluate((input) => input.matches(':focus-visible')));
+  } else {
+    await press(nameInput);
+  }
+  await nameInput.fill('Rocket');
+  await press(addPlayer);
+  await press(bar.getByRole('button', { name: 'Cancel', exact: true }));
+  assert(await nameInput.evaluate((input) => input.matches(':focus')));
+  assert.equal(await nameInput.inputValue(), 'Rocket');
+  await press(addPlayer);
   await bar.getByText('Times are already saved in this browser. Should Rocket take them, or start fresh?').waitFor();
   assert(await bar.locator('#player-earlier').evaluate((text) => text.matches(':focus')));
   await assertFits(page);
@@ -2249,9 +2264,9 @@ async function playPlayers(page, touch, screenshots, width) {
   assert(await page.evaluate(() => localStorage.getItem('trainyobrain.ten-frame.v1') !== null), 'earlier data is not moved');
 
   await press(toggle);
-  await press(bar.getByLabel('Or type a name'));
-  await bar.getByLabel('Or type a name').fill('Tiger');
-  await press(bar.getByRole('button', { name: 'Add', exact: true }));
+  await press(nameInput);
+  await nameInput.fill('Tiger');
+  await press(addPlayer);
   await status.getByText('Tiger added. Playing as Tiger.').waitFor();
   assert.equal(await frameSize(), '10', 'a new player starts fresh');
   await page.reload();
