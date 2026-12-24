@@ -48,6 +48,10 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function isLook(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < looks.length;
+}
+
 const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 
 // Names display as plain text; this only removes invisible controls and keeps them short.
@@ -69,9 +73,7 @@ export function cleanName(raw: string) {
 function readPlayer(value: unknown, index: number): Player | undefined {
   if (!isObject(value) || typeof value.id !== 'string' || !/^[\da-f]{32}$/.test(value.id)) return;
   const name = typeof value.name === 'string' ? cleanName(value.name) : '';
-  const look = typeof value.look === 'number' && Number.isInteger(value.look) && value.look >= 0 && value.look < looks.length
-    ? value.look
-    : index % looks.length;
+  const look = isLook(value.look) ? value.look : index % looks.length;
   return { id: value.id, name: name || `Player ${index + 1}`, look, existing: value.existing === true };
 }
 
@@ -195,9 +197,16 @@ function newId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export function addPlayer(rawName: string, takeEarlier: boolean, storage?: WriteStorage): Result {
+export function nextPlayerLook(players: readonly Player[]) {
+  const used = new Set(players.map(({ look }) => look));
+  const look = looks.findIndex((_, index) => !used.has(index));
+  return look >= 0 ? look : players.length % looks.length;
+}
+
+export function addPlayer(rawName: string, takeEarlier: boolean, storage?: WriteStorage, selectedLook?: number): Result {
   const name = cleanName(rawName);
   if (!name) return { ok: false, warning: 'Choose or type a name.' };
+  if (selectedLook !== undefined && !isLook(selectedLook)) return { ok: false, warning: 'Choose a headband color.' };
   let roster: Roster;
   let disk: WriteStorage;
   try {
@@ -207,12 +216,10 @@ export function addPlayer(rawName: string, takeEarlier: boolean, storage?: Write
     return { ok: false, warning: unreadable };
   }
   if (roster.players.length >= playerLimit) return { ok: false, warning: `This browser can keep up to ${playerLimit} players.` };
-  const used = new Set(roster.players.map(({ look }) => look));
-  const look = looks.findIndex((_, index) => !used.has(index));
   const player: Player = {
     id: newId(),
     name,
-    look: look >= 0 ? look : roster.players.length % looks.length,
+    look: selectedLook ?? nextPlayerLook(roster.players),
     existing: takeEarlier && roster.players.length === 0 && hasEarlierData(disk),
   };
   try {
@@ -228,15 +235,24 @@ export function addPlayer(rawName: string, takeEarlier: boolean, storage?: Write
 export function renamePlayer(id: string, rawName: string, storage?: WriteStorage): Result {
   const name = cleanName(rawName);
   if (!name) return { ok: false, warning: 'Type a name.' };
+  return updatePlayer(id, { name }, storage);
+}
+
+export function changePlayerLook(id: string, look: number, storage?: WriteStorage): Result {
+  if (!isLook(look)) return { ok: false, warning: 'Choose a headband color.' };
+  return updatePlayer(id, { look }, storage);
+}
+
+function updatePlayer(id: string, change: { name: string } | { look: number }, storage?: WriteStorage): Result {
   try {
     const disk = storage ?? localStorage;
     const roster = readRoster(disk);
     const player = roster.players.find((candidate) => candidate.id === id);
     if (!player) return { ok: false, warning: 'That player is no longer here.' };
-    const renamed = { ...player, name };
-    writeRoster({ ...roster, players: roster.players.map((candidate) => (candidate.id === id ? renamed : candidate)) }, disk);
-    if (session?.player?.id === id) session.player = renamed;
-    return { ok: true, player: renamed, warning: '' };
+    const updated = { ...player, ...change };
+    writeRoster({ ...roster, players: roster.players.map((candidate) => (candidate.id === id ? updated : candidate)) }, disk);
+    if (session?.player?.id === id) session.player = updated;
+    return { ok: true, player: updated, warning: '' };
   } catch {
     return { ok: false, warning: unsaved };
   }

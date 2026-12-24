@@ -322,7 +322,7 @@ function GridSum({ arcade, initialSettings }: {
                   const destination = event.relatedTarget;
                   if (destination?.matches('.rules-trigger, .quit-game')) return;
                   const restoreFocus = !destination || (
-                    destination !== newRef.current && destination.matches('[data-tile], .sum-note, .actions button')
+                    destination !== newRef.current && destination.matches('[data-tile], .actions button')
                   );
                   checkAnswer(pendingAnswer.current, restoreFocus);
                 }
@@ -447,8 +447,7 @@ function GridSum({ arcade, initialSettings }: {
             their group's color and label.
           </p>
           <p>
-            Use the optional boxes on the right and bottom to pick row and column sums. Pick the total of the original
-            board whenever you are ready. A correct answer starts the next board.
+            Pick the total of the original board whenever you are ready. A correct answer starts the next board.
           </p>
           <p>
             Use Left and Right to move through all remaining tiles, or Up and Down to stay in a column. Press Space or

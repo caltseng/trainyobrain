@@ -160,44 +160,26 @@ async function checkHeaderAndQuicksum(browser, base) {
     const home = new URL('/trainyobrain/', base).href;
     await page.goto(home);
     await page.locator('.training-home').waitFor();
-    // The Main Branch header's fixed height is checked in caltseng/churchtree; this build has only the development header.
-    const verify = async (slug) => {
+    // The Main Branch header is checked in caltseng/churchtree. Here the standalone header keeps only its
+    // screen-reader title: the lobby lockup, Quit and Back to Home replace the old link strip.
+    const verify = async () => {
       assert.equal(await page.getByRole('button', { name: 'Games', exact: true, includeHidden: true }).count(), 0);
-      const nav = page.getByRole('navigation', { name: 'Direct game links' });
-      const current = nav.locator('[aria-current=page]');
-      assert.equal(await current.getAttribute('href'), slug ? `?game=${slug}` : './');
-      const links = nav.getByRole('link');
-      assert.deepEqual(await links.evaluateAll((elements) => elements.map((el) => el.getAttribute('href'))), [
-        './', ...games.map(([, game]) => `?game=${game}`),
-      ]);
-      const rows = new Set();
-      for (const link of await links.all()) {
-        const box = await link.boundingBox();
-        assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
-        rows.add(box.y);
-      }
-      if (width === 320) assert.equal(rows.size, 1, 'all six direct links fit on one row');
+      assert.equal(await page.getByRole('heading', { level: 1, name: /^TrainYoBrain/ }).count(), 1);
+      assert.equal(await page.getByRole('navigation', { name: 'Direct game links' }).count(), 0);
+      const header = await page.locator('#standalone-header').boundingBox();
+      assert(header && header.height <= 1, 'the hidden header reserves no space');
       await assertFits(page);
     };
     await verify();
-    const nav = page.getByRole('navigation', { name: 'Direct game links' });
-    const maxTabs = await page.locator('a[href], button, input, select, textarea, [tabindex]').count();
-    for (let tab = 0; tab < maxTabs && !(await nav.locator(':focus').count()); tab++) {
-      await page.keyboard.press('Tab');
-    }
-    for (const [index, name] of ['Home', ...games.map(([name]) => name)].entries()) {
-      if (index > 0) await page.keyboard.press('Tab');
-      const link = nav.getByRole('link', { name, exact: true });
-      assert(await link.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'));
-    }
     for (const [name, slug] of games) {
       await page.goto(`${home}?game=${slug}`);
       await page.locator('.play-area').waitFor();
       assert.equal(await page.locator('.arcade-progress').count(), 0, 'direct links still open Practice');
       assert(await page.getByRole('button', { name: 'Quit', exact: true }).isVisible(), `${name} direct play offers Quit`);
-      await verify(slug);
+      await verify();
       for (const mode of ['Arcade', 'Practice']) {
         await page.goto(home);
+        await verify();
         await page.getByRole('radio', { name, exact: true }).check({ force: true });
         assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked(), `${name} defaults to Arcade`);
         if (mode === 'Practice') await page.getByRole('radio', { name: 'Practice', exact: true }).locator('..').click();
@@ -210,7 +192,7 @@ async function checkHeaderAndQuicksum(browser, base) {
         } else {
           assert.equal(await page.locator('.arcade-progress').count(), 0, `${name} still starts Practice`);
         }
-        await verify(slug);
+        await verify();
       }
     }
     await page.goto(`${home}?game=quicksum`);
@@ -325,41 +307,29 @@ async function setBondMaximum(page, value) {
   assert.equal(await bondMaximum(page), value);
 }
 
-async function assertSumSpace(board, size) {
-  const sumNotes = board.locator('.sum-note');
-  const narrow = await board.evaluate(() => window.innerWidth <= 375);
-  assert.equal(await sumNotes.count(), size * 2);
+async function assertBoardFill(board, size) {
+  assert.equal(await board.locator('select, .sum-note').count(), 0, 'the board has no scratch sum boxes');
+  const boardBox = await board.boundingBox();
+  const tiles = board.locator('.tile');
+  assert.equal(await tiles.count(), size * size);
+  const first = await tiles.first().boundingBox();
+  const last = await tiles.last().boundingBox();
+  assert(Math.abs(first.x - boardBox.x) <= 1 && Math.abs(first.y - boardBox.y) <= 1, 'tiles start at the board corner');
+  assert(Math.abs(last.x + last.width - (boardBox.x + boardBox.width)) <= 1, 'tiles fill the board width');
+  assert(Math.abs(last.y + last.height - (boardBox.y + boardBox.height)) <= 1, 'tiles fill the board height');
   assert(
-    await sumNotes.evaluateAll((elements) =>
+    await tiles.evaluateAll((elements) =>
       elements.every((element) => {
         const { width, height } = element.getBoundingClientRect();
         return width >= 44 && height >= 44;
       }),
     ),
-    'scratch picker triggers need touch-sized targets',
+    'tiles need touch-sized targets',
   );
-  for (let index = 0; index < size; index++) {
-    const firstTile = await board.locator(`[data-tile="${index}"]`).boundingBox();
-    const rightTile = await board.locator(`[data-tile="${index * size + size - 1}"]`).boundingBox();
-    const bottomTile = await board.locator(`[data-tile="${size * (size - 1) + index}"]`).boundingBox();
-    const row = board.getByRole('combobox', { name: `Row ${index + 1} sum`, exact: true });
-    const column = board.getByRole('combobox', { name: `Column ${index + 1} sum`, exact: true });
-    assert.equal(await row.inputValue(), '');
-    assert.equal(await column.inputValue(), '');
-    const rowBox = await row.boundingBox();
-    const columnBox = await column.boundingBox();
-    if (narrow) {
-      assert.equal(rowBox.x, firstTile.x);
-      assert(rowBox.y >= bottomTile.y + bottomTile.height);
-      assert(columnBox.y >= rowBox.y + rowBox.height);
-    } else {
-      assert(rowBox.x >= rightTile.x + rightTile.width && rowBox.y >= rightTile.y);
-      assert(rowBox.y + rowBox.height <= rightTile.y + rightTile.height + 1);
-      assert(columnBox.y >= bottomTile.y + bottomTile.height);
-    }
-    assert.equal(columnBox.x, bottomTile.x);
-    assert.equal(columnBox.width, bottomTile.width);
-  }
+  assert(
+    await board.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+    'the page must not scroll horizontally',
+  );
 }
 
 function playPosition(page, selector) {
@@ -408,7 +378,7 @@ async function checkGridColors(browser, base, screenshots) {
       const selectedFill = await background(tile(1));
       await page.getByRole('button', { name: 'Hint', exact: true }).click();
       assert.equal(await background(board.locator('[data-hinted=true]').first()), activeFill);
-      await assertSumSpace(board, 6);
+      await assertBoardFill(board, 6);
 
       const groups = () => page.evaluate(() => {
         const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -519,14 +489,6 @@ async function play(page, screenshots) {
   await tile(second).click();
   assert.equal(await tile(second).getAttribute('aria-pressed'), 'false');
 
-  const rowSum = board.getByRole('combobox', { name: 'Row 1 sum', exact: true });
-  const columnSum = board.getByRole('combobox', { name: 'Column 1 sum', exact: true });
-  const boardBeforeNote = await playPosition(page, '.board');
-  await assertPickerTargets(page, 'Row 1 sum');
-  await setPickerValue(page, 'Row 1 sum', 24);
-  await setPickerValue(page, 'Column 1 sum', 28);
-  assert.deepEqual(await playPosition(page, '.board'), boardBeforeNote, 'setting notes moved the board');
-  assert.equal(await columnSum.inputValue(), '28');
   await page.getByRole('button', { name: 'Hint' }).click();
   const hinted = board.locator('[data-hinted=true]');
   const hint = await hinted.evaluateAll((elements) => elements.map((element) => Number(element.dataset.tile)));
@@ -597,10 +559,6 @@ async function play(page, screenshots) {
   assert.equal(await page.getByText('Tiles left', { exact: true }).count(), 0);
   assert.equal(await page.locator('.grid-sum-prompt strong').textContent(), 'Grand total?');
   assert.equal(await board.locator('.tile').count(), initial.length, 'all original numbers remain visible');
-  assert.equal(await rowSum.inputValue(), '24', 'row notes survive grouping and undo');
-  assert.equal(await columnSum.inputValue(), '28', 'column notes remain available');
-  await columnSum.selectOption('');
-  assert.equal(await columnSum.inputValue(), '', 'scratch notes can be cleared');
   await page.screenshot({ path: path.join(screenshots, 'grid-total-after-1440.png') });
   await setPickerValue(page, totalLabel, groups * 10 + leftover + 1);
   await page.getByText('Try adding again.').waitFor();
@@ -613,8 +571,6 @@ async function play(page, screenshots) {
   assert.equal(await page.locator('.completed-group').count(), groups);
   await page.clock.runFor(900);
   await page.getByText(lockInCopy, { exact: true }).waitFor();
-  assert.equal(await rowSum.inputValue(), '');
-  assert.equal(await columnSum.inputValue(), '');
   assert.equal(await page.locator('.completed-group').count(), 0, 'correct total automatically starts a new board');
   assert.equal(await timer.textContent(), '0:00', 'celebration does not start the new board clock');
   assert(await board.locator('button[tabindex="0"]').evaluate((element) => element === document.activeElement));
@@ -641,12 +597,8 @@ async function play(page, screenshots) {
 }
 
 async function playTenFrame(page, touch, screenshots, width) {
-  const games = page.locator('.game-nav');
-  const tenFrame = games.locator('a[href="?game=ten-frame"]');
-  if (touch) await tenFrame.tap();
-  else await tenFrame.click();
+  await page.goto(new URL('?game=ten-frame', page.url()).href);
   await page.getByRole('heading', { name: 'TrainYoBrain · Ten Frame', exact: true }).waitFor();
-  assert.equal(await tenFrame.getAttribute('aria-current'), 'page');
   assert.equal(await page.locator('h1').count(), 1);
   const frame = page.locator('.dot-frame');
   const count = () => frame.locator('.frame-dot:not(.missing)').count();
@@ -799,15 +751,13 @@ async function playTenFrame(page, touch, screenshots, width) {
     );
     await page.setViewportSize(viewport);
   }
-  await games.getByRole('link', { name: 'GridSum' }).click();
+  await page.goto(new URL('?game=grid-sum', page.url()).href);
   await page.getByRole('heading', { name: 'TrainYoBrain · GridSum', exact: true }).waitFor();
 }
 
 async function playNumberBonds(page, touch, screenshots, width) {
-  const link = page.locator('.game-nav a[href="?game=number-bonds"]');
-  await link.click();
+  await page.goto(new URL('?game=number-bonds', page.url()).href);
   await page.getByRole('heading', { name: 'TrainYoBrain · Number Bonds', exact: true }).waitFor();
-  assert.equal(await link.getAttribute('aria-current'), 'page');
   const board = page.getByRole('group', { name: 'Number bond tiles' });
   const tile = (index) => board.locator(`[data-tile="${index}"]`);
   const status = page.locator('.frame-feedback');
@@ -1111,11 +1061,9 @@ async function assertPetals(page, board, count, width) {
 }
 
 async function playQuicksum(page, touch, screenshots, width) {
-  const link = page.locator('.game-nav a[href="?game=quicksum"]');
-  await link.click();
+  await page.goto(new URL('?game=quicksum', page.url()).href);
   await page.getByRole('heading', { name: 'TrainYoBrain · Quicksum', exact: true }).waitFor();
   assert.match(await page.title(), /^Quicksum · TrainYoBrain/);
-  assert.equal(await link.getAttribute('aria-current'), 'page');
   const expression = page.locator('#quicksum-numbers');
   const status = page.locator('.quicksum [role=status]');
   const group = page.getByRole('group', { name: 'Answer choices' });
@@ -1252,7 +1200,6 @@ async function checkLobbyHeights(page, touch, screenshots) {
 }
 
 async function playLobby(page, touch, screenshots, width) {
-  const link = page.getByRole('link', { name: 'Home', exact: true });
   const activate = (control) => (touch ? control.tap() : control.press('Enter'));
   const pick = (name) => page.getByRole('radio', { name, exact: true });
   const lobby = page.getByRole('heading', { name: 'Small games. Big play.' });
@@ -1270,7 +1217,7 @@ async function playLobby(page, touch, screenshots, width) {
     assert(box && box.width > 0 && box.x >= 0 && box.x + box.width <= width);
   }
   if (width === 1440) await assertBrandIcons(page);
-  assert.equal(await link.getAttribute('aria-current'), 'page');
+  assert.equal(await page.getByRole('navigation', { name: 'Direct game links' }).count(), 0, 'the lobby shows only its own brand');
   assert.equal(await page.getByRole('group', { name: 'Number board' }).count(), 0);
   assert(await pick('Arcade').isChecked());
   assert.equal(await numberPicker(page, 'Rounds').inputValue(), '10');
@@ -1369,7 +1316,7 @@ async function playLobby(page, touch, screenshots, width) {
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
   assert.equal(await page.getByRole('status').filter({ hasText: 'rounds completed' }).count(), 0);
-  await activate(link);
+  await page.goto(new URL('./', page.url()).href);
   await lobby.waitFor();
   if (touch) await page.setViewportSize(viewport);
   if (touch) await tapGame('Ten Frame');
@@ -1563,8 +1510,7 @@ async function checkGridControls(browser, base, screenshots) {
 }
 
 async function playArcade(page, touch, screenshots, width) {
-  const link = page.getByRole('link', { name: 'Home', exact: true });
-  await link.click();
+  await page.goto(new URL('./', page.url()).href);
   await page.getByRole('heading', { name: 'Small games. Big play.' }).waitFor();
   const game = (name) => page.getByRole('radio', { name, exact: true });
   const selectGame = (name) => (touch ? game(name).locator('..').tap() : game(name).press('Space'));
@@ -1762,7 +1708,8 @@ async function playArcade(page, touch, screenshots, width) {
     await progress(0, 2).waitFor();
     await activate(correct);
     await progress(1, 2).waitFor();
-    await link.click();
+    await page.getByRole('button', { name: 'Quit', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }).click();
     await start.waitFor();
     await advance();
     assert.equal(await celebration.count(), 0, 'quitting a partial run never mounts the artwork');
@@ -1938,7 +1885,6 @@ async function playArcade(page, touch, screenshots, width) {
   await page.getByLabel('Question').selectOption('missing');
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
-  await link.waitFor();
   const lastAnswer = page.getByRole('group', { name: 'Number choices' })
     .getByRole('button', { name: String(5 - await page.locator('.frame-dot:not(.missing)').count()), exact: true });
   const homeUrl = new URL('./', page.url()).href;
@@ -2446,9 +2392,6 @@ async function checkHosting(browser, home) {
     assert.equal(page.url(), home);
     const wordmark = page.locator('.training-brand-wordmark');
     await wordmark.evaluate((image) => image.decode());
-    await page.getByRole('link', { name: 'Quicksum', exact: true }).click();
-    await page.locator('.quicksum-problem strong').waitFor();
-    assert.equal(page.url(), new URL('?game=quicksum', home).href);
     assert.deepEqual(errors, [], `startup and navigation errors at ${home}`);
   } finally {
     await page.close();
@@ -2472,6 +2415,7 @@ async function playPlayers(page, touch, screenshots, width) {
   const home = () => page.goto(new URL('./', page.url()).href);
   const lobby = page.getByRole('heading', { name: 'Small games. Big play.' });
   const toggle = page.locator('#player-toggle');
+  const headbandFill = (badge) => badge.locator('svg.player-badge > path').nth(1).getAttribute('fill');
   const bar = page.locator('.training-intro');
   const status = page.locator('.player-status');
   const settings = page.locator('.lobby-settings summary');
@@ -2557,6 +2501,20 @@ async function playPlayers(page, touch, screenshots, width) {
   await addForm.getByRole('alert').getByText('Enter at least one non-space character.').waitFor();
   await nameInput.fill('Rocket');
   assert.equal(await nameInput.getAttribute('aria-invalid'), null);
+  await press(addForm.locator('summary'));
+  const newLooks = addForm.getByRole('group', { name: 'New player headband color' });
+  const green = newLooks.getByRole('radio', { name: 'green flower' });
+  assert(await newLooks.getByRole('radio', { name: 'Auto' }).isChecked());
+  assert.equal(await headbandFill(newLooks), '#ff7a6b', 'the automatic preview shows the first unused look');
+  await press(green.locator('..'));
+  assert(await green.isChecked());
+  assert.equal(await headbandFill(newLooks), '#7cf2b0', 'selecting a swatch updates the preview before saving');
+  await assertFits(page);
+  assert(await newLooks.evaluate((group) => [...group.querySelectorAll('label')].every((label) => {
+    const { width, height } = label.getBoundingClientRect();
+    return width >= 44 && height >= 44;
+  })), 'swatches keep 44px touch targets');
+  await page.screenshot({ path: path.join(screenshots, `headband-create-${width}.png`) });
   if (touch) await press(addPlayer);
   else await nameInput.press('Enter');
   await press(bar.getByRole('button', { name: 'Cancel', exact: true }));
@@ -2568,6 +2526,7 @@ async function playPlayers(page, touch, screenshots, width) {
   await assertFits(page);
   await press(bar.getByRole('button', { name: 'Rocket takes the saved times', exact: true }));
   await status.getByText('Rocket added. Playing as Rocket.').waitFor();
+  assert.equal(await headbandFill(toggle), '#7cf2b0', 'the choice survives the earlier-data confirmation');
   assert.equal(await frameSize(), '5', 'the first player kept the earlier settings');
   assert(await page.evaluate(() => localStorage.getItem('trainyobrain.ten-frame.v1') !== null), 'earlier data is not moved');
 
@@ -2580,6 +2539,7 @@ async function playPlayers(page, touch, screenshots, width) {
   await page.reload();
   await lobby.waitFor();
   assert.equal(await nameOf(toggle), 'Tiger', 'the chosen player is remembered');
+  assert.equal(await headbandFill(toggle), '#ff7a6b', 'no selection still assigns the first unused look');
 
   await press(toggle);
   const choice = (name) => bar.getByRole('list', { name: 'Players' }).getByRole('button', { name, exact: true });
@@ -2591,6 +2551,41 @@ async function playPlayers(page, touch, screenshots, width) {
   if (width === 390 || width === 1280) {
     await page.screenshot({ path: path.join(screenshots, `players-list-${width}.png`), fullPage: true });
   }
+  const changeHeadband = (name) => panel.getByRole('button', { name: `Change headband color for ${name}` });
+  const saveHeadband = panel.getByRole('button', { name: 'Save headband' });
+  await press(changeHeadband('Rocket'));
+  const editLooks = panel.getByRole('group', { name: 'Headband color for Rocket' });
+  const greenEdit = editLooks.getByRole('radio', { name: 'green flower' });
+  const purple = editLooks.getByRole('radio', { name: 'purple diamond' });
+  assert(await greenEdit.evaluate((input) => input === document.activeElement), 'editing focuses the saved color');
+  if (touch) await press(purple.locator('..'));
+  else {
+    await page.keyboard.press('ArrowRight');
+    assert(await purple.locator('..').locator('.headband-swatch').evaluate((swatch) =>
+      getComputedStyle(swatch).outlineStyle === 'solid'), 'keyboard focus is visible on the swatch');
+  }
+  assert(await purple.isChecked());
+  assert.equal(await headbandFill(editLooks), '#c7a4ff');
+  assert.equal(await headbandFill(toggle), '#ff7a6b', 'preview does not change the active badge');
+  await assertFits(page);
+  await page.screenshot({ path: path.join(screenshots, `headband-edit-${width}.png`) });
+  await press(panel.getByRole('button', { name: 'Cancel headband change' }));
+  assert.equal(await headbandFill(choice('Rocket')), '#7cf2b0', 'cancel leaves the saved look intact');
+  await press(changeHeadband('Rocket'));
+  await press(purple.locator('..'));
+  await press(saveHeadband);
+  await notice.getByText('Headband saved for Rocket.').waitFor();
+  assert.equal(await nameOf(toggle), 'Tiger', 'editing another player does not switch turns');
+  assert.equal(await headbandFill(choice('Rocket')), '#c7a4ff');
+  await press(changeHeadband('Tiger'));
+  await press(panel.getByRole('radio', { name: 'blue moon' }).locator('..'));
+  await press(saveHeadband);
+  assert.equal(await headbandFill(toggle), '#59d8ff', 'saving the active player refreshes the lobby badge');
+  await page.reload();
+  await lobby.waitFor();
+  assert.equal(await headbandFill(toggle), '#59d8ff', 'the edited headband survives a reload');
+  await press(toggle);
+  assert.equal(await headbandFill(choice('Rocket')), '#c7a4ff', 'the other saved headband survives a reload');
   const rename = async (from, to) => {
     await press(bar.getByRole('button', { name: `Rename ${from}`, exact: true }));
     const field = bar.getByLabel(`New name for ${from}`);
@@ -2618,7 +2613,7 @@ async function playPlayers(page, touch, screenshots, width) {
   await setPickerValue(page, 'Rounds', 1);
   const complete = page.locator('#arcade-summary');
   const summaryPlayer = page.locator('.summary-player');
-  const headbands = { Rocket: '#ff7a6b', Tiger: '#59d8ff' };
+  const headbands = { Rocket: '#c7a4ff', Tiger: '#59d8ff' };
   const turn = async (name, milliseconds) => {
     assert.equal(await nameOf(toggle), name);
     await page.clock.runFor(6000);
@@ -2966,6 +2961,7 @@ async function checkTwoTabGridMute(browser, base) {
 async function run() {
   const headerOnly = process.argv.includes('--header-only');
   const hostingOnly = process.argv.includes('--hosting-only');
+  const playersOnly = process.argv.includes('--players-only');
   const siteUrl = process.argv.slice(2).find((arg) => !arg.startsWith('--'));
   const dist = path.resolve(__dirname, '../dist');
   const site = siteUrl ? null : createServer(dist);
@@ -3043,19 +3039,21 @@ async function run() {
       console.log('GridSum compact controls passed.');
       return;
     }
-    await checkHeaderAndQuicksum(browser, base);
-    if (headerOnly) return;
-    await checkLobbyFeedback(browser, base, screenshots);
-    await checkGameRules(browser, base, screenshots);
-    await require('./wordmix.cjs')(browser, base, screenshots);
-    await require('./stats-reset.cjs')(browser, base, screenshots);
-    await checkCorrectCelebration(browser, base, screenshots);
-    await checkArcadeRounds(browser, base, screenshots);
-    await checkVictoryRotation(browser, base, screenshots);
-    await checkGridColors(browser, base, screenshots);
-    await checkGridControls(browser, base, screenshots);
-    await checkGridSound(browser, base, screenshots);
-    await checkQuit(browser, base, screenshots);
+    if (!playersOnly) {
+      await checkHeaderAndQuicksum(browser, base);
+      if (headerOnly) return;
+      await checkLobbyFeedback(browser, base, screenshots);
+      await checkGameRules(browser, base, screenshots);
+      await require('./wordmix.cjs')(browser, base, screenshots);
+      await require('./stats-reset.cjs')(browser, base, screenshots);
+      await checkCorrectCelebration(browser, base, screenshots);
+      await checkArcadeRounds(browser, base, screenshots);
+      await checkVictoryRotation(browser, base, screenshots);
+      await checkGridColors(browser, base, screenshots);
+      await checkGridControls(browser, base, screenshots);
+      await checkGridSound(browser, base, screenshots);
+      await checkQuit(browser, base, screenshots);
+    }
 
     for (const [width, height, scale, touch] of lobbyViewports) {
       const options = {
@@ -3064,7 +3062,7 @@ async function run() {
         hasTouch: touch,
         reducedMotion: touch ? 'reduce' : 'no-preference',
       };
-      const context = await browser.newContext(options);
+      const context = await browser.newContext({ ...options, isMobile: playersOnly && touch });
       const seedRandom = () => {
         let seed = 15;
         Math.random = () => {
@@ -3088,6 +3086,14 @@ async function run() {
         await page.clock.install({ time: new Date('2026-12-22T12:00:00Z') });
         await page.clock.pauseAt(new Date('2026-12-22T12:00:01Z'));
       };
+      if (playersOnly) {
+        const page = await openHome(context);
+        await pauseClock(page);
+        await playPlayers(page, touch, screenshots, width);
+        assert.deepEqual(errors, []);
+        await context.close();
+        continue;
+      }
       const lobbyContext = await browser.newContext({ ...options, isMobile: touch });
       const lobbyPage = await openHome(lobbyContext);
       await playLobby(lobbyPage, touch, screenshots, width);
@@ -3148,7 +3154,7 @@ async function run() {
       }
       const page = await openHome(context);
       await pauseClock(page);
-      await page.getByRole('link', { name: 'GridSum', exact: true }).click();
+      await page.goto(new URL('?game=grid-sum', page.url()).href);
       await page.getByRole('heading', { name: 'TrainYoBrain · GridSum', exact: true }).waitFor();
       assert.equal(await page.locator('h1').count(), 1);
       assert.equal(
@@ -3159,7 +3165,7 @@ async function run() {
       assert.match(await page.title(), /^GridSum · TrainYoBrain/);
       await page.getByText(lockInCopy, { exact: true }).waitFor();
       const numberBoard = page.getByRole('group', { name: 'Number board' });
-      await assertSumSpace(numberBoard, 4);
+      await assertBoardFill(numberBoard, 4);
       const total = numberPicker(page, totalLabel);
       const totalPanel = page.getByRole('group', { name: 'Board total', exact: true });
       const totalStatus = page.locator('.grid-sum-prompt').getByRole('status');
@@ -3325,12 +3331,8 @@ async function run() {
       }
       if (width === 390) {
         await assertPickerTargets(page, totalLabel);
-        const rowNote = numberPicker(page, 'Row 1 sum');
         const original = (await page.locator('[data-tile]').allTextContents()).map(Number);
         const answer = original.reduce((sum, tile) => sum + tile, 0);
-        const boardBeforeScratch = await playPosition(page, '.board');
-        await setPickerValue(page, 'Row 1 sum', 1);
-        assert.deepEqual(await playPosition(page, '.board'), boardBeforeScratch, 'setting a note moved the board');
         await total.focus();
         await page.clock.runFor(1500);
         assert.equal(await page.getByRole('timer').textContent(), '0:01', 'first picker use starts the board clock');
@@ -3339,16 +3341,13 @@ async function run() {
         await page.getByText('Try adding again.', { exact: true }).waitFor();
         assert.equal(await pickerValue(page, totalLabel), answer + 1, 'wrong total remains selected');
         assert.deepEqual(await playPosition(page, '.actions'), beforeIncorrect, 'incorrect answer moved the actions');
-        assert.equal(await rowNote.inputValue(), '1', 'a wrong total leaves notes intact');
         await total.selectOption(String(answer));
         await page.getByText('You did it!', { exact: true }).waitFor();
-        assert(await rowNote.isDisabled());
         await page.getByText(/Board: 0:01 · Final answer: 1\.5s/).waitFor();
         assert(await total.isDisabled());
         await page.clock.runFor(900);
         await page.getByText(lockInCopy, { exact: true }).waitFor();
         assert.equal(await pickerValue(page, totalLabel), null);
-        assert.equal(await rowNote.inputValue(), '', 'next board clears notes');
       }
       if (touch) {
         const tiles = page.locator('[data-tile]');
@@ -3362,7 +3361,7 @@ async function run() {
           const box = await tile.boundingBox();
           assert(box.width >= 44 && box.height >= 44, 'Hard tiles must retain 44px touch targets');
         }
-        await assertSumSpace(page.getByRole('group', { name: 'Number board' }), 6);
+        await assertBoardFill(page.getByRole('group', { name: 'Number board' }), 6);
         assert.equal(await total.locator('option[value="324"]').count(), 1, 'hard menu covers the level-wide bound');
         assert.equal(await total.locator('option[value="325"]').count(), 0);
         await page.evaluate(() => window.scrollTo(0, 0));

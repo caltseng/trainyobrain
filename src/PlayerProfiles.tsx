@@ -1,12 +1,14 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   addPlayer,
+  changePlayerLook,
   choosePlayer,
   currentPlayer,
   hasEarlierData,
   loadPlayers,
   looks,
   nameLimit,
+  nextPlayerLook,
   playerLimit,
   removePlayer,
   renamePlayer,
@@ -36,6 +38,7 @@ const symbols: Record<(typeof looks)[number]['symbol'], string> = {
 };
 
 const icons = {
+  color: 'M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.5-3.3 1.6 1.6 0 0 1 1.2-2.7H19a2 2 0 0 0 2-2A9 9 0 0 0 12 3Z M7 12h.01 M10 7h.01 M15 7h.01 M18 11h.01',
   rename: 'M4 20h4L19 9l-4-4L4 16Z M13.5 6.5l4 4',
   remove: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6',
   save: 'M5 12.5l4.5 4.5L19 7',
@@ -66,7 +69,7 @@ export function Headband({ look }: { look: number }) {
   );
 }
 
-export function PlayerBadge({ player, className = 'player-badge' }: { player: Player; className?: string }) {
+export function PlayerBadge({ player, className = 'player-badge' }: { player: Pick<Player, 'look'>; className?: string }) {
   return (
     <svg className={className} viewBox="38 60 436 392" aria-hidden="true" focusable="false">
       <path fill={lime} d={brainPath} />
@@ -76,6 +79,47 @@ export function PlayerBadge({ player, className = 'player-badge' }: { player: Pl
         <ellipse cx="316.7" cy="317" rx="27.2" ry="37.9" />
       </g>
     </svg>
+  );
+}
+
+function HeadbandChooser({ label, value, onChange, automatic }: {
+  label: string;
+  value: number | undefined;
+  onChange: (look: number | undefined) => void;
+  automatic?: number;
+}) {
+  const name = useId();
+  const look = value ?? automatic ?? 0;
+  return (
+    <fieldset className="headband-chooser">
+      <legend className="visually-hidden">{label}</legend>
+      <p className="headband-preview" role="status">
+        <PlayerBadge player={{ look }} />
+        <span>Preview: {looks[look].label}</span>
+      </p>
+      <div className="headband-options">
+        {automatic !== undefined && (
+          <label className="headband-option">
+            <input className="visually-hidden" type="radio" name={name} checked={value === undefined}
+              onChange={() => onChange(undefined)} />
+            <span className="headband-swatch">Auto</span>
+          </label>
+        )}
+        {looks.map(({ color, label, symbol }, index) => (
+          <label className="headband-option" key={symbol}>
+            <input className="visually-hidden" type="radio" name={name} checked={value === index} aria-label={label}
+              onChange={() => onChange(index)} />
+            <span className="headband-swatch">
+              <svg viewBox="-86 -86 172 172" aria-hidden="true" focusable="false">
+                <circle r="86" fill={color} />
+                <path fill={ink} d={symbols[symbol]} />
+              </svg>
+              <span>{label.split(' ')[0]}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -100,7 +144,7 @@ function useFocusTarget() {
   return { focus: (selector: string) => { pending.current = selector; } };
 }
 
-type Row = { id: string; mode: 'rename' | 'remove' } | null;
+type Row = { id: string; mode: 'rename' | 'remove' | 'color' } | null;
 
 // Player management on the home page. Choosing an existing player takes two taps: Players, then the name.
 // The players open in a modal dialog so the lobby below never moves.
@@ -110,6 +154,8 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
   const [row, setRow] = useState<Row>(null);
   const [draft, setDraft] = useState('');
   const [typed, setTyped] = useState('');
+  const [newLook, setNewLook] = useState<number>();
+  const [editLook, setEditLook] = useState(0);
   const [pending, setPending] = useState<string | null>(null);
   // Lobby confirmations are announced without taking space; warnings stay visible.
   const [status, setStatus] = useState({ text: message, shown: true });
@@ -138,6 +184,7 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
     setRow(null);
     setPending(null);
     setTyped('');
+    setNewLook(undefined);
     setNotice('');
     setStatus({ text: message, shown });
     focus('#player-toggle');
@@ -152,7 +199,7 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
   }
 
   function create(name: string, takeEarlier: boolean) {
-    const result = addPlayer(name, takeEarlier);
+    const result = addPlayer(name, takeEarlier, undefined, newLook);
     refresh();
     if (!result.ok) {
       setPending(null);
@@ -196,6 +243,21 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
     if (result.ok) onChange();
     setNotice(result.ok ? `${target.name} removed.${result.warning ? ` ${result.warning}` : ''}` : result.warning);
     focus('#player-close');
+  }
+
+  function closeColor(id: string) {
+    setRow(null);
+    focus(`[data-player="${id}"] .player-color-trigger`);
+  }
+
+  function submitColor(event: FormEvent, entry: Player) {
+    event.preventDefault();
+    const result = changePlayerLook(entry.id, editLook);
+    setNotice(result.ok ? `Headband saved for ${entry.name}.` : result.warning);
+    if (result.ok) {
+      refresh();
+      closeColor(entry.id);
+    }
   }
 
   // Handling Escape here also covers browsers that skip a repeated cancel event.
@@ -262,6 +324,19 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
                         }}><Icon name="cancel" /></button>
                       </div>
                     </form>
+                  ) : row?.id === entry.id && row.mode === 'color' ? (
+                    <form className="player-color" onSubmit={(event) => submitColor(event, entry)}>
+                      <p>Headband color for {entry.name}</p>
+                      <HeadbandChooser label={`Headband color for ${entry.name}`} value={editLook}
+                        onChange={(look) => { if (look !== undefined) setEditLook(look); }} />
+                      <div className="player-row-actions">
+                        <button type="submit" className="primary icon-button" aria-label="Save headband" title="Save headband">
+                          <Icon name="save" />
+                        </button>
+                        <button type="button" className="icon-button" aria-label="Cancel headband change" title="Cancel headband change"
+                          onClick={() => closeColor(entry.id)}><Icon name="cancel" /></button>
+                      </div>
+                    </form>
                   ) : row?.id === entry.id && row.mode === 'remove' ? (
                     <div className="player-confirm" role="group" aria-labelledby={`remove-${entry.id}`}>
                       <p id={`remove-${entry.id}`} tabIndex={-1}>
@@ -285,6 +360,13 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
                         <span>{entry.name}</span>
                       </button>
                       <div className="player-row-actions">
+                        <button type="button" className="icon-button player-color-trigger" aria-label={`Change headband color for ${entry.name}`}
+                          title={`Change headband color for ${entry.name}`} onClick={() => {
+                            setRow({ id: entry.id, mode: 'color' });
+                            setEditLook(entry.look);
+                            setNotice('');
+                            focus(`[data-player="${entry.id}"] input:checked`);
+                          }}><Icon name="color" /></button>
                         <button type="button" className="icon-button" aria-label={`Rename ${entry.name}`}
                           title={`Rename ${entry.name}`} onClick={() => {
                             setRow({ id: entry.id, mode: 'rename' });
@@ -335,6 +417,11 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
                   <Icon name="add" /><span>Add player</span>
                 </button>
                 {invalidName && <p className="player-name-error" id="player-name-error" role="alert">Enter at least one non-space character.</p>}
+                <details className="player-add-color">
+                  <summary>Headband color</summary>
+                  <HeadbandChooser label="New player headband color" value={newLook} onChange={setNewLook}
+                    automatic={nextPlayerLook(players)} />
+                </details>
               </form>
             </div>
           ))}
