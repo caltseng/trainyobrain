@@ -10,7 +10,7 @@ You can also [play on Main Branch](https://main-branch.com/trainyobrain/). Playe
 
 Pick a game in the lobby, choose a mode, then select **Let's play**.
 
-- **Practice**: Play at your own pace without a fixed round count.
+- **Practice** (called **Regular** in older versions): Play at your own pace without a fixed round count.
 - **Arcade**: Choose a round count, then finish the run to see your average time per question. Beat your best average at the same settings to earn a crown.
 
 <img src="docs/screenshots/home.jpg" width="280" alt="TrainYoBrain lobby with Quicksum selected and Practice and Arcade mode choices">
