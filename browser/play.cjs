@@ -1848,6 +1848,7 @@ async function playArcade(page, touch, screenshots, width) {
     }
   });
   await navigated;
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await statsLink().click();
   await page.getByRole('region', { name: 'Ten Frame' }).getByText('Runs finished: 3', { exact: true }).waitFor();
 
@@ -2493,7 +2494,26 @@ async function run() {
       await playLobby(lobbyPage, touch, screenshots, width);
       const statsPage = await context.newPage();
       await statsPage.goto(`${base}/trainyobrain/`);
-      await statsPage.getByRole('link', { name: 'Stats', exact: true }).click();
+      const menu = statsPage.getByRole('button', { name: 'Menu', exact: true });
+      const menuStats = statsPage.getByRole('link', { name: 'Stats', exact: true });
+      const intro = await statsPage.locator('.training-intro').boundingBox();
+      assert.equal(await menuStats.count(), 0, 'Stats waits in the closed menu');
+      await menu.focus();
+      await statsPage.keyboard.press('Enter');
+      assert.equal(await menu.getAttribute('aria-expanded'), 'true');
+      await statsPage.keyboard.press('Escape');
+      assert.equal(await menu.getAttribute('aria-expanded'), 'false', 'Escape closes the menu');
+      assert(await menu.evaluate((button) => button === document.activeElement), 'Escape returns focus to the menu button');
+      await statsPage.keyboard.press('Enter');
+      await statsPage.keyboard.press('Tab');
+      assert(await menuStats.evaluate((link) => link === document.activeElement), 'Tab moves into the open menu');
+      assert.deepEqual(await statsPage.locator('.training-intro').boundingBox(), intro, 'the open menu does not shift the lobby');
+      await assertFits(statsPage);
+      await statsPage.screenshot({ path: path.join(screenshots, `lobby-menu-${width}.png`) });
+      await statsPage.mouse.click(1, intro.y + intro.height + 200);
+      assert.equal(await menu.getAttribute('aria-expanded'), 'false', 'clicking elsewhere closes the menu');
+      await menu.click();
+      await menuStats.click();
       await statsPage.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
       assert.equal(await statsPage.getByText('Play an arcade run to start your stats!', { exact: true }).count(), 4);
       await assertFits(statsPage);

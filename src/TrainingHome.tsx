@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
 import { BondSettings, FrameSettings, GridSettings, QuicksumSettings } from './GameSettings.tsx';
+import { LobbyMenu } from './LobbyMenu.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
@@ -260,6 +261,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
         <div className="training-brand">
           <img className="training-brand-mark" src="./brand/trainyobrain-mark.svg" width="52" height="52" alt="" />
           <img className="training-brand-wordmark" src="./brand/trainyobrain-wordmark.svg" width="252" height="32" alt="" />
+                    <LobbyMenu />
         </div>
         <h2 id="training-lobby">Small games. <span>Big play.</span></h2>
         <PlayerBar onChange={loadPlayerSettings} message={playerMessage} />
@@ -343,7 +345,6 @@ export function TrainingHome({ GridSum, onActiveGame }: {
           <button type="submit" className="primary lobby-play">Let's play</button>
         </div>
       </form>
-      <a className="stats-link" href="?view=stats">Stats</a>
     </section>
   );
 }
