@@ -33,7 +33,7 @@ async function checkProgress(page, snapshots, width) {
     assert(box && box.width >= 44 && box.height >= 44, 'control has a touch-sized target');
   };
   const game = page.getByRole('combobox', { name: 'Game', exact: true });
-  const settings = page.getByRole('combobox', { name: 'Challenge settings' });
+  const settings = page.getByRole('combobox', { name: 'Settings', exact: true });
   const selected = page.getByRole('region', { name: 'Selected run' });
   const chart = page.getByRole('table', { name: 'Recent runs' });
   const metric = (label) => page.locator('.stats-times > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
@@ -42,9 +42,12 @@ async function checkProgress(page, snapshots, width) {
   assert.equal(await settings.inputValue(), compare);
   await targetSize(game);
   await targetSize(settings);
-  assert.equal(await metric('Personal best').textContent(), '1.5 s');
-  assert.equal(await metric('Usual time').textContent(), '2 s');
-  assert.equal(await metric('Runs with these settings').textContent(), '3');
+  assert.equal(await metric('Fastest average').textContent(), '1.5 s');
+  assert.equal(await metric('Typical average').textContent(), '2 s');
+  assert.equal(await metric('Fastest question').textContent(), '1 s');
+  assert.equal(await metric('Runs').textContent(), '3');
+  assert.equal(await page.getByRole('heading', { name: 'Arcade Stats', exact: true }).count(), 1);
+  assert(await chart.evaluate((table) => table.compareDocumentPosition(document.querySelector('.stats-run')) & Node.DOCUMENT_POSITION_FOLLOWING));
   assert.deepEqual(await chart.locator('.gb-display').allTextContents(), ['2 s', '2.2 s', '1.5 s']);
   const oldest = chart.getByRole('button', { name: /#1.*1\.5 s/ });
   await targetSize(oldest);
@@ -60,20 +63,31 @@ async function checkProgress(page, snapshots, width) {
   await selected.getByText('3 s', { exact: true }).waitFor();
   await fits();
   await page.screenshot({ path: path.join(snapshots, `stats-progress-${width}.png`), fullPage: true });
+  const info = page.locator('summary', { hasText: 'About these stats' });
+  const definition = page.getByText(/median of up to 10 recent run averages/);
+  assert.equal(await definition.isVisible(), false);
+  await targetSize(info);
+  if (width < 500) await info.tap();
+  else await info.press('Enter');
+  await definition.waitFor();
+  await page.getByText('Runs across all settings: 4', { exact: true }).waitFor();
+  if (width < 500) await info.tap();
+  else await info.press('Enter');
   if (width < 500) await settings.selectOption(otherSetting);
   else {
     await settings.press('ArrowDown');
     assert.equal(await settings.inputValue(), otherSetting);
   }
   assert.equal(await chart.count(), 0, 'unlike settings never form a series');
-  await page.getByText('Finish another run with these settings to compare it here.').waitFor();
+  await page.getByText('Finish one more run with these settings to see the chart.').waitFor();
+  assert.equal(await metric('Runs').textContent(), '1');
   await selected.getByText('5 s', { exact: true }).first().waitFor();
   await fits();
   await game.selectOption('frame');
   assert.equal(await settings.inputValue(), 'frame:5:count');
   await selected.getByText('9 s', { exact: true }).first().waitFor();
   await game.selectOption('bonds');
-  await page.getByText('Play an arcade run to start your stats!').waitFor();
+  await page.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
   assert.equal(await settings.count(), 0, 'no settings are fabricated for an unplayed game');
   assert.equal(await selected.count(), 0);
   await fits();
@@ -142,7 +156,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
         await page.keyboard.press('Enter');
       }
       await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();
-      await page.getByText('Play an arcade run to start your stats!', { exact: true }).waitFor();
+      await page.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
       assert.deepEqual(await gameOptions.allTextContents(), expectedGames);
       assert(await reset.isDisabled());
       assert.equal(await selected.count(), 0);
@@ -152,7 +166,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       await page.reload();
       await reset.waitFor();
       assert(await reset.isDisabled(), 'empty stats persist after reload');
-      await page.getByText('Play an arcade run to start your stats!', { exact: true }).waitFor();
+      await page.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
       assert.deepEqual(await gameOptions.allTextContents(), expectedGames);
 
       await page.evaluate(({ statsKey, rosterKey, mixedHistory, rocket, tiger, tigerKey, tigerHistory }) => {
@@ -173,7 +187,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
         }, { rosterKey, rocket, tiger });
         await otherPage.goto(`${base}/trainyobrain/?view=stats`);
         await otherPage.locator('.stats-player').getByText('Tiger').waitFor();
-        await otherPage.getByText('Finish another run with these settings to compare it here.').waitFor();
+        await otherPage.getByText('Finish one more run with these settings to see the chart.').waitFor();
         assert.equal(await otherPage.getByRole('table', { name: 'Recent runs' }).count(), 0);
         await otherPage.getByRole('region', { name: 'Selected run' }).getByText('8 s', { exact: true }).first().waitFor();
         await page.reload();
@@ -181,6 +195,23 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
         await page.getByRole('table', { name: 'Recent runs' }).waitFor();
       } finally {
         await otherPage.close();
+      }
+      const freshPage = await context.newPage();
+      try {
+        await freshPage.addInitScript(({ rosterKey, rocket }) => {
+          const fresh = { id: 'c'.repeat(32), name: 'Fresh player', look: 2, existing: false };
+          localStorage.setItem(rosterKey, JSON.stringify({ players: [rocket, fresh], current: fresh.id }));
+        }, { rosterKey, rocket });
+        await freshPage.goto(`${base}/trainyobrain/?view=stats`);
+        await freshPage.locator('.stats-player').getByText('Fresh player').waitFor();
+        const play = freshPage.getByRole('link', { name: 'Play Arcade', exact: true });
+        assert.equal(new URL(await play.getAttribute('href'), freshPage.url()).search, '?game=arcade');
+        assert.equal(await freshPage.getByRole('combobox', { name: 'Settings', exact: true }).count(), 0);
+        assert(await freshPage.getByRole('button', { name: 'Reset stats', exact: true }).isDisabled());
+        assert(await freshPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'fresh player page fits');
+        await freshPage.screenshot({ path: path.join(screenshots, `stats-fresh-player-${width}.png`), fullPage: true });
+      } finally {
+        await freshPage.close();
       }
     } finally {
       await context.close();
