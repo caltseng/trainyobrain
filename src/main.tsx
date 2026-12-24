@@ -5,7 +5,8 @@ import { TrainingHome } from './TrainingHome.tsx';
 import { ArcadeStats } from './ArcadeStats.tsx';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
-import { GridSettings, SoundToggle } from './GameSettings.tsx';
+import { GridSettings } from './GameSettings.tsx';
+import { GameSoundProvider, GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { GameWithRules, useGameClock, useGamePaused } from './GameRules.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
@@ -20,7 +21,6 @@ import {
   recordAnswer,
   recordBoard,
   saveProfile,
-  saveSoundPreference,
   timeCategory,
   type Preferences,
   type Records,
@@ -37,11 +37,11 @@ function isNumberMenuOpen(select: HTMLSelectElement) {
   return CSS.supports('selector(:open)') && select.matches(':open');
 }
 
-function GridSum({ arcade, initialSettings, onSoundChange }: {
+function GridSum({ arcade, initialSettings }: {
   arcade?: ArcadePlay<Preferences>;
   initialSettings?: Preferences;
-  onSoundChange?: (sound: boolean) => void;
 }) {
+  const { prepare, play, cancel } = useGameSound();
   const gameNow = useGameClock();
   const paused = useGamePaused();
   const [profile] = useState(readProfile);
@@ -55,7 +55,6 @@ function GridSum({ arcade, initialSettings, onSoundChange }: {
   const [incorrectAnswer, setIncorrectAnswer] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [storageWarning, setStorageWarning] = useState(profile.warning);
-  const [audioWarning, setAudioWarning] = useState('');
   const [started, setStarted] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [newBest, setNewBest] = useState<number | null>(null);
@@ -66,7 +65,6 @@ function GridSum({ arcade, initialSettings, onSoundChange }: {
   const answerPanelRef = useRef<HTMLDivElement>(null);
   const revealAnswer = useRef(false);
   const newRef = useRef<HTMLButtonElement>(null);
-  const audio = useRef<AudioContext | null>(null);
   const pendingFocus = useRef<'tile' | 'group' | 'actions' | 'feedback' | 'advance' | null>(arcade || initialSettings ? 'tile' : null);
 
   const selected = game.selected.map((index) => game.tiles[index]);
@@ -74,16 +72,6 @@ function GridSum({ arcade, initialSettings, onSoundChange }: {
   const best = records.best[timeCategory(prefs, 'board')];
   const bestTotal = records.best[timeCategory(prefs, 'total')];
   const maximumAnswer = levels[prefs.level].size ** 2 * levels[prefs.level].max;
-
-  useEffect(() => {
-    return () => {
-      const context = audio.current;
-      audio.current = null;
-      if (context && context.state !== 'closed') {
-        void context.close().catch((error: unknown) => console.warn('Could not close GridSum audio.', error));
-      }
-    };
-  }, []);
 
   useEffect(() => {
     if (started === null || complete) return;
@@ -137,6 +125,7 @@ function GridSum({ arcade, initialSettings, onSoundChange }: {
   }
 
   function start(settings: Preferences, focusBoard = false) {
+    cancel();
     if (focusBoard) pendingFocus.current = 'tile';
     setGame(newBoard(settings));
     setBoardVersion((version) => version + 1);
@@ -159,37 +148,6 @@ function GridSum({ arcade, initialSettings, onSoundChange }: {
     persist(changes);
   }
 
-  function changeSound(sound: boolean) {
-    setPrefs({ ...prefs, sound, soundChosen: true });
-    setStorageWarning(saveSoundPreference(sound));
-    onSoundChange?.(sound);
-  }
-
-  async function chime(notes: number[]) {
-    if (!prefs.sound) return;
-    let context: AudioContext | undefined;
-    try {
-      const activeContext = (audio.current ??= new AudioContext());
-      context = activeContext;
-      await context.resume();
-      if (audio.current !== activeContext) return;
-      notes.forEach((note, index) => {
-        const when = activeContext.currentTime + 0.1 * index;
-        const oscillator = activeContext.createOscillator();
-        const gain = activeContext.createGain();
-        oscillator.frequency.value = note;
-        gain.gain.setValueAtTime(0.001, when);
-        gain.gain.exponentialRampToValueAtTime(0.16, when + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, when + 0.17);
-        oscillator.connect(gain).connect(activeContext.destination);
-        oscillator.start(when);
-        oscillator.stop(when + 0.18);
-      });
-    } catch {
-      if (!context || audio.current === context) setAudioWarning('Sound is unavailable in this browser.');
-    }
-  }
-
   function pick(index: number) {
     if (started === null) setStarted(gameNow());
     const next = selectTile(game, index);
@@ -201,7 +159,7 @@ function GridSum({ arcade, initialSettings, onSoundChange }: {
       setFeedback(`Made ${groupTotal(collected)}!`);
       pendingFocus.current = 'group';
       revealAnswer.current = next.phase === 'total';
-      void chime([523, 659]);
+      play('group');
     } else {
       if (!hint.includes(index)) setHint([]);
       setFeedback('');
@@ -221,6 +179,7 @@ function GridSum({ arcade, initialSettings, onSoundChange }: {
     beginAnswer(now);
     if (next === game) {
       setIncorrectAnswer(true);
+      play('retry');
       return;
     }
     setGame(next);
@@ -244,7 +203,7 @@ function GridSum({ arcade, initialSettings, onSoundChange }: {
       `Board: ${clock(duration)} · Final answer: ${secondsLabel(answerTime)}${personalBest}${quick}`,
     );
     if (focusFeedback) pendingFocus.current = 'feedback';
-    void chime([523, 659, 784]);
+    play(personalBest ? 'best' : 'correct');
   }
 
   return (
@@ -277,7 +236,7 @@ function GridSum({ arcade, initialSettings, onSoundChange }: {
                 ? 'Set your first best time!'
                 : 'Find your fastest time. No time limit.'}
           </p>
-          <SoundToggle enabled={prefs.sound} onChange={changeSound} />
+          <GameSoundToggle />
         </div>
         <div className="correct-host correct-grid-host">
         <div className="grid-sum-controls">
@@ -317,8 +276,13 @@ function GridSum({ arcade, initialSettings, onSoundChange }: {
               value={answer}
               disabled={complete}
               onFocus={() => beginAnswer()}
-              onPointerDown={() => { keyboardStep.current = false; }}
+              onPointerDown={(event) => {
+                keyboardStep.current = false;
+                if (event.pointerType === 'mouse') prepare();
+              }}
+              onPointerUp={prepare}
               onKeyDown={(event) => {
+                if (!event.repeat) prepare();
                 keyboardStep.current = false;
                 if (isNumberMenuOpen(event.currentTarget)) return;
                 if (event.key === 'Enter' && pendingAnswer.current !== null) {
@@ -445,7 +409,6 @@ function GridSum({ arcade, initialSettings, onSoundChange }: {
             <GridSettings value={prefs} onChange={changeBoardSettings} />
           </div>
         </details>}
-        {audioWarning && <p role="status">{audioWarning}</p>}
 
         <details className="card">
           <summary>My records</summary>
@@ -531,7 +494,14 @@ document.addEventListener('keydown', (event) => {
 document.querySelector('h1')!.after(toggle);
 const Game = selected?.Game;
 createRoot(document.getElementById('play')!).render(
-  showStats ? <ArcadeStats /> : selected && Game ? (
-    <GameWithRules game={selected.game}><Game /></GameWithRules>
-  ) : <TrainingHome GridSum={GridSum} onActiveGame={markCurrentGame} />,
+  showStats ? <ArcadeStats /> : (
+    <GameSoundProvider>
+      {selected && Game ? (
+        <>
+          <GameSoundWarning />
+          <GameWithRules game={selected.game}><Game /></GameWithRules>
+        </>
+      ) : <TrainingHome GridSum={GridSum} onActiveGame={markCurrentGame} />}
+    </GameSoundProvider>
+  ),
 );
