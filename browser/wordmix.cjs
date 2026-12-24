@@ -139,8 +139,18 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       await checkCelebration('TEACHER');
       await assertHiddenHint();
       await checkCelebration('SPIDER');
-      await page.getByRole('heading', { name: /^Arcade complete!/ }).waitFor();
+      const summary = page.getByRole('heading', { name: /^Arcade complete!/ });
+      await summary.waitFor();
       await page.context().setOffline(false);
+      if (width === 1440) {
+        await activate(page.getByRole('button', { name: 'Play again', exact: true }));
+        await assertHiddenHint();
+        await activate(hint);
+        await clue.filter({ hasText: /helps students learn/ }).waitFor();
+        await checkCelebration('TEACHER');
+        await checkCelebration('SPIDER');
+        await summary.waitFor();
+      }
       await activate(page.locator('.arcade-summary').getByRole('link', { name: 'Stats', exact: true }));
       assert.equal(await page.getByRole('combobox', { name: 'Game', exact: true }).inputValue(), 'wordmix', 'Stats opens on the game just played');
       const stats = page.getByRole('region', { name: 'WordMix', exact: true });
