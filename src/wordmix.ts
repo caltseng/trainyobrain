@@ -1,10 +1,12 @@
 import { shuffle } from './shuffle.ts';
+import { moreWordMixWords } from './wordmix-words.ts';
 
 export const minWordLength = 3;
 export const maxWordLength = 7;
 export const defaultWordMixMaximum = 5;
 
 const words = [
+  ...moreWordMixWords,
   ['ANT', 'A tiny insect that lives in a colony'],
   ['CAT', 'A pet that purrs'],
   ['CUP', 'You drink from it'],
@@ -73,9 +75,14 @@ export function validWordMixMaximum(maximum: number) {
   return Number.isInteger(maximum) && maximum >= minWordLength && maximum <= maxWordLength;
 }
 
-export function generateWordMix(maximum: number, previous?: string, random = Math.random) {
+function answerKey(word: string) {
+  return word.trim().toUpperCase();
+}
+
+function drawWordMix(maximum: number, excluded: ReadonlySet<string>, random: () => number) {
   if (!validWordMixMaximum(maximum)) throw new RangeError('Invalid WordMix maximum');
-  const eligible = words.filter(([word]) => word.length <= maximum && word !== previous);
+  const eligible = words.filter(([word]) => word.length <= maximum && !excluded.has(answerKey(word)));
+  if (!eligible.length) throw new RangeError('No unused WordMix words for this maximum');
   const [word, clue] = eligible[Math.floor(random() * eligible.length)];
   const letters = shuffle(Array.from(word, (_, index) => index), random).map((index) => word[index]);
   if (letters.join('') === word) {
@@ -83,4 +90,13 @@ export function generateWordMix(maximum: number, previous?: string, random = Mat
     [letters[0], letters[different]] = [letters[different], letters[0]];
   }
   return { word, clue, letters };
+}
+
+export function generateWordMix(maximum: number, previous?: string, random = Math.random) {
+  return drawWordMix(maximum, new Set(previous === undefined ? [] : [answerKey(previous)]), random);
+}
+
+export function drawWordMixArcade(maximum: number, used: readonly string[] = [], random = Math.random) {
+  const puzzle = drawWordMix(maximum, new Set(used.map(answerKey)), random);
+  return { puzzle, used: [...used, puzzle.word] };
 }

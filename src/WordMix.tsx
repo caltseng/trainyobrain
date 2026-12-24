@@ -5,7 +5,7 @@ import { useGameClock, useGamePaused } from './GameRules.tsx';
 import { WordMixSettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import { secondsLabel, timeSince } from './timing.ts';
-import { defaultWordMixMaximum, generateWordMix } from './wordmix.ts';
+import { defaultWordMixMaximum, drawWordMixArcade, generateWordMix } from './wordmix.ts';
 
 export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<number>; initialSettings?: number }) {
   const { play, cancel } = useGameSound();
@@ -13,7 +13,9 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
   const paused = useGamePaused();
   const [maximum, setMaximum] = useState(arcade?.settings ?? initialSettings ?? defaultWordMixMaximum);
   const [draft, setDraft] = useState(maximum);
-  const [puzzle, setPuzzle] = useState(() => generateWordMix(maximum));
+  const [{ puzzle, used }, setRound] = useState(() => arcade
+    ? drawWordMixArcade(maximum)
+    : { puzzle: generateWordMix(maximum), used: undefined });
   const [hintVisible, setHintVisible] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [elapsed, setElapsed] = useState<number | null>(null);
@@ -39,7 +41,9 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
   function start(cap: number) {
     cancel();
     focusTile.current = 0;
-    setPuzzle(generateWordMix(cap, puzzle.word));
+    setRound(used
+      ? drawWordMixArcade(cap, used)
+      : { puzzle: generateWordMix(cap, puzzle.word), used: undefined });
     setHintVisible(false);
     setPicked([]);
     setElapsed(null);
