@@ -252,24 +252,6 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
             </div>
           </dl>
         </details>
-        <details className="card help">
-          <summary>How to play</summary>
-          <p>Pick three tiles in any order: one number plus another must equal the third. There is exactly one bond.</p>
-          <p>
-            Numbers are different and range from 1 to your maximum. Choose 3–8 tiles and a maximum from 3–100. Some
-            small maximums cannot fit enough tiles with just one bond; the game will explain what to change.
-          </p>
-          <p>
-            Tap again to deselect. After a wrong trio, change a tile or start a fresh trio with an unselected tile. Use
-            arrow keys to move and Space or Enter to select. Layout shows the tiles in Rows or as Petals around a
-            flower; in Petals, the arrows go around the flower.
-          </p>
-          <p>
-            A correct selection celebrates and automatically starts the next problem. There is no Next click. Timing
-            starts when the tiles appear and excludes the celebration. First-try records are saved on this device,
-            separately for each tile count and maximum, and shared by both layouts. Under three seconds earns a star!
-          </p>
-        </details>
         {profile.warning && <p role="status">{profile.warning}</p>}
       </aside>
     </>

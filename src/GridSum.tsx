@@ -427,20 +427,6 @@ export function GridSum({ arcade, initialSettings }: {
             </div>
           </dl>
         </details>
-        <details className="card help">
-          <summary>How to play</summary>
-          <p>
-            Pick tiles anywhere on the board to make {game.target} or a multiple of it. Used tiles stay dimmed and share
-            their group's color and label.
-          </p>
-          <p>
-            Pick the total of the original board whenever you are ready. A correct answer starts the next board.
-          </p>
-          <p>
-            Use Left and Right to move through all remaining tiles, or Up and Down to stay in a column. Press Space or
-            Enter to pick. Hint clears your picks and outlines a group.
-          </p>
-        </details>
         {storageWarning && <p role="status">{storageWarning}</p>}
       </aside>
     </>

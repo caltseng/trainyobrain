@@ -88,6 +88,9 @@ async function checkGameRules(browser, base, screenshots) {
       if (width !== 1440) continue;
       for (const [name, slug, rule] of games) {
         await page.goto(`${home}?game=${slug}`);
+        await trigger.waitFor();
+        assert.equal(await page.locator('summary').filter({ hasText: /^How to play$/ }).count(), 0,
+          `${name} uses the rules dialog without a duplicate sidebar panel`);
         const gridAnswer = numberPicker(page, totalLabel);
         if (slug === 'grid-sum') {
           await gridAnswer.press('ArrowDown');
