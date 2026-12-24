@@ -201,6 +201,10 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   function changeLobbySound(sound: boolean) {
     setGridSound(sound);
     const saved = readProfile();
+    if (saved.warning) {
+      setSaveWarning(`${saved.warning} The sound setting was not saved.`);
+      return;
+    }
     setSaveWarning(saveProfile({ ...saved.preferences, sound }, saved.records) ? '' : 'This browser cannot save your progress.');
   }
 

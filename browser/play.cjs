@@ -2451,6 +2451,24 @@ async function checkGridSound(browser, base, screenshots) {
   }
 }
 
+async function checkUnreadableGridSoundProfile(browser, base) {
+  const page = await browser.newPage();
+  try {
+    const key = 'trainyobrain.make-10.v1';
+    const unreadable = '{"preferences":null,"records":{"boards":7}}';
+    await page.addInitScript(({ key, unreadable }) => localStorage.setItem(key, unreadable), { key, unreadable });
+    await page.goto(new URL('/trainyobrain/', base).href);
+    await page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    const sound = page.getByRole('switch', { name: 'Sound', exact: true });
+    await sound.click();
+    assert.equal(await sound.isChecked(), false, 'the sound setting still applies in memory');
+    await page.getByText('Saved progress could not be loaded. The sound setting was not saved.', { exact: true }).waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable);
+  } finally {
+    await page.close();
+  }
+}
+
 async function run() {
   const headerOnly = process.argv.includes('--header-only');
   const hostingOnly = process.argv.includes('--hosting-only');
@@ -2477,6 +2495,7 @@ async function run() {
     fs.mkdirSync(screenshots, { recursive: true });
     if (process.argv.includes('--grid-sound-only')) {
       await checkGridSound(browser, base, screenshots);
+      await checkUnreadableGridSoundProfile(browser, base);
       console.log('GridSum sound checks passed.');
       return;
     }
@@ -2519,6 +2538,7 @@ async function run() {
     await checkVictoryRotation(browser, base, screenshots);
     await checkGridColors(browser, base, screenshots);
     await checkGridControls(browser, base, screenshots);
+    await checkUnreadableGridSoundProfile(browser, base);
 
     for (const [width, height, scale, touch] of [
       [1440, 900, 1, false],
