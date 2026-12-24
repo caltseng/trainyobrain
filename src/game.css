@@ -204,6 +204,7 @@
 .grid-sum-tools, .lobby-play-actions { display: flex; align-items: center; gap: 8px; }
 .grid-sum-tools { justify-content: space-between; margin-bottom: 7px; }
 .grid-sum-tools .pace { margin-block: 0; }
+.grid-sum-tools .sound-toggle { margin-inline-start: auto; }
 .sound-toggle { flex: none; }
 .play-area h2 { margin: 0 0 10px; font-size: clamp(1.3rem, 3.2vw, 1.75rem); line-height: 1.15; }
 .game-prompt { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }

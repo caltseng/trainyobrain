@@ -242,7 +242,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
             next frame.
           </p>
           <p>
-            There is no time limit. A right answer on your first try can set a best time. Under 3 seconds earns a star!
+            A right answer on your first try can set a best time. Under 3 seconds earns a star!
           </p>
           <p>Use Tab and Enter, or press 1–9 or T for ten while a number button is focused.</p>
         </details>

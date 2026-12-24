@@ -235,15 +235,13 @@ function GridSum({ arcade, initialSettings }: {
           </div>
         </div>
         <div className="grid-sum-tools">
-          <p className="pace">
-            {arcade && best === undefined
-              ? 'No time limit.'
-              : best !== undefined
+          {(!arcade || best !== undefined) && <p className="pace">
+            {best !== undefined
               ? `${prefs.timed ? 'Beat your best' : 'Your best'}: ${clock(best)}`
               : prefs.timed
                 ? 'Set your first best time!'
-                : 'Find your fastest time. No time limit.'}
-          </p>
+                : 'Find your fastest time.'}
+          </p>}
           <GameSoundToggle />
         </div>
         <div className="correct-host correct-grid-host">
