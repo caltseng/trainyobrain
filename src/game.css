@@ -833,6 +833,32 @@ svg.arcade-runner { width: 28px; height: 28px; }
   box-shadow: none;
 }
 .game .player-name-error { grid-column: 1 / -1; font-size: .85rem; }
+.player-add-color { grid-column: 1 / -1; min-width: 0; }
+.player-add-color summary { min-height: 44px; width: fit-content; padding-block: 10px; cursor: pointer; font-weight: 750; }
+.player-color > p { font-weight: 750; overflow-wrap: anywhere; }
+.headband-chooser { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.headband-preview { display: flex; align-items: center; gap: 8px; }
+.headband-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.player-panel .headband-option { position: relative; flex: none; font-size: .85rem; cursor: pointer; }
+.headband-swatch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 1px solid var(--tyb-border);
+  border-radius: 8px;
+  text-transform: capitalize;
+}
+.headband-swatch svg { width: 18px; height: 18px; }
+.headband-swatch::after { content: '\2713' / ''; visibility: hidden; font-weight: 900; }
+.headband-option input:checked + .headband-swatch { border-color: var(--tyb-lime); }
+.headband-option input:checked + .headband-swatch::after { visibility: visible; }
+.headband-option input:focus-visible + .headband-swatch, .player-add-color summary:focus-visible {
+  outline: 2px solid var(--tyb-lime);
+  outline-offset: 2px;
+}
 .player-earlier { display: grid; gap: 8px; }
 .player-status { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .player-status:not(:empty) { margin-top: 8px; }

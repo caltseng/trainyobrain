@@ -3,6 +3,7 @@ import test from 'node:test';
 import { resetArcadeHistory } from '../src/arcade-stats.ts';
 import {
   addPlayer,
+  changePlayerLook,
   choosePlayer,
   cleanName,
   currentPlayer,
@@ -73,6 +74,41 @@ test('a first player who starts fresh leaves the earlier times untouched', () =>
   assert.equal(playerStorage(disk).getItem(statsKey), null);
   playerStorage(disk).setItem(statsKey, 'ada');
   assert.equal(disk.getItem(statsKey), 'earlier');
+});
+
+test('chosen headbands persist without switching players or changing their data', () => {
+  const tab = memory();
+  resetPlayerSession(tab);
+  const disk = memory({ [statsKey]: 'earlier history' });
+  const ada = addPlayer('Ada', true, disk, 4).player;
+  const bo = addPlayer('Bo', false, disk).player;
+  assert.equal(ada.look, 4);
+  assert.equal(bo.look, 0, 'a player without a choice still gets the first unused look');
+  playerStorage(disk).setItem(gridKey, 'bo settings');
+  choosePlayer(ada.id, disk);
+  const roster = JSON.parse(disk.getItem(playersKey));
+  disk.setItem(playersKey, JSON.stringify({ ...roster, current: bo.id }));
+  const before = new Map(disk.stored);
+
+  assert.equal(changePlayerLook(bo.id, 5, disk).ok, true);
+  assert.deepEqual(currentPlayer(), ada);
+  assert.equal(changePlayerLook(ada.id, 2, disk).ok, true);
+  assert.deepEqual(currentPlayer(), { ...ada, look: 2 });
+  assert.equal(changePlayerLook(ada.id, 6, disk).ok, false);
+  assert.equal(addPlayer('Cy', false, disk, -1).ok, false);
+  assert.deepEqual(readRoster(disk), {
+    players: [{ ...ada, look: 2 }, { ...bo, look: 5 }],
+    current: bo.id,
+  });
+  before.delete(playersKey);
+  assert.deepEqual(new Map([...disk.stored].filter(([key]) => key !== playersKey)), before);
+
+  resetPlayerSession(tab);
+  loadPlayers(disk);
+  assert.equal(currentPlayer().look, 2);
+  choosePlayer(bo.id, disk);
+  assert.equal(currentPlayer().look, 5);
+  assert.equal(playerStorage(disk).getItem(gridKey), 'bo settings');
 });
 
 test('renaming keeps a player\'s data and two players may share a name', () => {
