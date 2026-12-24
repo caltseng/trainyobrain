@@ -2244,7 +2244,10 @@ async function playPlayers(page, touch, screenshots, width) {
   await page.screenshot({ path: path.join(screenshots, `players-add-${width}.png`), fullPage: true });
   const nameInput = bar.getByLabel('Player name');
   const addPlayer = bar.getByRole('button', { name: 'Add', exact: true });
-  assert.deepEqual(await page.locator('#player-panel button').allTextContents(), ['Add']);
+  assert.deepEqual(
+    await page.locator('#player-panel button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label'))),
+    ['Add'],
+  );
   assert(await addPlayer.isDisabled(), 'adding requires a typed name');
   if (!touch) {
     await page.keyboard.press('Tab');
@@ -2286,6 +2289,18 @@ async function playPlayers(page, touch, screenshots, width) {
   if (width === 390 || width === 1280) {
     await page.screenshot({ path: path.join(screenshots, `players-list-${width}.png`), fullPage: true });
   }
+  const rename = async (from, to) => {
+    await press(bar.getByRole('button', { name: `Rename ${from}`, exact: true }));
+    const field = bar.getByLabel(`New name for ${from}`);
+    assert(await field.evaluate((input) => input.matches(':focus')), 'Rename moves focus to the name field');
+    await field.fill(to);
+    await press(bar.getByRole('button', { name: 'Save', exact: true }));
+    await status.getByText(`Renamed to ${to}.`).waitFor();
+  };
+  await rename('Tiger', 'Tigger');
+  assert.equal(await nameOf(toggle), 'Tigger', 'renaming keeps the current player');
+  await assertFits(page);
+  await rename('Tigger', 'Tiger');
   await press(choice('Rocket'));
   await status.getByText('Playing as Rocket.').waitFor();
   assert.equal(await frameSize(), '5');

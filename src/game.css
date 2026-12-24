@@ -693,7 +693,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   border-radius: var(--tyb-radius-pill);
   text-align: start;
 }
-.player-toggle:not(:has(svg)) { padding-inline: 16px; }
+.player-toggle > .icon { margin-inline: 4px 0; }
 .player-toggle-name { min-width: 0; overflow-wrap: anywhere; }
 .player-toggle::after {
   content: '';
@@ -721,6 +721,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .player-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .player-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .player-list form, .player-confirm { display: grid; flex: 1; gap: 8px; min-width: 0; }
+.player-list .player-rename { display: flex; flex-wrap: wrap; align-items: center; }
 .player-confirm p { overflow-wrap: anywhere; }
 .game .player-choice {
   display: flex;
@@ -737,8 +738,12 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .player-choice[aria-pressed=true]::after { content: '\2713' / ''; margin-inline-start: auto; color: var(--tyb-lime); font-weight: 900; }
 .player-row-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .player-row-actions button { padding-inline: 12px; overflow-wrap: anywhere; }
+/* Icon-only actions keep their name for screen readers (aria-label) and pointers (title). */
+.icon { flex: none; width: 24px; height: 24px; }
+.game .icon-button { display: inline-grid; place-items: center; min-width: 44px; padding: 0 10px; }
 .game button.danger { border-color: var(--tyb-alert); color: var(--tyb-alert); }
-.player-add h3 { margin: 0 0 8px; font: 850 1.1rem/1.2 var(--tyb-display); }
+.player-add h3 { display: flex; margin: 0 0 8px; color: var(--tyb-muted); }
+.player-add h3 .icon { width: 28px; height: 28px; }
 .player-type { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; margin-top: 10px; }
 .player-panel label { display: grid; flex: 1 1 10rem; gap: 4px; min-width: 0; font-weight: 750; }
 .player-panel input { width: 100%; padding-inline: 10px; }
