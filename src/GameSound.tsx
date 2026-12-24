@@ -3,20 +3,29 @@ import { SoundToggle } from './GameSettings.tsx';
 import { readProfile, saveSoundPreference } from './profile.ts';
 
 const cues = {
-  select: [523],
+  tile: [],
   retry: [392, 330],
   group: [523, 659],
   correct: [523, 659, 784],
-  victory: [523, 659, 784, 880],
+  victory: [523, 659, 784, 1047, [523, 659, 784, 1047]],
+  arcadeBest: [523, 659, 784, 1047, 1319, [523, 784, 1047, 1568]],
   best: [523, 659, 784, 1047],
 };
 type Cue = keyof typeof cues;
-type PlayOptions = { alreadyUnlocked?: boolean };
+type PlayOptions = { alreadyUnlocked?: boolean; tile?: number | 'deselect' };
 
-function stopCue(audio: { output: GainNode | null; request: number }) {
-  audio.request++;
-  audio.output?.disconnect();
-  audio.output = null;
+function tileNote(tile: NonNullable<PlayOptions['tile']>) {
+  if (tile === 'deselect') return 392;
+  // Keep climbing on long GridSum chains without pushing the pitch too high.
+  return [523, 659, 784][tile - 1] ?? 784 + Math.round(784 * (tile - 3) / (tile + 3));
+}
+
+type CueChannel = { output: GainNode | null; request: number };
+
+function stopCue(channel: CueChannel) {
+  channel.request++;
+  channel.output?.disconnect();
+  channel.output = null;
 }
 
 const SoundContext = createContext<{
@@ -34,10 +43,15 @@ export function GameSoundProvider({ children }: { children: ReactNode }) {
   const [enabled, setEnabled] = useState(() => readProfile().preferences.sound);
   const [warning, setWarning] = useState('');
   const soundOn = useRef(enabled);
-  const audio = useRef<{ context: AudioContext | null; output: GainNode | null; request: number }>({
-    context: null, output: null, request: 0,
+  const audio = useRef<{ context: AudioContext | null; feedback: CueChannel; tile: CueChannel }>({
+    context: null,
+    feedback: { output: null, request: 0 },
+    tile: { output: null, request: 0 },
   });
-  const cancel = useCallback(() => stopCue(audio.current), []);
+  const cancel = useCallback(() => {
+    stopCue(audio.current.feedback);
+    stopCue(audio.current.tile);
+  }, []);
 
   const release = useCallback(() => {
     const current = audio.current;
@@ -50,47 +64,54 @@ export function GameSoundProvider({ children }: { children: ReactNode }) {
   }, [cancel]);
   useEffect(() => release, [release]);
 
-  const play = useCallback(async (cue?: Cue, { alreadyUnlocked }: PlayOptions = {}) => {
+  const play = useCallback(async (cue?: Cue, { alreadyUnlocked, tile }: PlayOptions = {}) => {
     if (!soundOn.current) return;
     const current = audio.current;
-    if (cue) cancel();
+    const channel = cue === 'tile' ? current.tile : current.feedback;
+    if (cue) stopCue(channel);
     // Don't queue an unplayable cue for the next gesture (the Arcade summary is delayed).
     if (current.context?.state !== 'running' &&
         (alreadyUnlocked || (navigator.userActivation && !navigator.userActivation.isActive))) return;
-    const request = current.request;
+    const request = channel.request;
     try {
       const context = (current.context ??= new AudioContext());
       if (context.state !== 'running') await context.resume();
-      if (!cue || current.request !== request || context.state !== 'running') return;
+      if (!cue || channel.request !== request || context.state !== 'running') return;
       const output = context.createGain();
-      current.output = output;
+      channel.output = output;
       output.connect(context.destination);
       const start = context.currentTime;
-      cues[cue].forEach((note, index) => {
+      const notes = tile === undefined ? cues[cue] : [tileNote(tile), ...cues[cue]];
+      notes.forEach((step, index) => {
         const when = start + 0.1 * index;
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-        oscillator.frequency.value = note;
-        gain.gain.setValueAtTime(0.001, when);
-        gain.gain.exponentialRampToValueAtTime(cue === 'select' ? 0.07 : 0.16, when + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, when + 0.17);
-        oscillator.connect(gain).connect(output);
-        oscillator.start(when);
-        oscillator.stop(when + 0.18);
-        if (index === cues[cue].length - 1) {
-          oscillator.onended = () => {
-            if (current.output !== output) return;
-            output.disconnect();
-            current.output = null;
-          };
-        }
+        const frequencies = typeof step === 'number' ? [step] : step;
+        const isTile = tile !== undefined && index === 0;
+        const duration = isTile ? 0.1 : frequencies.length > 1 ? 0.38 : 0.18;
+        frequencies.forEach((note, voice) => {
+          const oscillator = context.createOscillator();
+          const gain = context.createGain();
+          oscillator.frequency.value = note;
+          gain.gain.setValueAtTime(0.001, when);
+          gain.gain.exponentialRampToValueAtTime(isTile ? 0.08 : 0.16 / frequencies.length, when + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, when + duration - 0.01);
+          oscillator.connect(gain).connect(output);
+          oscillator.start(when);
+          oscillator.stop(when + duration);
+          if (index === notes.length - 1 && voice === frequencies.length - 1) {
+            oscillator.onended = () => {
+              if (channel.output !== output) return;
+              output.disconnect();
+              channel.output = null;
+            };
+          }
+        });
       });
     } catch (error) {
-      if (current.request !== request) return;
+      if (channel.request !== request) return;
       console.warn('Could not play game audio.', error);
       setWarning('Sound is unavailable in this browser.');
     }
-  }, [cancel]);
+  }, []);
   const prepare = useCallback(() => { void play(); }, [play]);
 
   function changeSound(next: boolean) {

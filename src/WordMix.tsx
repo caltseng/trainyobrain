@@ -54,17 +54,21 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
     if (solved || picked.includes(index)) return;
     const next = [...picked, index];
     setPicked(next);
+    const tile = next.length;
     if (next.length === puzzle.letters.length) {
       if (next.map((tile) => puzzle.letters[tile]).join('') === puzzle.word) {
         const duration = timeSince(started.current, now());
         setElapsed(duration);
         arcade?.onComplete(duration);
-        play('correct');
+        play('correct', { tile });
       } else {
         setRetries(retries + 1);
-        play('retry');
+        play('retry', { tile });
       }
-    } else if (moveFocus) {
+      return;
+    }
+    play('tile', { tile });
+    if (moveFocus) {
       for (let step = 1; step < puzzle.letters.length; step++) {
         const candidate = (index + step) % puzzle.letters.length;
         if (!next.includes(candidate)) {
@@ -113,12 +117,14 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
         <div className="wordmix-actions">
           <button type="button" aria-disabled={solved || !picked.length} onClick={() => {
             if (!solved && picked.length) {
+              play('tile', { tile: 'deselect' });
               if (incorrect) focusTile.current = picked[picked.length - 1];
               setPicked(picked.slice(0, -1));
             }
           }}>Undo</button>
           <button type="button" aria-disabled={solved || !picked.length} onClick={() => {
             if (!solved && picked.length) {
+              play('tile', { tile: 'deselect' });
               focusTile.current = 0;
               setPicked([]);
             }
