@@ -58,8 +58,6 @@ Above the board, **Add up every tile.** sits beside the raised lime **Pick the a
 
 Pick the original board's grand total whenever you're ready. The prompt and feedback stay beside the answer button on phones and desktops; on screens 360 pixels wide or narrower, the button sits just below the prompt. Grouping is optional: tiles bank as soon as the selection reaches a positive multiple of the target. For example, 9 + 6 + 5 banks 20 on a target-10 board. Unused tiles have no group color. Used tiles stay in place, disabled. Their G-number, color, and edge style match the group bank, which shows each group's equation and actual sum. No banked total or separate leftover-counting step is shown. The default is **Easy · With leftovers · Practice** with a target of 10. Exact groups starts with a board that can be used up completely, but both modes let you finish with whatever your choices leave. Advanced changes the group target to 20, so a group such as 6 + 6 + 8 is valid.
 
-If you muted GridSum in an older version, turn it off again using the new switch. Older saves could not distinguish a mute from the previous default.
-
 An unfinished selection shows the addends, or just the tile count for longer selections, so players calculate the sum themselves.
 
 Play with taps or clicks, or use Left/Right to move through all remaining tiles, Up/Down to stay in a column, and Space/Enter to pick. Hint clears the current selection and outlines a group. Undo restores the latest group to its original slots. Changing the difficulty, board mode, or play style starts a new board.
