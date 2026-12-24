@@ -114,6 +114,8 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
   const { focus } = useFocusTarget();
   const player = currentPlayer();
   const players = roster?.players ?? [];
+  const canAdd = typed.trim().length > 0;
+  const invalidName = typed.length > 0 && !canAdd;
 
   function refresh() {
     setLoaded(loadPlayers());
@@ -157,7 +159,7 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
 
   function submitTyped(event: FormEvent) {
     event.preventDefault();
-    if (typed.trim()) pick(typed);
+    if (canAdd) pick(typed);
   }
 
   function submitRename(event: FormEvent, id: string) {
@@ -215,7 +217,6 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
       </button>
       {open && (
         <div className="player-panel" id="player-panel" role="region" aria-label="Players" onKeyDown={closeOnEscape}>
-          <p className="player-privacy">Players and their times stay on this device.</p>
           {loadWarning && <p role="alert">{loadWarning}</p>}
           {players.length > 0 && (
             <ul className="player-list" aria-label="Players">
@@ -297,19 +298,23 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
             </div>
           ) : (
             <div className="player-add">
-              <h3><Icon name="addPlayer" /><span className="visually-hidden">Add a player</span></h3>
-              <form className="player-type" onSubmit={submitTyped}>
+              <h3 id="player-add-heading"><Icon name="addPlayer" /><span>Add a player</span></h3>
+              <form className="player-type" aria-labelledby="player-add-heading" onSubmit={submitTyped}>
                 <label>
-                  <span className="visually-hidden">Player name</span>
+                  <span>Player name</span>
                   <input value={typed} maxLength={nameLimit} autoComplete="off" spellCheck={false}
+                    aria-invalid={invalidName || undefined}
+                    aria-describedby={invalidName ? 'player-name-error player-privacy' : 'player-privacy'}
                     onChange={(event) => setTyped(event.target.value)} />
                 </label>
-                <button type="submit" className="icon-button" aria-label="Add" title="Add" disabled={!typed.trim()}>
-                  <Icon name="add" />
+                <button type="submit" className="primary player-add-submit" disabled={!canAdd}>
+                  <Icon name="add" /><span>Add player</span>
                 </button>
+                {invalidName && <p className="player-name-error" id="player-name-error" role="alert">Enter at least one non-space character.</p>}
               </form>
             </div>
           ))}
+          <p className="player-privacy" id="player-privacy">Players and their times stay on this device.</p>
         </div>
       )}
       <p className="player-status" role="status">{status}</p>
