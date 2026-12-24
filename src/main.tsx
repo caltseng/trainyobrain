@@ -5,7 +5,7 @@ import { TrainingHome } from './TrainingHome.tsx';
 import { ArcadeStats } from './ArcadeStats.tsx';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
-import { GridSettings } from './GameSettings.tsx';
+import { GridSettings, SoundToggle } from './GameSettings.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
@@ -19,6 +19,7 @@ import {
   recordAnswer,
   recordBoard,
   saveProfile,
+  saveSoundPreference,
   timeCategory,
   type Preferences,
   type Records,
@@ -36,7 +37,11 @@ function isNumberMenuOpen(select: HTMLSelectElement) {
   return CSS.supports('selector(:open)') && select.matches(':open');
 }
 
-function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }) {
+function GridSum({ arcade, initialSettings, onSoundChange }: {
+  arcade?: ArcadePlay<Preferences>;
+  initialSettings?: Preferences;
+  onSoundChange?: (sound: boolean) => void;
+}) {
   const [profile] = useState(readProfile);
   const [prefs, setPrefs] = useState(arcade?.settings ?? initialSettings ?? profile.preferences);
   const [records, setRecords] = useState(profile.records);
@@ -148,9 +153,14 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   }
 
   function changeBoardSettings(changes: Partial<Preferences>) {
-    if (changes.sound !== undefined) setPrefs({ ...prefs, ...changes });
-    else start({ ...prefs, ...changes });
+    start({ ...prefs, ...changes });
     persist(changes);
+  }
+
+  function changeSound(sound: boolean) {
+    setPrefs({ ...prefs, sound, soundChosen: true });
+    setStorageWarning(saveSoundPreference(sound));
+    onSoundChange?.(sound);
   }
 
   async function chime(notes: number[]) {
@@ -255,15 +265,18 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
             </time>
           </div>
         </div>
-        <p className="pace">
-          {arcade && best === undefined
-            ? 'No time limit.'
-            : best !== undefined
-            ? `${prefs.timed ? 'Beat your best' : 'Your best'}: ${clock(best)}`
-            : prefs.timed
-              ? 'Set your first best time!'
-              : 'Find your fastest time. No time limit.'}
-        </p>
+        <div className="grid-sum-tools">
+          <p className="pace">
+            {arcade && best === undefined
+              ? 'No time limit.'
+              : best !== undefined
+              ? `${prefs.timed ? 'Beat your best' : 'Your best'}: ${clock(best)}`
+              : prefs.timed
+                ? 'Set your first best time!'
+                : 'Find your fastest time. No time limit.'}
+          </p>
+          <SoundToggle enabled={prefs.sound} onChange={changeSound} />
+        </div>
         <div className="correct-host correct-grid-host">
         <div className="grid-sum-controls">
           <div className="grid-sum-prompt">
