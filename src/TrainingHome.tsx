@@ -12,7 +12,7 @@ import { WordMix } from './WordMix.tsx';
 import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant, type ArcadePlay } from './arcade.ts';
 import { averageTime, gameIds, gameNames, saveArcadeRun, type GameId } from './arcade-stats.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
-import { readProfile, saveProfile, type Preferences } from './profile.ts';
+import { readProfile, saveBoardProfile, type Preferences } from './profile.ts';
 import { defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
 import { secondsLabel } from './timing.ts';
@@ -203,9 +203,9 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   function saveRegularSettings() {
     switch (game) {
       case 'grid': {
-        const saved = readProfile();
         const { level, mode, timed } = grid;
-        return saveProfile({ ...saved.preferences, level, mode, timed }, saved.records);
+        // GridSum reports an unreadable save itself.
+        return saveBoardProfile({ level, mode, timed }).status !== 'failed';
       }
       case 'frame': return saveFrameProfile({ size: frame.size, mode: frame.mode, best: readFrameProfile().best });
       case 'bonds': return saveBondProfile({ settings: bonds, best: readBondProfile().best });
@@ -351,26 +351,28 @@ export function TrainingHome({ GridSum, onActiveGame }: {
             <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Practice</span></label>
             <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => setMode('arcade')} /><span>Arcade</span></label>
           </fieldset>
-          {mode === 'arcade' && <label className="lobby-rounds card">
-            <span>Rounds</span>
-            <select value={rounds} onChange={(event) => {
-              const count = Number(event.target.value);
-              setRoundsByGame((previous) => ({ ...previous, [game]: count }));
-            }}>
-              <NumberOptions min={1} max={99} />
-            </select>
-          </label>}
-          <details className="lobby-settings card">
-            <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
-            <fieldset className="settings">
-              <legend>{gameNames[game]} settings</legend>
-              {game === 'grid' && <GridSettings value={grid} onChange={(changes) => setGrid({ ...grid, ...changes })} />}
-              {game === 'frame' && <FrameSettings value={frame} onChange={(changes) => setFrame({ ...frame, ...changes })} />}
-              {game === 'bonds' && <BondSettings value={bonds} onChange={setBonds} />}
-              {game === 'quicksum' && <QuicksumSettings value={quicksum} onChange={setQuicksum} />}
-              {game === 'wordmix' && <WordMixSettings value={wordmix} onChange={setWordMix} />}
-            </fieldset>
-          </details>
+          <div className="lobby-options card">
+            {mode === 'arcade' && <label className="lobby-rounds">
+              <span>Rounds</span>
+              <select value={rounds} onChange={(event) => {
+                const count = Number(event.target.value);
+                setRoundsByGame((previous) => ({ ...previous, [game]: count }));
+              }}>
+                <NumberOptions min={1} max={99} />
+              </select>
+            </label>}
+            <details className="lobby-settings">
+              <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
+              <fieldset className="settings">
+                <legend className="visually-hidden">{gameNames[game]} settings</legend>
+                {game === 'grid' && <GridSettings value={grid} onChange={(changes) => setGrid({ ...grid, ...changes })} />}
+                {game === 'frame' && <FrameSettings value={frame} onChange={(changes) => setFrame({ ...frame, ...changes })} />}
+                {game === 'bonds' && <BondSettings value={bonds} onChange={setBonds} />}
+                {game === 'quicksum' && <QuicksumSettings value={quicksum} onChange={setQuicksum} />}
+                {game === 'wordmix' && <WordMixSettings value={wordmix} onChange={setWordMix} />}
+              </fieldset>
+            </details>
+          </div>
           {error && <p className="lobby-error" role="alert" ref={alert} tabIndex={-1}>{error}</p>}
           <div className="lobby-play-actions">
             <button type="submit" className="primary lobby-play">Let's play</button>

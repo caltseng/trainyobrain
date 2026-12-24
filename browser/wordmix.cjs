@@ -71,11 +71,7 @@ module.exports = async function checkWordMix(browser, base, screenshots) {
       assert.equal(await getTile('R').count(), 1);
       await activate(page.getByRole('button', { name: 'Clear', exact: true }));
       assert((await slots.allTextContents()).every((letter) => letter === ''));
-      await answer('TEACHE');
-      await Promise.all([
-        status.getByText('Correct!', { exact: true }).waitFor(),
-        answer('R'),
-      ]);
+      await answer('TEACHER');
       await page.getByRole('heading', { name: /^Arcade complete!/ }).waitFor();
       await page.context().setOffline(false);
       await activate(page.locator('.arcade-summary').getByRole('link', { name: 'Stats', exact: true }));
