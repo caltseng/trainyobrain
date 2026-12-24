@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from 'react';
-import { gameNames, type GameId } from './arcade-stats.ts';
+import { gameCatalog, type GameId } from './arcade-stats.ts';
 import { PlayerTag } from './PlayerProfiles.tsx';
 
 const rules: Record<GameId, readonly string[]> = {
@@ -70,7 +70,7 @@ export function GameRules({ game, onOpen, onClose }: {
           event.preventDefault();
           dismiss();
         }}>
-        <h2 id={title}>How to play {gameNames[game]}</h2>
+        <h2 id={title}>How to play {gameCatalog[game].name}</h2>
         <ol>{rules[game].map((step) => <li key={step}>{step}</li>)}</ol>
         <button type="button" className="rules-trigger" ref={close} onClick={dismiss}>
           Close

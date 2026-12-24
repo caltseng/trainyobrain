@@ -11,7 +11,7 @@ import { NumberOptions } from './NumberOptions.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { WordMix } from './WordMix.tsx';
 import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant } from './arcade.ts';
-import { averageTime, gameIds, gameNames, saveArcadeRun, type GameId } from './arcade-stats.ts';
+import { averageTime, gameCatalog, gameIds, saveArcadeRun, type GameId } from './arcade-stats.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
 import { readProfile, saveBoardProfile } from './profile.ts';
 import { defaultQuicksumSettings, largestMaximum, validQuicksumMaximum } from './quicksum.ts';
@@ -102,8 +102,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
   const finished = completed === rounds;
 
   useLayoutEffect(() => {
-    const ids: Record<GameId, string> = { grid: 'grid-sum', frame: 'ten-frame', bonds: 'number-bonds', quicksum: 'quicksum', wordmix: 'wordmix' };
-    onActiveGame(playing ? ids[game] : undefined);
+    onActiveGame(playing ? gameCatalog[game].slug : undefined);
   }, [game, playing, onActiveGame]);
 
   useEffect(() => {
@@ -193,7 +192,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
   function settingsError() {
     if (game === 'bonds') return bondSettingsError(bonds);
     if (game === 'quicksum' && !validQuicksumMaximum(quicksum.maximum)) {
-      return `Quicksum: enter a whole-number maximum from 1 to ${largestMaximum} in Settings.`;
+      return `${gameCatalog[game].name}: enter a whole-number maximum from 1 to ${largestMaximum} in Settings.`;
     }
     return '';
   }
@@ -233,7 +232,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
         </h2>
         <ArcadeCelebration variant={summaryCelebration} time={secondsLabel(result.average)} />
         <PlayerTag className="summary-player" />
-        <p>{gameNames[game]}: {rounds} {rounds === 1 ? 'round' : 'rounds'} completed</p>
+        <p>{gameCatalog[game].name}: {rounds} {rounds === 1 ? 'round' : 'rounds'} completed</p>
         <p>Average time per question: <strong>{secondsLabel(result.average)}</strong></p>
         {result.warning && <p role="status">{result.warning}</p>}
         <GameSoundWarning />
@@ -325,7 +324,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
           }}>
           <GameArt game={game} />
           <div className="game-hero-copy" aria-live="polite" aria-atomic="true">
-            <h3>{gameNames[game]}</h3>
+            <h3>{gameCatalog[game].name}</h3>
             <p>{games[game].hint}</p>
           </div>
           <GameRules game={game} />
@@ -340,7 +339,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
                   <GameArt game={id} />
                   <span className="shelf-selected" aria-hidden="true">&#10003;</span>
                 </span>
-                {gameNames[id]}
+                {gameCatalog[id].name}
               </label>
             ))}
           </fieldset>
@@ -362,7 +361,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
             <details className="lobby-settings">
               <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
               <fieldset className="settings">
-                <legend className="visually-hidden">{gameNames[game]} settings</legend>
+                <legend className="visually-hidden">{gameCatalog[game].name} settings</legend>
                 {game === 'grid' && <GridSettings value={grid} onChange={(changes) => setGrid({ ...grid, ...changes })} />}
                 {game === 'frame' && <FrameSettings value={frame} onChange={(changes) => setFrame({ ...frame, ...changes })} />}
                 {game === 'bonds' && <BondSettings value={bonds} onChange={setBonds} />}

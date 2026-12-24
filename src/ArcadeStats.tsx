@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createBarModel, type BarModel } from 'graphiti/bars';
 import { mountBars, type BarsBrowser } from 'graphiti/bars-browser';
 import 'graphiti/bars.css';
-import { averageTime, describeCategory, gameIds, gameNames, loadArcadeHistory, resetArcadeHistory, usualTime, type ArcadeRun } from './arcade-stats.ts';
+import { averageTime, describeCategory, gameCatalog, gameIds, loadArcadeHistory, resetArcadeHistory, usualTime, type ArcadeRun } from './arcade-stats.ts';
 import { PlayerTag } from './PlayerProfiles.tsx';
 import { currentPlayer } from './players.ts';
 
@@ -147,7 +147,7 @@ export function ArcadeStats() {
           <div className="stats-filters">
             <label>Game
               <select value={game} onChange={(event) => { setGameChoice(event.target.value); setCategoryChoice(''); }}>
-                {gameIds.map((id) => <option key={id} value={id}>{gameNames[id]}</option>)}
+                {gameIds.map((id) => <option key={id} value={id}>{gameCatalog[id].name}</option>)}
               </select>
             </label>
             {group && (
@@ -159,7 +159,7 @@ export function ArcadeStats() {
             )}
           </div>
           <section className="card stats-game" data-game={game} aria-labelledby="stats-game-heading">
-            <h3 id="stats-game-heading">{gameNames[game]}</h3>
+            <h3 id="stats-game-heading">{gameCatalog[game].name}</h3>
             {group ? (
               <>
                 <p className="stats-note"><span>{group.label}</span> · <span>Runs finished: {groups.reduce((total, { stats }) => total + stats.count, 0)}</span></p>

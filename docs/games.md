@@ -8,6 +8,8 @@ Keep the play area steady when selections, answer entry, feedback, and the next 
 
 Games share the 900 ms advance delay with the final Arcade summary, and suppress repeated Enter and Space keydowns in the play area. Both behaviors are defined in [`src/timing.ts`](../src/timing.ts).
 
+Use the game catalog in [`src/arcade-stats.ts`](../src/arcade-stats.ts) for display names and `?game=` slugs in application code. Keep the static links in [`index.html`](../index.html) in sync for Main Branch's release step.
+
 ## Design system
 
 App styles are scoped to TrainYoBrain. [`src/game.css`](../src/game.css) defines the tokens on `<html class="tyb">`; arcade and personal-best celebration styles live in [`src/arcade-celebration.css`](../src/arcade-celebration.css). The Main Branch header uses the app's dark palette and display type in every site theme. Neither the standalone site nor the Main Branch header shows a row of game links: the lobby shows the TrainYoBrain lockup, games return to it with **Quit**, and Stats with **Back to Home**. The page title stays available to screen readers.
