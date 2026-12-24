@@ -333,7 +333,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
                 if (pendingAnswer.current !== null) {
                   const destination = event.relatedTarget;
                   const restoreFocus = !destination || (
-                    destination !== newRef.current && destination.matches('[data-tile], .sum-note, .actions button')
+                    destination !== newRef.current && destination.matches('[data-tile], .actions button')
                   );
                   checkAnswer(pendingAnswer.current, restoreFocus);
                 }
