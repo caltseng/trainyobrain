@@ -1630,7 +1630,6 @@ async function playArcade(page, touch, screenshots, width) {
     await progress(0, 2).waitFor();
     await activate(correct);
     await progress(1, 2).waitFor();
-    await activate(menu);
     await link.click();
     await start.waitFor();
     await advance();
@@ -1805,7 +1804,6 @@ async function playArcade(page, touch, screenshots, width) {
   await page.getByLabel('Question').selectOption('missing');
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
-  await menu.click();
   await link.waitFor();
   const lastAnswer = page.getByRole('group', { name: 'Number choices' })
     .getByRole('button', { name: String(5 - await page.locator('.frame-dot:not(.missing)').count()), exact: true });
