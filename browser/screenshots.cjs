@@ -55,6 +55,11 @@ async function main() {
     await page.getByRole('group', { name: 'Answer choices' }).waitFor();
     await capture('quicksum', play);
 
+    await game('wordmix');
+    await play.getByRole('button', { name: 'Hint', exact: true }).click();
+    await play.getByRole('group', { name: 'Letter tiles' }).waitFor();
+    await capture('wordmix', play);
+
     await game('arcade');
     await page.getByRole('radio', { name: 'Quicksum', exact: true }).check({ force: true });
     await page.getByRole('combobox', { name: 'Rounds', exact: true }).selectOption('1');
