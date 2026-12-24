@@ -10,8 +10,12 @@ export const defaultQuicksumSettings: QuicksumSettings = { addends: 3, maximum: 
 export const addendCounts = [2, 3, 4, 5, 6, 7, 8];
 export const largestMaximum = 100;
 
+export function validQuicksumMaximum(maximum: number) {
+  return Number.isInteger(maximum) && maximum >= 1 && maximum <= largestMaximum;
+}
+
 export function generateQuicksum({ addends, maximum }: QuicksumSettings, random = Math.random) {
-  if (!addendCounts.includes(addends) || !Number.isInteger(maximum) || maximum < 1 || maximum > largestMaximum) {
+  if (!addendCounts.includes(addends) || !validQuicksumMaximum(maximum)) {
     throw new RangeError(`Choose 2-8 numbers and a whole-number maximum from 1-${largestMaximum}.`);
   }
   const numbers = Array.from({ length: addends }, () => 1 + Math.floor(random() * maximum));

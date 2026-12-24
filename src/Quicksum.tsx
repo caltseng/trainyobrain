@@ -3,7 +3,7 @@ import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { QuicksumSettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import type { ArcadePlay } from './arcade.ts';
-import { defaultQuicksumSettings, generateQuicksum } from './quicksum.ts';
+import { defaultQuicksumSettings, generateQuicksum, validQuicksumMaximum } from './quicksum.ts';
 import { secondsLabel, timeSince } from './timing.ts';
 import { useGameClock, useGamePaused } from './GameRules.tsx';
 
@@ -24,7 +24,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
   const focusNext = useRef(Boolean(arcade || initialSettings));
   const pressedProblem = useRef<typeof problem | null>(null);
   const solved = elapsed !== null;
-  const validMaximum = Number.isInteger(draft.maximum) && draft.maximum >= 1 && draft.maximum <= 100;
+  const validMaximum = validQuicksumMaximum(draft.maximum);
 
   useLayoutEffect(() => {
     pressedProblem.current = null;

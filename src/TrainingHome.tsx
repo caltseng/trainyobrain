@@ -14,7 +14,7 @@ import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type Arc
 import { averageTime, gameIds, gameNames, saveArcadeRun, type GameId } from './arcade-stats.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
 import { readProfile, saveBoardProfile } from './profile.ts';
-import { defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
+import { defaultQuicksumSettings, largestMaximum, validQuicksumMaximum } from './quicksum.ts';
 import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
 import { secondsLabel } from './timing.ts';
 import { NextPlayer, PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
@@ -191,8 +191,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
 
   function settingsError() {
     if (game === 'bonds') return bondSettingsError(bonds);
-    if (game === 'quicksum' &&
-        (!Number.isInteger(quicksum.maximum) || quicksum.maximum < 1 || quicksum.maximum > largestMaximum)) {
+    if (game === 'quicksum' && !validQuicksumMaximum(quicksum.maximum)) {
       return `Quicksum: enter a whole-number maximum from 1 to ${largestMaximum} in Settings.`;
     }
     return '';

@@ -2,7 +2,7 @@ import { validArcadeRounds } from './arcade.ts';
 import { levels, modes } from './board.ts';
 import { validBondSettings } from './number-bonds.ts';
 import { playerStorage } from './players.ts';
-import { addendCounts, largestMaximum } from './quicksum.ts';
+import { addendCounts, validQuicksumMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode } from './ten-frame.ts';
 import { validWordMixMaximum } from './wordmix.ts';
 
@@ -58,7 +58,7 @@ export function describeCategory(category: string): { game: GameId; label: strin
   if (game === 'bonds' && validBondSettings({ tiles: a, maximum: b })) {
     return { game, label: `${a} tiles / maximum ${b}` };
   }
-  if (game === 'quicksum' && addendCounts.includes(a) && Number.isInteger(b) && b >= 1 && b <= largestMaximum) {
+  if (game === 'quicksum' && addendCounts.includes(a) && validQuicksumMaximum(b)) {
     return { game, label: `${a} numbers to add / maximum ${b}` };
   }
 }

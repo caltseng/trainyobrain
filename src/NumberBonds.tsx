@@ -13,6 +13,7 @@ import {
   recordBond,
   saveBondProfile,
   selectBondTile,
+  validBondSettings,
   type BondRound,
   type BondSettings,
 } from './number-bonds.ts';
@@ -130,7 +131,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
 
   function applySettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!Number.isInteger(draft.maximum) || draft.maximum < 3 || draft.maximum > 100) return;
+    if (!validBondSettings(draft)) return;
     persist(draft);
     start(draft);
   }
@@ -236,7 +237,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
           <summary>Game settings</summary>
           <form className="settings" onSubmit={applySettings}>
             <BondSettingsFields value={draft} onChange={setDraft} />
-            <button type="submit" disabled={!Number.isInteger(draft.maximum) || draft.maximum < 3 || draft.maximum > 100}>
+            <button type="submit" disabled={!validBondSettings(draft)}>
               Apply settings
             </button>
           </form>
