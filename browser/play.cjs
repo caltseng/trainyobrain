@@ -2746,7 +2746,8 @@ async function checkGridSound(browser, base, screenshots) {
     const assertSound = async (enabled) => {
       await sound.waitFor();
       assert.equal(await sound.isChecked(), enabled);
-      assert.equal((await sound.textContent()).trim(), enabled ? 'Sound on' : 'Sound off');
+      assert.equal((await sound.innerText()).trim(), '', 'the sound control has no visible label');
+      assert(await sound.locator('svg').isVisible(), 'the sound icon is visible');
       const box = await sound.boundingBox();
       assert(box.width >= 44 && box.height >= 44, 'sound control meets the touch target');
       await assertFits(page);
@@ -2754,6 +2755,12 @@ async function checkGridSound(browser, base, screenshots) {
     await assertSound(true);
     await chooseGrid();
     await assertSound(true);
+    if (!touch) {
+      await page.getByRole('button', { name: "Let's play" }).focus();
+      await page.keyboard.press('Tab');
+      assert(await sound.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));
+      await page.keyboard.press('Shift+Tab');
+    }
     assert.equal(await notesPlayed(page), 0, 'the lobby does not play sound');
     if (width === 390) await page.screenshot({ path: path.join(screenshots, 'sound-after-lobby-390.png'), fullPage: true });
     await setPickerValue(page, 'Rounds', 1);
@@ -2786,6 +2793,7 @@ async function checkGridSound(browser, base, screenshots) {
     const total = page.getByRole('combobox', { name: 'Total', exact: true });
     await total.selectOption(String(values.reduce((sum, tile) => sum + tile, 0)));
     await page.getByRole('button', { name: 'Replay animation' }).click();
+    await assertSound(false);
     assert.equal(await notesPlayed(page), noteCount, 'mute suppresses answer, victory and replay');
     await page.getByRole('button', { name: 'Pick another game' }).click();
     await assertSound(false);
