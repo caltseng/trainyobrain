@@ -30,7 +30,7 @@ More screenshots: [GridSum](docs/screenshots/gridsum.jpg), [Number Bonds](docs/s
 
 After an Arcade run, choose **Play again** to keep the same settings or **Pick another game** to return to the lobby.
 
-Open [**Stats**](https://trainyobrain.com/?view=stats) from the lobby's **Menu** or the Arcade finish screen to see completed runs and best times by game and challenge settings. Older versions show **Stats** directly in the lobby. Practice records are separate.
+Open [**Stats**](https://trainyobrain.com/?view=stats) from the lobby's **Menu** or the Arcade finish screen to see your player’s progress. Choose a game and challenge settings to see your personal best and usual time. Once you have two recent runs with those settings, select a bar to inspect a run’s rounds and times. Stats stay in this browser and are separate from Practice records.
 
 Sharing a browser? Add [player profiles](docs/games.md#players) to keep everyone's settings and records separate. Use **Next player** after an Arcade run to take turns.
 
@@ -63,6 +63,8 @@ To refresh the screenshots, run `npm run build` followed by `node browser/screen
 ## Build and deploy
 
 `npm run build` writes a portable static site to `dist/`; `npm run preview` serves it locally. All build URLs are relative, and the app needs no API, accounts, or external runtime dependencies.
+
+The Stats chart bundles Graphiti from the checked-in tarball. It is pinned to [the upstream build](https://github.com/caltseng/graphiti/actions/runs/51501133875) by commit and lockfile integrity. To update it, verify the new build artifact against its `provenance.json` and update the tarball, manifest, and lockfile together.
 
 Each passing `main` commit publishes an immutable [`build-<commit>` release](https://github.com/caltseng/trainyobrain/releases). The [publish workflow](.github/workflows/publish.yml) attaches the tested `trainyobrain-<commit>.tar.gz` archive and its `.sha256` checksum. Run `sha256sum -c` on the downloaded checksum file beside its archive before extracting the build.
 
