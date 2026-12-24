@@ -17,7 +17,7 @@ Pick a game in the lobby, choose a mode, then select **Let's play**.
 
 ## Games
 
-- [**GridSum**](https://trainyobrain.com/?game=grid-sum): Add every tile and choose **Your total**. Group tiles to make the addition easier.
+- [**GridSum**](https://trainyobrain.com/?game=grid-sum): Add every tile and select the sum from the **Total** menu. Group tiles to make the addition easier.
 - [**Ten Frame**](https://trainyobrain.com/?game=ten-frame): Count dots in a five- or ten-frame, or count empty spaces in **Missing from 5** or **Missing from 10**.
 - [**Number Bonds**](https://trainyobrain.com/?game=number-bonds): Pick two numbers and their sum, in any order. Start with **Petals** or switch to **Rows**.
 - [**Quicksum**](https://trainyobrain.com/?game=quicksum): Add the numbers and choose the sum. If you miss, try again.
