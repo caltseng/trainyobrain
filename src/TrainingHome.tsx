@@ -25,7 +25,7 @@ const games = {
   frame: { tiles: ['1', '1', '1', '1', '1', '1', '1', '0', '0', '0'], hint: 'Count dots or fill the frame' },
   bonds: { tiles: ['3', '2', '5'], hint: 'Find three numbers that fit' },
   quicksum: { tiles: ['1', '+', '4', '?'], hint: 'Add fast, pick the total' },
-  wordmix: { tiles: ['A', 'T', 'C'], hint: 'Use the clue to make a word' },
+  wordmix: { tiles: ['X', 'M', 'I'], hint: 'Use the clue to make a word' },
 };
 const roundsError = 'Enter a whole number of rounds from 1 to 99.';
 const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
