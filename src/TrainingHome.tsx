@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
-import { BondSettings, FrameSettings, GridSettings, QuicksumSettings } from './GameSettings.tsx';
+import { BondSettings, FrameSettings, GridSettings, QuicksumSettings, SoundToggle } from './GameSettings.tsx';
 import { GameRules, GameWithRules } from './GameRules.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
@@ -9,7 +9,7 @@ import { TenFrame } from './TenFrame.tsx';
 import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant, type ArcadePlay } from './arcade.ts';
 import { averageTime, gameIds, gameNames, saveArcadeRun, type GameId } from './arcade-stats.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
-import { readProfile, saveProfile, type Preferences } from './profile.ts';
+import { readProfile, saveProfile, saveSoundPreference, type Preferences } from './profile.ts';
 import { defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
 import { secondsLabel } from './timing.ts';
@@ -67,7 +67,7 @@ function ArcadeProgress({ completed, rounds }: { completed: number; rounds: numb
 }
 
 export function TrainingHome({ GridSum, onActiveGame }: {
-  GridSum: ComponentType<{ arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }>;
+  GridSum: ComponentType<{ arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences; onSoundChange: (sound: boolean) => void }>;
   onActiveGame: (id?: string) => void;
 }) {
   const [game, setGame] = useState<GameId>('quicksum');
@@ -200,6 +200,15 @@ export function TrainingHome({ GridSum, onActiveGame }: {
     }
   }
 
+  function setGridSound(sound: boolean) {
+    setGrid((previous) => ({ ...previous, sound, soundChosen: true }));
+  }
+
+  function changeLobbySound(sound: boolean) {
+    setGridSound(sound);
+    setSaveWarning(saveSoundPreference(sound));
+  }
+
   function startArcade() {
     const categories = {
       grid: `grid:${grid.level}:${grid.mode}`,
@@ -251,7 +260,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
           if (open) setSummaryDue(false);
         }}>
           {completed !== null && <ArcadeProgress completed={completed} rounds={rounds} />}
-          {game === 'grid' && <GridSum initialSettings={grid} arcade={play && { ...play, settings: grid }} />}
+          {game === 'grid' && <GridSum initialSettings={grid} arcade={play && { ...play, settings: grid }} onSoundChange={setGridSound} />}
           {game === 'frame' && <TenFrame initialSettings={frame} arcade={play && { ...play, settings: frame }} />}
           {game === 'bonds' && <NumberBonds initialSettings={bonds} arcade={play && { ...play, settings: bonds }} />}
           {game === 'quicksum' && <Quicksum initialSettings={quicksum} arcade={play && { ...play, settings: quicksum }} />}
@@ -326,7 +335,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
           </fieldset>
           <fieldset className="mode-picker">
             <legend className="visually-hidden">Play mode</legend>
-            <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Regular</span></label>
+            <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Practice</span></label>
             <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => setMode('arcade')} /><span>Arcade</span></label>
           </fieldset>
           {mode === 'arcade' && <label className="lobby-rounds card">
@@ -349,7 +358,11 @@ export function TrainingHome({ GridSum, onActiveGame }: {
             </fieldset>
           </details>
           {error && <p className="lobby-error" role="alert" ref={alert} tabIndex={-1}>{error}</p>}
-          <button type="submit" className="primary lobby-play">Let's play</button>
+          <div className="lobby-play-actions">
+            <button type="submit" className="primary lobby-play">Let's play</button>
+            {game === 'grid' && <SoundToggle enabled={grid.sound} onChange={changeLobbySound} />}
+          </div>
+          {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
         </div>
       </form>
       <a className="stats-link" href="?view=stats">Stats</a>

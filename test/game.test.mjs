@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findCombination, generateBoard, levels, modes } from '../src/board.ts';
 import { createGame, findGroup, groupedTotal, selectTile, submitAnswer, sum, undoGroup } from '../src/game.ts';
-import { initialPreferences, initialRecords, recordAnswer, recordBoard } from '../src/profile.ts';
+import { initialPreferences, initialRecords, readProfile, recordAnswer, recordBoard } from '../src/profile.ts';
 import { beatsBest } from '../src/timing.ts';
 
 function randomFor(seed) {
@@ -174,4 +174,18 @@ test('only beating an earlier saved time is a personal best', () => {
   assert.equal(beatsBest(times, 'easy:leftovers:board', 5001), false, 'a slower time');
   assert.equal(beatsBest({ toString: 1 }, 'toString', 0), true, 'categories are own keys only');
   assert.equal(beatsBest({}, 'toString', 0), false);
+});
+
+test('GridSum resets unmarked legacy sound values but preserves explicit choices and records', () => {
+  const preferences = { level: 'hard', mode: 'perfect', timed: true };
+  const records = { boards: 3, groups: 7, best: {} };
+  assert.equal(readProfile({ getItem: () => null }).preferences.sound, true);
+  const read = (sound) => readProfile({ getItem: () => JSON.stringify({ preferences: { ...preferences, ...sound }, records }) });
+  for (const sound of [undefined, false, true]) {
+    assert.deepEqual(read({ sound }), { preferences: { ...preferences, sound: true }, records, warning: '' });
+  }
+  for (const sound of [false, true]) {
+    const choice = { sound, soundChosen: true };
+    assert.deepEqual(read(choice), { preferences: { ...preferences, ...choice }, records, warning: '' });
+  }
 });

@@ -9,9 +9,9 @@ Four free browser games help kids count dots, see how numbers fit together, and 
 Pick a game in the lobby, choose a mode, then select **Let's play**.
 
 - **Arcade**: Choose 1 to 99 rounds. Finish the run to see your average time per question and a celebration. Beat your previous best average at the same settings to see a crowned Headband Brain.
-- **Regular**: Practice at your own pace without a fixed round count. The site's **Games** menu also takes you directly to a game's Regular mode.
+- **Practice**: Play at your own pace without a fixed round count. The site's **Games** menu also takes you directly to a game's Practice mode.
 
-![TrainYoBrain lobby with four game cards, the Regular and Arcade choices, and a Let's play button](docs/screenshots/home.jpg)
+![TrainYoBrain lobby with four game cards, the Practice and Arcade choices, and a Let's play button](docs/screenshots/home.jpg)
 
 *Example lobby: Quicksum selected for a ten-round Arcade run.*
 
@@ -51,7 +51,7 @@ After an Arcade run, choose **Play again** to start another run with the same ga
 
 *Example finish: one completed Quicksum round.*
 
-Open [**Stats**](https://main-branch.com/trainyobrain/?view=stats) from the lobby or finish screen to see completed runs, usual and best averages, and your fastest single answer. Times are grouped by game and challenge settings. Older runs still count toward totals and bests after they leave the recent runs list. Arcade stats stay in this browser and are separate from Regular play records. **Reset stats** asks for confirmation before deleting arcade runs and best times; Regular play records, settings and other players' stats stay unchanged.
+Open [**Stats**](https://main-branch.com/trainyobrain/?view=stats) from the lobby or finish screen to see completed runs, usual and best averages, and your fastest single answer. Times are grouped by game and challenge settings. Older runs still count toward totals and bests after they leave the recent runs list. Arcade stats stay in this browser and are separate from Practice records. **Reset stats** asks for confirmation before deleting arcade runs and best times; Practice records, settings and other players' stats stay unchanged.
 
 ### Players
 
