@@ -21,6 +21,7 @@ Pick a game in the lobby, choose a mode, then select **Let's play**.
 - [**Ten Frame**](https://trainyobrain.com/?game=ten-frame): Count dots in a five- or ten-frame, or count empty spaces in **Missing from 5** or **Missing from 10**.
 - [**Number Bonds**](https://trainyobrain.com/?game=number-bonds): Pick two numbers and their sum, in any order. Start with **Petals** or switch to **Rows**.
 - [**Quicksum**](https://trainyobrain.com/?game=quicksum): Add the numbers and choose the sum. If you miss, try again.
+- [**WordMix**](https://trainyobrain.com/?game=wordmix): Read the clue and put the mixed-up letters in order. Use **Undo** or **Clear** to make another try. **Max letters** lets you choose a cap of 3–7 letters; shorter words can still appear. Arcade stats are tracked separately for each cap.
 
 <img src="docs/screenshots/ten-frame.jpg" width="280" alt="Ten Frame puzzle with dots in a two-row grid and numbered answer buttons">
 
@@ -54,7 +55,7 @@ npm run build
 npm run test:browser
 ```
 
-The browser tests use Microsoft Edge by default. To use Chromium instead, run `npx playwright install chromium` and set `PLAYWRIGHT_CHANNEL=chromium` in your environment, as in [CI](.github/workflows/ci.yml). Tests play all four games at desktop and phone sizes, serve the build at `/trainyobrain/`, and save screenshots in `.tmp/browser-check/`. To test the live site instead, run `npm run test:browser -- https://main-branch.com`.
+The browser tests use Microsoft Edge by default. To use Chromium instead, run `npx playwright install chromium` and set `PLAYWRIGHT_CHANNEL=chromium` in your environment, as in [CI](.github/workflows/ci.yml). Tests play all five games at desktop and phone sizes, serve the build at `/trainyobrain/`, and save screenshots in `.tmp/browser-check/`. To test the live site instead, run `npm run test:browser -- https://main-branch.com`.
 
 Run `npm run test:browser -- --hosting-only` after building to check startup, assets, and deep links at both `/` and `/trainyobrain/`. To check a deployed build, append its full app URL, including its subpath if it has one.
 

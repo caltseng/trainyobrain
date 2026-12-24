@@ -19,6 +19,10 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       });
       await page.reload();
       const reset = page.getByRole('button', { name: 'Reset stats', exact: true });
+      const emptyGames = page.locator('.stats-game')
+        .filter({ has: page.getByText('Play an arcade run to start your stats!', { exact: true }) })
+        .getByRole('heading', { level: 3 });
+      const expectedEmptyGames = ['GridSum', 'Ten Frame', 'Number Bonds', 'Quicksum', 'WordMix'];
       await reset.waitFor();
       assert(await reset.isEnabled());
       assert(await reset.evaluate((el) => {
@@ -58,7 +62,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
         await page.keyboard.press('Enter');
       }
       await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();
-      assert.equal(await page.getByText('Play an arcade run to start your stats!', { exact: true }).count(), 4);
+      assert.deepEqual(await emptyGames.allTextContents(), expectedEmptyGames);
       assert(await reset.isDisabled());
       assert.equal(await page.locator('.stats-recent li').count(), 0);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'reset page fits');
@@ -67,7 +71,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       await page.reload();
       await reset.waitFor();
       assert(await reset.isDisabled(), 'empty stats persist after reload');
-      assert.equal(await page.getByText('Play an arcade run to start your stats!', { exact: true }).count(), 4);
+      assert.deepEqual(await emptyGames.allTextContents(), expectedEmptyGames);
     } finally {
       await page.close();
     }

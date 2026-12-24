@@ -4,11 +4,14 @@ import { validBondSettings } from './number-bonds.ts';
 import { playerStorage } from './players.ts';
 import { addendCounts, largestMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode } from './ten-frame.ts';
+import { validWordMixMaximum } from './wordmix.ts';
 
-export const gameNames = { grid: 'GridSum', frame: 'Ten Frame', bonds: 'Number Bonds', quicksum: 'Quicksum' };
+export const gameNames = { grid: 'GridSum', frame: 'Ten Frame', bonds: 'Number Bonds', quicksum: 'Quicksum', wordmix: 'WordMix' };
 export type GameId = keyof typeof gameNames;
 export const gameIds = Object.keys(gameNames) as GameId[];
 export const arcadeStatsKey = 'trainyobrain.arcade-stats.v1';
+// Older builds reject unrecognized categories in their shared history.
+const wordMixStatsKey = 'trainyobrain.wordmix-arcade.v1';
 export const recentRunLimit = 30;
 const usualRunLimit = 10;
 
@@ -36,6 +39,10 @@ type WriteStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 export function describeCategory(category: string): { game: GameId; label: string } | undefined {
   const [game, first, second, extra] = category.split(':');
+  if (game === 'wordmix' && second === undefined) {
+    const maximum = Number(first);
+    return String(maximum) === first && validWordMixMaximum(maximum) ? { game, label: `Max letters: ${maximum}` } : undefined;
+  }
   if (!first || !second || extra !== undefined) return;
   if (game === 'grid' && hasKey(levels, first) && hasKey(modes, second)) {
     const { label, size } = levels[first];
@@ -83,15 +90,18 @@ function validStats(value: unknown): value is CategoryStats {
     && value.recentAverages.every((time) => validTime(time) && time >= Number(value.bestAverage));
 }
 
-function readHistory(storage: ReadStorage): ArcadeHistory {
-  const raw = storage.getItem(arcadeStatsKey);
+function readHistory(storage: ReadStorage, key: string): ArcadeHistory {
+  const raw = storage.getItem(key);
   if (raw === null) return { categories: {}, recent: [] };
   const value: unknown = JSON.parse(raw);
   if (isObject(value) && isObject(value.categories)
     && Array.isArray(value.recent) && value.recent.length <= recentRunLimit && value.recent.every(validRun)) {
     const categories: ArcadeHistory['categories'] = {};
     for (const [category, stats] of Object.entries(value.categories)) {
-      if (!describeCategory(category) || !validStats(stats)) throw new Error('Invalid arcade category');
+      const description = describeCategory(category);
+      if (!description || (description.game === 'wordmix') !== (key === wordMixStatsKey) || !validStats(stats)) {
+        throw new Error('Invalid arcade category');
+      }
       categories[category] = stats;
     }
     if (value.recent.every((run) => Object.hasOwn(categories, run.category))
@@ -113,7 +123,16 @@ export function usualTime(averages: readonly number[]) {
 
 export function loadArcadeHistory(storage?: ReadStorage) {
   try {
-    return { history: readHistory(storage ?? playerStorage()), warning: '' };
+    const target = storage ?? playerStorage();
+    const original = readHistory(target, arcadeStatsKey);
+    const wordMix = readHistory(target, wordMixStatsKey);
+    const history = {
+      categories: { ...original.categories, ...wordMix.categories },
+      recent: wordMix.recent.length
+        ? [...original.recent, ...wordMix.recent].sort((a, b) => b.date - a.date).slice(0, recentRunLimit)
+        : original.recent,
+    };
+    return { history, warning: '' };
   } catch {
     return { history: null, warning: 'Arcade stats are unavailable in this browser.' };
   }
@@ -127,7 +146,9 @@ export async function resetArcadeHistory(
     if (!locks) throw new Error('Arcade storage locking is unavailable');
     const target = storage ?? playerStorage();
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
-      target.setItem(arcadeStatsKey, JSON.stringify({ categories: {}, recent: [] }));
+      const empty = JSON.stringify({ categories: {}, recent: [] });
+      target.setItem(arcadeStatsKey, empty);
+      if (target.getItem(wordMixStatsKey) !== null) target.setItem(wordMixStatsKey, empty);
       return { warning: '' };
     });
   } catch {
@@ -142,10 +163,11 @@ export async function saveArcadeRun(
 ) {
   try {
     if (!validRun(run)) throw new Error('Invalid arcade run');
+    const key = run.category.startsWith('wordmix:') ? wordMixStatsKey : arcadeStatsKey;
     if (!locks) throw new Error('Arcade storage locking is unavailable');
     const target = storage ?? playerStorage();
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
-      const { categories, recent } = readHistory(target);
+      const { categories, recent } = readHistory(target, key);
       if (recent.some(({ id }) => id === run.id)) return { best: false, warning: '' };
 
       const previous = categories[run.category];
@@ -156,7 +178,7 @@ export async function saveArcadeRun(
         fastestQuestion: Math.min(previous?.fastestQuestion ?? Infinity, ...run.times),
         recentAverages: [...(previous?.recentAverages ?? []), average].slice(-usualRunLimit),
       };
-      target.setItem(arcadeStatsKey, JSON.stringify({ categories, recent: [run, ...recent].slice(0, recentRunLimit) }));
+      target.setItem(key, JSON.stringify({ categories, recent: [run, ...recent].slice(0, recentRunLimit) }));
       return { best: previous !== undefined && average < previous.bestAverage, warning: '' };
     });
   } catch {
