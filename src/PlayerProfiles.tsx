@@ -7,7 +7,6 @@ import {
   loadPlayers,
   looks,
   nameLimit,
-  nicknames,
   playerLimit,
   removePlayer,
   renamePlayer,
@@ -96,8 +95,6 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
   const { focus } = useFocusTarget();
   const player = currentPlayer();
   const players = roster?.players ?? [];
-  const taken = new Set(players.map(({ name }) => name.toLowerCase()));
-  const suggestions = nicknames.filter((name) => !taken.has(name.toLowerCase())).slice(0, 6);
 
   function refresh() {
     setLoaded(loadPlayers());
@@ -265,21 +262,16 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
                 <button type="button" onClick={() => create(pending, false)}>{pending} starts fresh</button>
                 <button type="button" onClick={() => {
                   setPending(null);
-                  focus('.player-add button');
+                  focus('.player-add input');
                 }}>Cancel</button>
               </div>
             </div>
           ) : (
             <div className="player-add">
-              <h3 id="player-add-heading">Add a player</h3>
-              <div className="player-nicknames" role="group" aria-labelledby="player-add-heading">
-                {suggestions.map((name) => (
-                  <button type="button" key={name} onClick={() => pick(name)}>{name}</button>
-                ))}
-              </div>
+              <h3>Add a player</h3>
               <form className="player-type" onSubmit={submitTyped}>
                 <label>
-                  <span>Or type a name</span>
+                  <span>Player name</span>
                   <input value={typed} maxLength={nameLimit} autoComplete="off" spellCheck={false}
                     onChange={(event) => setTyped(event.target.value)} />
                 </label>
