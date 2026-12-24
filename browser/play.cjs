@@ -1508,7 +1508,7 @@ async function checkGridControls(browser, base, screenshots) {
 }
 
 async function playArcade(page, touch, screenshots, width) {
-  if (!(await page.locator('.training-home').count())) await page.goto(new URL('./', page.url()).href);
+  await page.goto(new URL('./', page.url()).href);
   await page.getByRole('heading', { name: 'Small games. Big play.' }).waitFor();
   const game = (name) => page.getByRole('radio', { name, exact: true });
   const selectGame = (name) => (touch ? game(name).locator('..').tap() : game(name).press('Space'));
