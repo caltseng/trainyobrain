@@ -59,25 +59,10 @@ function RecentRuns({ runs }: { runs: ArcadeRun[] }) {
 
   return (
     <div className="stats-history">
-      <section className="stats-run" aria-labelledby="stats-run-heading">
-        <h4 id="stats-run-heading">Selected run</h4>
-        <div aria-live="polite" aria-atomic="true">
-          <p className="stats-run-date">
-            <span>#{runs.length - runs.indexOf(selected)} · </span>
-            <time dateTime={new Date(selected.date).toISOString()}>{dateLabel.format(selected.date)}</time>
-          </p>
-          <dl className="stats-run-times">
-            <div><dt>Rounds</dt><dd>{selected.times.length}</dd></div>
-            <div><dt>Average per question</dt><dd>{runTime(averageTime(selected.times))}</dd></div>
-            <div><dt>Fastest question</dt><dd>{runTime(Math.min(...selected.times))}</dd></div>
-            <div><dt>Total answer time</dt><dd>{runTime(selected.times.reduce((sum, time) => sum + time, 0))}</dd></div>
-          </dl>
-        </div>
-      </section>
       {model?.ok ? (
         <RunChart model={model.value} selectedId={selected.id} onSelect={setSelectedId} />
       ) : runs.length === 1 ? (
-        <p className="stats-note">Finish another run with these settings to compare it here.</p>
+        <p className="stats-note">Finish one more run with these settings to see the chart.</p>
       ) : (
         <section aria-label="Recent runs">
           <p role="status">The chart is unavailable. You can still select a run below.</p>
@@ -88,6 +73,23 @@ function RecentRuns({ runs }: { runs: ArcadeRun[] }) {
           </ul>
         </section>
       )}
+      <section className="stats-run" aria-labelledby="stats-run-heading">
+        <div aria-live="polite" aria-atomic="true">
+          <div className="stats-run-header">
+            <h3 id="stats-run-heading">Selected run</h3>
+            <p className="stats-run-date">
+              <span>#{runs.length - runs.indexOf(selected)} · </span>
+              <time dateTime={new Date(selected.date).toISOString()}>{dateLabel.format(selected.date)}</time>
+            </p>
+          </div>
+          <dl className="stats-run-times">
+            <div><dt>Rounds</dt><dd>{selected.times.length}</dd></div>
+            <div><dt>Avg. per question</dt><dd>{runTime(averageTime(selected.times))}</dd></div>
+            <div><dt>Fastest question</dt><dd>{runTime(Math.min(...selected.times))}</dd></div>
+            <div><dt>Total answer time</dt><dd>{runTime(selected.times.reduce((sum, time) => sum + time, 0))}</dd></div>
+          </dl>
+        </div>
+      </section>
     </div>
   );
 }
@@ -135,12 +137,9 @@ export function ArcadeStats() {
   return (
     <section className="stats-page" aria-labelledby="stats-heading">
       <header className="stats-header">
-        <div>
-          <p className="stats-kicker">Player progress</p>
-          <h2 id="stats-heading">Arcade Stats</h2>
-        </div>
+        <h2 id="stats-heading">Arcade Stats</h2>
         {player ? <PlayerTag player={player} className="stats-player" /> : <p className="stats-player stats-note">This browser</p>}
-        <a className="stats-link" href="./">Back to Home</a>
+        <a className="stats-link" href="./">Back to lobby</a>
       </header>
       {warning ? <p role="status">{warning}</p> : (
         <>
@@ -151,31 +150,33 @@ export function ArcadeStats() {
               </select>
             </label>
             {group && (
-              <label>Challenge settings
+              <label>Settings
                 <select value={group.key} onChange={(event) => setCategoryChoice(event.target.value)}>
                   {groups.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
                 </select>
               </label>
             )}
           </div>
-          <section className="card stats-game" data-game={game} aria-labelledby="stats-game-heading">
-            <h3 id="stats-game-heading">{gameCatalog[game].name}</h3>
+          <section className="card stats-game" data-game={game} aria-label={gameCatalog[game].name}>
             {group ? (
               <>
-                <p className="stats-note"><span>{group.label}</span> · <span>Runs finished: {groups.reduce((total, { stats }) => total + stats.count, 0)}</span></p>
-                <dl className="stats-times">
-                  <div><dt>Personal best</dt><dd>{runTime(group.stats.bestAverage)}</dd></div>
-                  <div><dt>Usual time</dt><dd>{runTime(usualTime(group.stats.recentAverages))}</dd></div>
-                  <div><dt>Fastest single question</dt><dd>{runTime(group.stats.fastestQuestion)}</dd></div>
-                  <div><dt>Runs with these settings</dt><dd>{group.stats.count}</dd></div>
+                <dl className="stats-times" aria-label="Stats for selected settings">
+                  <div><dt>Fastest average</dt><dd>{runTime(group.stats.bestAverage)}</dd></div>
+                  <div><dt>Typical average</dt><dd>{runTime(usualTime(group.stats.recentAverages))}</dd></div>
+                  <div><dt>Fastest question</dt><dd>{runTime(group.stats.fastestQuestion)}</dd></div>
+                  <div><dt>Runs</dt><dd>{group.stats.count}</dd></div>
                 </dl>
-                <p className="stats-note">Personal best is your fastest run average per question. Usual time is the median of up to 10 recent run averages with these settings.</p>
                 {recent.length > 0 ? <RecentRuns key={group.key} runs={recent} /> : (
-                  <p className="stats-note">Older runs still count toward your stats. Finish a run with these settings to see its details here.</p>
+                  <p className="stats-note">No recent runs here. Finish a run with these settings to see its details.</p>
                 )}
+                <details className="stats-info">
+                  <summary>About these stats</summary>
+                  <p>Run averages are per question. Typical is the median of up to 10 recent run averages.</p>
+                  {groups.length > 1 && <p>Runs across all settings: {groups.reduce((total, { stats }) => total + stats.count, 0)}</p>}
+                </details>
               </>
             ) : (
-              <p className="stats-note">Play an arcade run to start your stats!</p>
+              <p className="stats-note">No runs yet. <a className="stats-link" href="./?game=arcade">Play Arcade</a></p>
             )}
           </section>
         </>

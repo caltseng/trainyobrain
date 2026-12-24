@@ -1543,14 +1543,16 @@ async function playArcade(page, touch, screenshots, width) {
   const statsLink = () => page.getByRole('link', { name: 'Stats', exact: true });
   const statsHeading = page.getByRole('heading', { name: 'Arcade Stats' });
   const quicksumStats = page.getByRole('region', { name: 'Quicksum' });
+  const runCount = (region) => region.locator('.stats-times > div').filter({
+    has: page.getByText('Runs', { exact: true }),
+  }).locator('dd');
   const checkSavedStats = async () => {
     await statsLink().click();
     await statsHeading.waitFor();
     await page.reload();
     await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('quicksum');
-    await page.getByRole('combobox', { name: 'Challenge settings' }).selectOption('quicksum:2:1');
-    await quicksumStats.getByText('Runs finished: 4', { exact: true }).waitFor();
-    await quicksumStats.getByText('2 numbers to add / maximum 1', { exact: true }).waitFor();
+    await page.getByRole('combobox', { name: 'Settings', exact: true }).selectOption('quicksum:2:1');
+    assert.equal(await runCount(quicksumStats).textContent(), '4');
     const chart = quicksumStats.getByRole('table', { name: 'Recent runs' });
     const rows = await chart.locator('tbody tr').evaluateAll((runs) => runs.map((run) =>
       [run.cells[2].textContent, Number.parseFloat(run.cells[1].textContent).toFixed(1)],
@@ -1884,7 +1886,7 @@ async function playArcade(page, touch, screenshots, width) {
   await checkSavedStats();
   for (const [game, name] of [['grid', 'GridSum'], ['frame', 'Ten Frame'], ['bonds', 'Number Bonds']]) {
     await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(game);
-    await page.getByRole('region', { name }).getByText('Runs finished: 2', { exact: true }).waitFor();
+    assert.equal(await runCount(page.getByRole('region', { name })).textContent(), '2');
   }
 
   await page.goto(new URL('?game=arcade', page.url()).href);
@@ -1923,7 +1925,8 @@ async function playArcade(page, touch, screenshots, width) {
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await statsLink().click();
   await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('frame');
-  await page.getByRole('region', { name: 'Ten Frame' }).getByText('Runs finished: 3', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('combobox', { name: 'Settings', exact: true }).inputValue(), 'frame:5:missing');
+  assert.equal(await runCount(page.getByRole('region', { name: 'Ten Frame' })).textContent(), '1');
 
   await page.goto(new URL('?game=arcade', page.url()).href);
   await selectGame('Quicksum');
@@ -2689,7 +2692,8 @@ async function playPlayers(page, touch, screenshots, width) {
   await press(page.getByRole('link', { name: 'Stats', exact: true }));
   await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
   assert.equal(await nameOf(page.locator('.stats-player')), 'Tiger', 'this tab keeps Tiger after another tab chose Rocket');
-  await page.getByRole('region', { name: 'Quicksum' }).getByText('Runs finished: 2', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('region', { name: 'Quicksum' }).locator('.stats-times > div')
+    .filter({ has: page.getByText('Runs', { exact: true }) }).locator('dd').textContent(), '2');
   await assertFits(page);
   const rocketRuns = () => page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1')).recent.length);
   const rocketBefore = await rocketRuns();
@@ -2700,7 +2704,7 @@ async function playPlayers(page, touch, screenshots, width) {
   });
   await press(page.getByRole('button', { name: 'Reset stats', exact: true }));
   await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();
-  await page.getByText('Play an arcade run to start your stats!', { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
   assert.equal(await page.getByRole('region', { name: 'Selected run' }).count(), 0, 'Tiger starts over');
   assert.equal(await rocketRuns(), rocketBefore, 'resetting Tiger keeps Rocket\'s runs');
 
@@ -3203,7 +3207,7 @@ async function run() {
       await menu.click();
       await menuStats.click();
       await statsPage.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
-      await statsPage.getByText('Play an arcade run to start your stats!', { exact: true }).waitFor();
+      await statsPage.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
       await assertFits(statsPage);
       await statsPage.screenshot({ path: path.join(screenshots, `stats-empty-${width}.png`), fullPage: true });
       await statsPage.getByRole('link', { name: 'Back to Home' }).click();
