@@ -12,6 +12,7 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
     page.setDefaultTimeout(10000);
     try {
       await trackSound(page);
+      await page.clock.install();
       await page.addInitScript(() => { Math.random = () => 0.99999; });
       const activate = (locator) => touch ? locator.tap() : locator.click();
       const getTile = (letter) => page.getByRole('group', { name: 'Letter tiles' })
@@ -21,6 +22,36 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       };
       const fits = async () => {
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px page overflowed`);
+      };
+      const checkCelebration = async (word) => {
+        await answer(word.slice(0, -1));
+        await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+        await activate(getTile(word.at(-1)));
+        assert.equal((await slots.allTextContents()).join(''), word);
+        const overlay = page.locator('.correct-celebration[data-board=wordmix]');
+        if (width === 1440 && word === 'TEACHER') {
+          await page.screenshot({
+            path: path.join(screenshots, 'wordmix-arcade-solved.png'),
+            style: '.correct-lap, .correct-lap path { animation-delay: -290ms; animation-play-state: paused; }',
+          });
+        }
+        await overlay.evaluate((element, reducedMotion) => {
+          const row = element.parentElement;
+          if (!row.matches('.wordmix-slots')) throw new Error('WordMix celebration must frame the answer slots');
+          if (reducedMotion) {
+            if (getComputedStyle(element).display !== 'none') throw new Error('Celebration must honor reduced motion');
+            return;
+          }
+          const frame = element.querySelector('.correct-lap').getBoundingClientRect();
+          const first = row.firstElementChild.getBoundingClientRect();
+          const last = element.previousElementSibling.getBoundingClientRect();
+          if (Math.abs(frame.left - first.left) > 1 || Math.abs(frame.right - last.right) > 1 ||
+              Math.abs(frame.top - first.top) > 1 || Math.abs(frame.bottom - first.bottom) > 1) {
+            throw new Error('WordMix sweep must match the filled slots');
+          }
+        }, touch);
+        await page.clock.runFor(900);
+        await page.clock.resume();
       };
       await page.goto(home);
       assert(await page.getByRole('radio', { name: 'Quicksum', exact: true }).isChecked());
@@ -82,7 +113,7 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       await activate(page.getByRole('button', { name: 'Clear', exact: true }));
       await expectNotes(page, offset, [392]);
       assert((await slots.allTextContents()).every((letter) => letter === ''));
-      await answer('TEACHER');
+      await checkCelebration('TEACHER');
       await page.getByRole('heading', { name: /^Arcade complete!/ }).waitFor();
       await page.context().setOffline(false);
       await activate(page.locator('.arcade-summary').getByRole('link', { name: 'Stats', exact: true }));
@@ -99,7 +130,7 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       await activate(page.getByRole('button', { name: 'Apply settings', exact: true }));
       await clue.filter({ hasText: /play with/ }).waitFor();
       assert.equal(await slots.count(), 3);
-      await answer('TOY');
+      await checkCelebration('TOY');
       await clue.filter({ hasText: /knock/ }).waitFor();
       await fits();
       if (width === 320) {

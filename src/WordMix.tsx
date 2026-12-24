@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { ArcadePlay } from './arcade.ts';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { useGameClock, useGamePaused } from './GameRules.tsx';
@@ -91,16 +91,18 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
         </div>
         <div className="wordmix-answer" data-solved={solved}>
           <p id="wordmix-clue"><strong>Clue:</strong> {puzzle.clue}</p>
-          <div className="wordmix-slots" role="list" aria-label="Word slots">
+          <div className="wordmix-slots correct-host" role="list" aria-label="Word slots"
+            style={{ '--wordmix-slot-count': puzzle.letters.length } as CSSProperties}>
             {puzzle.letters.map((_, slot) => {
               const letter = puzzle.letters[picked[slot]];
               return <span key={slot} role="listitem" aria-label={`Slot ${slot + 1}: ${letter ?? 'empty'}`}>
                 {letter}
               </span>;
             })}
+            {solved && <CorrectCelebration board="wordmix" />}
           </div>
         </div>
-        <div className="wordmix-tiles correct-host" role="group" aria-label="Letter tiles" aria-describedby="wordmix-clue" ref={tiles}>
+        <div className="wordmix-tiles" role="group" aria-label="Letter tiles" aria-describedby="wordmix-clue" ref={tiles}>
           {puzzle.letters.map((letter, index) => (
             <button key={index} className="tile" type="button" data-picked={picked.includes(index)} aria-disabled={solved || picked.includes(index)}
               tabIndex={solved || picked.includes(index) ? -1 : undefined}
@@ -112,7 +114,6 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
               {letter}
             </button>
           ))}
-          {solved && <CorrectCelebration board="wordmix" />}
         </div>
         <div className="wordmix-actions">
           <button type="button" aria-disabled={solved || !picked.length} onClick={() => {
