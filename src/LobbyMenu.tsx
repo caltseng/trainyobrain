@@ -38,7 +38,7 @@ export function LobbyMenu() {
         <li>
           <details className="lobby-about">
             <summary>About &amp; contact</summary>
-            <p>TrainYoBrain is four free browser games that help kids count dots, see how numbers fit together and build fluency with addition.</p>
+            <p>TrainYoBrain offers free browser games that help kids count dots, see how numbers fit together, practice addition and unscramble words.</p>
             <ul>
               <li><a href="https://github.com/caltseng">Creator's GitHub profile</a></li>
               <li><a href="https://github.com/caltseng/trainyobrain">TrainYoBrain source on GitHub</a></li>
