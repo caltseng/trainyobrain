@@ -7,9 +7,15 @@ import { addendCounts, validQuicksumMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode } from './ten-frame.ts';
 import { validWordMixMaximum } from './wordmix.ts';
 
-export const gameNames = { grid: 'GridSum', frame: 'Ten Frame', bonds: 'Number Bonds', quicksum: 'Quicksum', wordmix: 'WordMix' };
-export type GameId = keyof typeof gameNames;
-export const gameIds = Object.keys(gameNames) as GameId[];
+export const gameCatalog = {
+  grid: { slug: 'grid-sum', name: 'GridSum' },
+  frame: { slug: 'ten-frame', name: 'Ten Frame' },
+  bonds: { slug: 'number-bonds', name: 'Number Bonds' },
+  quicksum: { slug: 'quicksum', name: 'Quicksum' },
+  wordmix: { slug: 'wordmix', name: 'WordMix' },
+};
+export type GameId = keyof typeof gameCatalog;
+export const gameIds = Object.keys(gameCatalog) as GameId[];
 export const arcadeStatsKey = 'trainyobrain.arcade-stats.v1';
 // Older builds reject unrecognized categories in their shared history.
 const wordMixStatsKey = 'trainyobrain.wordmix-arcade.v1';

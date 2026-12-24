@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GridSum } from './GridSum.tsx';
 import { TrainingHome } from './TrainingHome.tsx';
@@ -8,17 +9,19 @@ import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { WordMix } from './WordMix.tsx';
+import { gameCatalog, gameIds, type GameId } from './arcade-stats.ts';
 import './game.css';
+const gameComponents = {
+  grid: GridSum,
+  frame: TenFrame,
+  bonds: NumberBonds,
+  quicksum: Quicksum,
+  wordmix: WordMix,
+} satisfies Record<GameId, ComponentType>;
 const params = new URLSearchParams(location.search);
 const exercise = params.get('game');
 const showStats = params.get('view') === 'stats';
-const selected = ([
-  { id: 'grid-sum', game: 'grid', name: 'GridSum', Game: GridSum },
-  { id: 'ten-frame', game: 'frame', name: 'Ten Frame', Game: TenFrame },
-  { id: 'number-bonds', game: 'bonds', name: 'Number Bonds', Game: NumberBonds },
-  { id: 'quicksum', game: 'quicksum', name: 'Quicksum', Game: Quicksum },
-  { id: 'wordmix', game: 'wordmix', name: 'WordMix', Game: WordMix },
-] as const).find(({ id }) => id === exercise);
+const selected = gameIds.find((id) => gameCatalog[id].slug === exercise);
 function markCurrentGame(id?: string) {
   const nav = document.querySelector<HTMLElement>('.game-nav')!;
   nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
@@ -28,19 +31,20 @@ if (showStats) {
   document.title = `Arcade Stats · ${document.title}`;
   document.querySelector('.game-nav [aria-current]')?.removeAttribute('aria-current');
 } else if (selected) {
-  document.querySelector('h1')!.textContent = `TrainYoBrain · ${selected.name}`;
-  document.title = `${selected.name} · ${document.title}`;
-  document.querySelector('meta[property="og:title"]')?.setAttribute('content', `${selected.name} · TrainYoBrain`);
-  markCurrentGame(selected.id);
+  const { name, slug } = gameCatalog[selected];
+  document.querySelector('h1')!.textContent = `TrainYoBrain · ${name}`;
+  document.title = `${name} · ${document.title}`;
+  document.querySelector('meta[property="og:title"]')?.setAttribute('content', `${name} · TrainYoBrain`);
+  markCurrentGame(slug);
 }
-const Game = selected?.Game;
+const Game = selected && gameComponents[selected];
 createRoot(document.getElementById('play')!).render(
   showStats ? <ArcadeStats /> : (
     <GameSoundProvider>
       {selected && Game ? (
         <>
           <GameSoundWarning />
-          <GameWithRules game={selected.game}><Game /></GameWithRules>
+          <GameWithRules game={selected}><Game /></GameWithRules>
         </>
       ) : <TrainingHome onActiveGame={markCurrentGame} />}
     </GameSoundProvider>
