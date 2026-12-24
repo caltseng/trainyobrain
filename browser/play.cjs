@@ -158,41 +158,26 @@ async function checkHeaderAndQuicksum(browser, base) {
     const home = new URL('/trainyobrain/', base).href;
     await page.goto(home);
     await page.locator('.training-home').waitFor();
-    // The Main Branch header's fixed height is checked in caltseng/churchtree; this build has only the development header.
-    const verify = async (slug) => {
+    // The Main Branch header is checked in caltseng/churchtree. Here the standalone header keeps only its
+    // screen-reader title: the lobby lockup, Quit and Back to Home replace the old link strip.
+    const verify = async () => {
       assert.equal(await page.getByRole('button', { name: 'Games', exact: true, includeHidden: true }).count(), 0);
-      const nav = page.getByRole('navigation', { name: 'Direct game links' });
-      const current = nav.locator('[aria-current=page]');
-      assert.equal(await current.getAttribute('href'), slug ? `?game=${slug}` : './');
-      const links = nav.getByRole('link');
-      assert.deepEqual(await links.evaluateAll((elements) => elements.map((el) => el.getAttribute('href'))), [
-        './', ...games.map(([, game]) => `?game=${game}`),
-      ]);
-      for (const link of await links.all()) {
-        const box = await link.boundingBox();
-        assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
-      }
+      assert.equal(await page.getByRole('heading', { level: 1, name: /^TrainYoBrain/ }).count(), 1);
+      assert.equal(await page.getByRole('navigation', { name: 'Direct game links' }).count(), 0);
+      const header = await page.locator('#standalone-header').boundingBox();
+      assert(header && header.height <= 1, 'the hidden header reserves no space');
       await assertFits(page);
     };
     await verify();
-    const nav = page.getByRole('navigation', { name: 'Direct game links' });
-    const maxTabs = await page.locator('a[href], button, input, select, textarea, [tabindex]').count();
-    for (let tab = 0; tab < maxTabs && !(await nav.locator(':focus').count()); tab++) {
-      await page.keyboard.press('Tab');
-    }
-    for (const [index, name] of ['Home', ...games.map(([name]) => name)].entries()) {
-      if (index > 0) await page.keyboard.press('Tab');
-      const link = nav.getByRole('link', { name, exact: true });
-      assert(await link.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'));
-    }
     for (const [name, slug] of games) {
       await page.goto(`${home}?game=${slug}`);
       await page.locator('.play-area').waitFor();
       assert.equal(await page.locator('.arcade-progress').count(), 0, 'direct links still open Practice');
       assert(await page.getByRole('button', { name: 'Quit', exact: true }).isVisible(), `${name} direct play offers Quit`);
-      await verify(slug);
+      await verify();
       for (const mode of ['Arcade', 'Practice']) {
         await page.goto(home);
+        await verify();
         await page.getByRole('radio', { name, exact: true }).check({ force: true });
         assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked(), `${name} defaults to Arcade`);
         if (mode === 'Practice') await page.getByRole('radio', { name: 'Practice', exact: true }).locator('..').click();
@@ -205,7 +190,7 @@ async function checkHeaderAndQuicksum(browser, base) {
         } else {
           assert.equal(await page.locator('.arcade-progress').count(), 0, `${name} still starts Practice`);
         }
-        await verify(slug);
+        await verify();
       }
     }
     await page.goto(`${home}?game=quicksum`);
@@ -610,12 +595,8 @@ async function play(page, screenshots) {
 }
 
 async function playTenFrame(page, touch, screenshots, width) {
-  const games = page.locator('.game-nav');
-  const tenFrame = games.locator('a[href="?game=ten-frame"]');
-  if (touch) await tenFrame.tap();
-  else await tenFrame.click();
+  await page.goto(new URL('?game=ten-frame', page.url()).href);
   await page.getByRole('heading', { name: 'TrainYoBrain · Ten Frame', exact: true }).waitFor();
-  assert.equal(await tenFrame.getAttribute('aria-current'), 'page');
   assert.equal(await page.locator('h1').count(), 1);
   const frame = page.locator('.dot-frame');
   const count = () => frame.locator('.frame-dot:not(.missing)').count();
@@ -768,15 +749,13 @@ async function playTenFrame(page, touch, screenshots, width) {
     );
     await page.setViewportSize(viewport);
   }
-  await games.getByRole('link', { name: 'GridSum' }).click();
+  await page.goto(new URL('?game=grid-sum', page.url()).href);
   await page.getByRole('heading', { name: 'TrainYoBrain · GridSum', exact: true }).waitFor();
 }
 
 async function playNumberBonds(page, touch, screenshots, width) {
-  const link = page.locator('.game-nav a[href="?game=number-bonds"]');
-  await link.click();
+  await page.goto(new URL('?game=number-bonds', page.url()).href);
   await page.getByRole('heading', { name: 'TrainYoBrain · Number Bonds', exact: true }).waitFor();
-  assert.equal(await link.getAttribute('aria-current'), 'page');
   const board = page.getByRole('group', { name: 'Number bond tiles' });
   const tile = (index) => board.locator(`[data-tile="${index}"]`);
   const status = page.locator('.frame-feedback');
@@ -1080,11 +1059,9 @@ async function assertPetals(page, board, count, width) {
 }
 
 async function playQuicksum(page, touch, screenshots, width) {
-  const link = page.locator('.game-nav a[href="?game=quicksum"]');
-  await link.click();
+  await page.goto(new URL('?game=quicksum', page.url()).href);
   await page.getByRole('heading', { name: 'TrainYoBrain · Quicksum', exact: true }).waitFor();
   assert.match(await page.title(), /^Quicksum · TrainYoBrain/);
-  assert.equal(await link.getAttribute('aria-current'), 'page');
   const expression = page.locator('#quicksum-numbers');
   const status = page.locator('.quicksum [role=status]');
   const group = page.getByRole('group', { name: 'Answer choices' });
@@ -1221,7 +1198,6 @@ async function checkLobbyHeights(page, touch, screenshots) {
 }
 
 async function playLobby(page, touch, screenshots, width) {
-  const link = page.getByRole('link', { name: 'Home', exact: true });
   const activate = (control) => (touch ? control.tap() : control.press('Enter'));
   const pick = (name) => page.getByRole('radio', { name, exact: true });
   const lobby = page.getByRole('heading', { name: 'Small games. Big play.' });
@@ -1239,7 +1215,7 @@ async function playLobby(page, touch, screenshots, width) {
     assert(box && box.width > 0 && box.x >= 0 && box.x + box.width <= width);
   }
   if (width === 1440) await assertBrandIcons(page);
-  assert.equal(await link.getAttribute('aria-current'), 'page');
+  assert.equal(await page.getByRole('navigation', { name: 'Direct game links' }).count(), 0, 'the lobby shows only its own brand');
   assert.equal(await page.getByRole('group', { name: 'Number board' }).count(), 0);
   assert(await pick('Arcade').isChecked());
   assert.equal(await numberPicker(page, 'Rounds').inputValue(), '10');
@@ -1338,7 +1314,7 @@ async function playLobby(page, touch, screenshots, width) {
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
   assert.equal(await page.getByRole('status').filter({ hasText: 'rounds completed' }).count(), 0);
-  await activate(link);
+  await page.goto(new URL('./', page.url()).href);
   await lobby.waitFor();
   if (touch) await page.setViewportSize(viewport);
   if (touch) await tapGame('Ten Frame');
@@ -1532,8 +1508,7 @@ async function checkGridControls(browser, base, screenshots) {
 }
 
 async function playArcade(page, touch, screenshots, width) {
-  const link = page.getByRole('link', { name: 'Home', exact: true });
-  await link.click();
+  if (!(await page.locator('.training-home').count())) await page.goto(new URL('./', page.url()).href);
   await page.getByRole('heading', { name: 'Small games. Big play.' }).waitFor();
   const game = (name) => page.getByRole('radio', { name, exact: true });
   const selectGame = (name) => (touch ? game(name).locator('..').tap() : game(name).press('Space'));
@@ -1731,7 +1706,8 @@ async function playArcade(page, touch, screenshots, width) {
     await progress(0, 2).waitFor();
     await activate(correct);
     await progress(1, 2).waitFor();
-    await link.click();
+    await page.getByRole('button', { name: 'Quit', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }).click();
     await start.waitFor();
     await advance();
     assert.equal(await celebration.count(), 0, 'quitting a partial run never mounts the artwork');
@@ -1907,7 +1883,6 @@ async function playArcade(page, touch, screenshots, width) {
   await page.getByLabel('Question').selectOption('missing');
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
-  await link.waitFor();
   const lastAnswer = page.getByRole('group', { name: 'Number choices' })
     .getByRole('button', { name: String(5 - await page.locator('.frame-dot:not(.missing)').count()), exact: true });
   const homeUrl = new URL('./', page.url()).href;
@@ -2415,9 +2390,6 @@ async function checkHosting(browser, home) {
     assert.equal(page.url(), home);
     const wordmark = page.locator('.training-brand-wordmark');
     await wordmark.evaluate((image) => image.decode());
-    await page.getByRole('link', { name: 'Quicksum', exact: true }).click();
-    await page.locator('.quicksum-problem strong').waitFor();
-    assert.equal(page.url(), new URL('?game=quicksum', home).href);
     assert.deepEqual(errors, [], `startup and navigation errors at ${home}`);
   } finally {
     await page.close();
@@ -3111,7 +3083,7 @@ async function run() {
       }
       const page = await openHome(context);
       await pauseClock(page);
-      await page.getByRole('link', { name: 'GridSum', exact: true }).click();
+      await page.goto(new URL('?game=grid-sum', page.url()).href);
       await page.getByRole('heading', { name: 'TrainYoBrain · GridSum', exact: true }).waitFor();
       assert.equal(await page.locator('h1').count(), 1);
       assert.equal(
