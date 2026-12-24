@@ -24,7 +24,7 @@ const rules: Record<GameId, readonly string[]> = {
     'Example: Pick 2, 3, and 5 because 2 + 3 makes 5.',
   ],
   wordmix: [
-    'Read the clue, then pick letter tiles in order to spell the word.',
+    'Pick letter tiles in order to spell the word. Use Hint to reveal the clue.',
     'Use Undo to take back the last letter or Clear to start the word again.',
     'Example: For a pet that purrs, pick C, A, then T.',
   ],

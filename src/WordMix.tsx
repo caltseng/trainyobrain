@@ -14,6 +14,7 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
   const [maximum, setMaximum] = useState(arcade?.settings ?? initialSettings ?? defaultWordMixMaximum);
   const [draft, setDraft] = useState(maximum);
   const [puzzle, setPuzzle] = useState(() => generateWordMix(maximum));
+  const [hintVisible, setHintVisible] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [retries, setRetries] = useState(0);
@@ -39,6 +40,7 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
     cancel();
     focusTile.current = 0;
     setPuzzle(generateWordMix(cap, puzzle.word));
+    setHintVisible(false);
     setPicked([]);
     setElapsed(null);
     setRetries(0);
@@ -87,10 +89,23 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
         }}>
         <div className="game-prompt">
           <h2 id="wordmix-prompt">Make the word</h2>
-          <GameSoundToggle />
+          <div className="wordmix-tools">
+            <button type="button" className="wordmix-hint" aria-expanded={hintVisible} aria-controls="wordmix-clue"
+              onClick={() => setHintVisible(!hintVisible)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+              Hint
+            </button>
+            <GameSoundToggle />
+          </div>
         </div>
         <div className="wordmix-answer" data-solved={solved}>
-          <p id="wordmix-clue"><strong>Clue:</strong> {puzzle.clue}</p>
+          <p id="wordmix-clue" aria-live="polite" aria-atomic="true">
+            {hintVisible && <><strong>Clue:</strong> {puzzle.clue}</>}
+          </p>
           <div className="wordmix-slots correct-host" role="list" aria-label="Word slots"
             style={{ '--wordmix-slot-count': puzzle.letters.length } as CSSProperties}>
             {puzzle.letters.map((_, slot) => {
@@ -102,7 +117,8 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
             {solved && <CorrectCelebration board="wordmix" />}
           </div>
         </div>
-        <div className="wordmix-tiles" role="group" aria-label="Letter tiles" aria-describedby="wordmix-clue" ref={tiles}>
+        <div className="wordmix-tiles" role="group" aria-label="Letter tiles"
+          aria-describedby={hintVisible ? 'wordmix-clue' : undefined} ref={tiles}>
           {puzzle.letters.map((letter, index) => (
             <button key={index} className="tile" type="button" data-picked={picked.includes(index)} aria-disabled={solved || picked.includes(index)}
               tabIndex={solved || picked.includes(index) ? -1 : undefined}

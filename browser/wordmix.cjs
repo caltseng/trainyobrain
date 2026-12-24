@@ -23,10 +23,11 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       const fits = async () => {
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px page overflowed`);
       };
-      const checkCelebration = async (word) => {
+      const checkCelebration = async (word, expectedTime) => {
         await answer(word.slice(0, -1));
         await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
         await activate(getTile(word.at(-1)));
+        if (expectedTime) await page.locator('.wordmix .frame-feedback').getByText(expectedTime, { exact: true }).waitFor();
         assert.equal((await slots.allTextContents()).join(''), word);
         const overlay = page.locator('.correct-celebration[data-board=wordmix]');
         if (width === 1440 && word === 'TEACHER') {
@@ -67,14 +68,36 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       assert.equal(await cap.inputValue(), '5');
       await cap.selectOption('7');
       await activate(page.locator('.lobby-settings summary'));
-      await page.getByRole('combobox', { name: /^Rounds\b/ }).selectOption('1');
+      await page.getByRole('combobox', { name: /^Rounds\b/ }).selectOption('2');
       await activate(page.getByRole('button', { name: "Let's play", exact: true }));
       const clue = page.locator('#wordmix-clue');
+      const hint = page.getByRole('button', { name: 'Hint', exact: true });
+      const bank = page.getByRole('group', { name: 'Letter tiles' });
+      const assertHiddenHint = async () => {
+        await hint.waitFor();
+        assert.equal(await hint.getAttribute('aria-expanded'), 'false');
+        assert.equal((await clue.textContent()).trim(), '');
+        assert.equal(await bank.getAttribute('aria-describedby'), null);
+      };
+      await assertHiddenHint();
+      const hintBox = await hint.boundingBox();
+      assert(hintBox && hintBox.width >= 44 && hintBox.height >= 44 && hintBox.x >= 0 && hintBox.x + hintBox.width <= width);
+      await fits();
+      await page.screenshot({ path: path.join(screenshots, `wordmix-hint-hidden-${width}.png`), fullPage: true });
+      if (touch) await hint.tap();
+      else {
+        await bank.getByRole('button').first().focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Shift+Tab');
+        assert(await hint.evaluate((button) => button === document.activeElement && button.matches(':focus-visible')));
+        await page.keyboard.press('Enter');
+      }
       await clue.filter({ hasText: /helps students learn/ }).waitFor();
+      assert.equal(await hint.getAttribute('aria-expanded'), 'true');
+      assert.equal(await bank.getAttribute('aria-describedby'), 'wordmix-clue');
       const slots = page.getByRole('list', { name: 'Word slots' }).getByRole('listitem');
       assert.equal(await slots.count(), 7);
       assert((await slots.allTextContents()).every((letter) => letter === ''));
-      const bank = page.getByRole('group', { name: 'Letter tiles' });
       const allTiles = bank.getByRole('button');
       assert.notEqual((await allTiles.allTextContents()).join(''), 'TEACHER');
       for (const tile of await allTiles.all()) {
@@ -114,6 +137,8 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       await expectNotes(page, offset, [392]);
       assert((await slots.allTextContents()).every((letter) => letter === ''));
       await checkCelebration('TEACHER');
+      await assertHiddenHint();
+      await checkCelebration('SPIDER');
       await page.getByRole('heading', { name: /^Arcade complete!/ }).waitFor();
       await page.context().setOffline(false);
       await activate(page.locator('.arcade-summary').getByRole('link', { name: 'Stats', exact: true }));
@@ -125,12 +150,26 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       await page.goto(`${home}?game=wordmix`);
       await page.getByRole('heading', { name: 'TrainYoBrain · WordMix', exact: true }).waitFor();
       assert.equal(await page.locator('.arcade-progress').count(), 0);
+      await assertHiddenHint();
+      await activate(hint);
+      await clue.filter({ hasText: /clear liquid/ }).waitFor();
+      await page.evaluate(() => {
+        let time = 1000;
+        performance.now = () => time;
+        window.advanceWordMixClock = (ms) => { time += ms; };
+      });
       await activate(page.locator('.side summary', { hasText: 'Game settings' }));
       await cap.selectOption('3');
       await activate(page.getByRole('button', { name: 'Apply settings', exact: true }));
+      await assertHiddenHint();
+      await page.evaluate(() => window.advanceWordMixClock(200));
+      await activate(hint);
       await clue.filter({ hasText: /play with/ }).waitFor();
       assert.equal(await slots.count(), 3);
-      await checkCelebration('TOY');
+      await page.evaluate(() => window.advanceWordMixClock(300));
+      await checkCelebration('TOY', '0.5s');
+      await assertHiddenHint();
+      await activate(hint);
       await clue.filter({ hasText: /knock/ }).waitFor();
       await fits();
       if (width === 320) {
