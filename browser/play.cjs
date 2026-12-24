@@ -1586,6 +1586,9 @@ async function playArcade(page, touch, screenshots, width) {
     assert(await tracker.locator('.arcade-finish').isVisible());
     const position = await tracker.locator('.arcade-track').evaluate((track, progress) => {
       const runner = track.querySelector('.arcade-runner');
+      if (!(runner instanceof HTMLImageElement) || !runner.src.endsWith('/brand/trainyobrain-mark.svg')) {
+        throw new Error('without a player the runner is the purple-headband mark');
+      }
       const transition = parseFloat(getComputedStyle(runner).transitionDuration);
       for (const animation of track.getAnimations({ subtree: true })) animation.finish();
       const left = parseFloat(getComputedStyle(runner).left);
@@ -2298,11 +2301,17 @@ async function playPlayers(page, touch, screenshots, width) {
   await setPickerValue(page, 'Rounds', 1);
   const complete = page.locator('#arcade-summary');
   const summaryPlayer = page.locator('.summary-player');
+  const headbands = { Rocket: '#ff7a6b', Tiger: '#59d8ff' };
   const turn = async (name, milliseconds) => {
     assert.equal(await nameOf(toggle), name);
     await page.clock.runFor(6000);
     await press(start);
     assert.equal(await nameOf(page.locator('.play-player')), name);
+    assert.equal(
+      await page.locator('.arcade-progress svg.arcade-runner > path').nth(1).getAttribute('fill'),
+      headbands[name],
+      'the progress runner wears the player\'s headband color',
+    );
     const choices = page.getByRole('group', { name: 'Answer choices', exact: true });
     await choices.locator('button:enabled').first().waitFor();
     await page.clock.runFor(milliseconds);

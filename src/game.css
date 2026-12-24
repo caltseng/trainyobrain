@@ -488,6 +488,7 @@
   transform: translateX(-50%);
   transition: left var(--tyb-motion);
 }
+svg.arcade-runner { width: 28px; height: 28px; }
 .arcade-finish { color: var(--tyb-muted); }
 .arcade-count { text-align: end; font-variant-numeric: tabular-nums; }
 /* .game raises specificity over the shared card rule so the game accent shows. */

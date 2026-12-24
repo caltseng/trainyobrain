@@ -47,9 +47,9 @@ export function Headband({ look }: { look: number }) {
   );
 }
 
-export function PlayerBadge({ player }: { player: Player }) {
+export function PlayerBadge({ player, className = 'player-badge' }: { player: Player; className?: string }) {
   return (
-    <svg className="player-badge" viewBox="38 60 436 392" aria-hidden="true" focusable="false">
+    <svg className={className} viewBox="38 60 436 392" aria-hidden="true" focusable="false">
       <path fill={lime} d={brainPath} />
       <Headband look={player.look} />
       <g fill={ink}>

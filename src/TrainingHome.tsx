@@ -12,7 +12,8 @@ import { readProfile, saveProfile, type Preferences } from './profile.ts';
 import { defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
 import { secondsLabel } from './timing.ts';
-import { NextPlayer, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
+import { NextPlayer, PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
+import { currentPlayer } from './players.ts';
 
 const games = {
   grid: { tiles: ['7', '2', '5', '3', '8', '1', '9', '4', '6'], hint: 'Find 10s to lock in' },
@@ -38,6 +39,7 @@ function GameArt({ game }: { game: GameId }) {
 function ArcadeProgress({ completed, rounds }: { completed: number; rounds: number }) {
   const progress = completed / rounds;
   const segmented = rounds <= 12;
+  const player = currentPlayer();
 
   return (
     <div className="arcade-progress">
@@ -50,7 +52,9 @@ function ArcadeProgress({ completed, rounds }: { completed: number; rounds: numb
             <span className="arcade-segment" data-filled={index < completed} key={index} />
           )) : <span className="arcade-segment arcade-segment-continuous" />}
         </div>
-        <img className="arcade-runner" src="./brand/trainyobrain-mark.svg" width="28" height="28" alt="" />
+        {player
+          ? <PlayerBadge player={player} className="arcade-runner" />
+          : <img className="arcade-runner" src="./brand/trainyobrain-mark.svg" width="28" height="28" alt="" />}
       </div>
       <svg className="arcade-finish" aria-hidden="true" width="18" height="18" viewBox="0 0 18 18">
         <path fill="none" stroke="currentColor" d="M2.5 17V2.5h12v8h-12" />
