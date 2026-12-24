@@ -259,7 +259,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
       <>
         {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
         <GameSoundWarning />
-        <GameWithRules game={game} onPauseChange={(open) => {
+        <GameWithRules game={game} arcade={completed !== null} finished={finished} onQuit={backToLobby} onPauseChange={(open) => {
           setPaused(open);
           if (open) setSummaryDue(false);
         }}>

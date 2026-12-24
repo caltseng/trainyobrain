@@ -609,7 +609,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .game-hero h3 { margin: 0; font: 900 clamp(1.65rem, 7vw, 2.5rem)/1.1 var(--tyb-display); letter-spacing: -.035em; }
 .game-hero p { margin: 0; color: var(--tyb-muted); }
 .game-hero-copy { display: grid; gap: 4px; }
-.game .rules-trigger {
+.game .rules-trigger, .game .quit-game {
   min-height: 44px;
   padding: 4px 10px;
   border: 1px solid currentColor;
@@ -620,7 +620,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
   font-size: .875rem;
   cursor: pointer;
 }
-.game .rules-trigger:hover { background: var(--tyb-accent-deep); }
+.game .rules-trigger:hover, .game .quit-game:hover:enabled { background: var(--tyb-accent-deep); }
+.game .quit-game:disabled { opacity: .5; cursor: default; }
 .game-rules {
   box-sizing: border-box;
   width: min(28rem, calc(100% - 2rem));
@@ -635,7 +636,21 @@ svg.arcade-runner { width: 28px; height: 28px; }
   touch-action: auto;
   user-select: text;
 }
-.game-rules::backdrop { background: rgb(0 0 0 / .72); }
+.game-rules::backdrop, .quit-dialog::backdrop { background: rgb(0 0 0 / .72); }
+.game .quit-dialog {
+  box-sizing: border-box;
+  width: min(360px, calc(100% - 2rem));
+  padding: 20px;
+  border: 2px solid var(--tyb-accent);
+  border-radius: var(--tyb-radius-l);
+  background: var(--tyb-page);
+  color: var(--tyb-ink);
+  text-align: center;
+}
+.quit-dialog h2 { margin: 0 0 8px; }
+.quit-dialog p { margin: 0 0 16px; color: var(--tyb-muted); }
+.quit-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.quit-actions button { flex: 1 1 8rem; padding-inline: 16px; }
 .game-rules h2 { margin: 0; }
 .game-rules ol { padding-inline-start: 1.5em; }
 .game-rules li + li { margin-top: .5em; }
