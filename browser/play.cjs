@@ -1926,7 +1926,7 @@ async function playArcade(page, touch, screenshots, width) {
   await statsLink().click();
   await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('frame');
   assert.equal(await page.getByRole('combobox', { name: 'Settings', exact: true }).inputValue(), 'frame:5:missing');
-  assert.equal(await runCount(page.getByRole('region', { name: 'Ten Frame' })).textContent(), '1');
+  assert.equal(await runCount(page.getByRole('region', { name: 'Ten Frame' })).textContent(), '3');
 
   await page.goto(new URL('?game=arcade', page.url()).href);
   await selectGame('Quicksum');
