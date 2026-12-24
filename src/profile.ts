@@ -13,7 +13,7 @@ export interface Preferences {
   sound: boolean;
 }
 
-export const initialPreferences: Preferences = { level: 'easy', mode: 'leftovers', timed: false, sound: false };
+export const initialPreferences: Preferences = { level: 'easy', mode: 'leftovers', timed: false, sound: true };
 
 export interface Records {
   boards: number;
@@ -47,7 +47,7 @@ export function readProfile(storage?: Pick<Storage, 'getItem'>) {
     if (!isObject(data) || !isObject(data.preferences) || !isObject(data.records)) {
       throw new Error('Invalid saved profile');
     }
-    const { level, mode, timed, sound } = data.preferences;
+    const { level, mode, timed, sound = initialPreferences.sound } = data.preferences;
     const { boards, groups, best } = data.records;
     if (
       !isKey(level, levels) ||

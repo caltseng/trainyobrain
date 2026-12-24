@@ -483,12 +483,12 @@ async function play(page, screenshots) {
   await stale.getByRole('button', { name: 'New game' }).click();
   await stale.getByText('Game settings', { exact: true }).click();
   await stale.getByLabel('Play style').selectOption('timed');
-  await stale.getByLabel('Sound effects').check();
+  await stale.getByRole('switch', { name: 'Sound' }).click();
   await stale.close();
   await page.reload();
   await page.getByText('Game settings', { exact: true }).click();
   assert.equal(await page.getByLabel('Play style').inputValue(), 'timed');
-  assert.equal(await page.getByLabel('Sound effects').isChecked(), true);
+  assert.equal(await page.getByRole('switch', { name: 'Sound' }).isChecked(), false);
   await page.getByText(/Beat your best:/).waitFor();
   await page.getByText('My records', { exact: true }).click();
   assert.equal(
@@ -1774,7 +1774,7 @@ async function playArcade(page, touch, screenshots, width) {
   await activate(settings);
   await page.getByLabel('Difficulty').selectOption('hard');
   await page.getByLabel('Play style').selectOption('timed');
-  await page.getByLabel('Sound effects').check();
+  assert(await page.getByRole('switch', { name: 'Sound' }).isChecked());
   await page.evaluate(() => {
     const close = AudioContext.prototype.close;
     AudioContext.prototype.close = async function () {
@@ -2365,6 +2365,90 @@ async function playPlayers(page, touch, screenshots, width) {
   assert(await page.evaluate(() => localStorage.getItem('trainyobrain.arcade-stats.v1') !== null), 'Rocket keeps the times');
 }
 
+async function checkGridSound(browser, base, screenshots) {
+  const home = new URL('/trainyobrain/', base).href;
+  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
+    const touch = width < 500;
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch });
+    await page.addInitScript(() => {
+      window.audioStarts = 0;
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (...args) {
+        window.audioStarts++;
+        return start.apply(this, args);
+      };
+    });
+    await page.goto(home);
+    await page.addStyleTag({ content: 'html::-webkit-scrollbar { width: 17px; } body { min-height: calc(100vh + 1px); }' });
+    assert.equal(await page.evaluate(() => innerWidth - document.documentElement.clientWidth), 17);
+    const chooseGrid = () => page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    const sound = page.getByRole('switch', { name: 'Sound', exact: true });
+    const assertSound = async (enabled) => {
+      await sound.waitFor();
+      assert.equal(await sound.isChecked(), enabled);
+      assert.equal((await sound.textContent()).trim(), enabled ? 'Sound on' : 'Sound off');
+      const box = await sound.boundingBox();
+      assert(box.width >= 44 && box.height >= 44, 'sound control meets the touch target');
+      await assertFits(page);
+    };
+    assert.equal(await sound.count(), 0, 'games without effects do not show a sound control');
+    await chooseGrid();
+    await assertSound(true);
+    assert.equal(await page.evaluate(() => window.audioStarts), 0, 'the lobby does not play sound');
+    if (width === 390) await page.screenshot({ path: path.join(screenshots, 'sound-after-lobby-390.png'), fullPage: true });
+    await setPickerValue(page, 'Rounds', 1);
+    await page.getByRole('button', { name: "Let's play" }).click();
+    await assertSound(true);
+    assert.equal(await page.evaluate(() => window.audioStarts), 0, 'starting play does not play sound');
+    const tiles = page.locator('[data-tile]');
+    const values = (await tiles.allTextContents()).map(Number);
+    const group = findCombination(values, 10);
+    assert(group);
+    for (const index of group) await tiles.nth(index).click();
+    await page.waitForFunction(() => window.audioStarts > 0);
+    const noteCount = await page.evaluate(() => window.audioStarts);
+    const boardTop = () => page.locator('.board').evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    const beforeMute = await boardTop();
+    if (touch) await sound.tap();
+    else {
+      await page.keyboard.press('Tab');
+      await sound.focus();
+      assert(await sound.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));
+      await page.keyboard.press('Space');
+    }
+    await assertSound(false);
+    assert.equal(await boardTop(), beforeMute, 'muting does not move the board');
+    if (width === 1440 || width === 390) {
+      await page.screenshot({ path: path.join(screenshots, `sound-after-arcade-${width}.png`), fullPage: true });
+    }
+    const total = page.getByRole('combobox', { name: 'Total', exact: true });
+    await total.selectOption(String(values.reduce((sum, tile) => sum + tile, 0)));
+    await page.getByRole('button', { name: 'Pick another game' }).click();
+    assert.equal(await page.evaluate(() => window.audioStarts), noteCount, 'muting suppresses correct-answer sound');
+    await assertSound(false);
+    await page.getByRole('radio', { name: 'Quicksum', exact: true }).check({ force: true });
+    assert.equal(await sound.count(), 0);
+    await chooseGrid();
+    await page.getByRole('radio', { name: 'Regular', exact: true }).check({ force: true });
+    await page.getByRole('button', { name: "Let's play" }).click();
+    await assertSound(false);
+    await page.goto(`${home}?game=grid-sum`);
+    await assertSound(false);
+    await page.reload();
+    await assertSound(false);
+    assert.equal(await page.evaluate(() => window.audioStarts), 0, 'reloading does not play sound');
+    await page.goto(home);
+    await chooseGrid();
+    await assertSound(false);
+    await sound.click();
+    await assertSound(true);
+    await page.goto(`${home}?game=grid-sum`);
+    await assertSound(true);
+    assert.equal(await page.evaluate(() => window.audioStarts), 0, 'reloading with sound on remains quiet');
+    await page.close();
+  }
+}
+
 async function run() {
   const headerOnly = process.argv.includes('--header-only');
   const hostingOnly = process.argv.includes('--hosting-only');
@@ -2389,6 +2473,11 @@ async function run() {
     }
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    if (process.argv.includes('--grid-sound-only')) {
+      await checkGridSound(browser, base, screenshots);
+      console.log('GridSum sound checks passed.');
+      return;
+    }
     if (process.argv.includes('--stats-reset-only')) {
       await require('./stats-reset.cjs')(browser, base, screenshots);
       console.log('Stats reset checks passed.');
@@ -2416,6 +2505,7 @@ async function run() {
     }
     if (process.argv.includes('--grid-controls-only')) {
       await checkGridControls(browser, base, screenshots);
+      await checkGridSound(browser, base, screenshots);
       console.log('GridSum compact controls passed.');
       return;
     }

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
-import { BondSettings, FrameSettings, GridSettings, QuicksumSettings } from './GameSettings.tsx';
+import { BondSettings, FrameSettings, GridSettings, QuicksumSettings, SoundToggle } from './GameSettings.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
@@ -62,7 +62,7 @@ function ArcadeProgress({ completed, rounds }: { completed: number; rounds: numb
 }
 
 export function TrainingHome({ GridSum, onActiveGame }: {
-  GridSum: ComponentType<{ arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }>;
+  GridSum: ComponentType<{ arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences; onSoundChange: (sound: boolean) => void }>;
   onActiveGame: (id?: string) => void;
 }) {
   const [game, setGame] = useState<GameId>('quicksum');
@@ -194,6 +194,16 @@ export function TrainingHome({ GridSum, onActiveGame }: {
     }
   }
 
+  function setGridSound(sound: boolean) {
+    setGrid((previous) => ({ ...previous, sound }));
+  }
+
+  function changeLobbySound(sound: boolean) {
+    setGridSound(sound);
+    const saved = readProfile();
+    setSaveWarning(saveProfile({ ...saved.preferences, sound }, saved.records) ? '' : 'This browser cannot save your progress.');
+  }
+
   function startArcade() {
     const categories = {
       grid: `grid:${grid.level}:${grid.mode}`,
@@ -242,7 +252,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
         {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
         <PlayerTag className="play-player" />
         {completed !== null && <ArcadeProgress completed={completed} rounds={rounds} />}
-        {game === 'grid' && <GridSum initialSettings={grid} arcade={play && { ...play, settings: grid }} />}
+        {game === 'grid' && <GridSum initialSettings={grid} arcade={play && { ...play, settings: grid }} onSoundChange={setGridSound} />}
         {game === 'frame' && <TenFrame initialSettings={frame} arcade={play && { ...play, settings: frame }} />}
         {game === 'bonds' && <NumberBonds initialSettings={bonds} arcade={play && { ...play, settings: bonds }} />}
         {game === 'quicksum' && <Quicksum initialSettings={quicksum} arcade={play && { ...play, settings: quicksum }} />}
@@ -336,7 +346,11 @@ export function TrainingHome({ GridSum, onActiveGame }: {
             </fieldset>
           </details>
           {error && <p className="lobby-error" role="alert" ref={alert} tabIndex={-1}>{error}</p>}
-          <button type="submit" className="primary lobby-play">Let's play</button>
+          <div className="lobby-play-actions">
+            <button type="submit" className="primary lobby-play">Let's play</button>
+            {game === 'grid' && <SoundToggle enabled={grid.sound} onChange={changeLobbySound} />}
+          </div>
+          {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
         </div>
       </form>
       <a className="stats-link" href="?view=stats">Stats</a>
