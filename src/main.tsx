@@ -311,7 +311,7 @@ function GridSum({ arcade, initialSettings }: {
                 keyboardStep.current = false;
                 if (pendingAnswer.current !== null) {
                   const destination = event.relatedTarget;
-                  if (destination?.matches('.rules-trigger')) return;
+                  if (destination?.matches('.rules-trigger, .quit-game')) return;
                   const restoreFocus = !destination || (
                     destination !== newRef.current && destination.matches('[data-tile], .sum-note, .actions button')
                   );

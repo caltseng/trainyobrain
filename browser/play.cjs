@@ -175,6 +175,7 @@ async function checkHeaderAndQuicksum(browser, base) {
       await page.goto(`${home}?game=${slug}`);
       await page.locator('.play-area').waitFor();
       assert.equal(await page.locator('.arcade-progress').count(), 0, 'direct links still open Practice');
+      assert(await page.getByRole('button', { name: 'Quit', exact: true }).isVisible(), `${name} direct play offers Quit`);
       await verify(slug);
       for (const mode of ['Arcade', 'Practice']) {
         await page.goto(home);
@@ -183,6 +184,7 @@ async function checkHeaderAndQuicksum(browser, base) {
         if (mode === 'Practice') await page.getByRole('radio', { name: 'Practice', exact: true }).locator('..').click();
         await page.getByRole('button', { name: "Let's play", exact: true }).click();
         await page.locator('.play-area').waitFor();
+        assert(await page.getByRole('button', { name: 'Quit', exact: true }).isVisible(), `${name} ${mode} play offers Quit`);
         if (mode === 'Arcade') {
           const rounds = slug === 'grid-sum' ? 5 : 10;
           await page.getByRole('status').filter({ hasText: `0 of ${rounds} rounds completed` }).waitFor();
@@ -2328,6 +2330,106 @@ async function checkCorrectCelebration(browser, base, screenshots) {
   }
 }
 
+async function checkQuit(browser, base, screenshots) {
+  const home = new URL('/trainyobrain/', base).href;
+  for (const [width, height, touch] of [[1440, 900, false], [390, 844, true], [320, 740, true]]) {
+    const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch });
+    try {
+      await page.clock.install({ time: new Date('2026-12-22T12:00:00Z') });
+      await page.clock.pauseAt(new Date('2026-12-22T12:00:01Z'));
+      const press = (control) => (touch ? control.tap() : control.click());
+      const quit = page.getByRole('button', { name: 'Quit', exact: true });
+      const dialog = page.getByRole('dialog', { name: 'Quit this game?' });
+      const keep = dialog.getByRole('button', { name: 'Keep playing', exact: true });
+      const leave = dialog.getByRole('button', { name: 'Quit game', exact: true });
+      const numbers = page.locator('#quicksum-numbers');
+      const lobby = page.getByRole('heading', { name: 'Small games. Big play.' });
+      const focused = (control) => control.evaluate((element) => element === document.activeElement);
+      const saved = () => page.evaluate(() => JSON.stringify([Object.entries(localStorage).sort(), Object.entries(sessionStorage).sort()]));
+      const runs = () => page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1') ?? '{"recent":[]}').recent.length);
+
+      // Direct entry: cancelling keeps the exact problem and focus; confirming returns to the lobby.
+      await page.goto(`${home}?game=quicksum`);
+      await numbers.waitFor();
+      const problem = await numbers.innerText();
+      const box = await quit.boundingBox();
+      assert(box.width >= 44 && box.height >= 44 && box.y >= 0 && box.y + box.height <= height, 'Quit is touch-sized and on screen');
+      await assertFits(page, 'direct play with Quit');
+      assert.equal(await page.locator('.play-tools .quit-game').count(), 1, 'Quit sits in the shared play tools');
+      assert(await page.locator('.play-player').count() <= 1, 'play never shows a second player tag');
+      await page.screenshot({ path: path.join(screenshots, `quit-${width}.png`) });
+      await press(quit);
+      await dialog.waitFor();
+      assert(await focused(keep), 'the confirmation opens on Keep playing');
+      await assertFits(page, 'quit confirmation');
+      await page.screenshot({ path: path.join(screenshots, `quit-dialog-${width}.png`) });
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      assert(await focused(quit), 'Escape returns focus to Quit');
+      assert.equal(await numbers.innerText(), problem, 'Escape keeps the problem');
+      await press(quit);
+      await press(keep);
+      await dialog.waitFor({ state: 'hidden' });
+      assert(await focused(quit), 'Keep playing returns focus to Quit');
+      assert.equal(await numbers.innerText(), problem, 'Keep playing keeps the problem');
+      const before = await saved();
+      await press(quit);
+      await press(leave);
+      await lobby.waitFor();
+      assert.equal(page.url(), home, 'Quit returns to the lobby on the same host');
+      assert.equal(await saved(), before, 'quitting keeps the player and saved preferences');
+      if (width !== 1440) continue;
+
+      // Arcade: time spent deciding is not counted, and a quit run is never recorded.
+      await page.locator('.lobby-settings summary').click();
+      await page.getByLabel('Numbers to add').selectOption('2');
+      await setPickerValue(page, 'Maximum number', 1);
+      await setPickerValue(page, 'Rounds', 2);
+      const play = page.getByRole('button', { name: "Let's play" });
+      const correct = page.getByRole('group', { name: 'Answer choices', exact: true }).getByRole('button', { name: '2', exact: true });
+      const progress = (count) => page.locator('.arcade-progress').getByRole('status').filter({ hasText: `${count} of 2 rounds completed` });
+      await play.click();
+      await progress(0).waitFor();
+      await page.clock.runFor(200);
+      await correct.click();
+      await progress(1).waitFor();
+      await page.clock.runFor(950);
+      await correct.and(page.locator(':enabled')).waitFor();
+      await page.clock.runFor(100);
+      await quit.click();
+      await page.clock.runFor(5000);
+      await keep.click();
+      await page.clock.runFor(50);
+      // How to play shares the same paused clock, so both dialogs are excluded.
+      await page.getByRole('button', { name: 'How to play', exact: true }).click();
+      await page.clock.runFor(3000);
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'How to play Quicksum' }).waitFor({ state: 'hidden' });
+      await page.clock.runFor(50);
+      await correct.click();
+      await page.clock.runFor(950);
+      await page.getByText('Average time per question: 0.2s', { exact: true }).waitFor();
+      assert.equal(await runs(), 1);
+      await page.getByRole('button', { name: 'Pick another game' }).click();
+      await play.click();
+      await progress(0).waitFor();
+      await page.clock.runFor(200);
+      await correct.click();
+      await progress(1).waitFor();
+      const midRun = await saved();
+      await quit.click();
+      assert.match(await dialog.innerText(), /This arcade run won’t be saved/);
+      await leave.click();
+      await lobby.waitFor();
+      assert(await focused(page.getByRole('radio', { name: 'Quicksum', exact: true })), 'focus returns to the chosen game');
+      assert.equal(await runs(), 1, 'a quit arcade run is not recorded');
+      assert.equal(await saved(), midRun, 'quitting keeps stats, the player and saved preferences');
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function checkHosting(browser, home) {
   const page = await browser.newPage();
   const errors = [];
@@ -2338,6 +2440,12 @@ async function checkHosting(browser, home) {
   });
   try {
     assert.equal((await page.goto(new URL('?game=quicksum', home).href)).status(), 200);
+    await page.locator('.quicksum-problem strong').waitFor();
+    await page.getByRole('button', { name: 'Quit', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }).click();
+    await page.locator('.training-home').waitFor();
+    assert.equal(page.url(), home, 'Quit returns to the lobby on the same host');
+    await page.goto(new URL('?game=quicksum', home).href);
     await page.locator('.quicksum-problem strong').waitFor();
     assert.equal((await page.goto(new URL('?view=stats', home).href)).status(), 200);
     await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
@@ -2799,6 +2907,11 @@ async function run() {
       console.log('Correct-answer celebrations passed.');
       return;
     }
+    if (process.argv.includes('--quit-only')) {
+      await checkQuit(browser, base, screenshots);
+      console.log('Quit confirmation passed.');
+      return;
+    }
     if (process.argv.includes('--grid-controls-only')) {
       await checkGridControls(browser, base, screenshots);
       await checkGridSound(browser, base, screenshots);
@@ -2815,6 +2928,7 @@ async function run() {
     await checkGridColors(browser, base, screenshots);
     await checkGridControls(browser, base, screenshots);
     await checkGridSound(browser, base, screenshots);
+    await checkQuit(browser, base, screenshots);
 
     for (const [width, height, scale, touch] of [
       [1440, 900, 1, false],
