@@ -379,11 +379,17 @@
 .wordmix-answer p { align-content: center; min-height: 3lh; margin: 0 0 8px; }
 .wordmix-answer p strong { color: var(--tyb-accent); }
 .wordmix-slots, .wordmix-tiles, .wordmix-actions { display: flex; justify-content: center; gap: 5px; }
+.wordmix-slots {
+  --wordmix-slot-width: min(48px, (100% - 30px) / 7);
+  width: calc(var(--wordmix-slot-width) * var(--wordmix-slot-count) + 5px * (var(--wordmix-slot-count) - 1));
+  margin-inline: auto;
+}
 .wordmix-slots > span {
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  width: min(48px, (100% - 30px) / 7);
+  flex: 1;
+  min-width: 0;
   height: 42px;
   border: 1px dashed var(--tyb-accent);
   border-radius: var(--tyb-radius-s);
