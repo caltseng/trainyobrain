@@ -29,7 +29,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       assert(await reset.evaluate((el) => getComputedStyle(el).outlineStyle !== 'none'), 'keyboard focus is visible');
       page.once('dialog', async (dialog) => {
         assert.equal(dialog.type(), 'confirm');
-        assert.match(dialog.message(), /Regular-play records and settings will stay/);
+        assert.match(dialog.message(), /Practice records and settings will stay/);
         await dialog.dismiss();
       });
       await page.keyboard.press('Enter');

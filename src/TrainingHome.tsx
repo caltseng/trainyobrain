@@ -326,7 +326,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
           </fieldset>
           <fieldset className="mode-picker">
             <legend className="visually-hidden">Play mode</legend>
-            <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Regular</span></label>
+            <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Practice</span></label>
             <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => setMode('arcade')} /><span>Arcade</span></label>
           </fieldset>
           {mode === 'arcade' && <label className="lobby-rounds card">
