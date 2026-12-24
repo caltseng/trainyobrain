@@ -30,7 +30,7 @@ More screenshots: [GridSum](docs/screenshots/gridsum.jpg), [Number Bonds](docs/s
 
 After an Arcade run, choose **Play again** to keep the same settings or **Pick another game** to return to the lobby.
 
-Open [**Stats**](https://trainyobrain.com/?view=stats) from the lobby's **Menu** or the Arcade finish screen to see completed runs and best times by game and challenge settings. Practice records are separate.
+Open [**Stats**](https://trainyobrain.com/?view=stats) from the lobby's **Menu** or the Arcade finish screen to see completed runs and best times by game and challenge settings. Older versions show **Stats** directly in the lobby. Practice records are separate.
 
 Sharing a browser? Add [player profiles](docs/games.md#players) to keep everyone's settings and records separate. Use **Next player** after an Arcade run to take turns.
 
