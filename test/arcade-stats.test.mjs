@@ -124,6 +124,23 @@ test('reset clears all arcade totals and bests, preserves unrelated data, and ac
   assert.equal(loadArcadeHistory(disk).history.categories[quicksum].count, 1);
 });
 
+test('WordMix stats separate caps without writing an unsupported category to older game history', async () => {
+  const disk = storage();
+  await saveArcadeRun(run(1, [1200]), disk, immediateLock);
+  const original = disk.getItem(arcadeStatsKey);
+  assert.equal((await saveArcadeRun(run(2, [1500], 'wordmix:3'), disk, immediateLock)).warning, '');
+  assert.equal((await saveArcadeRun(run(3, [500], 'wordmix:7'), disk, immediateLock)).best, false);
+  assert.equal((await saveArcadeRun(run(4, [900], 'wordmix:3'), disk, immediateLock)).best, true);
+  assert.ok((await saveArcadeRun(run(5, [100], 'wordmix:8'), disk, immediateLock)).warning);
+  assert.equal(disk.getItem(arcadeStatsKey), original);
+  const { history } = loadArcadeHistory(disk);
+  assert.deepEqual(history.recent.map(({ category }) => category), ['wordmix:3', 'wordmix:7', 'wordmix:3', quicksum]);
+  assert.equal(history.categories['wordmix:3'].bestAverage, 900);
+  assert.equal(history.categories['wordmix:7'].count, 1);
+  assert.deepEqual(await resetArcadeHistory(disk, immediateLock), { warning: '' });
+  assert.deepEqual(loadArcadeHistory(disk).history, { categories: {}, recent: [] });
+});
+
 test('reset serializes with saves, and storage or locking failures preserve saved history and warn', async () => {
   const disk = storage();
   await saveArcadeRun(run(1, [1000]), disk, immediateLock);

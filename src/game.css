@@ -30,6 +30,7 @@
 .tyb [data-game=frame], .game:has(> [data-game=frame]) { --tyb-accent: #ffb9d8; --tyb-accent-mid: #d84583; --tyb-accent-deep: #8e2256; }
 .tyb [data-game=bonds], .game:has(> [data-game=bonds]) { --tyb-accent: #e2b6ff; --tyb-accent-mid: #8450c5; --tyb-accent-deep: #50228c; }
 .tyb [data-game=quicksum], .game:has(> [data-game=quicksum]) { --tyb-accent: #ffdf85; --tyb-accent-mid: #bc7315; --tyb-accent-deep: #7c4008; }
+.tyb [data-game=wordmix], .game:has(> [data-game=wordmix]) { --tyb-accent: #7cf2b0; --tyb-accent-mid: #197455; --tyb-accent-deep: #124536; }
 
 /* 2. Page */
 .tyb body { margin: 0; }
@@ -363,6 +364,38 @@
 
 /* 6. Ten Frame, Number Bonds and Quicksum */
 .ten-frame, .quicksum, .number-bonds { position: relative; text-align: center; }
+.wordmix { min-width: 0; text-align: center; }
+.wordmix-answer, .wordmix-tiles { max-width: 30rem; margin: 0 auto 12px; }
+.wordmix-answer { padding: 10px; border: 1px solid var(--tyb-accent); border-radius: var(--tyb-radius-m); background: var(--tyb-accent-deep); }
+.wordmix-answer p { align-content: center; min-height: 3lh; margin: 0 0 8px; }
+.wordmix-answer p strong { color: var(--tyb-accent); }
+.wordmix-slots, .wordmix-tiles, .wordmix-actions { display: flex; justify-content: center; gap: 5px; }
+.wordmix-slots > span {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: min(48px, (100% - 30px) / 7);
+  height: 42px;
+  border: 1px dashed var(--tyb-accent);
+  border-radius: var(--tyb-radius-s);
+  background: var(--tyb-page);
+  font: 900 1.2rem/1 var(--tyb-display);
+}
+.wordmix-slots > span:not(:empty) { border-style: solid; }
+.wordmix-answer[data-solved=true] .wordmix-slots > span { background: var(--tyb-lime); color: var(--tyb-on-lime); }
+.wordmix-tiles { flex-wrap: wrap; align-content: center; min-height: 48px; }
+.game .wordmix-tiles .tile { width: 44px; height: 44px; font-size: 1.3rem; }
+.game .wordmix-tiles .tile[data-picked=true] {
+  border: 1px dashed var(--tyb-border);
+  background: var(--tyb-page);
+  color: transparent;
+  box-shadow: none;
+}
+.game .wordmix-actions button { min-width: 72px; }
+.game .wordmix-actions button[aria-disabled=true] { opacity: .53; }
+@media (max-width: 380px) {
+  .wordmix-tiles { min-height: 93px; }
+}
 .number-bonds h2 { margin-bottom: 12px; }
 .number-bonds .pace { margin-bottom: 12px; }
 .bond-board { max-width: calc(var(--columns) * 130px); margin-inline: auto; }
@@ -670,10 +703,11 @@ svg.arcade-runner { width: 28px; height: 28px; }
 [data-game=bonds] .game-art span:last-child { transform: rotate(9deg); }
 [data-game=quicksum] .game-art span:nth-child(2) { background: #f9b9e6; }
 [data-game=quicksum] .game-art span:last-child { grid-column: 2; background: #fff1bb; }
+[data-game=wordmix] .game-art span:nth-child(2) { background: #ffdf85; transform: rotate(-9deg); }
 
 .lobby-form .game-shelf {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: clamp(5px, 2vw, 12px);
   margin-block: 6px 2px;
 }
@@ -686,9 +720,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
   min-height: 44px;
   cursor: pointer;
   text-align: center;
-  font-size: clamp(.78rem, 3.5vw, .95rem);
+  font-size: clamp(.7rem, 3.5vw, .95rem);
   font-weight: 750;
   line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 .shelf-art {
   position: relative;

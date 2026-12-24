@@ -31,6 +31,7 @@ async function checkGameRules(browser, base, screenshots) {
     ['GridSum', 'grid-sum', /grand total/i],
     ['Ten Frame', 'ten-frame', /empty spaces with dashed outlines/i],
     ['Number Bonds', 'number-bonds', /Rows.*Petals/],
+    ['WordMix', 'wordmix', /pick letter tiles in order/i],
   ];
   const home = new URL('/trainyobrain/', base).href;
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
@@ -149,6 +150,7 @@ async function checkHeaderAndQuicksum(browser, base) {
     ['Ten Frame', 'ten-frame'],
     ['Number Bonds', 'number-bonds'],
     ['Quicksum', 'quicksum'],
+    ['WordMix', 'wordmix'],
   ];
   for (const width of [320, 390, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 500 });
@@ -1224,7 +1226,7 @@ async function playLobby(page, touch, screenshots, width) {
   const shelf = page.getByRole('group', { name: 'Choose a game' });
   assert.deepEqual(
     await shelf.locator('label').evaluateAll((labels) => labels.map((label) => label.dataset.game)),
-    ['quicksum', 'grid', 'frame', 'bonds'],
+    ['quicksum', 'grid', 'frame', 'bonds', 'wordmix'],
     'Quicksum leads the shelf and the other games keep their order',
   );
   await activate(settings);
@@ -1232,7 +1234,7 @@ async function playLobby(page, touch, screenshots, width) {
   assert.equal(await pickerValue(page, 'Maximum number'), 9, 'Quicksum defaults to a maximum of 9');
   await activate(settings);
   const boxes = [];
-  for (const name of ['Quicksum', 'GridSum', 'Ten Frame', 'Number Bonds']) {
+  for (const name of ['Quicksum', 'GridSum', 'Ten Frame', 'Number Bonds', 'WordMix']) {
     const label = shelf.getByRole('radio', { name, exact: true }).locator('..');
     const box = await label.boundingBox();
     assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
@@ -1240,7 +1242,7 @@ async function playLobby(page, touch, screenshots, width) {
   }
   assert(
     boxes.every((box) => box.y === boxes[0].y),
-    'all four games must fit side by side',
+    'all five games must fit side by side',
   );
   assert.equal(await shelf.locator('.shelf-selected:visible').count(), 1);
   assert(await pick('Quicksum').locator('..').locator('.shelf-selected').isVisible());
@@ -2381,8 +2383,8 @@ async function checkHosting(browser, home) {
     await page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }).click();
     await page.locator('.training-home').waitFor();
     assert.equal(page.url(), home, 'Quit returns to the lobby on the same host');
-    await page.goto(new URL('?game=quicksum', home).href);
-    await page.locator('.quicksum-problem strong').waitFor();
+    assert.equal((await page.goto(new URL('?game=wordmix', home).href)).status(), 200);
+    await page.getByRole('heading', { name: 'Make the word', exact: true }).waitFor();
     assert.equal((await page.goto(new URL('?view=stats', home).href)).status(), 200);
     await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
     await page.getByRole('link', { name: 'Back to Home' }).click();
@@ -2981,6 +2983,11 @@ async function run() {
     }
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    if (process.argv.includes('--wordmix-only')) {
+      await require('./wordmix.cjs')(browser, base, screenshots);
+      console.log('WordMix checks passed.');
+      return;
+    }
     if (process.argv.includes('--lobby-feedback-only')) {
       await checkLobbyFeedback(browser, base, screenshots);
       console.log('Lobby feedback checks passed.');
@@ -3037,6 +3044,7 @@ async function run() {
       if (headerOnly) return;
       await checkLobbyFeedback(browser, base, screenshots);
       await checkGameRules(browser, base, screenshots);
+      await require('./wordmix.cjs')(browser, base, screenshots);
       await require('./stats-reset.cjs')(browser, base, screenshots);
       await checkCorrectCelebration(browser, base, screenshots);
       await checkArcadeRounds(browser, base, screenshots);
@@ -3125,7 +3133,7 @@ async function run() {
       await menu.click();
       await menuStats.click();
       await statsPage.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
-      assert.equal(await statsPage.getByText('Play an arcade run to start your stats!', { exact: true }).count(), 4);
+      assert.equal(await statsPage.getByText('Play an arcade run to start your stats!', { exact: true }).count(), 5);
       await assertFits(statsPage);
       await statsPage.screenshot({ path: path.join(screenshots, `stats-empty-${width}.png`), fullPage: true });
       await statsPage.getByRole('link', { name: 'Back to Home' }).click();
