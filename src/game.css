@@ -222,6 +222,8 @@
   white-space: nowrap;
 }
 .play-area h2 { margin: 0 0 10px; font-size: clamp(1.3rem, 3.2vw, 1.75rem); line-height: 1.15; }
+.game-prompt { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.game-prompt h2 { margin: 0; }
 
 /* 5. GridSum */
 .speed { color: var(--tyb-ink); }
