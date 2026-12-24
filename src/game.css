@@ -528,6 +528,11 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 .lobby-menu-list[hidden] { display: none; }
 .lobby-menu-list .stats-link { display: flex; }
+.lobby-menu-list:has(.lobby-about[open]) { width: min(20rem, calc(100vw - 32px)); box-sizing: border-box; }
+.game .lobby-about summary { padding-inline: 12px; color: var(--tyb-lime); }
+.lobby-about p { margin: 0 12px 4px; color: var(--tyb-muted); }
+.lobby-about ul { margin: 0; padding: 0; list-style: none; }
+.lobby-about a { display: flex; align-items: center; min-height: 44px; padding-inline: 12px; color: var(--tyb-lime); font-weight: 750; overflow-wrap: anywhere; }
 .stats-page { grid-column: 1 / -1; min-width: 0; }
 .stats-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .stats-header h2 { margin: 0; font-size: clamp(1.65rem, 7vw, 2.3rem); }
