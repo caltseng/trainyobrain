@@ -25,6 +25,101 @@ async function assertFits(page, context = 'page') {
   );
 }
 
+async function checkGameRules(browser, base, screenshots) {
+  const games = [
+    ['Quicksum', 'quicksum', /add all the numbers/i],
+    ['GridSum', 'grid-sum', /grand total/i],
+    ['Ten Frame', 'ten-frame', /empty spaces with dashed outlines/i],
+    ['Number Bonds', 'number-bonds', /Rows.*Petals/],
+  ];
+  const home = new URL('/trainyobrain/', base).href;
+  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
+    const touch = width < 500;
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch });
+    try {
+      await page.addInitScript(() => {
+        let now = 1000;
+        performance.now = () => now;
+        window.advanceRulesClock = (ms) => { now += ms; };
+      });
+      await page.goto(home);
+      const trigger = page.getByRole('button', { name: 'How to play', exact: true });
+      const open = async (name, rule, keyboard = !touch) => {
+        assert((await trigger.boundingBox()).height >= 44);
+        if (keyboard) await trigger.press('Enter');
+        else await trigger.tap();
+        const dialog = page.getByRole('dialog', { name: `How to play ${name}`, exact: true });
+        await dialog.getByText(rule).waitFor();
+        const close = dialog.getByRole('button', { name: 'Close', exact: true });
+        assert(await close.evaluate((element) => element === document.activeElement), 'Close receives initial focus');
+        const box = await dialog.boundingBox();
+        assert(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);
+        assert((await close.boundingBox()).height >= 44);
+        await assertFits(page, 'rules dialog');
+        return { dialog, close };
+      };
+      const dismiss = async ({ dialog, close }, escape = !touch) => {
+        if (escape) await page.keyboard.press('Escape');
+        else if (touch) await close.tap();
+        else await close.click();
+        await dialog.waitFor({ state: 'hidden' });
+        assert(await trigger.evaluate((element) => element === document.activeElement), 'focus returns to How to play');
+      };
+      const play = page.getByRole('button', { name: "Let's play", exact: true });
+      for (const [name, , rule] of games) {
+        await page.getByRole('radio', { name, exact: true }).locator('..').click();
+        assert.equal(await trigger.count(), 1);
+        const help = await open(name, rule);
+        if (name === 'Quicksum') {
+          await page.screenshot({ path: path.join(screenshots, `rules-open-${width}.png`) });
+        }
+        await dismiss(help);
+        assert(await play.isVisible(), 'help does not launch a game');
+        assert(await page.getByRole('radio', { name, exact: true }).isChecked(), 'help does not switch games');
+      }
+      if (touch) {
+        const box = await play.boundingBox();
+        assert(box && box.y + box.height <= height, 'help keeps Play in the initial phone viewport');
+      }
+      if (width !== 1440) continue;
+      for (const [name, slug, rule] of games) {
+        await page.goto(`${home}?game=${slug}`);
+        const gridAnswer = numberPicker(page, totalLabel);
+        if (slug === 'grid-sum') {
+          await gridAnswer.press('ArrowDown');
+          assert.equal(await gridAnswer.inputValue(), '0');
+        }
+        await dismiss(await open(name, rule), false);
+        if (slug === 'grid-sum') {
+          assert.equal(await gridAnswer.inputValue(), '0', 'help keeps the pending selection');
+          assert.equal(await gridAnswer.getAttribute('aria-invalid'), null, 'help does not check an unconfirmed answer');
+          await gridAnswer.press('Enter');
+          assert.equal(await gridAnswer.getAttribute('aria-invalid'), 'true', 'the selection is still ready to check');
+        }
+      }
+      await page.goto(home);
+      await numberPicker(page, 'Rounds').selectOption('2');
+      await play.click();
+      const prompt = page.locator('.quicksum-problem strong');
+      const original = await prompt.textContent();
+      const advance = (ms) => page.evaluate((duration) => window.advanceRulesClock(duration), ms);
+      await advance(200);
+      for (const escape of [true, false]) {
+        const help = await open('Quicksum', games[0][2]);
+        await advance(10000);
+        await dismiss(help, escape);
+      }
+      assert.equal(await prompt.textContent(), original, 'help keeps the current problem');
+      await advance(300);
+      const total = original.split(' + ').reduce((sum, addend) => sum + Number(addend), 0);
+      await page.getByRole('group', { name: 'Answer choices' }).getByRole('button', { name: String(total), exact: true }).click();
+      await page.getByRole('status').getByText('0.5s', { exact: true }).waitFor();
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function checkHeaderAndQuicksum(browser, base) {
   const games = [
     ['GridSum', 'grid-sum'],
@@ -2413,6 +2508,11 @@ async function run() {
     }
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    if (process.argv.includes('--game-rules-only')) {
+      await checkGameRules(browser, base, screenshots);
+      console.log('Game rules checks passed.');
+      return;
+    }
     if (process.argv.includes('--stats-reset-only')) {
       await require('./stats-reset.cjs')(browser, base, screenshots);
       console.log('Stats reset checks passed.');
@@ -2445,6 +2545,7 @@ async function run() {
     }
     await checkHeaderAndQuicksum(browser, base);
     if (headerOnly) return;
+    await checkGameRules(browser, base, screenshots);
     await require('./stats-reset.cjs')(browser, base, screenshots);
     await checkCorrectCelebration(browser, base, screenshots);
     await checkArcadeRounds(browser, base, screenshots);

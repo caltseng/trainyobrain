@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { FrameSettings } from './GameSettings.tsx';
+import { useGameClock } from './GameRules.tsx';
 import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import {
@@ -23,6 +24,7 @@ import { bestLabel } from './players.ts';
 type FrameSettingsValue = { mode: FrameMode; size: FrameSize };
 
 export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<FrameSettingsValue>; initialSettings?: FrameSettingsValue }) {
+  const gameNow = useGameClock();
   const settings = arcade?.settings ?? initialSettings;
   const [profile, setProfile] = useState(() => ({ ...readFrameProfile(), ...settings }));
   const [frame, setFrame] = useState<Frame | null>(() => settings ? generateFrame(profile.mode, profile.size) : null);
@@ -42,9 +44,9 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
       if (advancing.current) focusVisibleGameControl(choicesRef.current);
       else focusGameControl(firstChoice.current);
       advancing.current = false;
-      started.current = performance.now();
+      started.current = gameNow();
     }
-  }, [frame]);
+  }, [frame, gameNow]);
 
   useLayoutEffect(() => {
     if (answer) choicesRef.current?.focus({ preventScroll: true });
@@ -78,7 +80,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
 
   function pick(count: number) {
     if (!frame || answer) return;
-    const result = checkFrameAnswer(frame, count, started.current, !retried);
+    const result = checkFrameAnswer(frame, count, started.current, !retried, gameNow());
     if (!result.correct) {
       setFeedback('Not quite. Try another number!');
       setRetried(true);

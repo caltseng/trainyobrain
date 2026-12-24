@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
 import { BondSettings, FrameSettings, GridSettings, QuicksumSettings } from './GameSettings.tsx';
+import { GameRules, GameWithRules } from './GameRules.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
@@ -244,12 +245,13 @@ export function TrainingHome({ GridSum, onActiveGame }: {
     return (
       <>
         {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
-        <PlayerTag className="play-player" />
-        {completed !== null && <ArcadeProgress completed={completed} rounds={rounds} />}
-        {game === 'grid' && <GridSum initialSettings={grid} arcade={play && { ...play, settings: grid }} />}
-        {game === 'frame' && <TenFrame initialSettings={frame} arcade={play && { ...play, settings: frame }} />}
-        {game === 'bonds' && <NumberBonds initialSettings={bonds} arcade={play && { ...play, settings: bonds }} />}
-        {game === 'quicksum' && <Quicksum initialSettings={quicksum} arcade={play && { ...play, settings: quicksum }} />}
+        <GameWithRules game={game}>
+          {completed !== null && <ArcadeProgress completed={completed} rounds={rounds} />}
+          {game === 'grid' && <GridSum initialSettings={grid} arcade={play && { ...play, settings: grid }} />}
+          {game === 'frame' && <TenFrame initialSettings={frame} arcade={play && { ...play, settings: frame }} />}
+          {game === 'bonds' && <NumberBonds initialSettings={bonds} arcade={play && { ...play, settings: bonds }} />}
+          {game === 'quicksum' && <Quicksum initialSettings={quicksum} arcade={play && { ...play, settings: quicksum }} />}
+        </GameWithRules>
       </>
     );
   }
@@ -280,9 +282,9 @@ export function TrainingHome({ GridSum, onActiveGame }: {
         setPlayerMessage('');
         setPlaying(true);
       }}>
-        <div className="game-hero" data-game={game} aria-live="polite" aria-atomic="true"
+        <div className="game-hero" data-game={game}
           onPointerDown={(event) => {
-            if (event.pointerType === 'touch' && event.isPrimary) {
+            if (event.pointerType === 'touch' && event.isPrimary && event.target instanceof Element && !event.target.closest('button, dialog')) {
               swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
             }
           }}
@@ -298,8 +300,11 @@ export function TrainingHome({ GridSum, onActiveGame }: {
             if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.5) stepGame(dx < 0 ? 1 : -1);
           }}>
           <GameArt game={game} />
-          <h3>{gameNames[game]}</h3>
-          <p>{games[game].hint}</p>
+          <div className="game-hero-copy" aria-live="polite" aria-atomic="true">
+            <h3>{gameNames[game]}</h3>
+            <p>{games[game].hint}</p>
+          </div>
+          <GameRules game={game} />
         </div>
         <div className="lobby-controls">
           <fieldset className="game-shelf" ref={gamePicker}>

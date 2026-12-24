@@ -22,6 +22,8 @@ The lobby lockup and browser icon use the Headband Brain SVGs in [`public/brand/
 
 ## Training Lobby
 
+**How to play** shows the selected game's rules without starting a round. The same help is available while playing, including from direct game links. Close it with **Close** or Escape to return to play; time spent reading does not count toward your score.
+
 On the [TrainYoBrain home page](https://main-branch.com/trainyobrain/), swipe the illustrated hero or choose one of the four games on the shelf. **Quicksum** comes first and is selected by default. With a keyboard, tab to the shelf and use the arrow keys to select a game. **Arcade** is selected by default and plays a set number of rounds. Choose **Regular** for continuing practice or open **Settings** to adjust the selected game, then select **Let's play**.
 
 Starting Regular play saves your selected GridSum, Ten Frame, or Number Bonds settings in this browser without resetting records. Quicksum settings last for the current game. Use **Games** to open a game directly.

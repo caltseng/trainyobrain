@@ -570,6 +570,37 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 .game-hero h3 { margin: 0; font: 900 clamp(1.65rem, 7vw, 2.5rem)/1.1 var(--tyb-display); letter-spacing: -.035em; }
 .game-hero p { margin: 0; color: var(--tyb-muted); }
+.game-hero-copy { display: grid; gap: 4px; }
+.game .rules-trigger {
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  border-radius: var(--tyb-radius-l);
+  background: transparent;
+  color: var(--tyb-ink);
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.game .rules-trigger:hover { background: var(--tyb-accent-deep); }
+.game-rules {
+  box-sizing: border-box;
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: clamp(1rem, 5vw, 1.75rem);
+  overflow: auto;
+  border: 2px solid var(--tyb-accent);
+  border-radius: var(--tyb-radius-l);
+  background: var(--tyb-page);
+  color: var(--tyb-ink);
+  text-align: left;
+  touch-action: auto;
+  user-select: text;
+}
+.game-rules::backdrop { background: rgb(0 0 0 / .72); }
+.game-rules h2 { margin: 0; }
+.game-rules ol { padding-inline-start: 1.5em; }
+.game-rules li + li { margin-top: .5em; }
 .game-art {
   display: grid;
   grid-template-columns: repeat(3, 1em);
@@ -677,7 +708,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .player-tag { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; margin: 0; font-weight: 800; }
 .player-tag > span { min-width: 0; overflow-wrap: anywhere; }
 .player-badge { flex: none; width: 36px; height: 32px; }
-.play-player { grid-column: 1 / -1; justify-self: start; }
+.play-tools { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.play-tools > .rules-trigger { margin-inline-start: auto; }
 .summary-player { justify-content: center; margin-bottom: 10px; }
 .training-intro { display: grid; grid-template-columns: minmax(6.5rem, 1fr) auto; align-items: center; column-gap: 12px; margin-bottom: 12px; }
 .training-intro > :not(h2, .player-toggle) { grid-column: 1 / -1; }
@@ -785,7 +817,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 @media (max-width: 340px) {
   .board { gap: 4px; }
   .lobby-form, .lobby-controls { gap: 8px; }
-  .game-hero { min-height: 208px; }
+  .game-hero { min-height: 208px; padding-block: 8px; }
 }
 
 @media (max-width: 375px) {
