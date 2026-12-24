@@ -817,7 +817,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 @media (max-width: 340px) {
   .board { gap: 4px; }
   .lobby-form, .lobby-controls { gap: 8px; }
-  .game-hero { min-height: 208px; padding-block: 8px; }
+  .game-hero { --art-size: 1.75rem; min-height: 192px; padding-block: 4px; gap: 4px; }
 }
 
 @media (max-width: 375px) {

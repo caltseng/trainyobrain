@@ -35,7 +35,10 @@ async function checkGameRules(browser, base, screenshots) {
   const home = new URL('/trainyobrain/', base).href;
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
     const touch = width < 500;
-    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch });
+    const page = await browser.newPage({
+      viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch,
+      reducedMotion: touch ? 'reduce' : 'no-preference',
+    });
     try {
       await page.addInitScript(() => {
         let now = 1000;
@@ -1295,7 +1298,7 @@ async function playLobby(page, touch, screenshots, width) {
   const viewport = page.viewportSize();
   if (touch) {
     const play = await page.getByRole('button', { name: "Let's play", exact: true }).boundingBox();
-    assert(play && play.y + play.height <= viewport.height, 'the Play button must fit in the initial phone viewport');
+    assert(play && play.y + play.height <= viewport.height, `the Play button must fit in the initial ${width}x${viewport.height} phone viewport (bottom: ${play && play.y + play.height})`);
   }
   await page.screenshot({ path: path.join(screenshots, `training-lobby-${width}.png`), fullPage: true });
   await checkLobbyHeights(page, touch, screenshots);
