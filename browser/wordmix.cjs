@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-module.exports = async function checkWordMix(browser, base, screenshots) {
+module.exports = async function checkWordMix(browser, base, screenshots, trackSound, notesPlayed, expectNotes) {
   const home = new URL('/trainyobrain/', base).href;
   for (const [width, height, deviceScaleFactor] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
     const touch = width < 500;
@@ -11,6 +11,7 @@ module.exports = async function checkWordMix(browser, base, screenshots) {
     });
     page.setDefaultTimeout(10000);
     try {
+      await trackSound(page);
       await page.addInitScript(() => { Math.random = () => 0.99999; });
       const activate = (locator) => touch ? locator.tap() : locator.click();
       const getTile = (letter) => page.getByRole('group', { name: 'Letter tiles' })
@@ -62,14 +63,24 @@ module.exports = async function checkWordMix(browser, base, screenshots) {
         await activate(page.getByRole('button', { name: 'Clear', exact: true }));
       }
       await page.context().setOffline(true);
+      const beforeWrong = await notesPlayed(page);
       await answer('ETACHER');
       const status = page.locator('.wordmix .frame-feedback');
       await status.getByText('Not quite. Try another order.').waitFor();
       assert.equal((await slots.allTextContents()).join(''), 'ETACHER');
+      await page.waitForFunction((count) => window.audioNotes.length >= count, beforeWrong + 7);
+      const picks = await page.evaluate((offset) =>
+        window.audioNotes.slice(offset, offset + 7).map(([pitch]) => pitch), beforeWrong,
+      );
+      assert.equal(picks[0], 523, 'the first letter starts at the first pitch');
+      assert(picks.every((pitch, i) => i === 0 || pitch > picks[i - 1]), 'letter picks climb through the final tile');
+      let offset = await expectNotes(page, beforeWrong + 7, [392, 330]);
       await activate(page.getByRole('button', { name: 'Undo', exact: true }));
+      offset = await expectNotes(page, offset, [392]);
       assert.equal(await slots.last().textContent(), '');
       assert.equal(await getTile('R').count(), 1);
       await activate(page.getByRole('button', { name: 'Clear', exact: true }));
+      await expectNotes(page, offset, [392]);
       assert((await slots.allTextContents()).every((letter) => letter === ''));
       await answer('TEACHER');
       await page.getByRole('heading', { name: /^Arcade complete!/ }).waitFor();

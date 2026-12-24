@@ -2013,8 +2013,13 @@ async function checkVictoryRotation(browser, base, screenshots) {
       const afterAnswer = await expectNotes(page, beforeAnswer, [523, 659, 784]);
       await page.clock.runFor(950);
       await summary.waitFor();
-      const victory = [523, 659, 784, variant === 'best' ? 1047 : 880];
+      const victory = variant === 'best'
+        ? [523, 659, 784, 1047, 1319, 523, 784, 1047, 1568]
+        : [523, 659, 784, 1047, 523, 659, 784, 1047];
       let afterVictory = await expectNotes(page, afterAnswer, victory);
+      const starts = await page.evaluate((offset) => window.audioStarts.slice(offset), afterAnswer);
+      assert(starts.at(-5) < starts.at(-4), 'the finishing chord follows the rising fanfare');
+      assert(starts.slice(-4).every((start) => start === starts.at(-1)), 'the finishing chord plays together');
       assert.equal(await scene.getAttribute('data-variant'), variant);
       assert.equal(await scene.getAttribute('aria-hidden'), 'true');
       assert(await summary.evaluate((element) => element.matches(':focus')));
@@ -2197,12 +2202,14 @@ async function checkCorrectCelebration(browser, base, screenshots) {
             const [first, second, last] = findBonds(values)[0];
             await activate(tiles.nth(first));
             await activate(tiles.nth(second));
-            beforeAnswer = await expectNotes(page, 0, [523, 523]);
+            beforeAnswer = await expectNotes(page, 0, [523, 659]);
             await activate(tiles.nth(last));
           }
           const fx = play.locator(`.correct-celebration[data-board=${board}]`);
           await fx.locator('.correct-badge').waitFor();
-          await expectNotes(page, beforeAnswer, [523, 659, 784]);
+          await expectNotes(page, beforeAnswer, board === 'petals' || board === 'rows'
+            ? [784, 523, 659, 784]
+            : [523, 659, 784]);
           assert.equal(await fx.getAttribute('aria-hidden'), 'true');
           const evidence = await fx.evaluate((element) => {
             const animations = element.getAnimations({ subtree: true });
@@ -2707,16 +2714,35 @@ async function playPlayers(page, touch, screenshots, width) {
   assert(await page.evaluate(() => localStorage.getItem('trainyobrain.arcade-stats.v1') !== null), 'Rocket keeps the times');
 }
 
-async function trackSound(page) {
-  await page.addInitScript(() => {
+async function trackSound(page, delay = 0) {
+  await page.addInitScript((delay) => {
     window.audioNotes = [];
+    window.audioStarts = [];
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function (...args) {
       window.audioNotes.push([this.frequency.value, this.context.state]);
+      window.audioStarts.push(args[0]);
       window.lastSoundContext = this.context;
+      if (delay) args[0] += delay;
       return start.apply(this, args);
     };
-  });
+    if (delay) {
+      window.audioOutputs = [];
+      const stop = OscillatorNode.prototype.stop;
+      OscillatorNode.prototype.stop = function (when) { return stop.call(this, when + delay); };
+      const connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (...args) {
+        if (args[0] === this.context.destination) window.audioOutputs.push({ node: this, disconnected: false });
+        return connect.apply(this, args);
+      };
+      const disconnect = AudioNode.prototype.disconnect;
+      AudioNode.prototype.disconnect = function (...args) {
+        const output = window.audioOutputs.find(({ node }) => node === this);
+        if (output) output.disconnected = true;
+        return disconnect.apply(this, args);
+      };
+    }
+  }, delay);
 }
 
 const notesPlayed = (page) => page.evaluate(() => window.audioNotes.length);
@@ -2733,7 +2759,8 @@ async function checkGridSound(browser, base, screenshots) {
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
     const touch = width < 500;
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch });
-    await trackSound(page);
+    // Keep scheduled notes alive so an early disconnect cannot be mistaken for natural cleanup.
+    await trackSound(page, width === 1440 ? 30 : 0);
     if (width === 320) {
       await page.addInitScript(() => {
         const key = 'trainyobrain.make-10.v1';
@@ -2778,11 +2805,30 @@ async function checkGridSound(browser, base, screenshots) {
     const values = (await tiles.allTextContents()).map(Number);
     const group = findCombination(values, 10);
     assert(group);
-    for (const index of group) {
+    const activate = (tile) => touch ? tile.tap() : tile.click();
+    const first = tiles.nth(group[0]);
+    await activate(first);
+    await expectNotes(page, 0, [523]);
+    await activate(first);
+    const offset = await expectNotes(page, 1, [392]);
+    for (const [position, index] of group.entries()) {
       const tile = tiles.nth(index);
-      await (touch ? tile.tap() : tile.click());
+      await activate(tile);
+      await page.waitForFunction((count) => window.audioNotes.length >= count, offset + position + 1);
     }
-    const noteCount = await expectNotes(page, 0, [523, 659]);
+    const pitches = await page.evaluate(([offset, count]) =>
+      window.audioNotes.slice(offset, offset + count).map(([pitch]) => pitch), [offset, group.length],
+    );
+    assert.equal(pitches[0], 523, 'a fresh GridSum selection starts at the first pitch');
+    assert(pitches.every((pitch, i) => i === 0 || pitch > pitches[i - 1]), 'GridSum picks climb through the banking click');
+    let noteCount = await expectNotes(page, offset + group.length, [523, 659]);
+    if (width === 1440) {
+      const groupOutput = await page.evaluate(() => window.audioOutputs.length - 1);
+      await activate(page.locator('[data-tile]:not([disabled])').first());
+      noteCount = await expectNotes(page, noteCount, [523]);
+      assert.equal(await page.evaluate((index) => window.audioOutputs[index].disconnected, groupOutput), false,
+        'starting the next group does not cut off the previous confirmation');
+    }
     const boardTop = () => page.locator('.board').evaluate((el) => el.getBoundingClientRect().top + scrollY);
     const beforeMute = await boardTop();
     if (touch) await sound.tap();
@@ -2793,6 +2839,10 @@ async function checkGridSound(browser, base, screenshots) {
       await page.keyboard.press('Space');
     }
     await assertSound(false);
+    if (width === 1440) {
+      assert(await page.evaluate(() => window.audioOutputs.every((output) => output.disconnected)),
+        'mute disconnects both tile and feedback audio');
+    }
     assert.equal(await boardTop(), beforeMute, 'muting does not move the board');
     if (width === 1440 || width === 390) {
       await page.screenshot({ path: path.join(screenshots, `sound-after-arcade-${width}.png`), fullPage: true });
@@ -2997,7 +3047,7 @@ async function run() {
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
     if (process.argv.includes('--wordmix-only')) {
-      await require('./wordmix.cjs')(browser, base, screenshots);
+      await require('./wordmix.cjs')(browser, base, screenshots, trackSound, notesPlayed, expectNotes);
       console.log('WordMix checks passed.');
       return;
     }
@@ -3057,7 +3107,7 @@ async function run() {
       if (headerOnly) return;
       await checkLobbyFeedback(browser, base, screenshots);
       await checkGameRules(browser, base, screenshots);
-      await require('./wordmix.cjs')(browser, base, screenshots);
+      await require('./wordmix.cjs')(browser, base, screenshots, trackSound, notesPlayed, expectNotes);
       await require('./stats-reset.cjs')(browser, base, screenshots);
       await checkCorrectCelebration(browser, base, screenshots);
       await checkArcadeRounds(browser, base, screenshots);
