@@ -24,6 +24,7 @@ Pick a game in the lobby, choose a mode, then select **Let's play**.
 - [**WordMix**](https://trainyobrain.com/?game=wordmix): Put the mixed-up letters in order. Use **Hint** to reveal the clue, or **Undo** or **Clear** to make another try. **Max letters** lets you choose a cap of 3–7 letters; shorter words can still appear. Arcade stats are tracked separately for each cap.
 
 <img src="docs/screenshots/ten-frame.jpg" width="280" alt="Ten Frame puzzle with dots in a two-row grid and numbered answer buttons">
+<img src="docs/screenshots/wordmix.jpg" width="280" alt="WordMix puzzle with scrambled letter tiles, empty answer slots, and a revealed clue">
 
 More screenshots: [GridSum](docs/screenshots/gridsum.jpg), [Number Bonds](docs/screenshots/number-bonds.jpg), [Quicksum](docs/screenshots/quicksum.jpg), and [Arcade finish](docs/screenshots/arcade-finish.jpg).
 
