@@ -175,9 +175,14 @@ async function checkHeaderAndQuicksum(browser, base) {
       await assertFits(page);
     };
     await verify();
-    for (const name of ['Home', ...games.map(([name]) => name)]) {
+    const nav = page.getByRole('navigation', { name: 'Direct game links' });
+    const maxTabs = await page.locator('a[href], button, input, select, textarea, [tabindex]').count();
+    for (let tab = 0; tab < maxTabs && !(await nav.locator(':focus').count()); tab++) {
       await page.keyboard.press('Tab');
-      const link = page.getByRole('link', { name, exact: true });
+    }
+    for (const [index, name] of ['Home', ...games.map(([name]) => name)].entries()) {
+      if (index > 0) await page.keyboard.press('Tab');
+      const link = nav.getByRole('link', { name, exact: true });
       assert(await link.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'));
     }
     for (const [name, slug] of games) {
