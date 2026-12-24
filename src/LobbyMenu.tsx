@@ -34,7 +34,7 @@ export function LobbyMenu() {
         </svg>
       </button>
       <ul className="lobby-menu-list" id="lobby-menu-list" hidden={!open}>
-        <li><a className="stats-link" href="?view=stats">Stats</a></li>
+        <li><a href="?view=stats">Stats</a></li>
         <li>
           <details className="lobby-about">
             <summary>About &amp; contact</summary>
@@ -45,6 +45,7 @@ export function LobbyMenu() {
             </ul>
           </details>
         </li>
+        <li><a href="https://github.com/caltseng/trainyobrain/issues/new">Feedback and requests</a></li>
       </ul>
     </div>
   );
