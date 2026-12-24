@@ -82,7 +82,7 @@ export function readProfile(storage?: Pick<Storage, 'getItem'>) {
   }
 }
 
-export function saveProfile(preferences: Preferences, records: Records, storage?: Pick<Storage, 'setItem'>) {
+function saveProfile(preferences: Preferences, records: Records, storage?: Pick<Storage, 'setItem'>) {
   try {
     (storage ?? playerStorage()).setItem(key, JSON.stringify({ preferences, records }));
     return true;
@@ -91,9 +91,9 @@ export function saveProfile(preferences: Preferences, records: Records, storage?
   }
 }
 
-export type BoardSettings = Pick<Preferences, 'level' | 'mode' | 'timed'>;
+type BoardSettings = Pick<Preferences, 'level' | 'mode' | 'timed'>;
 
-export type BoardSave =
+type BoardSave =
   | { status: 'saved' | 'failed'; previous: Records; records: Records }
   | { status: 'unreadable'; warning: string };
 

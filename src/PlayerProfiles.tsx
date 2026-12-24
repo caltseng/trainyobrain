@@ -48,7 +48,7 @@ const icons = {
   players: 'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8Z M2 21v-1a6 6 0 0 1 12 0v1 M16 3.5a4 4 0 0 1 0 7.5 M18 14a6 6 0 0 1 4 6v1',
 };
 
-export function Icon({ name }: { name: keyof typeof icons }) {
+function Icon({ name }: { name: keyof typeof icons }) {
   return (
     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
       strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
