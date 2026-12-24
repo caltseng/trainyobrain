@@ -1929,6 +1929,7 @@ async function playArcade(page, touch, screenshots, width) {
   await activate(page.getByRole('button', { name: 'Pick another game' }));
   await page.locator('html[data-grid-audio-closed="closed"]').waitFor();
   assert.equal(await regularStorage(), saved);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await checkSavedStats();
   for (const name of ['GridSum', 'Ten Frame', 'Number Bonds']) {
     await page.getByRole('region', { name }).getByText('Runs finished: 2', { exact: true }).waitFor();
