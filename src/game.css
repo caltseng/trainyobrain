@@ -522,7 +522,25 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .arcade-summary-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .arcade-summary-actions button { min-width: 160px; padding-inline: 20px; }
 .stats-link { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 12px; color: var(--tyb-lime); font-weight: 750; }
-.training-home > .stats-link { margin-top: 8px; }
+.lobby-menu { position: relative; flex: none; margin-inline-start: auto; }
+.game .lobby-menu-toggle { display: grid; place-items: center; width: 44px; margin-block: -1px; padding: 0; color: var(--tyb-ink); }
+.lobby-menu-toggle[aria-expanded=true] { border-color: var(--tyb-lime); }
+.lobby-menu-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 10rem;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--tyb-border);
+  border-radius: var(--tyb-radius-m);
+  background: var(--tyb-surface);
+  list-style: none;
+}
+.lobby-menu-list[hidden] { display: none; }
+.lobby-menu-list .stats-link { display: flex; }
 .stats-page { grid-column: 1 / -1; min-width: 0; }
 .stats-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .stats-header h2 { margin: 0; font-size: clamp(1.65rem, 7vw, 2.3rem); }
