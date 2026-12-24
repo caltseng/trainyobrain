@@ -716,7 +716,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   min-height: 44px;
   cursor: pointer;
   text-align: center;
-  font-size: clamp(.78rem, 3.5vw, .95rem);
+  font-size: clamp(.7rem, 3.5vw, .95rem);
   font-weight: 750;
   line-height: 1.15;
   overflow-wrap: anywhere;
