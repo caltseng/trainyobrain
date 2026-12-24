@@ -2707,8 +2707,8 @@ async function playPlayers(page, touch, screenshots, width) {
   assert(await page.evaluate(() => localStorage.getItem('trainyobrain.arcade-stats.v1') !== null), 'Rocket keeps the times');
 }
 
-async function trackSound(page) {
-  await page.addInitScript(() => {
+async function trackSound(page, delay = 0) {
+  await page.addInitScript((delay) => {
     window.audioNotes = [];
     window.audioStarts = [];
     const start = OscillatorNode.prototype.start;
@@ -2716,9 +2716,26 @@ async function trackSound(page) {
       window.audioNotes.push([this.frequency.value, this.context.state]);
       window.audioStarts.push(args[0]);
       window.lastSoundContext = this.context;
+      if (delay) args[0] += delay;
       return start.apply(this, args);
     };
-  });
+    if (delay) {
+      window.audioOutputs = [];
+      const stop = OscillatorNode.prototype.stop;
+      OscillatorNode.prototype.stop = function (when) { return stop.call(this, when + delay); };
+      const connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (...args) {
+        if (args[0] === this.context.destination) window.audioOutputs.push({ node: this, disconnected: false });
+        return connect.apply(this, args);
+      };
+      const disconnect = AudioNode.prototype.disconnect;
+      AudioNode.prototype.disconnect = function (...args) {
+        const output = window.audioOutputs.find(({ node }) => node === this);
+        if (output) output.disconnected = true;
+        return disconnect.apply(this, args);
+      };
+    }
+  }, delay);
 }
 
 const notesPlayed = (page) => page.evaluate(() => window.audioNotes.length);
@@ -2735,7 +2752,8 @@ async function checkGridSound(browser, base, screenshots) {
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
     const touch = width < 500;
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch });
-    await trackSound(page);
+    // Keep scheduled notes alive so an early disconnect cannot be mistaken for natural cleanup.
+    await trackSound(page, width === 1440 ? 30 : 0);
     if (width === 320) {
       await page.addInitScript(() => {
         const key = 'trainyobrain.make-10.v1';
@@ -2789,7 +2807,14 @@ async function checkGridSound(browser, base, screenshots) {
     );
     assert.equal(pitches[0], 523, 'a fresh GridSum selection starts at the first pitch');
     assert(pitches.every((pitch, i) => i === 0 || pitch > pitches[i - 1]), 'GridSum picks climb through the banking click');
-    const noteCount = await expectNotes(page, offset + group.length, [523, 659]);
+    let noteCount = await expectNotes(page, offset + group.length, [523, 659]);
+    if (width === 1440) {
+      const groupOutput = await page.evaluate(() => window.audioOutputs.length - 1);
+      await activate(page.locator('[data-tile]:not([disabled])').first());
+      noteCount = await expectNotes(page, noteCount, [523]);
+      assert.equal(await page.evaluate((index) => window.audioOutputs[index].disconnected, groupOutput), false,
+        'starting the next group does not cut off the previous confirmation');
+    }
     const boardTop = () => page.locator('.board').evaluate((el) => el.getBoundingClientRect().top + scrollY);
     const beforeMute = await boardTop();
     if (touch) await sound.tap();
@@ -2800,6 +2825,10 @@ async function checkGridSound(browser, base, screenshots) {
       await page.keyboard.press('Space');
     }
     await assertSound(false);
+    if (width === 1440) {
+      assert(await page.evaluate(() => window.audioOutputs.every((output) => output.disconnected)),
+        'mute disconnects both tile and feedback audio');
+    }
     assert.equal(await boardTop(), beforeMute, 'muting does not move the board');
     if (width === 1440 || width === 390) {
       await page.screenshot({ path: path.join(screenshots, `sound-after-arcade-${width}.png`), fullPage: true });
