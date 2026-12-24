@@ -170,10 +170,13 @@ async function checkHeaderAndQuicksum(browser, base) {
       assert.deepEqual(await links.evaluateAll((elements) => elements.map((el) => el.getAttribute('href'))), [
         './', ...games.map(([, game]) => `?game=${game}`),
       ]);
+      const rows = new Set();
       for (const link of await links.all()) {
         const box = await link.boundingBox();
         assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
+        rows.add(box.y);
       }
+      if (width === 320) assert.equal(rows.size, 1, 'all six direct links fit on one row');
       await assertFits(page);
     };
     await verify();

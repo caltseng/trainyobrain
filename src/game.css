@@ -922,6 +922,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 340px) {
+  #standalone-header .game-nav { justify-content: space-between; gap: 1px; }
+  #standalone-header .toolbar-link { padding-inline: 0; font-size: .75rem; }
   .board { gap: 4px; }
   .lobby-form, .lobby-controls { gap: 8px; }
 }
