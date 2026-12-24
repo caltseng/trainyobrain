@@ -207,6 +207,20 @@
   padding: 0 4px 8px;
 }
 .pace { margin: -4px 4px 7px; color: var(--tyb-muted); font-size: .79rem; }
+.grid-sum-tools, .lobby-play-actions { display: flex; align-items: center; gap: 8px; }
+.grid-sum-tools { justify-content: space-between; margin-bottom: 7px; }
+.grid-sum-tools .pace { margin-block: 0; }
+.game .sound-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 7rem;
+  padding-inline: 8px;
+  font-size: .875rem;
+  white-space: nowrap;
+}
 .play-area h2 { margin: 0 0 10px; font-size: clamp(1.3rem, 3.2vw, 1.75rem); line-height: 1.15; }
 
 /* 5. GridSum */
@@ -324,7 +338,6 @@
 .settings { display: grid; gap: 8px; padding-bottom: 12px; }
 .settings label { display: grid; gap: 3px; font-weight: 620; font-size: .88rem; }
 .settings select { width: 100%; padding: 0 8px; }
-.settings .check { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 /* Number Bonds maximum: preset pills plus Custom, which reveals a full picker. */
 .settings .max-picker { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .settings .max-picker legend { padding: 0; margin: 0 0 3px; color: inherit; font-weight: 620; font-size: .88rem; }
@@ -683,6 +696,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .lobby-settings summary span { color: var(--tyb-muted); font-size: 1.3rem; }
 .lobby-settings legend { color: var(--tyb-muted); margin-bottom: 5px; }
 .lobby-form button.lobby-play {
+  flex: 1;
   min-height: 58px;
   border-radius: var(--tyb-radius-pill);
   font-size: 1.4rem;
