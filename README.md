@@ -31,9 +31,11 @@ Count the dots in a five- or ten-frame. Choose **Missing from 5/10** to count th
 
 ### [Number Bonds](https://main-branch.com/trainyobrain/?game=number-bonds)
 
-Find the one trio that fits: two numbers and their sum. Pick them in any order. Under **Layout**, choose **Rows** or **Petals**.
+Find the one trio that fits: two numbers and their sum. Pick them in any order. The game starts in **Petals**; use **Layout** to switch to **Rows**.
 
-![Number Bonds puzzle in the Rows layout with five tiles and 16 selected](docs/screenshots/number-bonds.jpg)
+![Number Bonds puzzle with five numbered petals arranged around a circle and the 4 petal selected](docs/screenshots/number-bonds.jpg)
+
+*Default setup: five tiles in the Petals layout, with values up to 10.*
 
 ### [Quicksum](https://main-branch.com/trainyobrain/?game=quicksum)
 
