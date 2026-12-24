@@ -1423,8 +1423,12 @@ async function checkGridControls(browser, base, screenshots) {
           const copy = await prompt.boundingBox();
           const box = await totalPanel.boundingBox();
           const target = await total.boundingBox();
-          assert.equal(copy.y, box.y, 'the prompt and total align in one row');
-          assert(copy.x + copy.width < box.x, 'the total sits beside the prompt');
+          if (width <= 360) {
+            assert(box.y >= copy.y + copy.height - 1, `the total wraps below the prompt at ${width}px`);
+          } else {
+            assert.equal(copy.y, box.y, 'the prompt and total align in one row');
+            assert(copy.x + copy.width < box.x, 'the total sits beside the prompt');
+          }
           assert(target.height >= 44 && target.width >= 44, `total ${target.width} × ${target.height}px at ${width}px`);
           if (box.height > 64) {
             const blocks = await page.locator('.grid-sum-controls :is(strong, p, .answer-status, label, select)').evaluateAll((els) =>
@@ -3245,8 +3249,10 @@ async function run() {
       const totalBox = await totalPanel.boundingBox();
       const numberBoardBox = await numberBoard.boundingBox();
       assert(totalBox.y + totalBox.height <= numberBoardBox.y, 'the total panel belongs above the board');
-      assert.equal(totalBox.y, promptBox.y, 'the total and grouping prompt align at the top');
-      assert(totalBox.x >= promptBox.x + promptBox.width, 'the total sits beside the prompt');
+      if (width > 360) {
+        assert.equal(totalBox.y, promptBox.y, 'the total and grouping prompt align at the top');
+        assert(totalBox.x >= promptBox.x + promptBox.width, 'the total sits beside the prompt');
+      }
       await page.locator('.grid-sum-prompt').getByText('Add up every tile.', { exact: true }).waitFor();
       assert.equal(await total.evaluate((select) => select.selectedOptions[0].textContent), 'Pick the answer');
       assert((await totalPanel.locator('label').boundingBox()).width <= 1,

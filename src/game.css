@@ -986,10 +986,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
 
 @media (max-width: 360px) {
   .lobby-options :is(.settings, .max-picker) > label { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  /* Keep "Add up every tile." on one line beside the picker so the row stays compact. */
-  .game .answer select { padding: 0 30px 0 10px; font-size: .875rem; }
-  .answer::after { right: 11px; }
-  .grid-sum-prompt strong { font-size: .9375rem; }
+  /* Wide system fonts can't fit the instruction beside the picker here, so the picker wraps below it.
+     The prompt reserves its tallest common height so the board stays put. */
+  .grid-sum-controls { flex-wrap: wrap; }
+  .grid-sum-prompt { flex-basis: 100%; min-height: 3.5rem; }
 }
 
 @media (max-width: 340px) {
