@@ -17,7 +17,8 @@ import {
   type BondRound,
   type BondSettings,
 } from './number-bonds.ts';
-import { beatsBest, secondsLabel, timeSince } from './timing.ts';
+import { cannotSave } from './storage-warnings.ts';
+import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
 import { useGameClock, useGamePaused } from './GameRules.tsx';
 import { bestLabel } from './players.ts';
 
@@ -85,7 +86,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
     const timer = window.setTimeout(() => {
       advancing.current = true;
       start(profile.settings);
-    }, 900);
+    }, advanceDelay);
     return () => window.clearTimeout(timer);
   }, [paused, round, profile.settings, arcade?.finished]);
 
@@ -102,7 +103,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
     const saved = readBondProfile();
     const latest = profile.warning || saved.warning ? profile : saved;
     const next = { settings, best: solved ? recordBond(latest.best, settings, solved, duration) : latest.best };
-    const warning = saveBondProfile(next) ? '' : 'This browser cannot save your progress.';
+    const warning = saveBondProfile(next) ? '' : cannotSave;
     setProfile({ ...next, warning });
     return latest.best;
   }
@@ -141,9 +142,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
       <section
         className="play-area number-bonds" data-game="bonds"
         aria-labelledby="bond-prompt"
-        onKeyDown={(event) => {
-          if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
-        }}
+        onKeyDown={preventRepeatActivation}
       >
         <div className="game-prompt">
           <h2 id="bond-prompt">Find the three-number bond</h2>

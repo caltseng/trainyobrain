@@ -1,5 +1,11 @@
 export type BestTimes = Readonly<Record<string, number>>;
 
+export const advanceDelay = 900;
+
+export function preventRepeatActivation(event: Pick<KeyboardEvent, 'key' | 'repeat' | 'preventDefault'>) {
+  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+}
+
 export function timeSince(start: number, now: number = performance.now()) {
   return Math.max(1, Math.round(now - start));
 }

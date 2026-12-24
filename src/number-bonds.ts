@@ -1,4 +1,6 @@
+import { isObject } from './guards.ts';
 import { playerStorage } from './players.ts';
+import { cannotLoad } from './storage-warnings.ts';
 import { keepBest, type BestTimes } from './timing.ts';
 import { shuffle } from './shuffle.ts';
 
@@ -33,10 +35,6 @@ export function petalGeometry(count: number) {
   const inner = Math.max(0.14, ((width / 2) / Math.tan(Math.PI / count)) * 1.08);
   const length = Math.min(0.47 - inner, width * 1.4);
   return { width, length, radius: inner + length / 2, inner };
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 // Layout is read separately: profiles saved before it existed have none and load as Rows.
@@ -167,7 +165,7 @@ export function readBondProfile(storage?: Pick<Storage, 'getItem'>): BondProfile
     const layout = (data.settings as { layout?: unknown }).layout;
     return { settings: { tiles, maximum, layout: isBondLayout(layout) ? layout : 'rows' }, best, warning: '' };
   } catch {
-    return { ...initial, warning: 'Saved progress could not be loaded.' };
+    return { ...initial, warning: cannotLoad };
   }
 }
 

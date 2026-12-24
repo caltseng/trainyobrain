@@ -1,5 +1,6 @@
 import { validArcadeRounds } from './arcade.ts';
 import { levels, modes } from './board.ts';
+import { isKey, isObject } from './guards.ts';
 import { validBondSettings } from './number-bonds.ts';
 import { playerStorage } from './players.ts';
 import { addendCounts, validQuicksumMaximum } from './quicksum.ts';
@@ -44,7 +45,7 @@ export function describeCategory(category: string): { game: GameId; label: strin
     return String(maximum) === first && validWordMixMaximum(maximum) ? { game, label: `Max letters: ${maximum}` } : undefined;
   }
   if (!first || !second || extra !== undefined) return;
-  if (game === 'grid' && hasKey(levels, first) && hasKey(modes, second)) {
+  if (game === 'grid' && isKey(first, levels) && isKey(second, modes)) {
     const { label, size } = levels[first];
     return { game, label: `${label} (${size} by ${size}) / ${modes[second]}` };
   }
@@ -61,14 +62,6 @@ export function describeCategory(category: string): { game: GameId; label: strin
   if (game === 'quicksum' && addendCounts.includes(a) && validQuicksumMaximum(b)) {
     return { game, label: `${a} numbers to add / maximum ${b}` };
   }
-}
-
-function hasKey<T extends object>(object: T, key: string): key is keyof T & string {
-  return Object.hasOwn(object, key);
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function validTime(value: unknown): value is number {

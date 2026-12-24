@@ -1,3 +1,5 @@
+import { shuffle } from './shuffle.ts';
+
 export const levels = {
   beginner: { label: 'Beginner', size: 3, max: 9, target: 10 },
   easy: { label: 'Easy', size: 4, max: 9, target: 10 },
@@ -42,11 +44,7 @@ export function generateBoard(level: Level, mode: Mode, random: Random = Math.ra
     values.push(...split(target, count, max, random));
     slots -= count;
   }
-  for (let i = values.length - 1; i > 0; i--) {
-    const j = choose(0, i, random);
-    [values[i], values[j]] = [values[j], values[i]];
-  }
-  return values;
+  return shuffle(values, random);
 }
 
 export function findCombination(tiles: readonly (number | null)[], target: number): number[] | null {

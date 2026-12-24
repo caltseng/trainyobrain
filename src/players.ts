@@ -1,6 +1,8 @@
 // Player profiles live only in this browser. Each player's saved data uses its own keys, scoped by a
 // generated id rather than the name, so renaming keeps data and two players may share a name.
 
+import { isObject } from './guards.ts';
+
 export const playersKey = 'trainyobrain.players.v1';
 // Keys saved before profiles existed. They are never moved or rewritten: with no players they are
 // used as before, and a first player who takes the existing times simply owns them.
@@ -43,10 +45,6 @@ export type Result = { ok: true; player?: Player; warning: string } | { ok: fals
 
 const unreadable = 'Players could not be loaded in this browser.';
 const unsaved = 'This browser could not save players.';
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 function isLook(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < looks.length;
@@ -193,7 +191,7 @@ export function playerStorage(storage?: WriteStorage): Pick<Storage, 'getItem' |
   };
 }
 
-function newId() {
+export function newId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 

@@ -6,6 +6,8 @@
 
 Keep the play area steady when selections, answer entry, feedback, and the next problem change. Reserve room for changing controls and feedback. Keep feedback focus in the play area and move it to a visible control if one is available on automatic advance. Reveal an off-screen control only during explicit navigation, such as starting a new game.
 
+Games share the 900 ms advance delay with the final Arcade summary, and suppress repeated Enter and Space keydowns in the play area. Both behaviors are defined in [`src/timing.ts`](../src/timing.ts).
+
 ## Design system
 
 App styles are scoped to TrainYoBrain. [`src/game.css`](../src/game.css) defines the tokens on `<html class="tyb">`; arcade and personal-best celebration styles live in [`src/arcade-celebration.css`](../src/arcade-celebration.css). The Main Branch header uses the app's dark palette and display type in every site theme. Neither the standalone site nor the Main Branch header shows a row of game links: the lobby shows the TrainYoBrain lockup, games return to it with **Quit**, and Stats with **Back to Home**. The page title stays available to screen readers.

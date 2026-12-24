@@ -4,7 +4,7 @@ import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { useGameClock, useGamePaused } from './GameRules.tsx';
 import { WordMixSettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
-import { secondsLabel, timeSince } from './timing.ts';
+import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
 import { defaultWordMixMaximum, drawWordMixArcade, generateWordMix } from './wordmix.ts';
 
 export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<number>; initialSettings?: number }) {
@@ -52,7 +52,7 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
 
   useEffect(() => {
     if (paused || !solved || arcade?.finished) return;
-    const timer = window.setTimeout(() => start(maximum), 900);
+    const timer = window.setTimeout(() => start(maximum), advanceDelay);
     return () => window.clearTimeout(timer);
   }, [paused, solved, maximum, arcade?.finished, puzzle]);
 
@@ -88,9 +88,7 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
   return (
     <>
       <section className="play-area wordmix" data-game="wordmix" aria-labelledby="wordmix-prompt"
-        onKeyDown={(event) => {
-          if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
-        }}>
+        onKeyDown={preventRepeatActivation}>
         <div className="game-prompt">
           <h2 id="wordmix-prompt">Make the word</h2>
           <div className="wordmix-tools">

@@ -4,7 +4,7 @@ import { QuicksumSettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import type { ArcadePlay } from './arcade.ts';
 import { defaultQuicksumSettings, generateQuicksum, validQuicksumMaximum } from './quicksum.ts';
-import { secondsLabel, timeSince } from './timing.ts';
+import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
 import { useGameClock, useGamePaused } from './GameRules.tsx';
 
 type QuicksumSettingsValue = typeof defaultQuicksumSettings;
@@ -47,7 +47,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
 
   useEffect(() => {
     if (paused || !solved || arcade?.finished) return;
-    const timer = window.setTimeout(() => start(settings), 900);
+    const timer = window.setTimeout(() => start(settings), advanceDelay);
     return () => window.clearTimeout(timer);
   }, [paused, solved, settings, arcade?.finished]);
 
@@ -56,9 +56,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
       <section
         className="play-area quicksum" data-game="quicksum"
         aria-labelledby="quicksum-prompt"
-        onKeyDown={(event) => {
-          if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
-        }}
+        onKeyDown={preventRepeatActivation}
       >
         <div className="game-prompt">
           <h2 id="quicksum-prompt">Add the numbers</h2>

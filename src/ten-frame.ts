@@ -1,4 +1,6 @@
+import { isObject } from './guards.ts';
 import { playerStorage } from './players.ts';
+import { cannotLoad } from './storage-warnings.ts';
 import { keepBest, timeSince, type BestTimes } from './timing.ts';
 
 const key = 'trainyobrain.ten-frame.v1';
@@ -58,10 +60,6 @@ interface FrameProfile {
 
 const initialProfile: FrameProfile = { mode: 'count', size: 10, best: {} };
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 export function isFrameMode(value: unknown): value is FrameMode {
   return typeof value === 'string' && Object.hasOwn(frameModes, value);
 }
@@ -99,7 +97,7 @@ export function readFrameProfile(storage?: Pick<Storage, 'getItem'>): FrameProfi
       warning: '',
     };
   } catch {
-    return { ...initialProfile, warning: 'Saved progress could not be loaded.' };
+    return { ...initialProfile, warning: cannotLoad };
   }
 }
 
