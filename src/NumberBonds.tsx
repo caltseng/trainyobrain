@@ -149,7 +149,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
           <GameSoundToggle />
         </div>
         {!arcade && <p className="pace">
-          {best === undefined ? 'No time limit. Set your first best time!' : `Your best: ${secondsLabel(best)}`}
+          {best === undefined ? 'Set your first best time!' : `Your best: ${secondsLabel(best)}`}
         </p>}
         <div className="board-wrap">
           <div
