@@ -16,9 +16,10 @@ import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bo
 import { readProfile, saveBoardProfile } from './profile.ts';
 import { defaultQuicksumSettings, largestMaximum, validQuicksumMaximum } from './quicksum.ts';
 import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
-import { secondsLabel } from './timing.ts';
+import { cannotSave } from './storage-warnings.ts';
+import { advanceDelay, secondsLabel } from './timing.ts';
 import { NextPlayer, PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
-import { currentPlayer } from './players.ts';
+import { currentPlayer, newId } from './players.ts';
 import { defaultWordMixMaximum } from './wordmix.ts';
 
 const games = {
@@ -107,7 +108,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
 
   useEffect(() => {
     if (!finished || paused) return;
-    const timer = window.setTimeout(() => setSummaryDue(true), 900);
+    const timer = window.setTimeout(() => setSummaryDue(true), advanceDelay);
     return () => window.clearTimeout(timer);
   }, [finished, paused]);
 
@@ -133,7 +134,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
     if (!current || current.times.length >= rounds) return;
     current.times.push(milliseconds);
     if (current.times.length === rounds) {
-      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      const id = newId();
       const average = averageTime(current.times);
       let destination: string | undefined;
       const deferLink = (event: MouseEvent) => {
@@ -300,7 +301,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
         }
         if (mode === 'arcade') {
           startArcade();
-        } else if (!saveRegularSettings()) setSaveWarning('This browser cannot save your progress.');
+        } else if (!saveRegularSettings()) setSaveWarning(cannotSave);
         prepare();
         setPlayerMessage('');
         setPlaying(true);

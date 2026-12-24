@@ -1,5 +1,7 @@
 import { levels, modes, type Level, type Mode } from './board.ts';
+import { isKey, isObject } from './guards.ts';
 import { playerStorage } from './players.ts';
+import { cannotLoad, cannotSave } from './storage-warnings.ts';
 import { keepBest, type BestTimes } from './timing.ts';
 
 const key = 'trainyobrain.make-10.v1';
@@ -24,16 +26,8 @@ export interface Records {
 
 export const initialRecords: Records = { boards: 0, groups: 0, best: {} };
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-}
-
-function isKey<T extends object>(value: unknown, choices: T): value is keyof T {
-  return typeof value === 'string' && Object.hasOwn(choices, value);
 }
 
 export function timeCategory(prefs: Pick<Preferences, 'level' | 'mode'>, split: Split) {
@@ -83,7 +77,7 @@ export function readProfile(storage?: Pick<Storage, 'getItem'>) {
     return {
       preferences: initialPreferences,
       records: initialRecords,
-      warning: 'Saved progress could not be loaded.',
+      warning: cannotLoad,
     };
   }
 }
@@ -123,7 +117,7 @@ export function saveSoundPreference(sound: boolean) {
   if (saved.warning) return `${saved.warning} The sound setting was not saved.`;
   return saveProfile({ ...saved.preferences, sound, soundChosen: true }, saved.records)
     ? ''
-    : 'This browser cannot save your progress.';
+    : cannotSave;
 }
 
 export function recordBoard(records: Records, preferences: Preferences, groups: number, elapsed: number): Records {

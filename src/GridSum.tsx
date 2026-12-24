@@ -19,10 +19,9 @@ import {
   type Preferences,
   type Records,
 } from './profile.ts';
-import { beatsBest, clock, secondsLabel, timeSince } from './timing.ts';
+import { advanceDelay, beatsBest, clock, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
 import { bestLabel } from './players.ts';
-
-const cannotSave = 'This browser cannot save your progress.';
+import { cannotSave } from './storage-warnings.ts';
 
 function newBoard(prefs: Preferences) {
   return createGame(generateBoard(prefs.level, prefs.mode), levels[prefs.level].target);
@@ -79,7 +78,7 @@ export function GridSum({ arcade, initialSettings }: {
     const timer = window.setTimeout(() => {
       if (document.activeElement === answerPanelRef.current) pendingFocus.current = 'advance';
       start(prefs);
-    }, 900);
+    }, advanceDelay);
     return () => window.clearTimeout(timer);
   }, [paused, complete, prefs, arcade?.finished]);
 
@@ -214,9 +213,7 @@ export function GridSum({ arcade, initialSettings }: {
       <section
         className="play-area" data-game="grid"
         aria-label="Play"
-        onKeyDown={(event) => {
-          if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
-        }}
+        onKeyDown={preventRepeatActivation}
       >
         <div className="board-heading">
           <div className="speed" data-challenge={prefs.timed}>

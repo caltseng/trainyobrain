@@ -19,7 +19,8 @@ import {
   type FrameMode,
   type FrameSize,
 } from './ten-frame.ts';
-import { beatsBest, secondsLabel, type BestTimes } from './timing.ts';
+import { cannotSave } from './storage-warnings.ts';
+import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, type BestTimes } from './timing.ts';
 import { bestLabel } from './players.ts';
 
 type FrameSettingsValue = { mode: FrameMode; size: FrameSize };
@@ -61,7 +62,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
       advancing.current = true;
       setFrame(generateFrame(profile.mode, profile.size, frame.count));
       resetAnswer();
-    }, 900);
+    }, advanceDelay);
     return () => window.clearTimeout(timer);
   }, [paused, answer, frame, profile.mode, profile.size, arcade?.finished]);
 
@@ -69,7 +70,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
     const saved = readFrameProfile();
     const latest = profile.warning || saved.warning ? profile : saved;
     const next = { mode: latest.mode, size: latest.size, ...changes, best: updateBest(latest.best) };
-    const warning = saveFrameProfile(next) ? '' : 'This browser cannot save your progress.';
+    const warning = saveFrameProfile(next) ? '' : cannotSave;
     setProfile({ ...profile, ...changes, best: next.best, warning });
     return latest.best;
   }
@@ -125,9 +126,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
       <section
         className="play-area ten-frame" data-game="frame"
         aria-labelledby="frame-prompt"
-        onKeyDown={(event) => {
-          if ((event.key === 'Enter' || event.key === ' ') && event.repeat) event.preventDefault();
-        }}
+        onKeyDown={preventRepeatActivation}
       >
         <div className="game-prompt">
           <h2 id="frame-prompt">
