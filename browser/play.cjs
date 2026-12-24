@@ -56,20 +56,20 @@ async function checkHeaderAndQuicksum(browser, base) {
     for (const [name, slug] of games) {
       await page.goto(`${home}?game=${slug}`);
       await page.locator('.play-area').waitFor();
-      assert.equal(await page.locator('.arcade-progress').count(), 0, 'direct links still open regular play');
+      assert.equal(await page.locator('.arcade-progress').count(), 0, 'direct links still open Practice');
       await verify(slug);
-      for (const mode of ['Arcade', 'Regular']) {
+      for (const mode of ['Arcade', 'Practice']) {
         await page.goto(home);
         await page.getByRole('radio', { name, exact: true }).check({ force: true });
         assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked(), `${name} defaults to Arcade`);
-        if (mode === 'Regular') await page.getByRole('radio', { name: 'Regular', exact: true }).locator('..').click();
+        if (mode === 'Practice') await page.getByRole('radio', { name: 'Practice', exact: true }).locator('..').click();
         await page.getByRole('button', { name: "Let's play", exact: true }).click();
         await page.locator('.play-area').waitFor();
         if (mode === 'Arcade') {
           const rounds = slug === 'grid-sum' ? 5 : 10;
           await page.getByRole('status').filter({ hasText: `0 of ${rounds} rounds completed` }).waitFor();
         } else {
-          assert.equal(await page.locator('.arcade-progress').count(), 0, `${name} still starts regular play`);
+          assert.equal(await page.locator('.arcade-progress').count(), 0, `${name} still starts Practice`);
         }
         await verify(slug);
       }
@@ -457,12 +457,13 @@ async function play(page, screenshots) {
   await stale.getByRole('button', { name: 'New game' }).click();
   await stale.getByText('Game settings', { exact: true }).click();
   await stale.getByLabel('Play style').selectOption('timed');
-  await stale.getByLabel('Sound effects').check();
+  await stale.getByRole('switch', { name: 'Sound' }).click();
   await stale.close();
   await page.reload();
   await page.getByText('Game settings', { exact: true }).click();
   assert.equal(await page.getByLabel('Play style').inputValue(), 'timed');
-  assert.equal(await page.getByLabel('Sound effects').isChecked(), true);
+  const sound = page.getByRole('switch', { name: 'Sound' });
+  assert.equal(await sound.isChecked(), false);
   await page.getByText(/Beat your best:/).waitFor();
   await page.getByText('My records', { exact: true }).click();
   assert.equal(
@@ -471,6 +472,7 @@ async function play(page, screenshots) {
   );
   const best = page.getByText('Fastest grand-total answer', { exact: true }).locator('xpath=following-sibling::dd');
   assert.match(await best.textContent(), /^\d+\.\ds$/);
+  await sound.click();
 }
 
 async function playTenFrame(page, touch, screenshots, width) {
@@ -1214,9 +1216,9 @@ async function playLobby(page, touch, screenshots, width) {
   await page.getByLabel('Question').selectOption('missing');
   await activate(settings);
   const start = page.getByRole('button', { name: "Let's play" });
-  if (touch) await pick('Regular').locator('..').tap();
+  if (touch) await pick('Practice').locator('..').tap();
   else await pick('Arcade').press('ArrowLeft');
-  assert(await pick('Regular').isChecked());
+  assert(await pick('Practice').isChecked());
   assert.equal(await numberPicker(page, 'Rounds').count(), 0);
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
@@ -1228,8 +1230,8 @@ async function playLobby(page, touch, screenshots, width) {
   if (touch) await tapGame('Ten Frame');
   else await pick('GridSum').press('ArrowRight');
   await activate(settings);
-  assert.equal(await page.getByLabel('Frame size').inputValue(), '5', 'Regular frame size persists on returning home');
-  assert.equal(await page.getByLabel('Question').inputValue(), 'missing', 'Regular question style persists');
+  assert.equal(await page.getByLabel('Frame size').inputValue(), '5', 'Practice frame size persists on returning home');
+  assert.equal(await page.getByLabel('Question').inputValue(), 'missing', 'Practice question style persists');
   if (width === 1440) {
     await page.evaluate(() => {
       Storage.prototype.setItem = () => {
@@ -1751,7 +1753,7 @@ async function playArcade(page, touch, screenshots, width) {
   await activate(settings);
   await page.getByLabel('Difficulty').selectOption('hard');
   await page.getByLabel('Play style').selectOption('timed');
-  await page.getByLabel('Sound effects').check();
+  assert(await page.getByRole('switch', { name: 'Sound' }).isChecked());
   await page.evaluate(() => {
     const close = AudioContext.prototype.close;
     AudioContext.prototype.close = async function () {
@@ -2001,7 +2003,7 @@ async function checkCorrectCelebration(browser, base, screenshots) {
     ['rows', 'Number Bonds'],
   ];
   for (const [width, height, scale] of [[390, 844, 1], [320, 740, 1], [1227, 870, 1.5], [1440, 900, 1]]) {
-    for (const mode of ['Regular', 'Arcade']) {
+    for (const mode of ['Practice', 'Arcade']) {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: width < 500 });
       try {
         await page.addInitScript(() => {
@@ -2109,7 +2111,7 @@ async function checkCorrectCelebration(browser, base, screenshots) {
           if (width === 390 || width === 1440) {
             await page.screenshot({ path: path.join(screenshots, `correct-${mode.toLowerCase()}-${board}-${width}.png`) });
           }
-          if (width === 320 && mode === 'Regular') {
+          if (width === 320 && mode === 'Practice') {
             const feedback = board === 'grid' ? play.locator('.grid-sum-prompt strong') : play.locator('.frame-feedback strong');
             await page.emulateMedia({ reducedMotion: 'reduce' });
             assert(await feedback.isVisible());
@@ -2196,7 +2198,7 @@ async function playPlayers(page, touch, screenshots, width) {
   }
 
   // Times saved before players existed.
-  await press(pick('Regular').locator('..'));
+  await press(pick('Practice').locator('..'));
   await selectGame('Ten Frame');
   await press(settings);
   await page.getByLabel('Frame size').selectOption('5');
@@ -2339,7 +2341,7 @@ async function playPlayers(page, touch, screenshots, width) {
   const rocketBefore = await rocketRuns();
   assert(rocketBefore > 0, 'Rocket has runs before Tiger resets');
   page.once('dialog', async (dialog) => {
-    assert.match(dialog.message(), /^Reset Tiger's arcade stats\? .*other players' stats stay/);
+    assert.match(dialog.message(), /^Reset Tiger's arcade stats\? .*Practice records, settings and other players' stats stay/);
     await dialog.accept();
   });
   await press(page.getByRole('button', { name: 'Reset stats', exact: true }));
@@ -2361,6 +2363,136 @@ async function playPlayers(page, touch, screenshots, width) {
   assert.equal(await nameOf(toggle), 'Rocket');
   assert.equal(await page.evaluate((id) => Object.keys(localStorage).filter((key) => key.includes(id)).length, tiger), 0);
   assert(await page.evaluate(() => localStorage.getItem('trainyobrain.arcade-stats.v1') !== null), 'Rocket keeps the times');
+}
+
+async function checkGridSound(browser, base, screenshots) {
+  const home = new URL('/trainyobrain/', base).href;
+  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
+    const touch = width < 500;
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch });
+    await page.addInitScript(() => {
+      window.audioStarts = 0;
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (...args) {
+        window.audioStarts++;
+        return start.apply(this, args);
+      };
+    });
+    if (width === 320) {
+      await page.addInitScript(() => {
+        const key = 'trainyobrain.make-10.v1';
+        if (localStorage.getItem(key) === null) {
+          localStorage.setItem(key, JSON.stringify({
+            preferences: { level: 'easy', mode: 'leftovers', timed: false, sound: false },
+            records: { boards: 7, groups: 9, best: {} },
+          }));
+        }
+      });
+    }
+    await page.goto(home);
+    await page.addStyleTag({ content: 'html::-webkit-scrollbar { width: 17px; } body { min-height: calc(100vh + 1px); }' });
+    assert.equal(await page.evaluate(() => innerWidth - document.documentElement.clientWidth), 17);
+    const chooseGrid = () => page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    const sound = page.getByRole('switch', { name: 'Sound', exact: true });
+    const assertSound = async (enabled) => {
+      await sound.waitFor();
+      assert.equal(await sound.isChecked(), enabled);
+      assert.equal((await sound.textContent()).trim(), enabled ? 'Sound on' : 'Sound off');
+      const box = await sound.boundingBox();
+      assert(box.width >= 44 && box.height >= 44, 'sound control meets the touch target');
+      await assertFits(page);
+    };
+    assert.equal(await sound.count(), 0, 'games without effects do not show a sound control');
+    await chooseGrid();
+    await assertSound(true);
+    assert.equal(await page.evaluate(() => window.audioStarts), 0, 'the lobby does not play sound');
+    if (width === 390) await page.screenshot({ path: path.join(screenshots, 'sound-after-lobby-390.png'), fullPage: true });
+    await setPickerValue(page, 'Rounds', 1);
+    await page.getByRole('button', { name: "Let's play" }).click();
+    await assertSound(true);
+    assert.equal(await page.evaluate(() => window.audioStarts), 0, 'starting play does not play sound');
+    const tiles = page.locator('[data-tile]');
+    const values = (await tiles.allTextContents()).map(Number);
+    const group = findCombination(values, 10);
+    assert(group);
+    for (const index of group) await tiles.nth(index).click();
+    await page.waitForFunction(() => window.audioStarts > 0);
+    const noteCount = await page.evaluate(() => window.audioStarts);
+    const boardTop = () => page.locator('.board').evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    const beforeMute = await boardTop();
+    if (touch) await sound.tap();
+    else {
+      await page.keyboard.press('Tab');
+      await sound.focus();
+      assert(await sound.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));
+      await page.keyboard.press('Space');
+    }
+    await assertSound(false);
+    assert.equal(await boardTop(), beforeMute, 'muting does not move the board');
+    if (width === 1440 || width === 390) {
+      await page.screenshot({ path: path.join(screenshots, `sound-after-arcade-${width}.png`), fullPage: true });
+    }
+    const total = page.getByRole('combobox', { name: 'Total', exact: true });
+    await total.selectOption(String(values.reduce((sum, tile) => sum + tile, 0)));
+    await page.getByRole('button', { name: 'Pick another game' }).click();
+    assert.equal(await page.evaluate(() => window.audioStarts), noteCount, 'muting suppresses correct-answer sound');
+    await assertSound(false);
+    await page.getByRole('radio', { name: 'Quicksum', exact: true }).check({ force: true });
+    assert.equal(await sound.count(), 0);
+    await chooseGrid();
+    await page.getByRole('radio', { name: 'Regular', exact: true }).check({ force: true });
+    await page.getByRole('button', { name: "Let's play" }).click();
+    await assertSound(false);
+    await page.goto(`${home}?game=grid-sum`);
+    await assertSound(false);
+    await page.reload();
+    await assertSound(false);
+    assert.equal(await page.evaluate(() => window.audioStarts), 0, 'reloading does not play sound');
+    await page.goto(home);
+    await chooseGrid();
+    await assertSound(false);
+    await sound.click();
+    await assertSound(true);
+    await page.goto(`${home}?game=grid-sum`);
+    await assertSound(true);
+    assert.equal(await page.evaluate(() => window.audioStarts), 0, 'reloading with sound on remains quiet');
+    await page.goto(home);
+    await chooseGrid();
+    await sound.click();
+    await page.reload();
+    await chooseGrid();
+    await assertSound(false);
+    await page.close();
+  }
+  await checkUnreadableGridSoundProfile(browser, base);
+}
+
+async function checkUnreadableGridSoundProfile(browser, base) {
+  const page = await browser.newPage();
+  try {
+    const key = 'trainyobrain.make-10.v1';
+    const unreadable = '{"preferences":null,"records":{"boards":7}}';
+    await page.addInitScript(({ key, unreadable }) => localStorage.setItem(key, unreadable), { key, unreadable });
+    await page.goto(new URL('/trainyobrain/', base).href);
+    await page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    const sound = page.getByRole('switch', { name: 'Sound', exact: true });
+    await sound.click();
+    assert.equal(await sound.isChecked(), false, 'the sound setting still applies in memory');
+    await page.getByText('Saved progress could not be loaded. The sound setting was not saved.', { exact: true }).waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable);
+    await page.reload();
+    await page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    await page.getByRole('radio', { name: 'Arcade', exact: true }).check({ force: true });
+    await page.getByRole('button', { name: "Let's play" }).click();
+    await page.locator('.board').waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable);
+    await sound.click();
+    assert.equal(await sound.isChecked(), false, 'the Arcade sound setting still applies in memory');
+    await page.getByText('Saved progress could not be loaded. The sound setting was not saved.', { exact: true }).waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable);
+  } finally {
+    await page.close();
+  }
 }
 
 async function run() {
@@ -2387,6 +2519,11 @@ async function run() {
     }
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    if (process.argv.includes('--grid-sound-only')) {
+      await checkGridSound(browser, base, screenshots);
+      console.log('GridSum sound checks passed.');
+      return;
+    }
     if (process.argv.includes('--stats-reset-only')) {
       await require('./stats-reset.cjs')(browser, base, screenshots);
       console.log('Stats reset checks passed.');
@@ -2414,6 +2551,7 @@ async function run() {
     }
     if (process.argv.includes('--grid-controls-only')) {
       await checkGridControls(browser, base, screenshots);
+      await checkGridSound(browser, base, screenshots);
       console.log('GridSum compact controls passed.');
       return;
     }
@@ -2425,6 +2563,7 @@ async function run() {
     await checkVictoryRotation(browser, base, screenshots);
     await checkGridColors(browser, base, screenshots);
     await checkGridControls(browser, base, screenshots);
+    await checkGridSound(browser, base, screenshots);
 
     for (const [width, height, scale, touch] of [
       [1440, 900, 1, false],
@@ -2757,7 +2896,11 @@ async function run() {
           assert.deepEqual(await playPosition(page, '.actions'), beforeUndo, 'undoing a group scrolled the board');
           const answerViewportHeight = 180;
           await page.setViewportSize({ width, height: answerViewportHeight });
-          await total.evaluate((select) => select.scrollIntoView({ block: 'end' }));
+          await total.evaluate((select) => {
+            select.scrollIntoView({ block: 'end' });
+            // Leave one pixel for fractional layout coordinates rounded by scrolling.
+            window.scrollBy(0, 1);
+          });
           const picker = await total.boundingBox();
           assert(picker.y >= 0 && picker.y + picker.height <= answerViewportHeight, 'the answer picker is visible');
           assert((await tiles.first().boundingBox()).y >= answerViewportHeight, 'the board begins below the visible answer');
