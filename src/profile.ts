@@ -11,9 +11,10 @@ export interface Preferences {
   mode: Mode;
   timed: boolean;
   sound: boolean;
+  soundChosen?: true;
 }
 
-export const initialPreferences: Preferences = { level: 'easy', mode: 'leftovers', timed: false, sound: false };
+export const initialPreferences: Preferences = { level: 'easy', mode: 'leftovers', timed: false, sound: true };
 
 export interface Records {
   boards: number;
@@ -47,13 +48,14 @@ export function readProfile(storage?: Pick<Storage, 'getItem'>) {
     if (!isObject(data) || !isObject(data.preferences) || !isObject(data.records)) {
       throw new Error('Invalid saved profile');
     }
-    const { level, mode, timed, sound } = data.preferences;
+    const { level, mode, timed, sound, soundChosen } = data.preferences;
     const { boards, groups, best } = data.records;
     if (
       !isKey(level, levels) ||
       !isKey(mode, modes) ||
       typeof timed !== 'boolean' ||
-      typeof sound !== 'boolean' ||
+      (sound !== undefined && typeof sound !== 'boolean') ||
+      (soundChosen !== undefined && (soundChosen !== true || typeof sound !== 'boolean')) ||
       !isCount(boards) ||
       !isCount(groups) ||
       !isObject(best)
@@ -72,7 +74,11 @@ export function readProfile(storage?: Pick<Storage, 'getItem'>) {
       )
         times[field] = time;
     }
-    return { preferences: { level, mode, timed, sound }, records: { boards, groups, best: times }, warning: '' };
+    // Older saves wrote the previous default even when the player never used the switch.
+    const soundPreference: Pick<Preferences, 'sound' | 'soundChosen'> = soundChosen === true && typeof sound === 'boolean'
+      ? { sound, soundChosen }
+      : { sound: initialPreferences.sound };
+    return { preferences: { level, mode, timed, ...soundPreference }, records: { boards, groups, best: times }, warning: '' };
   } catch {
     return {
       preferences: initialPreferences,
@@ -89,6 +95,14 @@ export function saveProfile(preferences: Preferences, records: Records, storage?
   } catch {
     return false;
   }
+}
+
+export function saveSoundPreference(sound: boolean) {
+  const saved = readProfile();
+  if (saved.warning) return `${saved.warning} The sound setting was not saved.`;
+  return saveProfile({ ...saved.preferences, sound, soundChosen: true }, saved.records)
+    ? ''
+    : 'This browser cannot save your progress.';
 }
 
 export function recordBoard(records: Records, preferences: Preferences, groups: number, elapsed: number): Records {

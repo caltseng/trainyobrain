@@ -207,6 +207,20 @@
   padding: 0 4px 8px;
 }
 .pace { margin: -4px 4px 7px; color: var(--tyb-muted); font-size: .79rem; }
+.grid-sum-tools, .lobby-play-actions { display: flex; align-items: center; gap: 8px; }
+.grid-sum-tools { justify-content: space-between; margin-bottom: 7px; }
+.grid-sum-tools .pace { margin-block: 0; }
+.game .sound-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 7rem;
+  padding-inline: 8px;
+  font-size: .875rem;
+  white-space: nowrap;
+}
 .play-area h2 { margin: 0 0 10px; font-size: clamp(1.3rem, 3.2vw, 1.75rem); line-height: 1.15; }
 
 /* 5. GridSum */
@@ -324,7 +338,6 @@
 .settings { display: grid; gap: 8px; padding-bottom: 12px; }
 .settings label { display: grid; gap: 3px; font-weight: 620; font-size: .88rem; }
 .settings select { width: 100%; padding: 0 8px; }
-.settings .check { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 /* Number Bonds maximum: preset pills plus Custom, which reveals a full picker. */
 .settings .max-picker { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .settings .max-picker legend { padding: 0; margin: 0 0 3px; color: inherit; font-weight: 620; font-size: .88rem; }
@@ -665,6 +678,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .lobby-settings summary span { color: var(--tyb-muted); font-size: 1.3rem; }
 .lobby-settings legend { color: var(--tyb-muted); margin-bottom: 5px; }
 .lobby-form button.lobby-play {
+  flex: 1;
   min-height: 58px;
   border-radius: var(--tyb-radius-pill);
   font-size: 1.4rem;
@@ -693,7 +707,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   border-radius: var(--tyb-radius-pill);
   text-align: start;
 }
-.player-toggle:not(:has(svg)) { padding-inline: 16px; }
+.player-toggle > .icon { margin-inline: 4px 0; }
 .player-toggle-name { min-width: 0; overflow-wrap: anywhere; }
 .player-toggle::after {
   content: '';
@@ -724,6 +738,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .player-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .player-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .player-list form, .player-confirm { display: grid; flex: 1; gap: 8px; min-width: 0; }
+.player-list .player-rename { display: flex; flex-wrap: wrap; align-items: center; }
 .player-confirm p { overflow-wrap: anywhere; }
 .game .player-choice {
   display: flex;
@@ -740,9 +755,15 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .player-choice[aria-pressed=true]::after { content: '\2713' / ''; margin-inline-start: auto; color: var(--tyb-lime); font-weight: 900; }
 .player-row-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .player-row-actions button { padding-inline: 12px; overflow-wrap: anywhere; }
+/* Icon-only actions keep their name for screen readers (aria-label) and pointers (title). */
+.icon { flex: none; width: 24px; height: 24px; }
+.game .icon-button { display: inline-grid; place-items: center; min-width: 44px; padding: 0 10px; }
 .game button.danger { border-color: var(--tyb-alert); color: var(--tyb-alert); }
-.player-add h3 { margin: 0 0 10px; font: 850 1.1rem/1.2 var(--tyb-display); }
+.player-add h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 850 1.1rem/1.2 var(--tyb-display); }
+.player-add h3 .icon { width: 26px; height: 26px; color: var(--tyb-lime); }
 .player-type { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.game .player-add-submit { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.player-add-submit .icon { width: 20px; height: 20px; }
 .player-panel label { display: grid; flex: 1 1 10rem; gap: 4px; min-width: 0; font-weight: 750; }
 .player-panel input { width: 100%; padding-inline: 10px; }
 .player-type label { font-size: .9rem; }
