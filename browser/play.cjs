@@ -2242,13 +2242,14 @@ async function playPlayers(page, touch, screenshots, width) {
   }
   await assertFits(page);
   await page.screenshot({ path: path.join(screenshots, `players-add-${width}.png`), fullPage: true });
-  const nameInput = bar.getByLabel('Player name');
-  const addForm = bar.getByRole('form', { name: 'Add a player' });
+  const panel = bar.locator('#player-panel');
+  const addForm = panel.getByRole('form', { name: 'Add a player' });
+  const nameInput = addForm.getByLabel('Player name');
   const addPlayer = addForm.getByRole('button', { name: 'Add player', exact: true });
-  assert.equal(await bar.getByRole('button').count(), 1, 'only the add action is available before the first player');
-  const card = await bar.boundingBox();
+  assert.equal(await panel.getByRole('button').count(), 1, 'only the add action is available before the first player');
+  const card = await panel.boundingBox();
   const trigger = await toggle.boundingBox();
-  const intro = await page.locator('.training-intro').boundingBox();
+  const intro = await bar.boundingBox();
   assert(card && trigger && intro);
   assert(Math.abs(card.x + card.width - trigger.x - trigger.width) <= 2, 'the panel aligns with its trigger');
   if (width <= 720) assert(Math.abs(card.width - intro.width) <= 1, 'the panel fills the available width on phones');
