@@ -7,7 +7,7 @@ const { findCombination } = require('../src/board.ts');
 const { findGroup } = require('../src/game.ts');
 const { findBonds } = require('../src/number-bonds.ts');
 
-const lockInCopy = 'Find 10s to lock in';
+const lockInCopy = 'Lock in 10s to help.';
 
 // Every game shows wrong answers in the shared alert color.
 async function assertTryAgain(status) {
@@ -557,7 +557,7 @@ async function play(page, screenshots) {
   assert.equal(await pickerValue(page, totalLabel), null);
   assert.equal(await page.getByText('Add the leftover tiles', { exact: true }).count(), 0);
   assert.equal(await page.getByText('Tiles left', { exact: true }).count(), 0);
-  assert.equal(await page.locator('.grid-sum-prompt strong').textContent(), 'Grand total?');
+  assert.equal(await page.locator('.grid-sum-prompt strong').textContent(), 'Add up every tile.');
   assert.equal(await board.locator('.tile').count(), initial.length, 'all original numbers remain visible');
   await page.screenshot({ path: path.join(screenshots, 'grid-total-after-1440.png') });
   await setPickerValue(page, totalLabel, groups * 10 + leftover + 1);
@@ -1423,15 +1423,19 @@ async function checkGridControls(browser, base, screenshots) {
           const copy = await prompt.boundingBox();
           const box = await totalPanel.boundingBox();
           const target = await total.boundingBox();
-          assert.equal(copy.y, box.y, 'the prompt and total align in one row');
-          assert(copy.x + copy.width < box.x, 'the total sits beside the prompt');
+          if (width <= 360) {
+            assert(box.y >= copy.y + copy.height - 1, `the total wraps below the prompt at ${width}px`);
+          } else {
+            assert.equal(copy.y, box.y, 'the prompt and total align in one row');
+            assert(copy.x + copy.width < box.x, 'the total sits beside the prompt');
+          }
           assert(target.height >= 44 && target.width >= 44, `total ${target.width} × ${target.height}px at ${width}px`);
           if (box.height > 64) {
             const blocks = await page.locator('.grid-sum-controls :is(strong, p, .answer-status, label, select)').evaluateAll((els) =>
               els.map((el) => ({ text: el.textContent, height: el.getBoundingClientRect().height })));
             assert.fail(`row ${box.height}px at ${width}px for ${JSON.stringify(blocks)}`);
           }
-          assert(Math.abs(await position() - top) < 1, 'changing the prompt must not move the board');
+          assert(Math.abs(await position() - top) < 1, `changing the prompt must not move the board at ${width}px (${await position() - top}px, ${await prompt.innerText()})`);
           const overflow = await prompt.evaluate((el) => {
             const bounds = el.getBoundingClientRect();
             // Line boxes measure vertical fit; text ranges include font metrics outside the line height.
@@ -1492,7 +1496,7 @@ async function checkGridControls(browser, base, screenshots) {
           while (await unpicked.count()) await activate(unpicked.first());
         }
         assert.equal(longestHint, 10, 'fixture must exercise a ten-tile hint');
-        await prompt.getByText('Grand total?', { exact: true }).waitFor();
+        await prompt.getByText('Add up every tile.', { exact: true }).waitFor();
         await checkLayout();
         assert.equal(await total.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(205, 255, 100)');
         await total.focus();
@@ -3233,6 +3237,8 @@ async function run() {
       const totalPanel = page.getByRole('group', { name: 'Board total', exact: true });
       const totalStatus = page.locator('.grid-sum-prompt').getByRole('status');
       const normalTotalBackground = await total.evaluate((select) => getComputedStyle(select).backgroundColor);
+      assert.equal(normalTotalBackground, 'rgb(205, 255, 100)', 'the answer picker starts lime');
+      const normalTotalStyle = await total.evaluate((select) => [getComputedStyle(select).backgroundColor, getComputedStyle(select).boxShadow]);
       assert(await total.isVisible());
       assert.equal(await pickerValue(page, totalLabel), null, 'a new board starts blank');
       assert.equal(await page.getByRole('button', { name: 'Check', exact: true }).count(), 0);
@@ -3243,8 +3249,16 @@ async function run() {
       const totalBox = await totalPanel.boundingBox();
       const numberBoardBox = await numberBoard.boundingBox();
       assert(totalBox.y + totalBox.height <= numberBoardBox.y, 'the total panel belongs above the board');
-      assert.equal(totalBox.y, promptBox.y, 'the total and grouping prompt align at the top');
-      assert(totalBox.x >= promptBox.x + promptBox.width, 'the total sits beside the prompt');
+      if (width > 360) {
+        assert.equal(totalBox.y, promptBox.y, 'the total and grouping prompt align at the top');
+        assert(totalBox.x >= promptBox.x + promptBox.width, 'the total sits beside the prompt');
+      }
+      await page.locator('.grid-sum-prompt').getByText('Add up every tile.', { exact: true }).waitFor();
+      assert.equal(await total.evaluate((select) => select.selectedOptions[0].textContent), 'Pick the answer');
+      assert((await totalPanel.locator('label').boundingBox()).width <= 1,
+        'the picker has no separate answer heading');
+      assert.equal(await page.locator('.play-area').getByText(/With leftovers|Exact groups/).count(), 0,
+        'gameplay omits the difficulty and leftovers line');
       await assertFits(page);
       await page.screenshot({ path: path.join(screenshots, `grid-sum-${width}.png`) });
       if (width === 390)
@@ -3358,7 +3372,11 @@ async function run() {
         );
         assert.equal(await pickerValue(page, totalLabel), null, 'grouping must not pick a total');
         await numberPicker(page, totalLabel).waitFor();
-        assert.notEqual(await total.evaluate((select) => getComputedStyle(select).backgroundColor), normalTotalBackground);
+        assert.deepEqual(
+          await total.evaluate((select) => [getComputedStyle(select).backgroundColor, getComputedStyle(select).boxShadow]),
+          normalTotalStyle,
+          'the answer picker keeps the same raised lime look after the last group',
+        );
         if (width === 390) {
           const bounds = await total.boundingBox();
           assert(bounds.y >= 0 && bounds.y + bounds.height <= height, 'the ready picker is in the phone viewport');
@@ -3526,7 +3544,7 @@ async function run() {
           await scrollbarStyle.evaluate((style) => style.remove());
           await page.setViewportSize(viewport);
           await page.getByLabel('Difficulty').selectOption('advanced');
-          await page.getByText('Find 20s to lock in', { exact: true }).waitFor();
+          await page.getByText('Lock in 20s to help.', { exact: true }).waitFor();
         }
         await assertFits(page);
       }

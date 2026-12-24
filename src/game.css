@@ -121,7 +121,7 @@
 .game .check input { width: 19px; height: 19px; accent-color: var(--tyb-lime); }
 
 /* Cards and disclosures */
-.game :is(.card, .equation, .answer) {
+.game :is(.card, .equation) {
   box-sizing: border-box;
   border: 1px solid var(--tyb-border);
   border-radius: var(--tyb-radius-m);
@@ -193,7 +193,7 @@
 .board-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   color: var(--tyb-muted);
   font-weight: 650;
@@ -214,30 +214,49 @@
 .speed[data-challenge=true] { border-color: transparent; background: var(--tyb-lime); color: var(--tyb-on-lime); }
 .speed time { font-weight: 850; font-variant-numeric: tabular-nums; }
 .grid-sum-controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(6.5rem, 34%, 10rem);
+  display: flex;
+  align-items: center;
   gap: 8px;
   min-height: 4rem;
 }
 .equation { min-height: 110px; padding: 9px 12px; display: grid; align-content: center; }
 .equation strong { font: 900 clamp(1.13rem, 3vw, 1.65rem)/1.15 var(--tyb-display); }
 .equation p { margin: 4px 0 0; color: var(--tyb-muted); font-weight: 620; font-size: .88rem; }
-.grid-sum-prompt { display: grid; align-content: center; padding-inline: 4px; }
+.grid-sum-prompt { flex: 1 1 8rem; min-width: 0; display: grid; align-content: center; align-self: stretch; padding-inline: 4px; }
 .grid-sum-prompt strong { display: block; font: 850 1rem/1.125 var(--tyb-display); }
 .grid-sum-prompt :is(p, .answer-status) { margin: 0; font-size: .8125rem; line-height: 1.15; }
 .grid-sum-prompt p { color: var(--tyb-muted); }
-.answer { display: grid; align-content: center; gap: 1px; padding: 2px 4px; text-align: center; }
-.answer label { font-size: .8125rem; line-height: 1; font-weight: 740; }
-.answer select { width: 100%; padding: 0 6px; }
-.game .answer[data-ready=true] {
-  border-color: var(--tyb-lime);
-  box-shadow: inset 0 0 0 1px var(--tyb-lime);
+/* The answer picker is a native select dressed as a raised lime button; the chevron ignores the pointer. */
+.answer { position: relative; flex: 0 0 auto; align-self: stretch; display: grid; align-content: center; border-radius: var(--tyb-radius-m); }
+.answer::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 7px);
+  right: 16px;
+  width: 8px;
+  height: 8px;
+  border: solid var(--tyb-on-lime);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
 }
-.game .answer[data-ready=true] select {
+.game .answer select {
+  appearance: none;
+  min-height: 48px;
+  padding: 0 42px 0 18px;
+  border: 1px solid #23093660;
+  border-radius: var(--tyb-radius-m);
   background: var(--tyb-lime);
   color: var(--tyb-on-lime);
-  font-weight: 800;
+  box-shadow: var(--tyb-bevel), 0 3px 0 #7da62e, 0 6px 14px #0b021459;
+  font-family: var(--tyb-display);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+.game .answer select:hover:not(:disabled) { background: var(--tyb-lime-hover); }
+.game .answer select:active:not(:disabled) { transform: translateY(1px); box-shadow: var(--tyb-bevel), 0 2px 0 #7da62e, 0 3px 8px #0b021459; }
+.game .answer select:disabled { cursor: default; opacity: .7; }
 
 .board-wrap { position: relative; margin: 12px auto; }
 .board {
@@ -949,6 +968,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 420px) {
+  /* Compact picker and instruction so the row fits even with wide system fonts. */
+  .game .answer select { padding: 0 26px 0 10px; }
+  .answer::after { right: 10px; width: 7px; height: 7px; }
+  .grid-sum-prompt strong { font-size: .9375rem; }
   .game-hero {
     --art-size: 1.65rem;
     grid-template: "art copy" auto "art rules" auto / calc(var(--art-size) * 3.2) minmax(0, 1fr);
@@ -965,6 +988,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
 
 @media (max-width: 360px) {
   .lobby-options :is(.settings, .max-picker) > label { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  /* Wide system fonts can't fit the instruction beside the picker here, so the picker wraps below it.
+     The prompt reserves its tallest common height so the board stays put. */
+  .grid-sum-controls { flex-wrap: wrap; }
+  .grid-sum-prompt { flex-basis: 100%; min-height: 3.5rem; }
 }
 
 @media (max-width: 340px) {

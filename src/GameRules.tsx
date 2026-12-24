@@ -11,7 +11,7 @@ const rules: Record<GameId, readonly string[]> = {
   grid: [
     'Add every number on the board, even tiles you lock in.',
     'If it helps, tap tiles that add up to the group target or a multiple of it. On a 10 board, 6 + 4 locks in 10.',
-    'Pick the grand total in the Total menu. You can answer without locking in any tiles.',
+    'Choose the grand total with Pick the answer. You can answer without locking in any tiles.',
   ],
   frame: [
     'In Count dots, count the dots and pick that number.',
