@@ -496,24 +496,6 @@ if (showStats) {
   document.querySelector('meta[property="og:title"]')?.setAttribute('content', `${selected.name} · TrainYoBrain`);
   markCurrentGame(selected.id);
 }
-const nav = document.querySelector<HTMLElement>('.game-nav')!;
-nav.id = 'trainyobrain-nav';
-const toggle = document.createElement('button');
-toggle.type = 'button';
-toggle.className = 'lobby-nav-toggle';
-toggle.textContent = 'Games';
-toggle.setAttribute('aria-controls', nav.id);
-toggle.setAttribute('aria-expanded', 'false');
-toggle.addEventListener('click', () => {
-  toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') === 'false'));
-});
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
-    toggle.setAttribute('aria-expanded', 'false');
-    toggle.focus();
-  }
-});
-document.querySelector('h1')!.after(toggle);
 const Game = selected?.Game;
 createRoot(document.getElementById('play')!).render(
   showStats ? <ArcadeStats /> : Game ? <><PlayerTag className="play-player" /><Game /></> : <TrainingHome GridSum={GridSum} onActiveGame={markCurrentGame} />,

@@ -9,7 +9,7 @@ Four free browser games help kids count dots, see how numbers fit together, and 
 Pick a game in the lobby, choose a mode, then select **Let's play**.
 
 - **Arcade**: Choose 1 to 99 rounds. Finish the run to see your average time per question and a celebration. Beat your previous best average at the same settings to see a crowned Headband Brain.
-- **Regular**: Practice at your own pace without a fixed round count. The site's **Games** menu also takes you directly to a game's Regular mode.
+- **Regular**: Practice at your own pace without a fixed round count. The header links also take you directly to a game's Regular mode.
 
 ![TrainYoBrain lobby with four game cards, the Regular and Arcade choices, and a Let's play button](docs/screenshots/home.jpg)
 
