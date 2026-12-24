@@ -1935,7 +1935,8 @@ async function playArcade(page, touch, screenshots, width) {
   assert.equal(await regularStorage(), saved);
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await checkSavedStats();
-  for (const name of ['GridSum', 'Ten Frame', 'Number Bonds']) {
+  for (const [game, name] of [['grid', 'GridSum'], ['frame', 'Ten Frame'], ['bonds', 'Number Bonds']]) {
+    await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(game);
     await page.getByRole('region', { name }).getByText('Runs finished: 2', { exact: true }).waitFor();
   }
 
