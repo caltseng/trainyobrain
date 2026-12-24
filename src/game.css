@@ -374,6 +374,8 @@
 /* 6. Ten Frame, Number Bonds and Quicksum */
 .ten-frame, .quicksum, .number-bonds { position: relative; text-align: center; }
 .wordmix { min-width: 0; text-align: center; }
+.wordmix-tools, .wordmix-hint { display: flex; align-items: center; gap: 6px; }
+.game .wordmix-hint { padding-inline: 8px; }
 .wordmix-answer, .wordmix-tiles { max-width: 30rem; margin: 0 auto 12px; }
 .wordmix-answer { padding: 10px; border: 1px solid var(--tyb-accent); border-radius: var(--tyb-radius-m); background: var(--tyb-accent-deep); }
 .wordmix-answer p { align-content: center; min-height: 3lh; margin: 0 0 8px; }
