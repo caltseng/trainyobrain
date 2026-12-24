@@ -2467,6 +2467,7 @@ async function playPlayers(page, touch, screenshots, width) {
   const home = () => page.goto(new URL('./', page.url()).href);
   const lobby = page.getByRole('heading', { name: 'Small games. Big play.' });
   const toggle = page.locator('#player-toggle');
+  const headbandFill = (badge) => badge.locator('svg.player-badge > path').nth(1).getAttribute('fill');
   const bar = page.locator('.training-intro');
   const status = page.locator('.player-status');
   const settings = page.locator('.lobby-settings summary');
@@ -2552,6 +2553,20 @@ async function playPlayers(page, touch, screenshots, width) {
   await addForm.getByRole('alert').getByText('Enter at least one non-space character.').waitFor();
   await nameInput.fill('Rocket');
   assert.equal(await nameInput.getAttribute('aria-invalid'), null);
+  await press(addForm.locator('summary'));
+  const newLooks = addForm.getByRole('group', { name: 'New player headband color' });
+  const green = newLooks.getByRole('radio', { name: 'green flower' });
+  assert(await newLooks.getByRole('radio', { name: 'Auto' }).isChecked());
+  assert.equal(await headbandFill(newLooks), '#ff7a6b', 'the automatic preview shows the first unused look');
+  await press(green.locator('..'));
+  assert(await green.isChecked());
+  assert.equal(await headbandFill(newLooks), '#7cf2b0', 'selecting a swatch updates the preview before saving');
+  await assertFits(page);
+  assert(await newLooks.evaluate((group) => [...group.querySelectorAll('label')].every((label) => {
+    const { width, height } = label.getBoundingClientRect();
+    return width >= 44 && height >= 44;
+  })), 'swatches keep 44px touch targets');
+  await page.screenshot({ path: path.join(screenshots, `headband-create-${width}.png`) });
   if (touch) await press(addPlayer);
   else await nameInput.press('Enter');
   await press(bar.getByRole('button', { name: 'Cancel', exact: true }));
@@ -2563,6 +2578,7 @@ async function playPlayers(page, touch, screenshots, width) {
   await assertFits(page);
   await press(bar.getByRole('button', { name: 'Rocket takes the saved times', exact: true }));
   await status.getByText('Rocket added. Playing as Rocket.').waitFor();
+  assert.equal(await headbandFill(toggle), '#7cf2b0', 'the choice survives the earlier-data confirmation');
   assert.equal(await frameSize(), '5', 'the first player kept the earlier settings');
   assert(await page.evaluate(() => localStorage.getItem('trainyobrain.ten-frame.v1') !== null), 'earlier data is not moved');
 
@@ -2575,6 +2591,7 @@ async function playPlayers(page, touch, screenshots, width) {
   await page.reload();
   await lobby.waitFor();
   assert.equal(await nameOf(toggle), 'Tiger', 'the chosen player is remembered');
+  assert.equal(await headbandFill(toggle), '#ff7a6b', 'no selection still assigns the first unused look');
 
   await press(toggle);
   const choice = (name) => bar.getByRole('list', { name: 'Players' }).getByRole('button', { name, exact: true });
@@ -2586,6 +2603,41 @@ async function playPlayers(page, touch, screenshots, width) {
   if (width === 390 || width === 1280) {
     await page.screenshot({ path: path.join(screenshots, `players-list-${width}.png`), fullPage: true });
   }
+  const changeHeadband = (name) => panel.getByRole('button', { name: `Change headband color for ${name}` });
+  const saveHeadband = panel.getByRole('button', { name: 'Save headband' });
+  await press(changeHeadband('Rocket'));
+  const editLooks = panel.getByRole('group', { name: 'Headband color for Rocket' });
+  const greenEdit = editLooks.getByRole('radio', { name: 'green flower' });
+  const purple = editLooks.getByRole('radio', { name: 'purple diamond' });
+  assert(await greenEdit.evaluate((input) => input === document.activeElement), 'editing focuses the saved color');
+  if (touch) await press(purple.locator('..'));
+  else {
+    await page.keyboard.press('ArrowRight');
+    assert(await purple.locator('..').locator('.headband-swatch').evaluate((swatch) =>
+      getComputedStyle(swatch).outlineStyle === 'solid'), 'keyboard focus is visible on the swatch');
+  }
+  assert(await purple.isChecked());
+  assert.equal(await headbandFill(editLooks), '#c7a4ff');
+  assert.equal(await headbandFill(toggle), '#ff7a6b', 'preview does not change the active badge');
+  await assertFits(page);
+  await page.screenshot({ path: path.join(screenshots, `headband-edit-${width}.png`) });
+  await press(panel.getByRole('button', { name: 'Cancel headband change' }));
+  assert.equal(await headbandFill(choice('Rocket')), '#7cf2b0', 'cancel leaves the saved look intact');
+  await press(changeHeadband('Rocket'));
+  await press(purple.locator('..'));
+  await press(saveHeadband);
+  await notice.getByText('Headband saved for Rocket.').waitFor();
+  assert.equal(await nameOf(toggle), 'Tiger', 'editing another player does not switch turns');
+  assert.equal(await headbandFill(choice('Rocket')), '#c7a4ff');
+  await press(changeHeadband('Tiger'));
+  await press(panel.getByRole('radio', { name: 'blue moon' }).locator('..'));
+  await press(saveHeadband);
+  assert.equal(await headbandFill(toggle), '#59d8ff', 'saving the active player refreshes the lobby badge');
+  await page.reload();
+  await lobby.waitFor();
+  assert.equal(await headbandFill(toggle), '#59d8ff', 'the edited headband survives a reload');
+  await press(toggle);
+  assert.equal(await headbandFill(choice('Rocket')), '#c7a4ff', 'the other saved headband survives a reload');
   const rename = async (from, to) => {
     await press(bar.getByRole('button', { name: `Rename ${from}`, exact: true }));
     const field = bar.getByLabel(`New name for ${from}`);
@@ -2613,7 +2665,7 @@ async function playPlayers(page, touch, screenshots, width) {
   await setPickerValue(page, 'Rounds', 1);
   const complete = page.locator('#arcade-summary');
   const summaryPlayer = page.locator('.summary-player');
-  const headbands = { Rocket: '#ff7a6b', Tiger: '#59d8ff' };
+  const headbands = { Rocket: '#c7a4ff', Tiger: '#59d8ff' };
   const turn = async (name, milliseconds) => {
     assert.equal(await nameOf(toggle), name);
     await page.clock.runFor(6000);
@@ -2915,6 +2967,7 @@ async function checkTwoTabGridMute(browser, base) {
 async function run() {
   const headerOnly = process.argv.includes('--header-only');
   const hostingOnly = process.argv.includes('--hosting-only');
+  const playersOnly = process.argv.includes('--players-only');
   const siteUrl = process.argv.slice(2).find((arg) => !arg.startsWith('--'));
   const dist = path.resolve(__dirname, '../dist');
   const site = siteUrl ? null : createServer(dist);
@@ -2982,17 +3035,19 @@ async function run() {
       console.log('GridSum compact controls passed.');
       return;
     }
-    await checkHeaderAndQuicksum(browser, base);
-    if (headerOnly) return;
-    await checkGameRules(browser, base, screenshots);
-    await require('./stats-reset.cjs')(browser, base, screenshots);
-    await checkCorrectCelebration(browser, base, screenshots);
-    await checkArcadeRounds(browser, base, screenshots);
-    await checkVictoryRotation(browser, base, screenshots);
-    await checkGridColors(browser, base, screenshots);
-    await checkGridControls(browser, base, screenshots);
-    await checkGridSound(browser, base, screenshots);
-    await checkQuit(browser, base, screenshots);
+    if (!playersOnly) {
+      await checkHeaderAndQuicksum(browser, base);
+      if (headerOnly) return;
+      await checkGameRules(browser, base, screenshots);
+      await require('./stats-reset.cjs')(browser, base, screenshots);
+      await checkCorrectCelebration(browser, base, screenshots);
+      await checkArcadeRounds(browser, base, screenshots);
+      await checkVictoryRotation(browser, base, screenshots);
+      await checkGridColors(browser, base, screenshots);
+      await checkGridControls(browser, base, screenshots);
+      await checkGridSound(browser, base, screenshots);
+      await checkQuit(browser, base, screenshots);
+    }
 
     for (const [width, height, scale, touch] of [
       [1440, 900, 1, false],
@@ -3006,7 +3061,7 @@ async function run() {
         hasTouch: touch,
         reducedMotion: touch ? 'reduce' : 'no-preference',
       };
-      const context = await browser.newContext(options);
+      const context = await browser.newContext({ ...options, isMobile: playersOnly && touch });
       const seedRandom = () => {
         let seed = 15;
         Math.random = () => {
@@ -3030,6 +3085,14 @@ async function run() {
         await page.clock.install({ time: new Date('2026-12-22T12:00:00Z') });
         await page.clock.pauseAt(new Date('2026-12-22T12:00:01Z'));
       };
+      if (playersOnly) {
+        const page = await openHome(context);
+        await pauseClock(page);
+        await playPlayers(page, touch, screenshots, width);
+        assert.deepEqual(errors, []);
+        await context.close();
+        continue;
+      }
       const lobbyContext = await browser.newContext({ ...options, isMobile: touch });
       const lobbyPage = await openHome(lobbyContext);
       await playLobby(lobbyPage, touch, screenshots, width);
