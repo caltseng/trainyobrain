@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { BondSettings as BondSettingsFields } from './GameSettings.tsx';
+import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import {
@@ -23,6 +24,7 @@ function newRound(values: number[] | undefined): BondRound | null {
 }
 
 export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<BondSettings>; initialSettings?: BondSettings }) {
+  const { play } = useGameSound();
   const settings = arcade?.settings ?? initialSettings;
   const [profile, setProfile] = useState(() => {
     const saved = readBondProfile();
@@ -109,12 +111,16 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
     if (next.solved) {
       const duration = timeSince(started.current);
       setElapsed(duration);
-      if (arcade) arcade.onComplete(duration);
-      else {
+      if (arcade) {
+        arcade.onComplete(duration);
+        play('correct');
+      } else {
         const previous = persist(profile.settings, next, duration);
-        setNewBest(!next.retried && beatsBest(previous, bondCategory(profile.settings), duration));
+        const best = !next.retried && beatsBest(previous, bondCategory(profile.settings), duration);
+        setNewBest(best);
+        play(best ? 'best' : 'correct');
       }
-    }
+    } else play(next.selected.length === 3 ? 'retry' : 'select');
   }
 
   function applySettings(event: FormEvent<HTMLFormElement>) {
@@ -133,7 +139,10 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
           if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
         }}
       >
-        <h2 id="bond-prompt">Find the three-number bond</h2>
+        <div className="game-prompt">
+          <h2 id="bond-prompt">Find the three-number bond</h2>
+          <GameSoundToggle />
+        </div>
         {!arcade && <p className="pace">
           {best === undefined ? 'No time limit. Set your first best time!' : `Your best: ${secondsLabel(best)}`}
         </p>}

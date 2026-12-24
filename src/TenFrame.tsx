@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { FrameSettings } from './GameSettings.tsx';
+import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import {
@@ -23,6 +24,7 @@ import { bestLabel } from './players.ts';
 type FrameSettingsValue = { mode: FrameMode; size: FrameSize };
 
 export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<FrameSettingsValue>; initialSettings?: FrameSettingsValue }) {
+  const { play } = useGameSound();
   const settings = arcade?.settings ?? initialSettings;
   const [profile, setProfile] = useState(() => ({ ...readFrameProfile(), ...settings }));
   const [frame, setFrame] = useState<Frame | null>(() => settings ? generateFrame(profile.mode, profile.size) : null);
@@ -82,6 +84,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
     if (!result.correct) {
       setFeedback('Not quite. Try another number!');
       setRetried(true);
+      play('retry');
       return;
     }
     setAnswer(result);
@@ -92,6 +95,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
       best = beatsBest(previous, `${frame.size}:${frame.mode}`, result.elapsed);
     }
     if (best) setNewBest(result.elapsed);
+    play(best ? 'best' : 'correct');
     setFeedback(
       `Nice! ${secondsLabel(result.elapsed)}${result.quick ? ' \u2605 Quick answer!' : ''}${best ? ` \u2605 ${bestLabel()}` : ''}`,
     );
@@ -121,9 +125,12 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
           if ((event.key === 'Enter' || event.key === ' ') && event.repeat) event.preventDefault();
         }}
       >
-        <h2 id="frame-prompt">
-          {profile.mode === 'missing' ? `How many more make ${profile.size}?` : 'How many dots?'}
-        </h2>
+        <div className="game-prompt">
+          <h2 id="frame-prompt">
+            {profile.mode === 'missing' ? `How many more make ${profile.size}?` : 'How many dots?'}
+          </h2>
+          <GameSoundToggle />
+        </div>
         {answer && newBest !== null && <PersonalBest time={secondsLabel(newBest)} />}
         <div className="correct-host correct-frame-host">
           <div

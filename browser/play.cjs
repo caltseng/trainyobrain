@@ -1798,7 +1798,6 @@ async function playArcade(page, touch, screenshots, width) {
   await advance();
   await average('1.2s');
   assert.equal(await celebration.getAttribute('data-variant'), 'finish');
-  await page.locator('html[data-grid-audio-closed="closed"]').waitFor();
   await replay(1);
   const replayGrid = await page.getByRole('group', { name: 'Number board' }).locator('[data-tile]').allTextContents();
   assert.equal(replayGrid.length, 36);
@@ -1809,6 +1808,8 @@ async function playArcade(page, touch, screenshots, width) {
   await total.selectOption(String(replayGrid.map(Number).reduce((sum, tile) => sum + tile, 0)));
   await advance();
   await average('0.4s');
+  await activate(page.getByRole('button', { name: 'Pick another game' }));
+  await page.locator('html[data-grid-audio-closed="closed"]').waitFor();
   assert.equal(await regularStorage(), saved);
   await checkSavedStats();
   for (const name of ['GridSum', 'Ten Frame', 'Number Bonds']) {
@@ -1875,6 +1876,7 @@ async function checkVictoryRotation(browser, base, screenshots) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5, hasTouch: true });
   try {
     const page = await context.newPage();
+    await trackSound(page);
     await page.goto(new URL('/trainyobrain/?game=arcade', base).href);
     await page.clock.install();
     await page.clock.pauseAt(new Date(Date.now() + 1000));
@@ -1940,11 +1942,15 @@ async function checkVictoryRotation(browser, base, screenshots) {
         await configure();
       }
       await page.getByRole('button', { name: "Let's play" }).press('Enter');
+      const beforeAnswer = await notesPlayed(page);
       const correct = page.getByRole('group', { name: 'Answer choices' }).getByRole('button', { name: '2', exact: true });
       await page.clock.runFor(variant === 'best' ? 100 : 250 + i * 100);
       await correct.press('Enter');
+      const afterAnswer = await expectNotes(page, beforeAnswer, [523, 659, 784]);
       await page.clock.runFor(950);
       await summary.waitFor();
+      const victory = [523, 659, 784, variant === 'best' ? 1047 : 880];
+      let afterVictory = await expectNotes(page, afterAnswer, victory);
       assert.equal(await scene.getAttribute('data-variant'), variant);
       assert.equal(await scene.getAttribute('aria-hidden'), 'true');
       assert(await summary.evaluate((element) => element.matches(':focus')));
@@ -1960,10 +1966,12 @@ async function checkVictoryRotation(browser, base, screenshots) {
       await frame(700);
       await page.keyboard.press('Enter');
       await assertRestarted(variant, names);
+      afterVictory = await expectNotes(page, afterVictory, victory);
       assert(await replay.evaluate((element) => element.matches(':focus')));
       await frame(5000);
       await page.keyboard.press('Space');
       await assertRestarted(variant, names);
+      afterVictory = await expectNotes(page, afterVictory, victory);
       assert(await replay.evaluate((element) => element.matches(':focus')));
       await page.keyboard.press('Tab');
       assert(await playAgain.evaluate((element) => element.matches(':focus')));
@@ -1983,10 +1991,12 @@ async function checkVictoryRotation(browser, base, screenshots) {
         await frame(700);
         await replay.click({ position: { x: 15, y: 15 } });
         await assertRestarted(variant, names);
+        afterVictory = await expectNotes(page, afterVictory, victory);
         await page.setViewportSize({ width: 390, height: 844 });
         await frame(700);
         await replay.tap();
         await assertRestarted(variant, names);
+        afterVictory = await expectNotes(page, afterVictory, victory);
       }
       if (variant in finalPose || i === 0 || variant === 'best') {
         await page.setViewportSize({ width: 390, height: 844 });
@@ -2008,8 +2018,19 @@ async function checkVictoryRotation(browser, base, screenshots) {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await page.setViewportSize({ width: 1440, height: 900 });
       }
+      assert.equal(await notesPlayed(page), afterVictory, 'layout and motion changes do not replay sound');
       assert.equal(await saved(), savedResult);
       assert.equal(await summary.textContent(), headingText);
+      if (i === 0) {
+        const sound = page.getByRole('switch', { name: 'Sound' });
+        await sound.tap();
+        await replay.tap();
+        assert.equal(await notesPlayed(page), afterVictory, 'a muted replay changes only the animation');
+        await sound.tap();
+        assert.equal(await notesPlayed(page), afterVictory, 'unmuting does not replay a celebration');
+        await replay.tap();
+        await expectNotes(page, afterVictory, victory);
+      }
       await pickAnother.press('Enter');
       assert(await game.evaluate((element) => element.matches(':focus')));
       assert.equal(await scene.count(), 0);
@@ -2032,6 +2053,7 @@ async function checkCorrectCelebration(browser, base, screenshots) {
     for (const mode of ['Practice', 'Arcade']) {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: width < 500 });
       try {
+        await trackSound(page);
         await page.addInitScript(() => {
           let seed = 15;
           Math.random = () => {
@@ -2061,6 +2083,8 @@ async function checkCorrectCelebration(browser, base, screenshots) {
           await play.waitFor();
           const label = `${mode} ${board} at ${width}px`;
           await assertFits(page, `${label} before answering`);
+          assert.equal(await notesPlayed(page), 0, 'starting play is quiet');
+          let beforeAnswer = 0;
           const activate = (button) => width < 500 ? button.tap() : button.press('Enter');
           if (board === 'frame') {
             const dots = await play.locator('.frame-dot:not(.missing)').count();
@@ -2080,14 +2104,20 @@ async function checkCorrectCelebration(browser, base, screenshots) {
                 remaining[index] = null;
               }
             }
+            beforeAnswer = await notesPlayed(page);
             await numberPicker(page, totalLabel).selectOption(String(values.reduce((a, b) => a + b, 0)));
           } else {
             const tiles = play.locator('[data-tile]');
             const values = (await tiles.allTextContents()).map(Number);
-            for (const index of findBonds(values)[0]) await activate(tiles.nth(index));
+            const [first, second, last] = findBonds(values)[0];
+            await activate(tiles.nth(first));
+            await activate(tiles.nth(second));
+            beforeAnswer = await expectNotes(page, 0, [523, 523]);
+            await activate(tiles.nth(last));
           }
           const fx = play.locator(`.correct-celebration[data-board=${board}]`);
           await fx.locator('.correct-badge').waitFor();
+          await expectNotes(page, beforeAnswer, [523, 659, 784]);
           assert.equal(await fx.getAttribute('aria-hidden'), 'true');
           const evidence = await fx.evaluate((element) => {
             const animations = element.getAnimations({ subtree: true });
@@ -2391,19 +2421,32 @@ async function playPlayers(page, touch, screenshots, width) {
   assert(await page.evaluate(() => localStorage.getItem('trainyobrain.arcade-stats.v1') !== null), 'Rocket keeps the times');
 }
 
+async function trackSound(page) {
+  await page.addInitScript(() => {
+    window.audioNotes = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      window.audioNotes.push([this.frequency.value, this.context.state]);
+      return start.apply(this, args);
+    };
+  });
+}
+
+const notesPlayed = (page) => page.evaluate(() => window.audioNotes.length);
+
+async function expectNotes(page, offset, notes) {
+  await page.waitForFunction((count) => window.audioNotes.length >= count, offset + notes.length);
+  const actual = await page.evaluate((offset) => window.audioNotes.slice(offset), offset);
+  assert.deepEqual(actual, notes.map((note) => [note, 'running']));
+  return offset + notes.length;
+}
+
 async function checkGridSound(browser, base, screenshots) {
   const home = new URL('/trainyobrain/', base).href;
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
     const touch = width < 500;
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch });
-    await page.addInitScript(() => {
-      window.audioStarts = 0;
-      const start = OscillatorNode.prototype.start;
-      OscillatorNode.prototype.start = function (...args) {
-        window.audioStarts++;
-        return start.apply(this, args);
-      };
-    });
+    await trackSound(page);
     if (width === 320) {
       await page.addInitScript(() => {
         const key = 'trainyobrain.make-10.v1';
@@ -2428,22 +2471,24 @@ async function checkGridSound(browser, base, screenshots) {
       assert(box.width >= 44 && box.height >= 44, 'sound control meets the touch target');
       await assertFits(page);
     };
-    assert.equal(await sound.count(), 0, 'games without effects do not show a sound control');
+    await assertSound(true);
     await chooseGrid();
     await assertSound(true);
-    assert.equal(await page.evaluate(() => window.audioStarts), 0, 'the lobby does not play sound');
+    assert.equal(await notesPlayed(page), 0, 'the lobby does not play sound');
     if (width === 390) await page.screenshot({ path: path.join(screenshots, 'sound-after-lobby-390.png'), fullPage: true });
     await setPickerValue(page, 'Rounds', 1);
     await page.getByRole('button', { name: "Let's play" }).click();
     await assertSound(true);
-    assert.equal(await page.evaluate(() => window.audioStarts), 0, 'starting play does not play sound');
+    assert.equal(await notesPlayed(page), 0, 'starting play does not play sound');
     const tiles = page.locator('[data-tile]');
     const values = (await tiles.allTextContents()).map(Number);
     const group = findCombination(values, 10);
     assert(group);
-    for (const index of group) await tiles.nth(index).click();
-    await page.waitForFunction(() => window.audioStarts > 0);
-    const noteCount = await page.evaluate(() => window.audioStarts);
+    for (const index of group) {
+      const tile = tiles.nth(index);
+      await (touch ? tile.tap() : tile.click());
+    }
+    const noteCount = await expectNotes(page, 0, [523, 659]);
     const boardTop = () => page.locator('.board').evaluate((el) => el.getBoundingClientRect().top + scrollY);
     const beforeMute = await boardTop();
     if (touch) await sound.tap();
@@ -2460,28 +2505,33 @@ async function checkGridSound(browser, base, screenshots) {
     }
     const total = page.getByRole('combobox', { name: 'Total', exact: true });
     await total.selectOption(String(values.reduce((sum, tile) => sum + tile, 0)));
+    await page.getByRole('button', { name: 'Replay animation' }).click();
+    assert.equal(await notesPlayed(page), noteCount, 'mute suppresses answer, victory and replay');
     await page.getByRole('button', { name: 'Pick another game' }).click();
-    assert.equal(await page.evaluate(() => window.audioStarts), noteCount, 'muting suppresses correct-answer sound');
     await assertSound(false);
     await page.getByRole('radio', { name: 'Quicksum', exact: true }).check({ force: true });
-    assert.equal(await sound.count(), 0);
+    await assertSound(false);
     await chooseGrid();
-    await page.getByRole('radio', { name: 'Regular', exact: true }).check({ force: true });
+    await page.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
     await page.getByRole('button', { name: "Let's play" }).click();
     await assertSound(false);
     await page.goto(`${home}?game=grid-sum`);
     await assertSound(false);
     await page.reload();
     await assertSound(false);
-    assert.equal(await page.evaluate(() => window.audioStarts), 0, 'reloading does not play sound');
+    assert.equal(await notesPlayed(page), 0, 'reloading does not play sound');
     await page.goto(home);
     await chooseGrid();
     await assertSound(false);
     await sound.click();
     await assertSound(true);
-    await page.goto(`${home}?game=grid-sum`);
+    await page.goto(`${home}?game=quicksum`);
     await assertSound(true);
-    assert.equal(await page.evaluate(() => window.audioStarts), 0, 'reloading with sound on remains quiet');
+    assert.equal(await notesPlayed(page), 0, 'direct links are quiet with sound on');
+    const addends = (await page.locator('.quicksum-problem strong').textContent()).split(' + ').map(Number);
+    const correct = page.getByRole('button', { name: String(addends.reduce((sum, n) => sum + n, 0)), exact: true });
+    await (touch ? correct.tap() : correct.press('Enter'));
+    await expectNotes(page, 0, [523, 659, 784]);
     await page.goto(home);
     await chooseGrid();
     await sound.click();

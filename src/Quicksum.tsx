@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { QuicksumSettings } from './GameSettings.tsx';
+import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import type { ArcadePlay } from './arcade.ts';
 import { defaultQuicksumSettings, generateQuicksum } from './quicksum.ts';
 import { secondsLabel, timeSince } from './timing.ts';
@@ -8,6 +9,7 @@ import { secondsLabel, timeSince } from './timing.ts';
 type QuicksumSettingsValue = typeof defaultQuicksumSettings;
 
 export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<QuicksumSettingsValue>; initialSettings?: QuicksumSettingsValue }) {
+  const { play } = useGameSound();
   const [settings, setSettings] = useState(arcade?.settings ?? initialSettings ?? defaultQuicksumSettings);
   const [draft, setDraft] = useState(settings);
   const [problem, setProblem] = useState(() => generateQuicksum(settings));
@@ -54,7 +56,10 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
           if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
         }}
       >
-        <h2 id="quicksum-prompt">Add the numbers</h2>
+        <div className="game-prompt">
+          <h2 id="quicksum-prompt">Add the numbers</h2>
+          <GameSoundToggle />
+        </div>
         <div className="equation quicksum-problem correct-host" id="quicksum-numbers"
           data-size={settings.addends <= 4 && settings.maximum <= 9 ? 'default' : settings.maximum <= 9 ? 'medium' : 'long'}>
           <strong>{problem.numbers.join(' + ')}</strong>
@@ -78,7 +83,11 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
                   const duration = timeSince(started.current);
                   setElapsed(duration);
                   arcade?.onComplete(duration);
-                } else setIncorrect(true);
+                  play('correct');
+                } else {
+                  setIncorrect(true);
+                  play('retry');
+                }
               }}
             >
               {choice}
