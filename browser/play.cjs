@@ -56,20 +56,20 @@ async function checkHeaderAndQuicksum(browser, base) {
     for (const [name, slug] of games) {
       await page.goto(`${home}?game=${slug}`);
       await page.locator('.play-area').waitFor();
-      assert.equal(await page.locator('.arcade-progress').count(), 0, 'direct links still open regular play');
+      assert.equal(await page.locator('.arcade-progress').count(), 0, 'direct links still open Practice');
       await verify(slug);
-      for (const mode of ['Arcade', 'Regular']) {
+      for (const mode of ['Arcade', 'Practice']) {
         await page.goto(home);
         await page.getByRole('radio', { name, exact: true }).check({ force: true });
         assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked(), `${name} defaults to Arcade`);
-        if (mode === 'Regular') await page.getByRole('radio', { name: 'Regular', exact: true }).locator('..').click();
+        if (mode === 'Practice') await page.getByRole('radio', { name: 'Practice', exact: true }).locator('..').click();
         await page.getByRole('button', { name: "Let's play", exact: true }).click();
         await page.locator('.play-area').waitFor();
         if (mode === 'Arcade') {
           const rounds = slug === 'grid-sum' ? 5 : 10;
           await page.getByRole('status').filter({ hasText: `0 of ${rounds} rounds completed` }).waitFor();
         } else {
-          assert.equal(await page.locator('.arcade-progress').count(), 0, `${name} still starts regular play`);
+          assert.equal(await page.locator('.arcade-progress').count(), 0, `${name} still starts Practice`);
         }
         await verify(slug);
       }
@@ -1240,9 +1240,9 @@ async function playLobby(page, touch, screenshots, width) {
   await page.getByLabel('Question').selectOption('missing');
   await activate(settings);
   const start = page.getByRole('button', { name: "Let's play" });
-  if (touch) await pick('Regular').locator('..').tap();
+  if (touch) await pick('Practice').locator('..').tap();
   else await pick('Arcade').press('ArrowLeft');
-  assert(await pick('Regular').isChecked());
+  assert(await pick('Practice').isChecked());
   assert.equal(await numberPicker(page, 'Rounds').count(), 0);
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
@@ -1254,8 +1254,8 @@ async function playLobby(page, touch, screenshots, width) {
   if (touch) await tapGame('Ten Frame');
   else await pick('GridSum').press('ArrowRight');
   await activate(settings);
-  assert.equal(await page.getByLabel('Frame size').inputValue(), '5', 'Regular frame size persists on returning home');
-  assert.equal(await page.getByLabel('Question').inputValue(), 'missing', 'Regular question style persists');
+  assert.equal(await page.getByLabel('Frame size').inputValue(), '5', 'Practice frame size persists on returning home');
+  assert.equal(await page.getByLabel('Question').inputValue(), 'missing', 'Practice question style persists');
   if (width === 1440) {
     await page.evaluate(() => {
       Storage.prototype.setItem = () => {
@@ -2027,7 +2027,7 @@ async function checkCorrectCelebration(browser, base, screenshots) {
     ['rows', 'Number Bonds'],
   ];
   for (const [width, height, scale] of [[390, 844, 1], [320, 740, 1], [1227, 870, 1.5], [1440, 900, 1]]) {
-    for (const mode of ['Regular', 'Arcade']) {
+    for (const mode of ['Practice', 'Arcade']) {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: width < 500 });
       try {
         await page.addInitScript(() => {
@@ -2135,7 +2135,7 @@ async function checkCorrectCelebration(browser, base, screenshots) {
           if (width === 390 || width === 1440) {
             await page.screenshot({ path: path.join(screenshots, `correct-${mode.toLowerCase()}-${board}-${width}.png`) });
           }
-          if (width === 320 && mode === 'Regular') {
+          if (width === 320 && mode === 'Practice') {
             const feedback = board === 'grid' ? play.locator('.grid-sum-prompt strong') : play.locator('.frame-feedback strong');
             await page.emulateMedia({ reducedMotion: 'reduce' });
             assert(await feedback.isVisible());
@@ -2222,7 +2222,7 @@ async function playPlayers(page, touch, screenshots, width) {
   }
 
   // Times saved before players existed.
-  await press(pick('Regular').locator('..'));
+  await press(pick('Practice').locator('..'));
   await selectGame('Ten Frame');
   await press(settings);
   await page.getByLabel('Frame size').selectOption('5');
@@ -2365,7 +2365,7 @@ async function playPlayers(page, touch, screenshots, width) {
   const rocketBefore = await rocketRuns();
   assert(rocketBefore > 0, 'Rocket has runs before Tiger resets');
   page.once('dialog', async (dialog) => {
-    assert.match(dialog.message(), /^Reset Tiger's arcade stats\? .*other players' stats stay/);
+    assert.match(dialog.message(), /^Reset Tiger's arcade stats\? .*Practice records, settings and other players' stats stay/);
     await dialog.accept();
   });
   await press(page.getByRole('button', { name: 'Reset stats', exact: true }));
