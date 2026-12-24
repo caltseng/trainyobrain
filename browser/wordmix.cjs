@@ -154,8 +154,9 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       await activate(page.locator('.arcade-summary').getByRole('link', { name: 'Stats', exact: true }));
       assert.equal(await page.getByRole('combobox', { name: 'Game', exact: true }).inputValue(), 'wordmix', 'Stats opens on the game just played');
       const stats = page.getByRole('region', { name: 'WordMix', exact: true });
-      await stats.getByText('Max letters: 7', { exact: true }).waitFor();
-      await stats.getByText('Fastest single question', { exact: true }).waitFor();
+      const settings = page.getByRole('combobox', { name: 'Settings', exact: true });
+      assert.equal(await settings.locator('option:checked').textContent(), 'Max letters: 7');
+      await stats.locator('.stats-times').getByText('Fastest question', { exact: true }).waitFor();
 
       await page.goto(`${home}?game=wordmix`);
       await page.getByRole('heading', { name: 'TrainYoBrain · WordMix', exact: true }).waitFor();
