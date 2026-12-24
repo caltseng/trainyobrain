@@ -6,6 +6,8 @@ import { ArcadeStats } from './ArcadeStats.tsx';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { GridSettings } from './GameSettings.tsx';
+import { GameSoundProvider, GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
+import { GameWithRules, useGameClock, useGamePaused } from './GameRules.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
@@ -18,15 +20,16 @@ import {
   readProfile,
   recordAnswer,
   recordBoard,
-  saveProfile,
+  saveBoardProfile,
   timeCategory,
   type Preferences,
   type Records,
 } from './profile.ts';
 import { beatsBest, clock, secondsLabel, timeSince } from './timing.ts';
 import { bestLabel } from './players.ts';
-import { PlayerTag } from './PlayerProfiles.tsx';
 import './game.css';
+
+const cannotSave = 'This browser cannot save your progress.';
 
 function newBoard(prefs: Preferences) {
   return createGame(generateBoard(prefs.level, prefs.mode), levels[prefs.level].target);
@@ -36,7 +39,13 @@ function isNumberMenuOpen(select: HTMLSelectElement) {
   return CSS.supports('selector(:open)') && select.matches(':open');
 }
 
-function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }) {
+function GridSum({ arcade, initialSettings }: {
+  arcade?: ArcadePlay<Preferences>;
+  initialSettings?: Preferences;
+}) {
+  const { prepare, play, cancel } = useGameSound();
+  const gameNow = useGameClock();
+  const paused = useGamePaused();
   const [profile] = useState(readProfile);
   const [prefs, setPrefs] = useState(arcade?.settings ?? initialSettings ?? profile.preferences);
   const [records, setRecords] = useState(profile.records);
@@ -48,7 +57,6 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   const [incorrectAnswer, setIncorrectAnswer] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [storageWarning, setStorageWarning] = useState(profile.warning);
-  const [audioWarning, setAudioWarning] = useState('');
   const [started, setStarted] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [newBest, setNewBest] = useState<number | null>(null);
@@ -59,7 +67,6 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   const answerPanelRef = useRef<HTMLDivElement>(null);
   const revealAnswer = useRef(false);
   const newRef = useRef<HTMLButtonElement>(null);
-  const audio = useRef<AudioContext | null>(null);
   const pendingFocus = useRef<'tile' | 'group' | 'actions' | 'feedback' | 'advance' | null>(arcade || initialSettings ? 'tile' : null);
 
   const selected = game.selected.map((index) => game.tiles[index]);
@@ -69,34 +76,24 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   const maximumAnswer = levels[prefs.level].size ** 2 * levels[prefs.level].max;
 
   useEffect(() => {
-    return () => {
-      const context = audio.current;
-      audio.current = null;
-      if (context && context.state !== 'closed') {
-        void context.close().catch((error: unknown) => console.warn('Could not close GridSum audio.', error));
-      }
-    };
-  }, []);
-
-  useEffect(() => {
     if (started === null || complete) return;
-    const timer = window.setInterval(() => setElapsed(timeSince(started)), 250);
+    const timer = window.setInterval(() => setElapsed(timeSince(started, gameNow())), 250);
     return () => window.clearInterval(timer);
-  }, [complete, started]);
+  }, [complete, started, gameNow]);
 
   useEffect(() => {
-    if (!complete || arcade?.finished) return;
+    if (paused || !complete || arcade?.finished) return;
     const timer = window.setTimeout(() => {
       if (document.activeElement === answerPanelRef.current) pendingFocus.current = 'advance';
       start(prefs);
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [complete, prefs, arcade?.finished]);
+  }, [paused, complete, prefs, arcade?.finished]);
 
   const inArcade = Boolean(arcade);
   useLayoutEffect(() => {
-    if (inArcade) setStarted(performance.now());
-  }, [boardVersion, inArcade]);
+    if (inArcade) setStarted(gameNow());
+  }, [boardVersion, inArcade, gameNow]);
 
   useLayoutEffect(() => {
     const panel = answerPanelRef.current;
@@ -120,16 +117,23 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   }, [game]);
 
   function persist(changes: Partial<Preferences>, updateRecords = (latest: Records) => latest) {
-    const saved = readProfile();
-    const previous = storageWarning || saved.warning ? { preferences: prefs, records } : saved;
-    const updated = updateRecords(previous.records);
-    setRecords(updated);
-    const savedChanges = saveProfile({ ...previous.preferences, ...changes }, updated);
-    setStorageWarning(savedChanges ? '' : 'This browser cannot save your progress.');
-    return previous.records;
+    const { level, mode, timed } = changes;
+    // After a failed write, this tab's records hold progress the save is missing.
+    const unsaved = storageWarning === cannotSave;
+    const result = saveBoardProfile({ level, mode, timed }, (latest) => updateRecords(unsaved ? records : latest));
+    if (result.status === 'unreadable') {
+      // Keep playing from memory; never replace an unreadable save with these records.
+      setRecords(updateRecords(records));
+      setStorageWarning(result.warning);
+      return records;
+    }
+    setRecords(result.records);
+    setStorageWarning(result.status === 'saved' ? '' : cannotSave);
+    return unsaved ? records : result.previous;
   }
 
   function start(settings: Preferences, focusBoard = false) {
+    cancel();
     if (focusBoard) pendingFocus.current = 'tile';
     setGame(newBoard(settings));
     setBoardVersion((version) => version + 1);
@@ -148,38 +152,12 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
   }
 
   function changeBoardSettings(changes: Partial<Preferences>) {
-    if (changes.sound !== undefined) setPrefs({ ...prefs, ...changes });
-    else start({ ...prefs, ...changes });
+    start({ ...prefs, ...changes });
     persist(changes);
   }
 
-  async function chime(notes: number[]) {
-    if (!prefs.sound) return;
-    let context: AudioContext | undefined;
-    try {
-      const activeContext = (audio.current ??= new AudioContext());
-      context = activeContext;
-      await context.resume();
-      if (audio.current !== activeContext) return;
-      notes.forEach((note, index) => {
-        const when = activeContext.currentTime + 0.1 * index;
-        const oscillator = activeContext.createOscillator();
-        const gain = activeContext.createGain();
-        oscillator.frequency.value = note;
-        gain.gain.setValueAtTime(0.001, when);
-        gain.gain.exponentialRampToValueAtTime(0.16, when + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, when + 0.17);
-        oscillator.connect(gain).connect(activeContext.destination);
-        oscillator.start(when);
-        oscillator.stop(when + 0.18);
-      });
-    } catch {
-      if (!context || audio.current === context) setAudioWarning('Sound is unavailable in this browser.');
-    }
-  }
-
   function pick(index: number) {
-    if (started === null) setStarted(performance.now());
+    if (started === null) setStarted(gameNow());
     const next = selectTile(game, index);
     setGame(next);
     const collected = next.groups.length > game.groups.length ? next.groups.at(-1) : undefined;
@@ -189,14 +167,14 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
       setFeedback(`Made ${groupTotal(collected)}!`);
       pendingFocus.current = 'group';
       revealAnswer.current = next.phase === 'total';
-      void chime([523, 659]);
+      play('group');
     } else {
       if (!hint.includes(index)) setHint([]);
       setFeedback('');
     }
   }
 
-  function beginAnswer(now = performance.now()) {
+  function beginAnswer(now = gameNow()) {
     answerStart.current ??= now;
     if (started === null) setStarted(now);
   }
@@ -205,10 +183,11 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
     pendingAnswer.current = null;
     if (complete || value === '') return;
     const next = submitAnswer(game, value);
-    const now = performance.now();
+    const now = gameNow();
     beginAnswer(now);
     if (next === game) {
       setIncorrectAnswer(true);
+      play('retry');
       return;
     }
     setGame(next);
@@ -232,7 +211,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
       `Board: ${clock(duration)} · Final answer: ${secondsLabel(answerTime)}${personalBest}${quick}`,
     );
     if (focusFeedback) pendingFocus.current = 'feedback';
-    void chime([523, 659, 784]);
+    play(personalBest ? 'best' : 'correct');
   }
 
   return (
@@ -245,6 +224,14 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
         }}
       >
         <div className="board-heading">
+          <div className="speed" data-challenge={prefs.timed}>
+            <span>{prefs.timed ? 'Challenge' : 'Time'}</span>
+            <time role="timer" aria-label="Elapsed time">
+              {clock(elapsed)}
+            </time>
+          </div>
+        </div>
+        <div className="grid-sum-tools">
           <p className="pace">
             {arcade && best === undefined
               ? 'No time limit.'
@@ -254,12 +241,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
                 ? 'Set your first best time!'
                 : 'Find your fastest time. No time limit.'}
           </p>
-          <div className="speed" data-challenge={prefs.timed}>
-            <span>{prefs.timed ? 'Challenge' : 'Time'}</span>
-            <time role="timer" aria-label="Elapsed time">
-              {clock(elapsed)}
-            </time>
-          </div>
+          <GameSoundToggle />
         </div>
         <div className="correct-host correct-grid-host">
         <div className="grid-sum-controls">
@@ -300,8 +282,13 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
               value={answer}
               disabled={complete}
               onFocus={() => beginAnswer()}
-              onPointerDown={() => { keyboardStep.current = false; }}
+              onPointerDown={(event) => {
+                keyboardStep.current = false;
+                if (event.pointerType === 'mouse') prepare();
+              }}
+              onPointerUp={prepare}
               onKeyDown={(event) => {
+                if (!event.repeat) prepare();
                 keyboardStep.current = false;
                 if (isNumberMenuOpen(event.currentTarget)) return;
                 if (event.key === 'Enter' && pendingAnswer.current !== null) {
@@ -330,6 +317,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
                 keyboardStep.current = false;
                 if (pendingAnswer.current !== null) {
                   const destination = event.relatedTarget;
+                  if (destination?.matches('.rules-trigger, .quit-game')) return;
                   const restoreFocus = !destination || (
                     destination !== newRef.current && destination.matches('[data-tile], .sum-note, .actions button')
                   );
@@ -361,7 +349,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
             type="button"
             disabled={game.phase !== 'grouping'}
             onClick={() => {
-              if (started === null) setStarted(performance.now());
+              if (started === null) setStarted(gameNow());
               setGame(clearSelection(game));
               const combination = findGroup(game.tiles, game.target);
               setHint(combination ?? []);
@@ -427,7 +415,6 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
             <GridSettings value={prefs} onChange={changeBoardSettings} />
           </div>
         </details>}
-        {audioWarning && <p role="status">{audioWarning}</p>}
 
         <details className="card">
           <summary>My records</summary>
@@ -474,12 +461,12 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
 const params = new URLSearchParams(location.search);
 const exercise = params.get('game');
 const showStats = params.get('view') === 'stats';
-const selected = [
-  { id: 'grid-sum', name: 'GridSum', Game: GridSum },
-  { id: 'ten-frame', name: 'Ten Frame', Game: TenFrame },
-  { id: 'number-bonds', name: 'Number Bonds', Game: NumberBonds },
-  { id: 'quicksum', name: 'Quicksum', Game: Quicksum },
-].find(({ id }) => id === exercise);
+const selected = ([
+  { id: 'grid-sum', game: 'grid', name: 'GridSum', Game: GridSum },
+  { id: 'ten-frame', game: 'frame', name: 'Ten Frame', Game: TenFrame },
+  { id: 'number-bonds', game: 'bonds', name: 'Number Bonds', Game: NumberBonds },
+  { id: 'quicksum', game: 'quicksum', name: 'Quicksum', Game: Quicksum },
+] as const).find(({ id }) => id === exercise);
 function markCurrentGame(id?: string) {
   const nav = document.querySelector<HTMLElement>('.game-nav')!;
   nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
@@ -494,25 +481,16 @@ if (showStats) {
   document.querySelector('meta[property="og:title"]')?.setAttribute('content', `${selected.name} · TrainYoBrain`);
   markCurrentGame(selected.id);
 }
-const nav = document.querySelector<HTMLElement>('.game-nav')!;
-nav.id = 'trainyobrain-nav';
-const toggle = document.createElement('button');
-toggle.type = 'button';
-toggle.className = 'lobby-nav-toggle';
-toggle.textContent = 'Games';
-toggle.setAttribute('aria-controls', nav.id);
-toggle.setAttribute('aria-expanded', 'false');
-toggle.addEventListener('click', () => {
-  toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') === 'false'));
-});
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
-    toggle.setAttribute('aria-expanded', 'false');
-    toggle.focus();
-  }
-});
-document.querySelector('h1')!.after(toggle);
 const Game = selected?.Game;
 createRoot(document.getElementById('play')!).render(
-  showStats ? <ArcadeStats /> : Game ? <><PlayerTag className="play-player" /><Game /></> : <TrainingHome GridSum={GridSum} onActiveGame={markCurrentGame} />,
+  showStats ? <ArcadeStats /> : (
+    <GameSoundProvider>
+      {selected && Game ? (
+        <>
+          <GameSoundWarning />
+          <GameWithRules game={selected.game}><Game /></GameWithRules>
+        </>
+      ) : <TrainingHome GridSum={GridSum} onActiveGame={markCurrentGame} />}
+    </GameSoundProvider>
+  ),
 );

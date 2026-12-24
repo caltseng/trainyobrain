@@ -13,8 +13,8 @@ export function ArcadeStats() {
   async function resetStats() {
     const name = currentPlayer()?.name;
     const question = name
-      ? `Reset ${name}'s arcade stats? This permanently deletes ${name}'s finished runs and arcade best times in this browser. Regular-play records, settings and other players' stats stay.`
-      : 'Reset arcade stats? This permanently deletes finished runs and arcade best times in this browser. Regular-play records and settings will stay.';
+      ? `Reset ${name}'s arcade stats? This permanently deletes ${name}'s finished runs and arcade best times in this browser. Practice records, settings and other players' stats stay.`
+      : 'Reset arcade stats? This permanently deletes finished runs and arcade best times in this browser. Practice records and settings will stay.';
     if (!window.confirm(question)) return;
     setResetting(true);
     setResetMessage('');

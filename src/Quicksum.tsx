@@ -1,13 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { QuicksumSettings } from './GameSettings.tsx';
+import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import type { ArcadePlay } from './arcade.ts';
 import { defaultQuicksumSettings, generateQuicksum } from './quicksum.ts';
 import { secondsLabel, timeSince } from './timing.ts';
+import { useGameClock, useGamePaused } from './GameRules.tsx';
 
 type QuicksumSettingsValue = typeof defaultQuicksumSettings;
 
 export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<QuicksumSettingsValue>; initialSettings?: QuicksumSettingsValue }) {
+  const { play, cancel } = useGameSound();
+  const gameNow = useGameClock();
+  const paused = useGamePaused();
   const [settings, setSettings] = useState(arcade?.settings ?? initialSettings ?? defaultQuicksumSettings);
   const [draft, setDraft] = useState(settings);
   const [problem, setProblem] = useState(() => generateQuicksum(settings));
@@ -23,16 +28,17 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
 
   useLayoutEffect(() => {
     pressedProblem.current = null;
-    started.current = performance.now();
+    started.current = gameNow();
     if (focusNext.current) firstChoice.current?.focus();
     focusNext.current = false;
-  }, [problem]);
+  }, [problem, gameNow]);
 
   useLayoutEffect(() => {
     if (solved) feedback.current?.focus();
   }, [solved]);
 
   function start(nextSettings: typeof settings) {
+    cancel();
     focusNext.current = true;
     setProblem(generateQuicksum(nextSettings));
     setIncorrect(false);
@@ -40,10 +46,10 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
   }
 
   useEffect(() => {
-    if (!solved || arcade?.finished) return;
+    if (paused || !solved || arcade?.finished) return;
     const timer = window.setTimeout(() => start(settings), 900);
     return () => window.clearTimeout(timer);
-  }, [solved, settings, arcade?.finished]);
+  }, [paused, solved, settings, arcade?.finished]);
 
   return (
     <>
@@ -54,7 +60,10 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
           if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
         }}
       >
-        <h2 id="quicksum-prompt">Add the numbers</h2>
+        <div className="game-prompt">
+          <h2 id="quicksum-prompt">Add the numbers</h2>
+          <GameSoundToggle />
+        </div>
         <div className="equation quicksum-problem correct-host" id="quicksum-numbers"
           data-size={settings.addends <= 4 && settings.maximum <= 9 ? 'default' : settings.maximum <= 9 ? 'medium' : 'long'}>
           <strong>{problem.numbers.join(' + ')}</strong>
@@ -75,10 +84,14 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
               onClick={(event) => {
                 if (solved || (event.detail !== 0 && pressedProblem.current !== problem)) return;
                 if (choice === problem.total) {
-                  const duration = timeSince(started.current);
+                  const duration = timeSince(started.current, gameNow());
                   setElapsed(duration);
                   arcade?.onComplete(duration);
-                } else setIncorrect(true);
+                  play('correct');
+                } else {
+                  setIncorrect(true);
+                  play('retry');
+                }
               }}
             >
               {choice}

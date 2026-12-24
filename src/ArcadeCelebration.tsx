@@ -1,7 +1,8 @@
-import { useId, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import './arcade-celebration.css';
 import './arcade-victory-scenes.css';
 import type { ArcadeCelebrationVariant } from './arcade.ts';
+import { useGameSound } from './GameSound.tsx';
 import { brainPath, Headband, headbandPath, PlayerBadge } from './PlayerProfiles.tsx';
 import { currentPlayer } from './players.ts';
 
@@ -298,16 +299,28 @@ function allowsMotion() {
 
 export function ArcadeCelebration({ variant, time = '' }: { variant: ArcadeCelebrationVariant | 'best'; time?: string }) {
   const canReplay = useSyncExternalStore(subscribeToMotion, allowsMotion);
-  const [play, setPlay] = useState(0);
+  const [replay, setReplay] = useState(0);
+  const { play } = useGameSound();
+  const cue = variant === 'best' ? 'best' : 'victory';
+  const started = useRef(false);
+  useLayoutEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    play(cue, { alreadyUnlocked: true });
+  }, [cue, play]);
+
   const Scene = variant === 'best' ? Best : scenes[variant];
   const art = (
-    <svg key={play} className="arcade-celebration" data-variant={variant} viewBox={variant === 'best' ? '0 30 600 400' : '0 0 600 430'}
+    <svg key={replay} className="arcade-celebration" data-variant={variant} viewBox={variant === 'best' ? '0 30 600 400' : '0 0 600 430'}
       aria-hidden="true" focusable="false">
       <Scene time={time} />
     </svg>
   );
   return canReplay ? (
-    <button type="button" className="arcade-replay" aria-label="Replay animation" onClick={() => setPlay((play) => play + 1)}>
+    <button type="button" className="arcade-replay" aria-label="Replay animation" onClick={() => {
+      setReplay((previous) => previous + 1);
+      play(cue);
+    }}>
       {art}
     </button>
   ) : art;

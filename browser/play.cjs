@@ -25,6 +25,124 @@ async function assertFits(page, context = 'page') {
   );
 }
 
+async function checkGameRules(browser, base, screenshots) {
+  const games = [
+    ['Quicksum', 'quicksum', /add all the numbers/i],
+    ['GridSum', 'grid-sum', /grand total/i],
+    ['Ten Frame', 'ten-frame', /empty spaces with dashed outlines/i],
+    ['Number Bonds', 'number-bonds', /Rows.*Petals/],
+  ];
+  const home = new URL('/trainyobrain/', base).href;
+  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
+    const touch = width < 500;
+    const page = await browser.newPage({
+      viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch,
+      reducedMotion: touch ? 'reduce' : 'no-preference',
+    });
+    try {
+      await page.addInitScript(() => {
+        let now = 1000;
+        performance.now = () => now;
+        window.advanceRulesClock = (ms) => { now += ms; };
+      });
+      await page.goto(home);
+      const trigger = page.getByRole('button', { name: 'How to play', exact: true });
+      const open = async (name, rule, keyboard = !touch) => {
+        assert((await trigger.boundingBox()).height >= 44);
+        if (keyboard) await trigger.press('Enter');
+        else await trigger.tap();
+        const dialog = page.getByRole('dialog', { name: `How to play ${name}`, exact: true });
+        await dialog.getByText(rule).waitFor();
+        const close = dialog.getByRole('button', { name: 'Close', exact: true });
+        assert(await close.evaluate((element) => element === document.activeElement), 'Close receives initial focus');
+        const box = await dialog.boundingBox();
+        assert(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);
+        assert((await close.boundingBox()).height >= 44);
+        await assertFits(page, 'rules dialog');
+        return { dialog, close };
+      };
+      const dismiss = async ({ dialog, close }, escape = !touch) => {
+        if (escape) await page.keyboard.press('Escape');
+        else if (touch) await close.tap();
+        else await close.click();
+        await dialog.waitFor({ state: 'hidden' });
+        assert(await trigger.evaluate((element) => element === document.activeElement), 'focus returns to How to play');
+      };
+      const play = page.getByRole('button', { name: "Let's play", exact: true });
+      for (const [name, , rule] of games) {
+        await page.getByRole('radio', { name, exact: true }).locator('..').click();
+        assert.equal(await trigger.count(), 1);
+        const help = await open(name, rule);
+        if (name === 'Quicksum') {
+          await page.screenshot({ path: path.join(screenshots, `rules-open-${width}.png`) });
+        }
+        await dismiss(help);
+        assert(await play.isVisible(), 'help does not launch a game');
+        assert(await page.getByRole('radio', { name, exact: true }).isChecked(), 'help does not switch games');
+      }
+      if (touch) {
+        const box = await play.boundingBox();
+        assert(box && box.y + box.height <= height, 'help keeps Play in the initial phone viewport');
+      }
+      if (width !== 1440) continue;
+      for (const [name, slug, rule] of games) {
+        await page.goto(`${home}?game=${slug}`);
+        const gridAnswer = numberPicker(page, totalLabel);
+        if (slug === 'grid-sum') {
+          await gridAnswer.press('ArrowDown');
+          assert.equal(await gridAnswer.inputValue(), '0');
+        }
+        await dismiss(await open(name, rule), false);
+        if (slug === 'grid-sum') {
+          assert.equal(await gridAnswer.inputValue(), '0', 'help keeps the pending selection');
+          assert.equal(await gridAnswer.getAttribute('aria-invalid'), null, 'help does not check an unconfirmed answer');
+          await gridAnswer.press('Enter');
+          assert.equal(await gridAnswer.getAttribute('aria-invalid'), 'true', 'the selection is still ready to check');
+        }
+      }
+      await page.goto(home);
+      await numberPicker(page, 'Rounds').selectOption('2');
+      await play.click();
+      const prompt = page.locator('.quicksum-problem strong');
+      const original = await prompt.textContent();
+      const advance = (ms) => page.evaluate((duration) => window.advanceRulesClock(duration), ms);
+      await advance(200);
+      for (const escape of [true, false]) {
+        const help = await open('Quicksum', games[0][2]);
+        await advance(10000);
+        await dismiss(help, escape);
+      }
+      assert.equal(await prompt.textContent(), original, 'help keeps the current problem');
+      await advance(300);
+      const choices = page.getByRole('group', { name: 'Answer choices' });
+      const answer = async () => {
+        const total = (await prompt.textContent()).split(' + ').reduce((sum, addend) => sum + Number(addend), 0);
+        await choices.getByRole('button', { name: String(total), exact: true }).click();
+      };
+      await answer();
+      await page.getByRole('status').getByText('0.5s', { exact: true }).waitFor();
+      const holdHelp = async () => {
+        const help = await open('Quicksum', games[0][2]);
+        await new Promise((resolve) => setTimeout(resolve, 1100));
+        assert(await help.dialog.isVisible(), 'help stays open past the celebration delay');
+        return help;
+      };
+      const betweenRounds = await holdHelp();
+      assert.equal(await prompt.textContent(), original, 'the solved round remains behind help');
+      await dismiss(betweenRounds);
+      await choices.locator('button:enabled').first().waitFor();
+      await advance(500);
+      await answer();
+      const afterLastRound = await holdHelp();
+      assert.equal(await page.locator('.arcade-summary').count(), 0, 'the summary waits for help to close');
+      await dismiss(afterLastRound, false);
+      await page.getByRole('heading', { name: /^Arcade complete!/ }).waitFor();
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function checkHeaderAndQuicksum(browser, base) {
   const games = [
     ['GridSum', 'grid-sum'],
@@ -42,34 +160,50 @@ async function checkHeaderAndQuicksum(browser, base) {
     await page.locator('.training-home').waitFor();
     // The Main Branch header's fixed height is checked in caltseng/churchtree; this build has only the development header.
     const verify = async (slug) => {
-      const toggle = page.getByRole('button', { name: 'Games', exact: true });
-      await toggle.focus();
-      await page.keyboard.press('Enter');
-      const current = page.locator('.game-nav [aria-current=page]');
+      assert.equal(await page.getByRole('button', { name: 'Games', exact: true, includeHidden: true }).count(), 0);
+      const nav = page.getByRole('navigation', { name: 'Direct game links' });
+      const current = nav.locator('[aria-current=page]');
       assert.equal(await current.getAttribute('href'), slug ? `?game=${slug}` : './');
-      assert.equal(await page.locator('.game-nav a:visible').count(), 5);
+      const links = nav.getByRole('link');
+      assert.deepEqual(await links.evaluateAll((elements) => elements.map((el) => el.getAttribute('href'))), [
+        './', ...games.map(([, game]) => `?game=${game}`),
+      ]);
+      for (const link of await links.all()) {
+        const box = await link.boundingBox();
+        assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
+      }
       await assertFits(page);
-      await page.keyboard.press('Escape');
-      assert(await toggle.evaluate((el) => el.matches(':focus')));
     };
     await verify();
+    const nav = page.getByRole('navigation', { name: 'Direct game links' });
+    const maxTabs = await page.locator('a[href], button, input, select, textarea, [tabindex]').count();
+    for (let tab = 0; tab < maxTabs && !(await nav.locator(':focus').count()); tab++) {
+      await page.keyboard.press('Tab');
+    }
+    for (const [index, name] of ['Home', ...games.map(([name]) => name)].entries()) {
+      if (index > 0) await page.keyboard.press('Tab');
+      const link = nav.getByRole('link', { name, exact: true });
+      assert(await link.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'));
+    }
     for (const [name, slug] of games) {
       await page.goto(`${home}?game=${slug}`);
       await page.locator('.play-area').waitFor();
-      assert.equal(await page.locator('.arcade-progress').count(), 0, 'direct links still open regular play');
+      assert.equal(await page.locator('.arcade-progress').count(), 0, 'direct links still open Practice');
+      assert(await page.getByRole('button', { name: 'Quit', exact: true }).isVisible(), `${name} direct play offers Quit`);
       await verify(slug);
-      for (const mode of ['Arcade', 'Regular']) {
+      for (const mode of ['Arcade', 'Practice']) {
         await page.goto(home);
         await page.getByRole('radio', { name, exact: true }).check({ force: true });
         assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked(), `${name} defaults to Arcade`);
-        if (mode === 'Regular') await page.getByRole('radio', { name: 'Regular', exact: true }).locator('..').click();
+        if (mode === 'Practice') await page.getByRole('radio', { name: 'Practice', exact: true }).locator('..').click();
         await page.getByRole('button', { name: "Let's play", exact: true }).click();
         await page.locator('.play-area').waitFor();
+        assert(await page.getByRole('button', { name: 'Quit', exact: true }).isVisible(), `${name} ${mode} play offers Quit`);
         if (mode === 'Arcade') {
           const rounds = slug === 'grid-sum' ? 5 : 10;
           await page.getByRole('status').filter({ hasText: `0 of ${rounds} rounds completed` }).waitFor();
         } else {
-          assert.equal(await page.locator('.arcade-progress').count(), 0, `${name} still starts regular play`);
+          assert.equal(await page.locator('.arcade-progress').count(), 0, `${name} still starts Practice`);
         }
         await verify(slug);
       }
@@ -483,12 +617,13 @@ async function play(page, screenshots) {
   await stale.getByRole('button', { name: 'New game' }).click();
   await stale.getByText('Game settings', { exact: true }).click();
   await stale.getByLabel('Play style').selectOption('timed');
-  await stale.getByLabel('Sound effects').check();
+  await stale.getByRole('switch', { name: 'Sound' }).click();
   await stale.close();
   await page.reload();
   await page.getByText('Game settings', { exact: true }).click();
   assert.equal(await page.getByLabel('Play style').inputValue(), 'timed');
-  assert.equal(await page.getByLabel('Sound effects').isChecked(), true);
+  const sound = page.getByRole('switch', { name: 'Sound' });
+  assert.equal(await sound.isChecked(), false);
   await page.getByText(/Beat your best:/).waitFor();
   await page.getByText('My records', { exact: true }).click();
   assert.equal(
@@ -497,11 +632,11 @@ async function play(page, screenshots) {
   );
   const best = page.getByText('Fastest grand-total answer', { exact: true }).locator('xpath=following-sibling::dd');
   assert.match(await best.textContent(), /^\d+\.\ds$/);
+  await sound.click();
 }
 
 async function playTenFrame(page, touch, screenshots, width) {
   const games = page.locator('.game-nav');
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   const tenFrame = games.locator('a[href="?game=ten-frame"]');
   if (touch) await tenFrame.tap();
   else await tenFrame.click();
@@ -659,13 +794,11 @@ async function playTenFrame(page, touch, screenshots, width) {
     );
     await page.setViewportSize(viewport);
   }
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await games.getByRole('link', { name: 'GridSum' }).click();
   await page.getByRole('heading', { name: 'TrainYoBrain · GridSum', exact: true }).waitFor();
 }
 
 async function playNumberBonds(page, touch, screenshots, width) {
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   const link = page.locator('.game-nav a[href="?game=number-bonds"]');
   await link.click();
   await page.getByRole('heading', { name: 'TrainYoBrain · Number Bonds', exact: true }).waitFor();
@@ -973,7 +1106,6 @@ async function assertPetals(page, board, count, width) {
 }
 
 async function playQuicksum(page, touch, screenshots, width) {
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   const link = page.locator('.game-nav a[href="?game=quicksum"]');
   await link.click();
   await page.getByRole('heading', { name: 'TrainYoBrain · Quicksum', exact: true }).waitFor();
@@ -994,18 +1126,6 @@ async function playQuicksum(page, touch, screenshots, width) {
   assert.equal(new Set(options).size, 4);
   assert(options.includes(total));
   await assertFits(page);
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
-  const navLinksFit = await page
-    .getByRole('navigation', { name: 'Direct game links' })
-    .getByRole('link')
-    .evaluateAll((links) =>
-      links.every((link) => {
-        const { left, right, height } = link.getBoundingClientRect();
-        return left >= 0 && right <= document.documentElement.clientWidth && height > 0;
-      }),
-    );
-  assert(navLinksFit, 'game navigation must stay visible inside the viewport');
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.screenshot({ path: path.join(screenshots, `quicksum-${width}.png`) });
 
   const wrong = group.getByRole('button', { name: String(options.find((option) => option !== total)), exact: true });
@@ -1131,7 +1251,6 @@ async function playLobby(page, touch, screenshots, width) {
   const activate = (control) => (touch ? control.tap() : control.press('Enter'));
   const pick = (name) => page.getByRole('radio', { name, exact: true });
   const lobby = page.getByRole('heading', { name: 'Small games. Big play.' });
-  const menu = page.getByRole('button', { name: 'Games', exact: true });
   const settings = page.locator('.lobby-settings summary');
   const hero = page.locator('.game-hero');
   const tapGame = (name) => pick(name).locator('..').tap();
@@ -1146,9 +1265,7 @@ async function playLobby(page, touch, screenshots, width) {
     assert(box && box.width > 0 && box.x >= 0 && box.x + box.width <= width);
   }
   if (width === 1440) await assertBrandIcons(page);
-  await activate(menu);
   assert.equal(await link.getAttribute('aria-current'), 'page');
-  await activate(menu);
   assert.equal(await page.getByRole('group', { name: 'Number board' }).count(), 0);
   assert(await pick('Arcade').isChecked());
   assert.equal(await numberPicker(page, 'Rounds').inputValue(), '10');
@@ -1180,7 +1297,7 @@ async function playLobby(page, touch, screenshots, width) {
   const viewport = page.viewportSize();
   if (touch) {
     const play = await page.getByRole('button', { name: "Let's play", exact: true }).boundingBox();
-    assert(play && play.y + play.height <= viewport.height, 'the Play button must fit in the initial phone viewport');
+    assert(play && play.y + play.height <= viewport.height, `the Play button must fit in the initial ${width}x${viewport.height} phone viewport (bottom: ${play && play.y + play.height})`);
   }
   await page.screenshot({ path: path.join(screenshots, `training-lobby-${width}.png`), fullPage: true });
   await checkLobbyHeights(page, touch, screenshots);
@@ -1240,22 +1357,21 @@ async function playLobby(page, touch, screenshots, width) {
   await page.getByLabel('Question').selectOption('missing');
   await activate(settings);
   const start = page.getByRole('button', { name: "Let's play" });
-  if (touch) await pick('Regular').locator('..').tap();
+  if (touch) await pick('Practice').locator('..').tap();
   else await pick('Arcade').press('ArrowLeft');
-  assert(await pick('Regular').isChecked());
+  assert(await pick('Practice').isChecked());
   assert.equal(await numberPicker(page, 'Rounds').count(), 0);
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
   assert.equal(await page.getByRole('status').filter({ hasText: 'rounds completed' }).count(), 0);
-  await activate(menu);
   await activate(link);
   await lobby.waitFor();
   if (touch) await page.setViewportSize(viewport);
   if (touch) await tapGame('Ten Frame');
   else await pick('GridSum').press('ArrowRight');
   await activate(settings);
-  assert.equal(await page.getByLabel('Frame size').inputValue(), '5', 'Regular frame size persists on returning home');
-  assert.equal(await page.getByLabel('Question').inputValue(), 'missing', 'Regular question style persists');
+  assert.equal(await page.getByLabel('Frame size').inputValue(), '5', 'Practice frame size persists on returning home');
+  assert.equal(await page.getByLabel('Question').inputValue(), 'missing', 'Practice question style persists');
   if (width === 1440) {
     await page.evaluate(() => {
       Storage.prototype.setItem = () => {
@@ -1355,12 +1471,8 @@ async function checkGridControls(browser, base, screenshots) {
           const copy = await prompt.boundingBox();
           const box = await totalPanel.boundingBox();
           const target = await total.boundingBox();
-          if (box.y >= copy.y + copy.height - 1) {
-            assert(width < 360, `the total wraps below the prompt only on narrow screens, not at ${width}px`);
-          } else {
-            assert.equal(copy.y, box.y, 'the prompt and total align in one row');
-            assert(copy.x + copy.width < box.x, 'the total sits beside the prompt');
-          }
+          assert.equal(copy.y, box.y, 'the prompt and total align in one row');
+          assert(copy.x + copy.width < box.x, 'the total sits beside the prompt');
           assert(target.height >= 44 && target.width >= 44, `total ${target.width} × ${target.height}px at ${width}px`);
           if (box.height > 64) {
             const blocks = await page.locator('.grid-sum-controls :is(strong, p, .answer-status, label, select)').evaluateAll((els) =>
@@ -1446,11 +1558,6 @@ async function checkGridControls(browser, base, screenshots) {
 }
 
 async function playArcade(page, touch, screenshots, width) {
-  const menu = page.getByRole('button', { name: 'Games', exact: true });
-  if (await menu.isVisible()) {
-    if (touch) await menu.tap();
-    else await menu.click();
-  }
   const link = page.getByRole('link', { name: 'Home', exact: true });
   await link.click();
   await page.getByRole('heading', { name: 'Small games. Big play.' }).waitFor();
@@ -1650,7 +1757,6 @@ async function playArcade(page, touch, screenshots, width) {
     await progress(0, 2).waitFor();
     await activate(correct);
     await progress(1, 2).waitFor();
-    await activate(menu);
     await link.click();
     await start.waitFor();
     await advance();
@@ -1781,7 +1887,7 @@ async function playArcade(page, touch, screenshots, width) {
   await activate(settings);
   await page.getByLabel('Difficulty').selectOption('hard');
   await page.getByLabel('Play style').selectOption('timed');
-  await page.getByLabel('Sound effects').check();
+  assert(await page.getByRole('switch', { name: 'Sound' }).isChecked());
   await page.evaluate(() => {
     const close = AudioContext.prototype.close;
     AudioContext.prototype.close = async function () {
@@ -1800,7 +1906,6 @@ async function playArcade(page, touch, screenshots, width) {
   await advance();
   await average('1.2s');
   assert.equal(await celebration.getAttribute('data-variant'), 'finish');
-  await page.locator('html[data-grid-audio-closed="closed"]').waitFor();
   await replay(1);
   const replayGrid = await page.getByRole('group', { name: 'Number board' }).locator('[data-tile]').allTextContents();
   assert.equal(replayGrid.length, 36);
@@ -1811,7 +1916,10 @@ async function playArcade(page, touch, screenshots, width) {
   await total.selectOption(String(replayGrid.map(Number).reduce((sum, tile) => sum + tile, 0)));
   await advance();
   await average('0.4s');
+  await activate(page.getByRole('button', { name: 'Pick another game' }));
+  await page.locator('html[data-grid-audio-closed="closed"]').waitFor();
   assert.equal(await regularStorage(), saved);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await checkSavedStats();
   for (const name of ['GridSum', 'Ten Frame', 'Number Bonds']) {
     await page.getByRole('region', { name }).getByText('Runs finished: 2', { exact: true }).waitFor();
@@ -1825,7 +1933,6 @@ async function playArcade(page, touch, screenshots, width) {
   await page.getByLabel('Question').selectOption('missing');
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
-  await menu.click();
   await link.waitFor();
   const lastAnswer = page.getByRole('group', { name: 'Number choices' })
     .getByRole('button', { name: String(5 - await page.locator('.frame-dot:not(.missing)').count()), exact: true });
@@ -1852,6 +1959,7 @@ async function playArcade(page, touch, screenshots, width) {
     }
   });
   await navigated;
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await statsLink().click();
   await page.getByRole('region', { name: 'Ten Frame' }).getByText('Runs finished: 3', { exact: true }).waitFor();
 
@@ -1877,6 +1985,7 @@ async function checkVictoryRotation(browser, base, screenshots) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5, hasTouch: true });
   try {
     const page = await context.newPage();
+    await trackSound(page);
     await page.goto(new URL('/trainyobrain/?game=arcade', base).href);
     await page.clock.install();
     await page.clock.pauseAt(new Date(Date.now() + 1000));
@@ -1942,11 +2051,15 @@ async function checkVictoryRotation(browser, base, screenshots) {
         await configure();
       }
       await page.getByRole('button', { name: "Let's play" }).press('Enter');
+      const beforeAnswer = await notesPlayed(page);
       const correct = page.getByRole('group', { name: 'Answer choices' }).getByRole('button', { name: '2', exact: true });
       await page.clock.runFor(variant === 'best' ? 100 : 250 + i * 100);
       await correct.press('Enter');
+      const afterAnswer = await expectNotes(page, beforeAnswer, [523, 659, 784]);
       await page.clock.runFor(950);
       await summary.waitFor();
+      const victory = [523, 659, 784, variant === 'best' ? 1047 : 880];
+      let afterVictory = await expectNotes(page, afterAnswer, victory);
       assert.equal(await scene.getAttribute('data-variant'), variant);
       assert.equal(await scene.getAttribute('aria-hidden'), 'true');
       assert(await summary.evaluate((element) => element.matches(':focus')));
@@ -1962,10 +2075,12 @@ async function checkVictoryRotation(browser, base, screenshots) {
       await frame(700);
       await page.keyboard.press('Enter');
       await assertRestarted(variant, names);
+      afterVictory = await expectNotes(page, afterVictory, victory);
       assert(await replay.evaluate((element) => element.matches(':focus')));
       await frame(5000);
       await page.keyboard.press('Space');
       await assertRestarted(variant, names);
+      afterVictory = await expectNotes(page, afterVictory, victory);
       assert(await replay.evaluate((element) => element.matches(':focus')));
       await page.keyboard.press('Tab');
       assert(await playAgain.evaluate((element) => element.matches(':focus')));
@@ -1985,10 +2100,12 @@ async function checkVictoryRotation(browser, base, screenshots) {
         await frame(700);
         await replay.click({ position: { x: 15, y: 15 } });
         await assertRestarted(variant, names);
+        afterVictory = await expectNotes(page, afterVictory, victory);
         await page.setViewportSize({ width: 390, height: 844 });
         await frame(700);
         await replay.tap();
         await assertRestarted(variant, names);
+        afterVictory = await expectNotes(page, afterVictory, victory);
       }
       if (variant in finalPose || i === 0 || variant === 'best') {
         await page.setViewportSize({ width: 390, height: 844 });
@@ -2010,8 +2127,40 @@ async function checkVictoryRotation(browser, base, screenshots) {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await page.setViewportSize({ width: 1440, height: 900 });
       }
+      assert.equal(await notesPlayed(page), afterVictory, 'layout and motion changes do not replay sound');
       assert.equal(await saved(), savedResult);
       assert.equal(await summary.textContent(), headingText);
+      if (i === 0) {
+        const sound = page.getByRole('switch', { name: 'Sound' });
+        await sound.tap();
+        await replay.tap();
+        assert.equal(await notesPlayed(page), afterVictory, 'a muted replay changes only the animation');
+        await sound.tap();
+        assert.equal(await notesPlayed(page), afterVictory, 'unmuting does not replay a celebration');
+        await replay.tap();
+        await expectNotes(page, afterVictory, victory);
+      }
+      if (i === 7) {
+        await page.evaluate(async () => {
+          const context = window.lastSoundContext;
+          await context.suspend();
+          const resume = context.resume.bind(context);
+          context.resume = () => {
+            context.resume = resume;
+            return new Promise((resolve) => {
+              window.finishCueResume = async () => resolve(await resume());
+            });
+          };
+        });
+        const beforeReplay = await notesPlayed(page);
+        await replay.press('Enter');
+        await page.waitForFunction(() => typeof window.finishCueResume === 'function');
+        await playAgain.press('Enter');
+        await page.evaluate(() => window.finishCueResume());
+        assert.equal(await scene.count(), 0);
+        assert.equal(await notesPlayed(page), beforeReplay, 'a replay waiting for audio unlock is canceled when a new run starts');
+        break;
+      }
       await pickAnother.press('Enter');
       assert(await game.evaluate((element) => element.matches(':focus')));
       assert.equal(await scene.count(), 0);
@@ -2031,9 +2180,10 @@ async function checkCorrectCelebration(browser, base, screenshots) {
     ['rows', 'Number Bonds'],
   ];
   for (const [width, height, scale] of [[390, 844, 1], [320, 740, 1], [1227, 870, 1.5], [1440, 900, 1]]) {
-    for (const mode of ['Regular', 'Arcade']) {
+    for (const mode of ['Practice', 'Arcade']) {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: width < 500 });
       try {
+        await trackSound(page);
         await page.addInitScript(() => {
           let seed = 15;
           Math.random = () => {
@@ -2063,6 +2213,8 @@ async function checkCorrectCelebration(browser, base, screenshots) {
           await play.waitFor();
           const label = `${mode} ${board} at ${width}px`;
           await assertFits(page, `${label} before answering`);
+          assert.equal(await notesPlayed(page), 0, 'starting play is quiet');
+          let beforeAnswer = 0;
           const activate = (button) => width < 500 ? button.tap() : button.press('Enter');
           if (board === 'frame') {
             const dots = await play.locator('.frame-dot:not(.missing)').count();
@@ -2082,14 +2234,20 @@ async function checkCorrectCelebration(browser, base, screenshots) {
                 remaining[index] = null;
               }
             }
+            beforeAnswer = await notesPlayed(page);
             await numberPicker(page, totalLabel).selectOption(String(values.reduce((a, b) => a + b, 0)));
           } else {
             const tiles = play.locator('[data-tile]');
             const values = (await tiles.allTextContents()).map(Number);
-            for (const index of findBonds(values)[0]) await activate(tiles.nth(index));
+            const [first, second, last] = findBonds(values)[0];
+            await activate(tiles.nth(first));
+            await activate(tiles.nth(second));
+            beforeAnswer = await expectNotes(page, 0, [523, 523]);
+            await activate(tiles.nth(last));
           }
           const fx = play.locator(`.correct-celebration[data-board=${board}]`);
           await fx.locator('.correct-badge').waitFor();
+          await expectNotes(page, beforeAnswer, [523, 659, 784]);
           assert.equal(await fx.getAttribute('aria-hidden'), 'true');
           const evidence = await fx.evaluate((element) => {
             const animations = element.getAnimations({ subtree: true });
@@ -2139,7 +2297,7 @@ async function checkCorrectCelebration(browser, base, screenshots) {
           if (width === 390 || width === 1440) {
             await page.screenshot({ path: path.join(screenshots, `correct-${mode.toLowerCase()}-${board}-${width}.png`) });
           }
-          if (width === 320 && mode === 'Regular') {
+          if (width === 320 && mode === 'Practice') {
             const feedback = board === 'grid' ? play.locator('.grid-sum-prompt strong') : play.locator('.frame-feedback strong');
             await page.emulateMedia({ reducedMotion: 'reduce' });
             assert(await feedback.isVisible());
@@ -2159,6 +2317,106 @@ async function checkCorrectCelebration(browser, base, screenshots) {
   }
 }
 
+async function checkQuit(browser, base, screenshots) {
+  const home = new URL('/trainyobrain/', base).href;
+  for (const [width, height, touch] of [[1440, 900, false], [390, 844, true], [320, 740, true]]) {
+    const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch });
+    try {
+      await page.clock.install({ time: new Date('2026-12-22T12:00:00Z') });
+      await page.clock.pauseAt(new Date('2026-12-22T12:00:01Z'));
+      const press = (control) => (touch ? control.tap() : control.click());
+      const quit = page.getByRole('button', { name: 'Quit', exact: true });
+      const dialog = page.getByRole('dialog', { name: 'Quit this game?' });
+      const keep = dialog.getByRole('button', { name: 'Keep playing', exact: true });
+      const leave = dialog.getByRole('button', { name: 'Quit game', exact: true });
+      const numbers = page.locator('#quicksum-numbers');
+      const lobby = page.getByRole('heading', { name: 'Small games. Big play.' });
+      const focused = (control) => control.evaluate((element) => element === document.activeElement);
+      const saved = () => page.evaluate(() => JSON.stringify([Object.entries(localStorage).sort(), Object.entries(sessionStorage).sort()]));
+      const runs = () => page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1') ?? '{"recent":[]}').recent.length);
+
+      // Direct entry: cancelling keeps the exact problem and focus; confirming returns to the lobby.
+      await page.goto(`${home}?game=quicksum`);
+      await numbers.waitFor();
+      const problem = await numbers.innerText();
+      const box = await quit.boundingBox();
+      assert(box.width >= 44 && box.height >= 44 && box.y >= 0 && box.y + box.height <= height, 'Quit is touch-sized and on screen');
+      await assertFits(page, 'direct play with Quit');
+      assert.equal(await page.locator('.play-tools .quit-game').count(), 1, 'Quit sits in the shared play tools');
+      assert(await page.locator('.play-player').count() <= 1, 'play never shows a second player tag');
+      await page.screenshot({ path: path.join(screenshots, `quit-${width}.png`) });
+      await press(quit);
+      await dialog.waitFor();
+      assert(await focused(keep), 'the confirmation opens on Keep playing');
+      await assertFits(page, 'quit confirmation');
+      await page.screenshot({ path: path.join(screenshots, `quit-dialog-${width}.png`) });
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      assert(await focused(quit), 'Escape returns focus to Quit');
+      assert.equal(await numbers.innerText(), problem, 'Escape keeps the problem');
+      await press(quit);
+      await press(keep);
+      await dialog.waitFor({ state: 'hidden' });
+      assert(await focused(quit), 'Keep playing returns focus to Quit');
+      assert.equal(await numbers.innerText(), problem, 'Keep playing keeps the problem');
+      const before = await saved();
+      await press(quit);
+      await press(leave);
+      await lobby.waitFor();
+      assert.equal(page.url(), home, 'Quit returns to the lobby on the same host');
+      assert.equal(await saved(), before, 'quitting keeps the player and saved preferences');
+      if (width !== 1440) continue;
+
+      // Arcade: time spent deciding is not counted, and a quit run is never recorded.
+      await page.locator('.lobby-settings summary').click();
+      await page.getByLabel('Numbers to add').selectOption('2');
+      await setPickerValue(page, 'Maximum number', 1);
+      await setPickerValue(page, 'Rounds', 2);
+      const play = page.getByRole('button', { name: "Let's play" });
+      const correct = page.getByRole('group', { name: 'Answer choices', exact: true }).getByRole('button', { name: '2', exact: true });
+      const progress = (count) => page.locator('.arcade-progress').getByRole('status').filter({ hasText: `${count} of 2 rounds completed` });
+      await play.click();
+      await progress(0).waitFor();
+      await page.clock.runFor(200);
+      await correct.click();
+      await progress(1).waitFor();
+      await page.clock.runFor(950);
+      await correct.and(page.locator(':enabled')).waitFor();
+      await page.clock.runFor(100);
+      await quit.click();
+      await page.clock.runFor(5000);
+      await keep.click();
+      await page.clock.runFor(50);
+      // How to play shares the same paused clock, so both dialogs are excluded.
+      await page.getByRole('button', { name: 'How to play', exact: true }).click();
+      await page.clock.runFor(3000);
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'How to play Quicksum' }).waitFor({ state: 'hidden' });
+      await page.clock.runFor(50);
+      await correct.click();
+      await page.clock.runFor(950);
+      await page.getByText('Average time per question: 0.2s', { exact: true }).waitFor();
+      assert.equal(await runs(), 1);
+      await page.getByRole('button', { name: 'Pick another game' }).click();
+      await play.click();
+      await progress(0).waitFor();
+      await page.clock.runFor(200);
+      await correct.click();
+      await progress(1).waitFor();
+      const midRun = await saved();
+      await quit.click();
+      assert.match(await dialog.innerText(), /This arcade run won’t be saved/);
+      await leave.click();
+      await lobby.waitFor();
+      assert(await focused(page.getByRole('radio', { name: 'Quicksum', exact: true })), 'focus returns to the chosen game');
+      assert.equal(await runs(), 1, 'a quit arcade run is not recorded');
+      assert.equal(await saved(), midRun, 'quitting keeps stats, the player and saved preferences');
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function checkHosting(browser, home) {
   const page = await browser.newPage();
   const errors = [];
@@ -2170,6 +2428,12 @@ async function checkHosting(browser, home) {
   try {
     assert.equal((await page.goto(new URL('?game=quicksum', home).href)).status(), 200);
     await page.locator('.quicksum-problem strong').waitFor();
+    await page.getByRole('button', { name: 'Quit', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }).click();
+    await page.locator('.training-home').waitFor();
+    assert.equal(page.url(), home, 'Quit returns to the lobby on the same host');
+    await page.goto(new URL('?game=quicksum', home).href);
+    await page.locator('.quicksum-problem strong').waitFor();
     assert.equal((await page.goto(new URL('?view=stats', home).href)).status(), 200);
     await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
     await page.getByRole('link', { name: 'Back to Home' }).click();
@@ -2177,7 +2441,6 @@ async function checkHosting(browser, home) {
     assert.equal(page.url(), home);
     const wordmark = page.locator('.training-brand-wordmark');
     await wordmark.evaluate((image) => image.decode());
-    await page.getByRole('button', { name: 'Games', exact: true }).click();
     await page.getByRole('link', { name: 'Quicksum', exact: true }).click();
     await page.locator('.quicksum-problem strong').waitFor();
     assert.equal(page.url(), new URL('?game=quicksum', home).href);
@@ -2226,7 +2489,7 @@ async function playPlayers(page, touch, screenshots, width) {
   }
 
   // Times saved before players existed.
-  await press(pick('Regular').locator('..'));
+  await press(pick('Practice').locator('..'));
   await selectGame('Ten Frame');
   await press(settings);
   await page.getByLabel('Frame size').selectOption('5');
@@ -2236,19 +2499,46 @@ async function playPlayers(page, touch, screenshots, width) {
   await home();
   await lobby.waitFor();
 
+  const lobbyTop = () => page.locator('.lobby-form').evaluate((form) => form.getBoundingClientRect().top + scrollY);
+  const steadyTop = await lobbyTop();
   await press(toggle);
+  const panel = page.getByRole('dialog', { name: 'Players', exact: true });
+  const closePanel = panel.getByRole('button', { name: 'Close', exact: true });
+  const notice = panel.locator('.player-notice');
   await bar.getByText('Players and their times stay on this device.', { exact: true }).waitFor();
+  assert.equal(await lobbyTop(), steadyTop, 'opening the players dialog does not move the lobby');
+  assert(await closePanel.evaluate((button) => button === document.activeElement), 'Close receives initial focus');
+  const card = await panel.boundingBox();
+  const viewport = page.viewportSize();
+  assert(card && card.x >= 0 && card.y >= 0 && card.x + card.width <= viewport.width
+    && card.y + card.height <= viewport.height, 'the players dialog fits the viewport');
   if (!touch) {
     await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
     assert(await toggle.evaluate((button) => button.matches(':focus')), 'Escape returns to the Players button');
     await press(toggle);
+    await page.keyboard.press('Shift+Tab');
+    assert(await page.evaluate(() => !document.querySelector('.lobby-form').contains(document.activeElement)
+      && document.activeElement?.id !== 'player-toggle'), 'focus stays out of the lobby while the dialog is open');
+    await closePanel.focus();
+  } else {
+    await press(closePanel);
+    await panel.waitFor({ state: 'hidden' });
+    assert(await toggle.evaluate((button) => button === document.activeElement), 'Close returns to the Players button');
+    await press(toggle);
   }
+  assert.equal(await lobbyTop(), steadyTop, 'opening and closing the players dialog leaves the lobby in place');
   await assertFits(page);
   await page.screenshot({ path: path.join(screenshots, `players-add-${width}.png`), fullPage: true });
-  const nameInput = bar.getByLabel('Player name');
-  const addPlayer = bar.getByRole('button', { name: 'Add', exact: true });
-  assert.deepEqual(await page.locator('#player-panel button').allTextContents(), ['Add']);
+  const addForm = panel.getByRole('form', { name: 'Add a player' });
+  const nameInput = addForm.getByLabel('Player name');
+  const addPlayer = addForm.getByRole('button', { name: 'Add player', exact: true });
+  assert.deepEqual(
+    await panel.getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent.trim())),
+    ['Close', 'Add player'],
+    'only Close and the add action are available before the first player',
+  );
   assert(await addPlayer.isDisabled(), 'adding requires a typed name');
   if (!touch) {
     await page.keyboard.press('Tab');
@@ -2256,8 +2546,14 @@ async function playPlayers(page, touch, screenshots, width) {
   } else {
     await press(nameInput);
   }
+  await nameInput.fill('   ');
+  assert(await addPlayer.isDisabled(), 'spaces alone cannot be added');
+  assert.equal(await nameInput.getAttribute('aria-invalid'), 'true');
+  await addForm.getByRole('alert').getByText('Enter at least one non-space character.').waitFor();
   await nameInput.fill('Rocket');
-  await press(addPlayer);
+  assert.equal(await nameInput.getAttribute('aria-invalid'), null);
+  if (touch) await press(addPlayer);
+  else await nameInput.press('Enter');
   await press(bar.getByRole('button', { name: 'Cancel', exact: true }));
   assert(await nameInput.evaluate((input) => input.matches(':focus')));
   assert.equal(await nameInput.inputValue(), 'Rocket');
@@ -2290,6 +2586,18 @@ async function playPlayers(page, touch, screenshots, width) {
   if (width === 390 || width === 1280) {
     await page.screenshot({ path: path.join(screenshots, `players-list-${width}.png`), fullPage: true });
   }
+  const rename = async (from, to) => {
+    await press(bar.getByRole('button', { name: `Rename ${from}`, exact: true }));
+    const field = bar.getByLabel(`New name for ${from}`);
+    assert(await field.evaluate((input) => input.matches(':focus')), 'Rename moves focus to the name field');
+    await field.fill(to);
+    await press(bar.getByRole('button', { name: 'Save', exact: true }));
+    await notice.getByText(`Renamed to ${to}.`).waitFor();
+  };
+  await rename('Tiger', 'Tigger');
+  assert.equal(await nameOf(toggle), 'Tigger', 'renaming keeps the current player');
+  await assertFits(page);
+  await rename('Tigger', 'Tiger');
   await press(choice('Rocket'));
   await status.getByText('Playing as Rocket.').waitFor();
   assert.equal(await frameSize(), '5');
@@ -2369,7 +2677,7 @@ async function playPlayers(page, touch, screenshots, width) {
   const rocketBefore = await rocketRuns();
   assert(rocketBefore > 0, 'Rocket has runs before Tiger resets');
   page.once('dialog', async (dialog) => {
-    assert.match(dialog.message(), /^Reset Tiger's arcade stats\? .*other players' stats stay/);
+    assert.match(dialog.message(), /^Reset Tiger's arcade stats\? .*Practice records, settings and other players' stats stay/);
     await dialog.accept();
   });
   await press(page.getByRole('button', { name: 'Reset stats', exact: true }));
@@ -2387,10 +2695,267 @@ async function playPlayers(page, touch, screenshots, width) {
   await bar.getByText("Remove Tiger? Tiger's times and stats on this device will be erased.").waitFor();
   await assertFits(page);
   await press(bar.getByRole('button', { name: 'Remove Tiger', exact: true }));
-  await status.getByText('Tiger removed.').waitFor();
+  await notice.getByText('Tiger removed.').waitFor();
+  assert(await closePanel.evaluate((button) => button === document.activeElement), 'removing keeps focus in the dialog');
   assert.equal(await nameOf(toggle), 'Rocket');
   assert.equal(await page.evaluate((id) => Object.keys(localStorage).filter((key) => key.includes(id)).length, tiger), 0);
   assert(await page.evaluate(() => localStorage.getItem('trainyobrain.arcade-stats.v1') !== null), 'Rocket keeps the times');
+}
+
+async function trackSound(page) {
+  await page.addInitScript(() => {
+    window.audioNotes = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      window.audioNotes.push([this.frequency.value, this.context.state]);
+      window.lastSoundContext = this.context;
+      return start.apply(this, args);
+    };
+  });
+}
+
+const notesPlayed = (page) => page.evaluate(() => window.audioNotes.length);
+
+async function expectNotes(page, offset, notes) {
+  await page.waitForFunction((count) => window.audioNotes.length >= count, offset + notes.length);
+  const actual = await page.evaluate((offset) => window.audioNotes.slice(offset), offset);
+  assert.deepEqual(actual, notes.map((note) => [note, 'running']));
+  return offset + notes.length;
+}
+
+async function checkGridSound(browser, base, screenshots) {
+  const home = new URL('/trainyobrain/', base).href;
+  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
+    const touch = width < 500;
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch });
+    await trackSound(page);
+    if (width === 320) {
+      await page.addInitScript(() => {
+        const key = 'trainyobrain.make-10.v1';
+        if (localStorage.getItem(key) === null) {
+          localStorage.setItem(key, JSON.stringify({
+            preferences: { level: 'easy', mode: 'leftovers', timed: false, sound: false },
+            records: { boards: 7, groups: 9, best: {} },
+          }));
+        }
+      });
+    }
+    await page.goto(home);
+    await page.addStyleTag({ content: 'html::-webkit-scrollbar { width: 17px; } body { min-height: calc(100vh + 1px); }' });
+    assert.equal(await page.evaluate(() => innerWidth - document.documentElement.clientWidth), 17);
+    const chooseGrid = () => page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    const sound = page.getByRole('switch', { name: 'Sound', exact: true });
+    const assertSound = async (enabled) => {
+      await sound.waitFor();
+      assert.equal(await sound.isChecked(), enabled);
+      assert.equal((await sound.textContent()).trim(), enabled ? 'Sound on' : 'Sound off');
+      const box = await sound.boundingBox();
+      assert(box.width >= 44 && box.height >= 44, 'sound control meets the touch target');
+      await assertFits(page);
+    };
+    await assertSound(true);
+    await chooseGrid();
+    await assertSound(true);
+    assert.equal(await notesPlayed(page), 0, 'the lobby does not play sound');
+    if (width === 390) await page.screenshot({ path: path.join(screenshots, 'sound-after-lobby-390.png'), fullPage: true });
+    await setPickerValue(page, 'Rounds', 1);
+    await page.getByRole('button', { name: "Let's play" }).click();
+    await assertSound(true);
+    assert.equal(await notesPlayed(page), 0, 'starting play does not play sound');
+    const tiles = page.locator('[data-tile]');
+    const values = (await tiles.allTextContents()).map(Number);
+    const group = findCombination(values, 10);
+    assert(group);
+    for (const index of group) {
+      const tile = tiles.nth(index);
+      await (touch ? tile.tap() : tile.click());
+    }
+    const noteCount = await expectNotes(page, 0, [523, 659]);
+    const boardTop = () => page.locator('.board').evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    const beforeMute = await boardTop();
+    if (touch) await sound.tap();
+    else {
+      await page.keyboard.press('Tab');
+      await sound.focus();
+      assert(await sound.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));
+      await page.keyboard.press('Space');
+    }
+    await assertSound(false);
+    assert.equal(await boardTop(), beforeMute, 'muting does not move the board');
+    if (width === 1440 || width === 390) {
+      await page.screenshot({ path: path.join(screenshots, `sound-after-arcade-${width}.png`), fullPage: true });
+    }
+    const total = page.getByRole('combobox', { name: 'Total', exact: true });
+    await total.selectOption(String(values.reduce((sum, tile) => sum + tile, 0)));
+    await page.getByRole('button', { name: 'Replay animation' }).click();
+    assert.equal(await notesPlayed(page), noteCount, 'mute suppresses answer, victory and replay');
+    await page.getByRole('button', { name: 'Pick another game' }).click();
+    await assertSound(false);
+    await page.getByRole('radio', { name: 'Quicksum', exact: true }).check({ force: true });
+    await assertSound(false);
+    await chooseGrid();
+    await page.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
+    await page.getByRole('button', { name: "Let's play" }).click();
+    await assertSound(false);
+    await page.goto(`${home}?game=grid-sum`);
+    await assertSound(false);
+    await page.reload();
+    await assertSound(false);
+    assert.equal(await notesPlayed(page), 0, 'reloading does not play sound');
+    await page.goto(home);
+    await chooseGrid();
+    await assertSound(false);
+    await sound.click();
+    await assertSound(true);
+    await page.goto(`${home}?game=quicksum`);
+    await assertSound(true);
+    assert.equal(await notesPlayed(page), 0, 'direct links are quiet with sound on');
+    const addends = (await page.locator('.quicksum-problem strong').textContent()).split(' + ').map(Number);
+    const correct = page.getByRole('button', { name: String(addends.reduce((sum, n) => sum + n, 0)), exact: true });
+    await (touch ? correct.tap() : correct.press('Enter'));
+    await expectNotes(page, 0, [523, 659, 784]);
+    await page.goto(home);
+    await chooseGrid();
+    await sound.click();
+    await page.reload();
+    await chooseGrid();
+    await assertSound(false);
+    await page.close();
+  }
+  await checkUnreadableGridSoundProfile(browser, base);
+  await checkTwoTabGridMute(browser, base);
+}
+
+async function checkUnreadableGridSoundProfile(browser, base) {
+  const page = await browser.newPage();
+  try {
+    const key = 'trainyobrain.make-10.v1';
+    const unreadable = '{"preferences":null,"records":{"boards":7}}';
+    await page.addInitScript(({ key, unreadable }) => localStorage.setItem(key, unreadable), { key, unreadable });
+    await page.goto(new URL('/trainyobrain/', base).href);
+    await page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    const sound = page.getByRole('switch', { name: 'Sound', exact: true });
+    await sound.click();
+    assert.equal(await sound.isChecked(), false, 'the sound setting still applies in memory');
+    await page.getByText('Saved progress could not be loaded. The sound setting was not saved.', { exact: true }).waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable);
+    await page.reload();
+    await page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    await page.getByRole('radio', { name: 'Arcade', exact: true }).check({ force: true });
+    await page.getByRole('button', { name: "Let's play" }).click();
+    await page.locator('.board').waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable);
+    await sound.click();
+    assert.equal(await sound.isChecked(), false, 'the Arcade sound setting still applies in memory');
+    await page.getByText('Saved progress could not be loaded. The sound setting was not saved.', { exact: true }).waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable);
+
+    // Regular launches and in-play board changes must not replace the unreadable save with fallback records.
+    await page.reload();
+    await page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    await page.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
+    await page.getByRole('button', { name: "Let's play" }).click();
+    await page.locator('.board').waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable, 'Regular launch skips the write');
+    await page.locator('details').filter({ has: page.locator('summary', { hasText: 'Game settings' }) }).locator('summary').click();
+    await page.getByRole('combobox', { name: 'Difficulty', exact: true }).selectOption('hard');
+    await page.locator('.board [data-tile]').nth(35).waitFor();
+    await page.getByText('Saved progress could not be loaded.', { exact: true }).waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable, 'in-play board save skips the write');
+  } finally {
+    await page.close();
+  }
+}
+
+const lobbyViewports = [
+  [1440, 900, 1, false],
+  [1227, 870, 1.5, false],
+  [390, 844, 1, true],
+  [320, 740, 1, true],
+];
+
+async function checkLobbyFeedback(browser, base, screenshots) {
+  const destination = 'https://github.com/caltseng/trainyobrain/issues/new';
+  for (const [width, height, deviceScaleFactor, hasTouch] of lobbyViewports) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch });
+    try {
+      await page.goto(new URL('/trainyobrain/', base).href);
+      const menu = page.getByRole('button', { name: 'Menu', exact: true });
+      const feedback = page.getByRole('link', { name: 'Feedback and requests', exact: true });
+      assert.equal(await feedback.count(), 0, 'feedback waits in the closed menu');
+      if (hasTouch) await menu.tap();
+      else await menu.press('Enter');
+      const topLevel = page.locator('#lobby-menu-list > li > a');
+      assert.deepEqual(await topLevel.allTextContents(), ['Stats', 'Feedback and requests']);
+      assert.equal(await feedback.getAttribute('href'), destination);
+      const box = await feedback.boundingBox();
+      assert(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= width
+        && box.y >= 0 && box.y + box.height <= height, 'feedback fits as a full-height touch target');
+      await assertFits(page);
+      await menu.focus();
+      await page.keyboard.press('Tab');
+      assert(await topLevel.first().evaluate((link) => link === document.activeElement), 'Tab reaches Stats');
+      await page.keyboard.press('Tab');
+      assert(await page.locator('.lobby-about summary').evaluate((summary) => summary === document.activeElement), 'Tab reaches About & contact');
+      await page.keyboard.press('Tab');
+      assert(await feedback.evaluate((link) => link === document.activeElement && link.matches(':focus-visible')), 'Tab visibly focuses feedback');
+      await page.screenshot({ path: path.join(screenshots, `lobby-feedback-${width}.png`) });
+
+      await feedback.evaluate((link) => link.addEventListener('click', (event) => {
+        link.dataset.activatedHref = link.href;
+        event.preventDefault();
+      }, { once: true }));
+      await page.keyboard.press('Enter');
+      assert.equal(await feedback.getAttribute('data-activated-href'), destination, 'Enter activates the issue link');
+    } finally {
+      await page.close();
+    }
+  }
+}
+
+// An explicit mute from another open tab survives this tab's Regular launch and in-play board save.
+async function checkTwoTabGridMute(browser, base) {
+  const context = await browser.newContext();
+  try {
+    const key = 'trainyobrain.make-10.v1';
+    const home = new URL('/trainyobrain/', base).href;
+    const records = { boards: 7, groups: 9, best: {} };
+    const stale = await context.newPage();
+    await stale.goto(home);
+    await stale.evaluate(({ key, records }) => localStorage.setItem(key, JSON.stringify({
+      preferences: { level: 'easy', mode: 'leftovers', timed: false, sound: true, soundChosen: true },
+      records,
+    })), { key, records });
+    await stale.reload();
+    await stale.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+
+    const muting = await context.newPage();
+    await muting.goto(home);
+    await muting.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    const sound = muting.getByRole('switch', { name: 'Sound', exact: true });
+    await sound.click();
+    assert.equal(await sound.isChecked(), false);
+    await muting.close();
+
+    const saved = () => stale.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+    const muted = { sound: false, soundChosen: true };
+    await stale.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
+    await stale.getByRole('button', { name: "Let's play" }).click();
+    await stale.locator('.board').waitFor();
+    assert.deepEqual(await saved(), {
+      preferences: { level: 'easy', mode: 'leftovers', timed: false, ...muted },
+      records,
+    }, 'Regular launch keeps the other tab\'s mute');
+    await stale.locator('details').filter({ has: stale.locator('summary', { hasText: 'Game settings' }) }).locator('summary').click();
+    await stale.getByRole('combobox', { name: 'Difficulty', exact: true }).selectOption('medium');
+    await stale.locator('.board [data-tile]').nth(24).waitFor();
+    assert.deepEqual(await saved(), {
+      preferences: { level: 'medium', mode: 'leftovers', timed: false, ...muted },
+      records,
+    }, 'in-play board save keeps the other tab\'s mute');
+  } finally {
+    await context.close();
+  }
 }
 
 async function run() {
@@ -2417,6 +2982,21 @@ async function run() {
     }
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    if (process.argv.includes('--lobby-feedback-only')) {
+      await checkLobbyFeedback(browser, base, screenshots);
+      console.log('Lobby feedback checks passed.');
+      return;
+    }
+    if (process.argv.includes('--game-rules-only')) {
+      await checkGameRules(browser, base, screenshots);
+      console.log('Game rules checks passed.');
+      return;
+    }
+    if (process.argv.includes('--grid-sound-only')) {
+      await checkGridSound(browser, base, screenshots);
+      console.log('GridSum sound checks passed.');
+      return;
+    }
     if (process.argv.includes('--stats-reset-only')) {
       await require('./stats-reset.cjs')(browser, base, screenshots);
       console.log('Stats reset checks passed.');
@@ -2442,26 +3022,31 @@ async function run() {
       console.log('Correct-answer celebrations passed.');
       return;
     }
+    if (process.argv.includes('--quit-only')) {
+      await checkQuit(browser, base, screenshots);
+      console.log('Quit confirmation passed.');
+      return;
+    }
     if (process.argv.includes('--grid-controls-only')) {
       await checkGridControls(browser, base, screenshots);
+      await checkGridSound(browser, base, screenshots);
       console.log('GridSum compact controls passed.');
       return;
     }
     await checkHeaderAndQuicksum(browser, base);
     if (headerOnly) return;
+    await checkLobbyFeedback(browser, base, screenshots);
+    await checkGameRules(browser, base, screenshots);
     await require('./stats-reset.cjs')(browser, base, screenshots);
     await checkCorrectCelebration(browser, base, screenshots);
     await checkArcadeRounds(browser, base, screenshots);
     await checkVictoryRotation(browser, base, screenshots);
     await checkGridColors(browser, base, screenshots);
     await checkGridControls(browser, base, screenshots);
+    await checkGridSound(browser, base, screenshots);
+    await checkQuit(browser, base, screenshots);
 
-    for (const [width, height, scale, touch] of [
-      [1440, 900, 1, false],
-      [1227, 870, 1.5, false],
-      [390, 844, 1, true],
-      [320, 740, 1, true],
-    ]) {
+    for (const [width, height, scale, touch] of lobbyViewports) {
       const options = {
         viewport: { width, height },
         deviceScaleFactor: scale,
@@ -2497,7 +3082,39 @@ async function run() {
       await playLobby(lobbyPage, touch, screenshots, width);
       const statsPage = await context.newPage();
       await statsPage.goto(`${base}/trainyobrain/`);
-      await statsPage.getByRole('link', { name: 'Stats', exact: true }).click();
+      const menu = statsPage.getByRole('button', { name: 'Menu', exact: true });
+      const menuStats = statsPage.getByRole('link', { name: 'Stats', exact: true });
+      const intro = await statsPage.locator('.training-intro').boundingBox();
+      assert.equal(await menuStats.count(), 0, 'Stats waits in the closed menu');
+      await menu.focus();
+      await statsPage.keyboard.press('Enter');
+      assert.equal(await menu.getAttribute('aria-expanded'), 'true');
+      await statsPage.keyboard.press('Escape');
+      assert.equal(await menu.getAttribute('aria-expanded'), 'false', 'Escape closes the menu');
+      assert(await menu.evaluate((button) => button === document.activeElement), 'Escape returns focus to the menu button');
+      await statsPage.keyboard.press('Enter');
+      await statsPage.keyboard.press('Tab');
+      assert(await menuStats.evaluate((link) => link === document.activeElement), 'Tab moves into the open menu');
+      assert.deepEqual(await statsPage.locator('.training-intro').boundingBox(), intro, 'the open menu does not shift the lobby');
+      await assertFits(statsPage);
+      await statsPage.screenshot({ path: path.join(screenshots, `lobby-menu-${width}.png`) });
+      const about = statsPage.locator('.lobby-about');
+      await statsPage.keyboard.press('Tab');
+      assert(await about.locator('summary').evaluate((summary) => summary === document.activeElement), 'Tab reaches About & contact');
+      await statsPage.keyboard.press('Enter');
+      assert.equal(await about.evaluate((details) => details.open), true, 'Enter expands About & contact');
+      assert.equal(await menu.getAttribute('aria-expanded'), 'true', 'expanding About keeps the menu open');
+      assert.equal(await statsPage.getByRole('link', { name: "Creator's GitHub profile" }).getAttribute('href'), 'https://github.com/caltseng');
+      assert.equal(await statsPage.getByRole('link', { name: 'TrainYoBrain source on GitHub' }).getAttribute('href'), 'https://github.com/caltseng/trainyobrain');
+      const aboutBox = await statsPage.locator('.lobby-menu-list').boundingBox();
+      assert(aboutBox.x >= 0 && aboutBox.x + aboutBox.width <= width, 'About & contact stays inside the viewport');
+      assert.deepEqual(await statsPage.locator('.training-intro').boundingBox(), intro, 'About & contact does not shift the lobby');
+      await assertFits(statsPage);
+      await statsPage.screenshot({ path: path.join(screenshots, `lobby-about-${width}.png`) });
+      await statsPage.mouse.click(1, intro.y + intro.height + 200);
+      assert.equal(await menu.getAttribute('aria-expanded'), 'false', 'clicking elsewhere closes the menu');
+      await menu.click();
+      await menuStats.click();
       await statsPage.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
       assert.equal(await statsPage.getByText('Play an arcade run to start your stats!', { exact: true }).count(), 4);
       await assertFits(statsPage);
@@ -2520,7 +3137,6 @@ async function run() {
       }
       const page = await openHome(context);
       await pauseClock(page);
-      await page.getByRole('button', { name: 'Games', exact: true }).click();
       await page.getByRole('link', { name: 'GridSum', exact: true }).click();
       await page.getByRole('heading', { name: 'TrainYoBrain · GridSum', exact: true }).waitFor();
       assert.equal(await page.locator('h1').count(), 1);
@@ -2549,10 +3165,8 @@ async function run() {
       const totalBox = await totalPanel.boundingBox();
       const numberBoardBox = await numberBoard.boundingBox();
       assert(totalBox.y + totalBox.height <= numberBoardBox.y, 'the total panel belongs above the board');
-      if (width >= 360) {
-        assert.equal(totalBox.y, promptBox.y, 'the total and grouping prompt align at the top');
-        assert(totalBox.x >= promptBox.x + promptBox.width, 'the total sits beside the prompt');
-      }
+      assert.equal(totalBox.y, promptBox.y, 'the total and grouping prompt align at the top');
+      assert(totalBox.x >= promptBox.x + promptBox.width, 'the total sits beside the prompt');
       await page.locator('.grid-sum-prompt').getByText('Add up every tile.', { exact: true }).waitFor();
       assert.equal(await total.evaluate((select) => select.selectedOptions[0].textContent), 'Pick the answer');
       assert((await totalPanel.locator('label').boundingBox()).width <= 1,
@@ -2808,7 +3422,11 @@ async function run() {
           assert.deepEqual(await playPosition(page, '.actions'), beforeUndo, 'undoing a group scrolled the board');
           const answerViewportHeight = 180;
           await page.setViewportSize({ width, height: answerViewportHeight });
-          await total.evaluate((select) => select.scrollIntoView({ block: 'end' }));
+          await total.evaluate((select) => {
+            select.scrollIntoView({ block: 'end' });
+            // Leave one pixel for fractional layout coordinates rounded by scrolling.
+            window.scrollBy(0, 1);
+          });
           const picker = await total.boundingBox();
           assert(picker.y >= 0 && picker.y + picker.height <= answerViewportHeight, 'the answer picker is visible');
           assert((await tiles.first().boundingBox()).y >= answerViewportHeight, 'the board begins below the visible answer');

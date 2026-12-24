@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   addPlayer,
   choosePlayer,
@@ -34,6 +34,25 @@ const symbols: Record<(typeof looks)[number]['symbol'], string> = {
   flower: 'M0-20A20 20 0 1 1 0-56A20 20 0 1 1 0-20ZM19-6A20 20 0 1 1 53-17A20 20 0 1 1 19-6ZM12 16A20 20 0 1 1 33 45A20 20 0 1 1 12 16ZM-12 16A20 20 0 1 1-33 45A20 20 0 1 1-12 16ZM-19-6A20 20 0 1 1-53-17A20 20 0 1 1-19-6ZM0-14A14 14 0 1 1 0 14A14 14 0 1 1 0-14Z',
   diamond: 'M0-58L42 0L0 58L-42 0Z',
 };
+
+const icons = {
+  rename: 'M4 20h4L19 9l-4-4L4 16Z M13.5 6.5l4 4',
+  remove: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6',
+  save: 'M5 12.5l4.5 4.5L19 7',
+  cancel: 'M6 6l12 12 M18 6L6 18',
+  add: 'M12 5v14 M5 12h14',
+  addPlayer: 'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8Z M2 21v-1a6 6 0 0 1 12 0v1 M19 8v6 M16 11h6',
+  players: 'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8Z M2 21v-1a6 6 0 0 1 12 0v1 M16 3.5a4 4 0 0 1 0 7.5 M18 14a6 6 0 0 1 4 6v1',
+};
+
+export function Icon({ name }: { name: keyof typeof icons }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
+      strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d={icons[name]} />
+    </svg>
+  );
+}
 
 // The player's headband, drawn in the Headband Brain's 512-unit space.
 export function Headband({ look }: { look: number }) {
@@ -84,6 +103,7 @@ function useFocusTarget() {
 type Row = { id: string; mode: 'rename' | 'remove' } | null;
 
 // Player management on the home page. Choosing an existing player takes two taps: Players, then the name.
+// The players open in a modal dialog so the lobby below never moves.
 export function PlayerBar({ onChange, message = '' }: { onChange: () => void; message?: string }) {
   const [{ roster, warning: loadWarning }, setLoaded] = useState(() => loadPlayers());
   const [open, setOpen] = useState(false);
@@ -91,21 +111,35 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
   const [draft, setDraft] = useState('');
   const [typed, setTyped] = useState('');
   const [pending, setPending] = useState<string | null>(null);
-  const [status, setStatus] = useState(message);
+  // Lobby confirmations are announced without taking space; warnings stay visible.
+  const [status, setStatus] = useState({ text: message, shown: true });
+  const [notice, setNotice] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  // Declared before the focus target so a pending focus lands after the dialog opens or closes.
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (open && !element.open) element.showModal();
+    else if (!open && element.open) element.close();
+  }, [open]);
   const { focus } = useFocusTarget();
   const player = currentPlayer();
   const players = roster?.players ?? [];
+  const canAdd = typed.trim().length > 0;
+  const invalidName = typed.length > 0 && !canAdd;
 
   function refresh() {
     setLoaded(loadPlayers());
   }
 
-  function close(message: string) {
+  function close(message = '', shown = false) {
     setOpen(false);
     setRow(null);
     setPending(null);
     setTyped('');
-    setStatus(message);
+    setNotice('');
+    setStatus({ text: message, shown });
     focus('#player-toggle');
   }
 
@@ -113,7 +147,8 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
     const result = choosePlayer(id);
     refresh();
     if (result.ok) onChange();
-    close(result.ok ? (result.warning || `Playing as ${result.player!.name}.`) : result.warning);
+    if (result.ok && !result.warning) close(`Playing as ${result.player!.name}.`);
+    else close(result.warning, true);
   }
 
   function create(name: string, takeEarlier: boolean) {
@@ -121,7 +156,8 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
     refresh();
     if (!result.ok) {
       setPending(null);
-      setStatus(result.warning);
+      setNotice(result.warning);
+      focus('.player-add input');
       return;
     }
     onChange();
@@ -131,21 +167,21 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
   function pick(name: string) {
     if (players.length === 0 && hasEarlierData()) {
       setPending(name);
-      setStatus('');
+      setNotice('');
       focus('#player-earlier');
     } else create(name, false);
   }
 
   function submitTyped(event: FormEvent) {
     event.preventDefault();
-    if (typed.trim()) pick(typed);
+    if (canAdd) pick(typed);
   }
 
   function submitRename(event: FormEvent, id: string) {
     event.preventDefault();
     const result = renamePlayer(id, draft);
     refresh();
-    setStatus(result.ok ? `Renamed to ${result.player!.name}.` : result.warning);
+    setNotice(result.ok ? `Renamed to ${result.player!.name}.` : result.warning);
     if (result.ok) {
       setRow(null);
       onChange();
@@ -158,40 +194,53 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
     refresh();
     setRow(null);
     if (result.ok) onChange();
-    setStatus(result.ok ? `${target.name} removed.${result.warning ? ` ${result.warning}` : ''}` : result.warning);
-    focus('#player-toggle');
+    setNotice(result.ok ? `${target.name} removed.${result.warning ? ` ${result.warning}` : ''}` : result.warning);
+    focus('#player-close');
   }
 
+  // Handling Escape here also covers browsers that skip a repeated cancel event.
   const closeOnEscape = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && open) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
       event.stopPropagation();
-      close('');
+      close();
     }
   };
 
-  // The toggle shares the tagline row so Play stays in a phone's first screen; the panel and status span below.
+  // The toggle shares the tagline row so Play stays in a phone's first screen; the status spans below.
   return (
     <>
-      <button type="button" id="player-toggle" className="player-toggle" aria-expanded={open} aria-controls="player-panel"
-        onKeyDown={closeOnEscape}
+      <button type="button" id="player-toggle" className="player-toggle" aria-haspopup="dialog" aria-expanded={open}
+        aria-controls="player-panel"
         onClick={() => {
-          if (open) close('');
-          else {
-            refresh();
-            setOpen(true);
-            setStatus('');
-          }
+          refresh();
+          setOpen(true);
+          setNotice('');
+          setStatus({ text: '', shown: false });
         }}>
         {player ? (
           <>
             <PlayerBadge player={player} />
             <span className="player-toggle-name"><span className="visually-hidden">Player: </span>{player.name}</span>
           </>
-        ) : players.length ? 'Players' : 'Add player'}
+        ) : (
+          <>
+            <Icon name={players.length ? 'players' : 'addPlayer'} />
+            <span className="visually-hidden">{players.length ? 'Players' : 'Add player'}</span>
+          </>
+        )}
       </button>
-      {open && (
-        <div className="player-panel" id="player-panel" role="region" aria-label="Players" onKeyDown={closeOnEscape}>
-          <p className="player-privacy">Players and their times stay on this device.</p>
+      <dialog ref={dialog} className="player-panel" id="player-panel" aria-labelledby={title} onKeyDown={closeOnEscape}
+        onCancel={(event) => {
+          event.preventDefault();
+          close();
+        }}>
+        {open && (<>
+          <div className="player-panel-head">
+            <h2 id={title}>Players</h2>
+            <button type="button" id="player-close" className="icon-button" aria-label="Close" title="Close"
+              onClick={() => close()}><Icon name="cancel" /></button>
+          </div>
           {loadWarning && <p role="alert">{loadWarning}</p>}
           {players.length > 0 && (
             <ul className="player-list" aria-label="Players">
@@ -200,16 +249,17 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
                   {row?.id === entry.id && row.mode === 'rename' ? (
                     <form className="player-rename" onSubmit={(event) => submitRename(event, entry.id)}>
                       <label>
-                        <span>New name for {entry.name}</span>
+                        <span className="visually-hidden">New name for {entry.name}</span>
                         <input value={draft} maxLength={nameLimit} autoComplete="off" spellCheck={false}
                           onChange={(event) => setDraft(event.target.value)} />
                       </label>
                       <div className="player-row-actions">
-                        <button type="submit" className="primary" disabled={!draft.trim()}>Save</button>
-                        <button type="button" onClick={() => {
+                        <button type="submit" className="primary icon-button" aria-label="Save" title="Save"
+                          disabled={!draft.trim()}><Icon name="save" /></button>
+                        <button type="button" className="icon-button" aria-label="Cancel" title="Cancel" onClick={() => {
                           setRow(null);
                           focus(`[data-player="${entry.id}"] .player-choice`);
-                        }}>Cancel</button>
+                        }}><Icon name="cancel" /></button>
                       </div>
                     </form>
                   ) : row?.id === entry.id && row.mode === 'remove' ? (
@@ -218,11 +268,13 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
                         Remove {entry.name}? {entry.name}'s times and stats on this device will be erased.
                       </p>
                       <div className="player-row-actions">
-                        <button type="button" className="danger" onClick={() => confirmRemove(entry)}>Remove {entry.name}</button>
-                        <button type="button" onClick={() => {
-                          setRow(null);
-                          focus(`[data-player="${entry.id}"] .player-choice`);
-                        }}>Keep {entry.name}</button>
+                        <button type="button" className="danger icon-button" aria-label={`Remove ${entry.name}`}
+                          title={`Remove ${entry.name}`} onClick={() => confirmRemove(entry)}><Icon name="remove" /></button>
+                        <button type="button" className="icon-button" aria-label={`Keep ${entry.name}`} title={`Keep ${entry.name}`}
+                          onClick={() => {
+                            setRow(null);
+                            focus(`[data-player="${entry.id}"] .player-choice`);
+                          }}><Icon name="cancel" /></button>
                       </div>
                     </div>
                   ) : (
@@ -233,17 +285,19 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
                         <span>{entry.name}</span>
                       </button>
                       <div className="player-row-actions">
-                        <button type="button" aria-label={`Rename ${entry.name}`} onClick={() => {
-                          setRow({ id: entry.id, mode: 'rename' });
-                          setDraft(entry.name);
-                          setStatus('');
-                          focus(`[data-player="${entry.id}"] input`);
-                        }}>Rename</button>
-                        <button type="button" aria-label={`Remove ${entry.name}`} onClick={() => {
-                          setRow({ id: entry.id, mode: 'remove' });
-                          setStatus('');
-                          focus(`#remove-${entry.id}`);
-                        }}>Remove</button>
+                        <button type="button" className="icon-button" aria-label={`Rename ${entry.name}`}
+                          title={`Rename ${entry.name}`} onClick={() => {
+                            setRow({ id: entry.id, mode: 'rename' });
+                            setDraft(entry.name);
+                            setNotice('');
+                            focus(`[data-player="${entry.id}"] input`);
+                          }}><Icon name="rename" /></button>
+                        <button type="button" className="icon-button" aria-label={`Remove ${entry.name}`}
+                          title={`Remove ${entry.name}`} onClick={() => {
+                            setRow({ id: entry.id, mode: 'remove' });
+                            setNotice('');
+                            focus(`#remove-${entry.id}`);
+                          }}><Icon name="remove" /></button>
                       </div>
                     </>
                   )}
@@ -260,28 +314,35 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
               <div className="player-row-actions">
                 <button type="button" onClick={() => create(pending, true)}>{pending} takes the saved times</button>
                 <button type="button" onClick={() => create(pending, false)}>{pending} starts fresh</button>
-                <button type="button" onClick={() => {
+                <button type="button" className="icon-button" aria-label="Cancel" title="Cancel" onClick={() => {
                   setPending(null);
                   focus('.player-add input');
-                }}>Cancel</button>
+                }}><Icon name="cancel" /></button>
               </div>
             </div>
           ) : (
             <div className="player-add">
-              <h3>Add a player</h3>
-              <form className="player-type" onSubmit={submitTyped}>
+              <h3 id="player-add-heading"><Icon name="addPlayer" /><span>Add a player</span></h3>
+              <form className="player-type" aria-labelledby="player-add-heading" onSubmit={submitTyped}>
                 <label>
                   <span>Player name</span>
                   <input value={typed} maxLength={nameLimit} autoComplete="off" spellCheck={false}
+                    aria-invalid={invalidName || undefined}
+                    aria-describedby={invalidName ? 'player-name-error player-privacy' : 'player-privacy'}
                     onChange={(event) => setTyped(event.target.value)} />
                 </label>
-                <button type="submit" disabled={!typed.trim()}>Add</button>
+                <button type="submit" className="primary player-add-submit" disabled={!canAdd}>
+                  <Icon name="add" /><span>Add player</span>
+                </button>
+                {invalidName && <p className="player-name-error" id="player-name-error" role="alert">Enter at least one non-space character.</p>}
               </form>
             </div>
           ))}
-        </div>
-      )}
-      <p className="player-status" role="status">{status}</p>
+          <p className="player-privacy" id="player-privacy">Players and their times stay on this device.</p>
+        </>)}
+        <p className="player-notice" role="status">{notice}</p>
+      </dialog>
+      <p className={`player-status${status.shown ? '' : ' visually-hidden'}`} role="status">{status.text}</p>
     </>
   );
 }

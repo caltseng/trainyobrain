@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
 import { BondSettings, FrameSettings, GridSettings, QuicksumSettings } from './GameSettings.tsx';
+import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
+import { GameRules, GameWithRules } from './GameRules.tsx';
+import { LobbyMenu } from './LobbyMenu.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
@@ -8,7 +11,7 @@ import { TenFrame } from './TenFrame.tsx';
 import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant, type ArcadePlay } from './arcade.ts';
 import { averageTime, gameIds, gameNames, saveArcadeRun, type GameId } from './arcade-stats.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
-import { readProfile, saveProfile, type Preferences } from './profile.ts';
+import { readProfile, saveBoardProfile, type Preferences } from './profile.ts';
 import { defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
 import { secondsLabel } from './timing.ts';
@@ -69,6 +72,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   GridSum: ComponentType<{ arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }>;
   onActiveGame: (id?: string) => void;
 }) {
+  const { prepare, cancel, release, reset } = useGameSound();
   const [game, setGame] = useState<GameId>('quicksum');
   const [mode, setMode] = useState<'arcade' | 'regular'>('arcade');
   const [playing, setPlaying] = useState(false);
@@ -86,6 +90,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   const run = useRef<{ category: string; times: number[] } | null>(null);
   const [summaryCelebration, setSummaryCelebration] = useState<ArcadeCelebrationVariant | 'best' | null>(null);
   const [summaryDue, setSummaryDue] = useState(false);
+  const [paused, setPaused] = useState(false);
   const summary = useRef<HTMLHeadingElement>(null);
   const gamePicker = useRef<HTMLFieldSetElement>(null);
   const replaying = useRef(false);
@@ -99,15 +104,15 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   }, [game, playing, onActiveGame]);
 
   useEffect(() => {
-    if (!finished) return;
+    if (!finished || paused) return;
     const timer = window.setTimeout(() => setSummaryDue(true), 900);
     return () => window.clearTimeout(timer);
-  }, [finished]);
+  }, [finished, paused]);
 
   // A best run gets one combined celebration without advancing the ordinary rotation.
   useEffect(() => {
-    if (summaryDue && result && !summaryCelebration) setSummaryCelebration(result.best ? 'best' : nextArcadeCelebration());
-  }, [summaryDue, result, summaryCelebration]);
+    if (!paused && summaryDue && result && !summaryCelebration) setSummaryCelebration(result.best ? 'best' : nextArcadeCelebration());
+  }, [paused, summaryDue, result, summaryCelebration]);
 
   useLayoutEffect(() => {
     if (summaryCelebration && result) summary.current?.focus();
@@ -159,6 +164,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
 
   // Each player keeps their own game settings.
   function loadPlayerSettings() {
+    reset();
     setGrid(readProfile().preferences);
     setFrame(readFrameProfile());
     setBonds(readBondProfile().settings);
@@ -167,6 +173,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   }
 
   function backToLobby() {
+    release();
     replaying.current = true;
     run.current = null;
     setSummaryCelebration(null);
@@ -191,7 +198,11 @@ export function TrainingHome({ GridSum, onActiveGame }: {
 
   function saveRegularSettings() {
     switch (game) {
-      case 'grid': return saveProfile(grid, readProfile().records);
+      case 'grid': {
+        const { level, mode, timed } = grid;
+        // GridSum reports an unreadable save itself.
+        return saveBoardProfile({ level, mode, timed }).status !== 'failed';
+      }
       case 'frame': return saveFrameProfile({ size: frame.size, mode: frame.mode, best: readFrameProfile().best });
       case 'bonds': return saveBondProfile({ settings: bonds, best: readBondProfile().best });
       case 'quicksum': return true;
@@ -199,6 +210,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   }
 
   function startArcade() {
+    cancel();
     const categories = {
       grid: `grid:${grid.level}:${grid.mode}`,
       frame: `frame:${frame.size}:${frame.mode}`,
@@ -220,6 +232,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
         <p>{gameNames[game]}: {rounds} {rounds === 1 ? 'round' : 'rounds'} completed</p>
         <p>Average time per question: <strong>{secondsLabel(result.average)}</strong></p>
         {result.warning && <p role="status">{result.warning}</p>}
+        <GameSoundWarning />
         <div className="arcade-summary-actions">
           <button type="button" className="primary" onClick={() => {
             startArcade();
@@ -229,6 +242,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
           }}>Play again</button>
           <button type="button" onClick={backToLobby}>Pick another game</button>
           <a className="stats-link" href="?view=stats">Stats</a>
+          <GameSoundToggle />
         </div>
         <NextPlayer onChosen={(message) => {
           setPlayerMessage(message);
@@ -244,12 +258,17 @@ export function TrainingHome({ GridSum, onActiveGame }: {
     return (
       <>
         {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
-        <PlayerTag className="play-player" />
-        {completed !== null && <ArcadeProgress completed={completed} rounds={rounds} />}
-        {game === 'grid' && <GridSum initialSettings={grid} arcade={play && { ...play, settings: grid }} />}
-        {game === 'frame' && <TenFrame initialSettings={frame} arcade={play && { ...play, settings: frame }} />}
-        {game === 'bonds' && <NumberBonds initialSettings={bonds} arcade={play && { ...play, settings: bonds }} />}
-        {game === 'quicksum' && <Quicksum initialSettings={quicksum} arcade={play && { ...play, settings: quicksum }} />}
+        <GameSoundWarning />
+        <GameWithRules game={game} arcade={completed !== null} finished={finished} onQuit={backToLobby} onPauseChange={(open) => {
+          setPaused(open);
+          if (open) setSummaryDue(false);
+        }}>
+          {completed !== null && <ArcadeProgress completed={completed} rounds={rounds} />}
+          {game === 'grid' && <GridSum initialSettings={grid} arcade={play && { ...play, settings: grid }} />}
+          {game === 'frame' && <TenFrame initialSettings={frame} arcade={play && { ...play, settings: frame }} />}
+          {game === 'bonds' && <NumberBonds initialSettings={bonds} arcade={play && { ...play, settings: bonds }} />}
+          {game === 'quicksum' && <Quicksum initialSettings={quicksum} arcade={play && { ...play, settings: quicksum }} />}
+        </GameWithRules>
       </>
     );
   }
@@ -260,6 +279,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
         <div className="training-brand">
           <img className="training-brand-mark" src="./brand/trainyobrain-mark.svg" width="52" height="52" alt="" />
           <img className="training-brand-wordmark" src="./brand/trainyobrain-wordmark.svg" width="252" height="32" alt="" />
+                    <LobbyMenu />
         </div>
         <h2 id="training-lobby">Small games. <span>Big play.</span></h2>
         <PlayerBar onChange={loadPlayerSettings} message={playerMessage} />
@@ -277,12 +297,13 @@ export function TrainingHome({ GridSum, onActiveGame }: {
         if (mode === 'arcade') {
           startArcade();
         } else if (!saveRegularSettings()) setSaveWarning('This browser cannot save your progress.');
+        prepare();
         setPlayerMessage('');
         setPlaying(true);
       }}>
-        <div className="game-hero" data-game={game} aria-live="polite" aria-atomic="true"
+        <div className="game-hero" data-game={game}
           onPointerDown={(event) => {
-            if (event.pointerType === 'touch' && event.isPrimary) {
+            if (event.pointerType === 'touch' && event.isPrimary && event.target instanceof Element && !event.target.closest('button, dialog')) {
               swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
             }
           }}
@@ -298,8 +319,11 @@ export function TrainingHome({ GridSum, onActiveGame }: {
             if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.5) stepGame(dx < 0 ? 1 : -1);
           }}>
           <GameArt game={game} />
-          <h3>{gameNames[game]}</h3>
-          <p>{games[game].hint}</p>
+          <div className="game-hero-copy" aria-live="polite" aria-atomic="true">
+            <h3>{gameNames[game]}</h3>
+            <p>{games[game].hint}</p>
+          </div>
+          <GameRules game={game} />
         </div>
         <div className="lobby-controls">
           <fieldset className="game-shelf" ref={gamePicker}>
@@ -317,33 +341,39 @@ export function TrainingHome({ GridSum, onActiveGame }: {
           </fieldset>
           <fieldset className="mode-picker">
             <legend className="visually-hidden">Play mode</legend>
-            <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Regular</span></label>
+            <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Practice</span></label>
             <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => setMode('arcade')} /><span>Arcade</span></label>
           </fieldset>
-          {mode === 'arcade' && <label className="lobby-rounds card">
-            <span>Rounds</span>
-            <select value={rounds} onChange={(event) => {
-              const count = Number(event.target.value);
-              setRoundsByGame((previous) => ({ ...previous, [game]: count }));
-            }}>
-              <NumberOptions min={1} max={99} />
-            </select>
-          </label>}
-          <details className="lobby-settings card">
-            <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
-            <fieldset className="settings">
-              <legend>{gameNames[game]} settings</legend>
-              {game === 'grid' && <GridSettings value={grid} onChange={(changes) => setGrid({ ...grid, ...changes })} />}
-              {game === 'frame' && <FrameSettings value={frame} onChange={(changes) => setFrame({ ...frame, ...changes })} />}
-              {game === 'bonds' && <BondSettings value={bonds} onChange={setBonds} />}
-              {game === 'quicksum' && <QuicksumSettings value={quicksum} onChange={setQuicksum} />}
-            </fieldset>
-          </details>
+          <div className="lobby-options card">
+            {mode === 'arcade' && <label className="lobby-rounds">
+              <span>Rounds</span>
+              <select value={rounds} onChange={(event) => {
+                const count = Number(event.target.value);
+                setRoundsByGame((previous) => ({ ...previous, [game]: count }));
+              }}>
+                <NumberOptions min={1} max={99} />
+              </select>
+            </label>}
+            <details className="lobby-settings">
+              <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
+              <fieldset className="settings">
+                <legend className="visually-hidden">{gameNames[game]} settings</legend>
+                {game === 'grid' && <GridSettings value={grid} onChange={(changes) => setGrid({ ...grid, ...changes })} />}
+                {game === 'frame' && <FrameSettings value={frame} onChange={(changes) => setFrame({ ...frame, ...changes })} />}
+                {game === 'bonds' && <BondSettings value={bonds} onChange={setBonds} />}
+                {game === 'quicksum' && <QuicksumSettings value={quicksum} onChange={setQuicksum} />}
+              </fieldset>
+            </details>
+          </div>
           {error && <p className="lobby-error" role="alert" ref={alert} tabIndex={-1}>{error}</p>}
-          <button type="submit" className="primary lobby-play">Let's play</button>
+          <div className="lobby-play-actions">
+            <button type="submit" className="primary lobby-play">Let's play</button>
+            <GameSoundToggle />
+          </div>
+          <GameSoundWarning />
+          {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
         </div>
       </form>
-      <a className="stats-link" href="?view=stats">Stats</a>
     </section>
   );
 }
