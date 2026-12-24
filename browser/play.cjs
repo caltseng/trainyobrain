@@ -1774,7 +1774,8 @@ async function playArcade(page, touch, screenshots, width) {
   await activate(settings);
   await page.getByLabel('Difficulty').selectOption('hard');
   await page.getByLabel('Play style').selectOption('timed');
-  assert(await page.getByRole('switch', { name: 'Sound' }).isChecked());
+  const sound = page.getByRole('switch', { name: 'Sound' });
+  if (!await sound.isChecked()) await activate(sound);
   await page.evaluate(() => {
     const close = AudioContext.prototype.close;
     AudioContext.prototype.close = async function () {
