@@ -753,17 +753,20 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 .player-toggle[aria-expanded=true]::after { margin-top: 3px; transform: rotate(-135deg); }
 .player-panel {
+  box-sizing: border-box;
   display: grid;
   gap: 12px;
+  justify-self: end;
+  width: min(100%, 26rem);
   min-width: 0;
   margin-top: 10px;
-  padding: 12px;
+  padding: 14px;
   border: 1px solid var(--tyb-border);
   border-radius: var(--tyb-radius-m);
   background: var(--tyb-surface);
 }
 .player-panel p { margin: 0; }
-.player-privacy { color: var(--tyb-muted); }
+.player-privacy { color: var(--tyb-muted); font-size: .85rem; line-height: 1.4; }
 .player-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .player-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .player-list form, .player-confirm { display: grid; flex: 1; gap: 8px; min-width: 0; }
@@ -788,12 +791,23 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .icon { flex: none; width: 24px; height: 24px; }
 .game .icon-button { display: inline-grid; place-items: center; min-width: 44px; padding: 0 10px; }
 .game button.danger { border-color: var(--tyb-alert); color: var(--tyb-alert); }
-.player-add h3 { display: flex; margin: 0 0 8px; color: var(--tyb-muted); }
-.player-add h3 .icon { width: 28px; height: 28px; }
-.player-type { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; margin-top: 10px; }
+.player-add h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 850 1.1rem/1.2 var(--tyb-display); }
+.player-add h3 .icon { width: 26px; height: 26px; color: var(--tyb-lime); }
+.player-type { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.game .player-add-submit { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.player-add-submit .icon { width: 20px; height: 20px; }
 .player-panel label { display: grid; flex: 1 1 10rem; gap: 4px; min-width: 0; font-weight: 750; }
 .player-panel input { width: 100%; padding-inline: 10px; }
+.player-type label { font-size: .9rem; }
 .player-type button { padding-inline: 18px; }
+.game .player-type button:disabled {
+  opacity: 1;
+  border-color: var(--tyb-border);
+  background: var(--tyb-surface);
+  color: var(--tyb-muted);
+  box-shadow: none;
+}
+.game .player-name-error { grid-column: 1 / -1; font-size: .85rem; }
 .player-earlier { display: grid; gap: 8px; }
 .player-status { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .player-status:not(:empty) { margin-top: 8px; }
@@ -813,6 +827,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 @media (max-width: 720px) {
   .game { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
   .game:has(.training-home) { width: calc(100% - 32px); }
+  .player-panel { width: 100%; }
   .board { gap: 6px; }
   .game .tile { aspect-ratio: 1.28; }
   .actions button { font-size: .9rem; }
@@ -827,6 +842,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
   #standalone-header a { padding-inline: 5px; font-size: .875rem; }
   #standalone-header .long-label { display: none; }
   #standalone-header .short-label { display: inline; }
+  .player-type { grid-template-columns: minmax(0, 1fr); }
+  .player-name-error { grid-row: 2; }
 }
 
 @media (max-width: 360px) {

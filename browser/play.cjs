@@ -2362,12 +2362,18 @@ async function playPlayers(page, touch, screenshots, width) {
   }
   await assertFits(page);
   await page.screenshot({ path: path.join(screenshots, `players-add-${width}.png`), fullPage: true });
-  const nameInput = bar.getByLabel('Player name');
-  const addPlayer = bar.getByRole('button', { name: 'Add', exact: true });
-  assert.deepEqual(
-    await page.locator('#player-panel button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label'))),
-    ['Add'],
-  );
+  const panel = bar.locator('#player-panel');
+  const addForm = panel.getByRole('form', { name: 'Add a player' });
+  const nameInput = addForm.getByLabel('Player name');
+  const addPlayer = addForm.getByRole('button', { name: 'Add player', exact: true });
+  assert.equal(await panel.getByRole('button').count(), 1, 'only the add action is available before the first player');
+  const card = await panel.boundingBox();
+  const trigger = await toggle.boundingBox();
+  const intro = await bar.boundingBox();
+  assert(card && trigger && intro);
+  assert(Math.abs(card.x + card.width - trigger.x - trigger.width) <= 2, 'the panel aligns with its trigger');
+  if (width <= 720) assert(Math.abs(card.width - intro.width) <= 1, 'the panel fills the available width on phones');
+  else assert(card.width < intro.width * .65, 'the panel is compact on desktop');
   assert(await addPlayer.isDisabled(), 'adding requires a typed name');
   if (!touch) {
     await page.keyboard.press('Tab');
@@ -2375,8 +2381,14 @@ async function playPlayers(page, touch, screenshots, width) {
   } else {
     await press(nameInput);
   }
+  await nameInput.fill('   ');
+  assert(await addPlayer.isDisabled(), 'spaces alone cannot be added');
+  assert.equal(await nameInput.getAttribute('aria-invalid'), 'true');
+  await addForm.getByRole('alert').getByText('Enter at least one non-space character.').waitFor();
   await nameInput.fill('Rocket');
-  await press(addPlayer);
+  assert.equal(await nameInput.getAttribute('aria-invalid'), null);
+  if (touch) await press(addPlayer);
+  else await nameInput.press('Enter');
   await press(bar.getByRole('button', { name: 'Cancel', exact: true }));
   assert(await nameInput.evaluate((input) => input.matches(':focus')));
   assert.equal(await nameInput.inputValue(), 'Rocket');
