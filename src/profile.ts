@@ -97,6 +97,27 @@ export function saveProfile(preferences: Preferences, records: Records, storage?
   }
 }
 
+export type BoardSettings = Pick<Preferences, 'level' | 'mode' | 'timed'>;
+
+export type BoardSave =
+  | { status: 'saved' | 'failed'; previous: Records; records: Records }
+  | { status: 'unreadable'; warning: string };
+
+// Board saves own only the board settings and records; the sound choice is merged from the latest save,
+// and an unreadable save is left untouched rather than replaced with fallback records.
+export function saveBoardProfile(
+  changes: Partial<BoardSettings>,
+  updateRecords: (latest: Records) => Records = (latest) => latest,
+  storage?: Pick<Storage, 'getItem' | 'setItem'>,
+): BoardSave {
+  const saved = readProfile(storage);
+  if (saved.warning) return { status: 'unreadable', warning: saved.warning };
+  const { level = saved.preferences.level, mode = saved.preferences.mode, timed = saved.preferences.timed } = changes;
+  const records = updateRecords(saved.records);
+  const written = saveProfile({ ...saved.preferences, level, mode, timed }, records, storage);
+  return { status: written ? 'saved' : 'failed', previous: saved.records, records };
+}
+
 export function saveSoundPreference(sound: boolean) {
   const saved = readProfile();
   if (saved.warning) return `${saved.warning} The sound setting was not saved.`;

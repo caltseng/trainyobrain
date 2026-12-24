@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findCombination, generateBoard, levels, modes } from '../src/board.ts';
 import { createGame, findGroup, groupedTotal, selectTile, submitAnswer, sum, undoGroup } from '../src/game.ts';
-import { initialPreferences, initialRecords, readProfile, recordAnswer, recordBoard } from '../src/profile.ts';
+import { initialPreferences, initialRecords, readProfile, recordAnswer, recordBoard, saveBoardProfile } from '../src/profile.ts';
 import { beatsBest } from '../src/timing.ts';
 
 function randomFor(seed) {
@@ -188,4 +188,38 @@ test('GridSum resets unmarked legacy sound values but preserves explicit choices
     const choice = { sound, soundChosen: true };
     assert.deepEqual(read(choice), { preferences: { ...preferences, ...choice }, records, warning: '' });
   }
+});
+
+test('GridSum board saves keep the latest sound choice and leave unreadable saves untouched', () => {
+  const key = 'trainyobrain.make-10.v1';
+  const disk = new Map();
+  const storage = { getItem: (k) => disk.get(k) ?? null, setItem: (k, v) => disk.set(k, v) };
+  const records = { boards: 3, groups: 7, best: {} };
+  disk.set(key, JSON.stringify({
+    preferences: { level: 'easy', mode: 'leftovers', timed: false, sound: false, soundChosen: true },
+    records,
+  }));
+  // Another tab's stale sound value is not a board setting and must not be written.
+  const result = saveBoardProfile(
+    { level: 'hard', mode: 'perfect', timed: true, sound: true },
+    (latest) => ({ ...latest, boards: latest.boards + 1 }),
+    storage,
+  );
+  assert.equal(result.status, 'saved');
+  assert.deepEqual(result.previous, records);
+  assert.deepEqual(JSON.parse(disk.get(key)), {
+    preferences: { level: 'hard', mode: 'perfect', timed: true, sound: false, soundChosen: true },
+    records: { ...records, boards: 4 },
+  });
+
+  for (const unreadable of ['{', '{"preferences":null,"records":{"boards":7}}']) {
+    disk.set(key, unreadable);
+    const skipped = saveBoardProfile({ level: 'easy' }, (latest) => ({ ...latest, boards: latest.boards + 1 }), storage);
+    assert.deepEqual(skipped, { status: 'unreadable', warning: 'Saved progress could not be loaded.' });
+    assert.equal(disk.get(key), unreadable);
+  }
+
+  disk.delete(key);
+  const failing = { getItem: storage.getItem, setItem: () => { throw new Error('full'); } };
+  assert.equal(saveBoardProfile({ level: 'hard' }, undefined, failing).status, 'failed');
 });
