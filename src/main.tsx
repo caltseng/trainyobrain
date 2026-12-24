@@ -10,7 +10,7 @@ import { TenFrame } from './TenFrame.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
-import { generateBoard, levels, modes } from './board.ts';
+import { generateBoard, levels } from './board.ts';
 import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, isInGameViewport } from './focus.ts';
 import { clearSelection, createGame, findGroup, groupTotal, selectTile, submitAnswer, undoGroup } from './game.ts';
@@ -245,9 +245,15 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
         }}
       >
         <div className="board-heading">
-          <span>
-            {levels[prefs.level].label} <span aria-hidden="true">·</span> {modes[prefs.mode]}
-          </span>
+          <p className="pace">
+            {arcade && best === undefined
+              ? 'No time limit.'
+              : best !== undefined
+              ? `${prefs.timed ? 'Beat your best' : 'Your best'}: ${clock(best)}`
+              : prefs.timed
+                ? 'Set your first best time!'
+                : 'Find your fastest time. No time limit.'}
+          </p>
           <div className="speed" data-challenge={prefs.timed}>
             <span>{prefs.timed ? 'Challenge' : 'Time'}</span>
             <time role="timer" aria-label="Elapsed time">
@@ -255,33 +261,26 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
             </time>
           </div>
         </div>
-        <p className="pace">
-          {arcade && best === undefined
-            ? 'No time limit.'
-            : best !== undefined
-            ? `${prefs.timed ? 'Beat your best' : 'Your best'}: ${clock(best)}`
-            : prefs.timed
-              ? 'Set your first best time!'
-              : 'Find your fastest time. No time limit.'}
-        </p>
         <div className="correct-host correct-grid-host">
         <div className="grid-sum-controls">
           <div className="grid-sum-prompt">
             <div aria-live="polite">
-              {game.phase === 'grouping' || selected.length > 0 ? (
+              {selected.length > 0 ? (
                 <strong>
                   {selected.length > levels[prefs.level].size
                     ? `${selected.length} tiles selected`
-                    : selected.length
-                      ? selected.join(' + ')
-                      : `Find ${game.target}s to lock in`}
+                    : selected.join(' + ')}
                 </strong>
               ) : complete ? (
                 <strong>You did it!</strong>
               ) : (
-                <strong>Grand total?</strong>
+                <strong>Add up every tile.</strong>
               )}
-              {feedback && <p>{feedback}</p>}
+              {feedback ? (
+                <p>{feedback}</p>
+              ) : game.phase === 'grouping' && selected.length === 0 ? (
+                <p>Lock in {game.target}s to help.</p>
+              ) : null}
             </div>
             <div className="answer-status" role="status">
               {incorrectAnswer && <span key={answer}>Try adding again.</span>}
@@ -293,9 +292,8 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
             aria-label="Board total"
             ref={answerPanelRef}
             tabIndex={-1}
-            data-ready={game.phase === 'total'}
           >
-            <label htmlFor="grid-total">Total</label>
+            <label htmlFor="grid-total" className="visually-hidden">Total</label>
             <select
               id="grid-total"
               aria-invalid={incorrectAnswer || undefined}
@@ -339,7 +337,7 @@ function GridSum({ arcade, initialSettings }: { arcade?: ArcadePlay<Preferences>
                 }
               }}
             >
-              <option value="">Choose</option>
+              <option value="">Pick the answer</option>
               <NumberOptions min={0} max={maximumAnswer} />
             </select>
           </div>

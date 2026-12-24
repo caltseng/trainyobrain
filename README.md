@@ -19,9 +19,9 @@ Pick a game in the lobby, choose a mode, then select **Let's play**.
 
 ### [GridSum](https://main-branch.com/trainyobrain/?game=grid-sum)
 
-Add every tile on the board and pick the answer under **Your total**. You can group tiles into multiples of 10 (20 on **Advanced**) to make the addition easier.
+Add every tile on the board and choose **Pick the answer** above it. You can group tiles into multiples of 10 (20 on **Advanced**) to make the addition easier.
 
-![GridSum number grid with the top-left 8 selected and the Your total menu above it](docs/screenshots/gridsum.jpg)
+![GridSum number grid with the top-left 8 selected and the Pick the answer button above it](docs/screenshots/gridsum.jpg)
 
 ### [Ten Frame](https://main-branch.com/trainyobrain/?game=ten-frame)
 
