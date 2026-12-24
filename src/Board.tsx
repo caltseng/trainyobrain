@@ -1,6 +1,5 @@
 import { useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import type { Game } from './game.ts';
-import { NumberOptions } from './NumberOptions.tsx';
 
 interface Props {
   game: Game;
@@ -13,7 +12,6 @@ interface Props {
 
 export function Board({ game, size, hint, latest, boardRef, onSelect }: Props) {
   const [cursor, setCursor] = useState(0);
-  const [notes, setNotes] = useState<Record<string, number | null>>({});
   const finished = game.phase === 'finished';
   const active = game.tiles[cursor] != null ? cursor : game.tiles.findIndex((tile) => tile !== null);
 
@@ -82,32 +80,6 @@ export function Board({ game, size, hint, latest, boardRef, onSelect }: Props) {
           </button>
         );
       })}
-      {['Row', 'Column'].flatMap((axis) =>
-        Array.from({ length: size }, (_, index) => (
-          <div
-            key={`${axis}-${index}`}
-            className="sum-note-picker"
-            data-axis={axis.toLowerCase()}
-            style={
-              axis === 'Row' ? { gridRow: index + 1, gridColumn: -2 } : { gridRow: size + 1, gridColumn: index + 1 }
-            }
-          >
-            <select
-              className="sum-note"
-              aria-label={`${axis} ${index + 1} sum`}
-              disabled={finished}
-              value={notes[`${axis}-${index}`] ?? ''}
-              onChange={(event) => setNotes((current) => ({
-                ...current,
-                [`${axis}-${index}`]: event.target.value === '' ? null : Number(event.target.value),
-              }))}
-            >
-              <option value="" aria-label="Clear note"> </option>
-              <NumberOptions min={0} max={99} />
-            </select>
-          </div>
-        )),
-      )}
     </div>
   );
 }
