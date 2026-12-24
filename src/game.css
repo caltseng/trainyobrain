@@ -562,7 +562,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .training-brand-wordmark { min-width: 0; width: 252px; }
 .training-intro h2 { margin: 0; font-size: clamp(1rem, 4vw, 1.25rem); line-height: 1.2; }
 .training-intro h2 span { display: inline-block; color: var(--tyb-lime); }
-.lobby-form, .lobby-controls { display: grid; min-width: 0; gap: 14px; align-content: start; }
+.lobby-form, .lobby-controls { display: grid; min-width: 0; gap: 12px; align-content: start; }
 .lobby-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .visually-hidden, .lobby-form input[type=radio] {
   position: absolute;
@@ -734,10 +734,22 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .mode-picker label { position: relative; cursor: pointer; }
 .mode-picker span { display: grid; place-items: center; min-height: 44px; border-radius: var(--tyb-radius-pill); font-weight: 750; }
 .mode-picker input:checked + span { background: var(--tyb-lime); color: var(--tyb-on-lime); }
-.lobby-rounds { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; font-weight: 750; }
-.lobby-rounds select { min-width: 70px; padding: 0 8px; }
+/* Rounds and Settings share one card; every field uses the same label and control columns. */
+.lobby-options { --lobby-control: min(12rem, 50%); display: grid; padding: 0 16px; }
+.lobby-options > * + * { border-top: 1px solid var(--tyb-border); }
+.lobby-rounds, .lobby-options :is(.settings, .max-picker) > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--lobby-control);
+  align-items: center;
+  gap: 12px;
+}
+.lobby-rounds { min-height: 56px; font-weight: 750; }
+.lobby-rounds select { width: 100%; padding: 0 8px; }
+.lobby-settings summary { min-height: 56px; }
 .lobby-settings summary span { color: var(--tyb-muted); font-size: 1.3rem; }
-.lobby-settings legend { color: var(--tyb-muted); margin-bottom: 5px; }
+.lobby-options .settings { gap: 10px; padding: 2px 0 16px; }
+.lobby-options :is(.settings, .max-picker) > label { font-size: .95rem; }
+.lobby-options .max-picker legend { margin-bottom: 8px; font-size: .95rem; }
 .lobby-form button.lobby-play {
   flex: 1;
   min-height: 58px;
@@ -877,6 +889,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
   .game-hero h3 { font-size: clamp(1.2rem, 5.5vw, 1.45rem); }
   .player-type { grid-template-columns: minmax(0, 1fr); }
   .player-name-error { grid-row: 2; }
+}
+
+@media (max-width: 360px) {
+  .lobby-options :is(.settings, .max-picker) > label { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 
 @media (max-width: 340px) {
