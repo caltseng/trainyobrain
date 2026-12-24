@@ -30,6 +30,7 @@
 .tyb [data-game=frame], .game:has(> [data-game=frame]) { --tyb-accent: #ffb9d8; --tyb-accent-mid: #d84583; --tyb-accent-deep: #8e2256; }
 .tyb [data-game=bonds], .game:has(> [data-game=bonds]) { --tyb-accent: #e2b6ff; --tyb-accent-mid: #8450c5; --tyb-accent-deep: #50228c; }
 .tyb [data-game=quicksum], .game:has(> [data-game=quicksum]) { --tyb-accent: #ffdf85; --tyb-accent-mid: #bc7315; --tyb-accent-deep: #7c4008; }
+.tyb [data-game=wordmix], .game:has(> [data-game=wordmix]) { --tyb-accent: #7cf2b0; --tyb-accent-mid: #197455; --tyb-accent-deep: #124536; }
 
 /* 2. Page */
 .tyb body { margin: 0; }
@@ -46,13 +47,20 @@
 }
 .game h2 { font-family: var(--tyb-display); font-weight: 850; letter-spacing: -.02em; }
 
-/* Development-only header; the published route uses the Main Branch header. */
-#standalone-header { width: var(--tyb-width); margin: auto; padding-top: 6px; color: var(--tyb-ink); }
-#standalone-header h1 { display: inline-flex; align-items: center; min-height: 44px; margin: 0; font: 850 1.25rem/1.2 var(--tyb-display); }
-.tyb .game-nav { display: flex; flex-wrap: wrap; gap: 6px; }
-#standalone-header a { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding-inline: 8px; color: var(--tyb-ink); }
-#standalone-header [aria-current=page] { font-weight: 750; }
-#standalone-header .short-label { display: none; }
+/* Standalone header. The lobby lockup, Quit and Back to Home replace its link strip, so only the
+   page title remains, for screen readers. Keep the markup: Main Branch's release step reads the nav from it. */
+#standalone-header {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+#standalone-header nav { display: none; }
+/* Main Branch moves the same nav into its header toolbar; hide that strip there too. */
+.tyb .page-header .page-toolbar:has(.game-nav) { display: none; }
 
 .tyb .page-header {
   --ct-text: var(--tyb-ink);
@@ -68,9 +76,6 @@
 }
 .tyb .page-header :is(.page-name, .main-branch-brand) { font-family: var(--tyb-display); font-weight: 850; }
 .tyb .page-header .page-bar button { border-radius: var(--tyb-radius-s); background: var(--tyb-surface); font-family: var(--tyb-display); font-weight: 700; }
-.tyb .page-header .game-nav .toolbar-link { justify-content: center; min-width: 44px; min-height: 44px; padding-inline: 8px; font-family: var(--tyb-display); }
-.tyb .page-header .game-nav .toolbar-link[aria-current=page] { border-color: var(--tyb-lime); box-shadow: inset 3px 0 var(--tyb-lime); }
-.tyb .page-header .game-nav .toolbar-link::after { content: none; }
 
 /* 3. Shared primitives */
 .game :is(button, input, select) { color: inherit; font: inherit; }
@@ -250,18 +255,8 @@
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: clamp(6px, 1.4vw, 11px);
 }
-.grid-sum-board { position: relative; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)) clamp(44px, 10%, 60px); }
+.grid-sum-board { position: relative; }
 .grid-sum-board .tile { scroll-margin-block: 5px; }
-.sum-note-picker { position: relative; display: grid; align-items: center; min-width: 44px; }
-.game select.sum-note {
-  appearance: none;
-  width: 100%;
-  min-width: 44px;
-  padding: 0;
-  border-style: dashed;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
 .game .tile {
   width: 100%;
   min-height: 44px;
@@ -369,6 +364,38 @@
 
 /* 6. Ten Frame, Number Bonds and Quicksum */
 .ten-frame, .quicksum, .number-bonds { position: relative; text-align: center; }
+.wordmix { min-width: 0; text-align: center; }
+.wordmix-answer, .wordmix-tiles { max-width: 30rem; margin: 0 auto 12px; }
+.wordmix-answer { padding: 10px; border: 1px solid var(--tyb-accent); border-radius: var(--tyb-radius-m); background: var(--tyb-accent-deep); }
+.wordmix-answer p { align-content: center; min-height: 3lh; margin: 0 0 8px; }
+.wordmix-answer p strong { color: var(--tyb-accent); }
+.wordmix-slots, .wordmix-tiles, .wordmix-actions { display: flex; justify-content: center; gap: 5px; }
+.wordmix-slots > span {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: min(48px, (100% - 30px) / 7);
+  height: 42px;
+  border: 1px dashed var(--tyb-accent);
+  border-radius: var(--tyb-radius-s);
+  background: var(--tyb-page);
+  font: 900 1.2rem/1 var(--tyb-display);
+}
+.wordmix-slots > span:not(:empty) { border-style: solid; }
+.wordmix-answer[data-solved=true] .wordmix-slots > span { background: var(--tyb-lime); color: var(--tyb-on-lime); }
+.wordmix-tiles { flex-wrap: wrap; align-content: center; min-height: 48px; }
+.game .wordmix-tiles .tile { width: 44px; height: 44px; font-size: 1.3rem; }
+.game .wordmix-tiles .tile[data-picked=true] {
+  border: 1px dashed var(--tyb-border);
+  background: var(--tyb-page);
+  color: transparent;
+  box-shadow: none;
+}
+.game .wordmix-actions button { min-width: 72px; }
+.game .wordmix-actions button[aria-disabled=true] { opacity: .53; }
+@media (max-width: 380px) {
+  .wordmix-tiles { min-height: 93px; }
+}
 .number-bonds h2 { margin-bottom: 12px; }
 .number-bonds .pace { margin-bottom: 12px; }
 .bond-board { max-width: calc(var(--columns) * 130px); margin-inline: auto; }
@@ -708,10 +735,11 @@ svg.arcade-runner { width: 28px; height: 28px; }
 [data-game=bonds] .game-art span:last-child { transform: rotate(9deg); }
 [data-game=quicksum] .game-art span:nth-child(2) { background: #f9b9e6; }
 [data-game=quicksum] .game-art span:last-child { grid-column: 2; background: #fff1bb; }
+[data-game=wordmix] .game-art span:nth-child(2) { background: #ffdf85; transform: rotate(-9deg); }
 
 .lobby-form .game-shelf {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: clamp(5px, 2vw, 12px);
   margin-block: 6px 2px;
 }
@@ -724,9 +752,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
   min-height: 44px;
   cursor: pointer;
   text-align: center;
-  font-size: clamp(.78rem, 3.5vw, .95rem);
+  font-size: clamp(.7rem, 3.5vw, .95rem);
   font-weight: 750;
   line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 .shelf-art {
   position: relative;
@@ -875,6 +904,32 @@ svg.arcade-runner { width: 28px; height: 28px; }
   box-shadow: none;
 }
 .game .player-name-error { grid-column: 1 / -1; font-size: .85rem; }
+.player-add-color { grid-column: 1 / -1; min-width: 0; }
+.player-add-color summary { min-height: 44px; width: fit-content; padding-block: 10px; cursor: pointer; font-weight: 750; }
+.player-color > p { font-weight: 750; overflow-wrap: anywhere; }
+.headband-chooser { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.headband-preview { display: flex; align-items: center; gap: 8px; }
+.headband-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.player-panel .headband-option { position: relative; flex: none; font-size: .85rem; cursor: pointer; }
+.headband-swatch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 1px solid var(--tyb-border);
+  border-radius: 8px;
+  text-transform: capitalize;
+}
+.headband-swatch svg { width: 18px; height: 18px; }
+.headband-swatch::after { content: '\2713' / ''; visibility: hidden; font-weight: 900; }
+.headband-option input:checked + .headband-swatch { border-color: var(--tyb-lime); }
+.headband-option input:checked + .headband-swatch::after { visibility: visible; }
+.headband-option input:focus-visible + .headband-swatch, .player-add-color summary:focus-visible {
+  outline: 2px solid var(--tyb-lime);
+  outline-offset: 2px;
+}
 .player-earlier { display: grid; gap: 8px; }
 .player-status { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .player-status:not(:empty) { margin-top: 8px; }
@@ -904,11 +959,6 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 420px) {
-  .tyb .game-nav { gap: 3px; }
-  #standalone-header a { padding-inline: 5px; font-size: .875rem; }
-  .tyb .page-header .game-nav .toolbar-link { padding-inline: 3px; }
-  #standalone-header .long-label { display: none; }
-  #standalone-header .short-label { display: inline; }
   .game-hero {
     --art-size: 1.65rem;
     grid-template: "art copy" auto "art rules" auto / calc(var(--art-size) * 3.2) minmax(0, 1fr);
@@ -937,18 +987,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
     width: calc(100% - 16px);
     max-width: calc(100% - 4px);
   }
-  .grid-sum-board {
-    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-    column-gap: 1px;
-  }
-  .grid-sum-board .sum-note-picker[data-axis='row'] {
-    grid-row: calc(var(--columns) + 1) !important;
-    grid-column: auto !important;
-  }
-  .grid-sum-board .sum-note-picker[data-axis='column'] {
-    grid-row: calc(var(--columns) + 2) !important;
-    grid-column: auto !important;
-  }
+  .grid-sum-board { column-gap: 1px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

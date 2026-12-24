@@ -4,6 +4,18 @@ import { bondLayouts, bondMaximumPresets, isBondLayout, type BondSettings } from
 import type { Preferences } from './profile.ts';
 import { addendCounts, defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode, type FrameMode, type FrameSize } from './ten-frame.ts';
+import { maxWordLength, minWordLength } from './wordmix.ts';
+
+export function WordMixSettings({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  return (
+    <label>
+      Max letters
+      <select value={value} onChange={(event) => onChange(Number(event.target.value))}>
+        <NumberOptions min={minWordLength} max={maxWordLength} />
+      </select>
+    </label>
+  );
+}
 import { NumberOptions } from './NumberOptions.tsx';
 
 type FrameSettings = { mode: FrameMode; size: FrameSize };

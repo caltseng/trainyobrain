@@ -1,0 +1,147 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ArcadePlay } from './arcade.ts';
+import { CorrectCelebration } from './CorrectCelebration.tsx';
+import { useGameClock, useGamePaused } from './GameRules.tsx';
+import { WordMixSettings } from './GameSettings.tsx';
+import { GameSoundToggle, useGameSound } from './GameSound.tsx';
+import { secondsLabel, timeSince } from './timing.ts';
+import { defaultWordMixMaximum, generateWordMix } from './wordmix.ts';
+
+export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<number>; initialSettings?: number }) {
+  const { play, cancel } = useGameSound();
+  const now = useGameClock();
+  const paused = useGamePaused();
+  const [maximum, setMaximum] = useState(arcade?.settings ?? initialSettings ?? defaultWordMixMaximum);
+  const [draft, setDraft] = useState(maximum);
+  const [puzzle, setPuzzle] = useState(() => generateWordMix(maximum));
+  const [picked, setPicked] = useState<number[]>([]);
+  const [elapsed, setElapsed] = useState<number | null>(null);
+  const [retries, setRetries] = useState(0);
+  const started = useRef(0);
+  const focusTile = useRef<number | null>(arcade || initialSettings ? 0 : null);
+  const pointerPuzzle = useRef<typeof puzzle | null>(null);
+  const tiles = useRef<HTMLDivElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
+  const solved = elapsed !== null;
+  const incorrect = picked.length === puzzle.letters.length && !solved;
+
+  useLayoutEffect(() => {
+    started.current = now();
+  }, [puzzle, now]);
+
+  useLayoutEffect(() => {
+    if (solved) feedback.current?.focus();
+    else if (focusTile.current !== null) tiles.current?.querySelectorAll('button')[focusTile.current]?.focus();
+    focusTile.current = null;
+  }, [puzzle, picked, solved]);
+
+  function start(cap: number) {
+    cancel();
+    focusTile.current = 0;
+    setPuzzle(generateWordMix(cap, puzzle.word));
+    setPicked([]);
+    setElapsed(null);
+    setRetries(0);
+  }
+
+  useEffect(() => {
+    if (paused || !solved || arcade?.finished) return;
+    const timer = window.setTimeout(() => start(maximum), 900);
+    return () => window.clearTimeout(timer);
+  }, [paused, solved, maximum, arcade?.finished, puzzle]);
+
+  function choose(index: number, moveFocus: boolean) {
+    if (solved || picked.includes(index)) return;
+    const next = [...picked, index];
+    setPicked(next);
+    if (next.length === puzzle.letters.length) {
+      if (next.map((tile) => puzzle.letters[tile]).join('') === puzzle.word) {
+        const duration = timeSince(started.current, now());
+        setElapsed(duration);
+        arcade?.onComplete(duration);
+        play('correct');
+      } else {
+        setRetries(retries + 1);
+        play('retry');
+      }
+    } else if (moveFocus) {
+      for (let step = 1; step < puzzle.letters.length; step++) {
+        const candidate = (index + step) % puzzle.letters.length;
+        if (!next.includes(candidate)) {
+          focusTile.current = candidate;
+          break;
+        }
+      }
+    }
+  }
+
+  return (
+    <>
+      <section className="play-area wordmix" data-game="wordmix" aria-labelledby="wordmix-prompt"
+        onKeyDown={(event) => {
+          if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+        }}>
+        <div className="game-prompt">
+          <h2 id="wordmix-prompt">Make the word</h2>
+          <GameSoundToggle />
+        </div>
+        <div className="wordmix-answer" data-solved={solved}>
+          <p id="wordmix-clue"><strong>Clue:</strong> {puzzle.clue}</p>
+          <div className="wordmix-slots" role="list" aria-label="Word slots">
+            {puzzle.letters.map((_, slot) => {
+              const letter = puzzle.letters[picked[slot]];
+              return <span key={slot} role="listitem" aria-label={`Slot ${slot + 1}: ${letter ?? 'empty'}`}>
+                {letter}
+              </span>;
+            })}
+          </div>
+        </div>
+        <div className="wordmix-tiles correct-host" role="group" aria-label="Letter tiles" aria-describedby="wordmix-clue" ref={tiles}>
+          {puzzle.letters.map((letter, index) => (
+            <button key={index} className="tile" type="button" data-picked={picked.includes(index)} aria-disabled={solved || picked.includes(index)}
+              tabIndex={solved || picked.includes(index) ? -1 : undefined}
+              onPointerDown={() => { pointerPuzzle.current = puzzle; }}
+              onClick={(event) => {
+                if (event.detail !== 0 && pointerPuzzle.current !== puzzle) return;
+                choose(index, event.currentTarget === document.activeElement);
+              }}>
+              {letter}
+            </button>
+          ))}
+          {solved && <CorrectCelebration board="wordmix" />}
+        </div>
+        <div className="wordmix-actions">
+          <button type="button" aria-disabled={solved || !picked.length} onClick={() => {
+            if (!solved && picked.length) {
+              if (incorrect) focusTile.current = picked[picked.length - 1];
+              setPicked(picked.slice(0, -1));
+            }
+          }}>Undo</button>
+          <button type="button" aria-disabled={solved || !picked.length} onClick={() => {
+            if (!solved && picked.length) {
+              focusTile.current = 0;
+              setPicked([]);
+            }
+          }}>Clear</button>
+        </div>
+        <div className="frame-feedback" role="status" tabIndex={-1} ref={feedback}>
+          {solved ? <><strong>Correct!</strong><span>{secondsLabel(elapsed)}</span></>
+            : incorrect ? <span className="try-again" key={retries}>Not quite. Try another order.</span> : null}
+        </div>
+      </section>
+      {!arcade && <aside className="side">
+        <details className="card">
+          <summary>Game settings</summary>
+          <form className="settings" onSubmit={(event) => {
+            event.preventDefault();
+            setMaximum(draft);
+            start(draft);
+          }}>
+            <WordMixSettings value={draft} onChange={setDraft} />
+            <button type="submit">Apply settings</button>
+          </form>
+        </details>
+      </aside>}
+    </>
+  );
+}

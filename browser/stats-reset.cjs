@@ -100,6 +100,8 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       });
       await page.reload();
       const reset = page.getByRole('button', { name: 'Reset stats', exact: true });
+      const gameOptions = page.getByRole('combobox', { name: 'Game', exact: true }).locator('option');
+      const expectedGames = ['GridSum', 'Ten Frame', 'Number Bonds', 'Quicksum', 'WordMix'];
       await reset.waitFor();
       assert(await reset.isEnabled());
       assert(await reset.evaluate((el) => {
@@ -141,6 +143,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       }
       await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();
       await page.getByText('Play an arcade run to start your stats!', { exact: true }).waitFor();
+      assert.deepEqual(await gameOptions.allTextContents(), expectedGames);
       assert(await reset.isDisabled());
       assert.equal(await selected.count(), 0);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'reset page fits');
@@ -150,6 +153,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       await reset.waitFor();
       assert(await reset.isDisabled(), 'empty stats persist after reload');
       await page.getByText('Play an arcade run to start your stats!', { exact: true }).waitFor();
+      assert.deepEqual(await gameOptions.allTextContents(), expectedGames);
 
       await page.evaluate(({ statsKey, rosterKey, mixedHistory, rocket, tiger, tigerKey, tigerHistory }) => {
         localStorage.setItem(rosterKey, JSON.stringify({ players: [rocket, tiger], current: rocket.id }));
