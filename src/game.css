@@ -572,6 +572,37 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 .game-hero h3 { margin: 0; font: 900 clamp(1.65rem, 7vw, 2.5rem)/1.1 var(--tyb-display); letter-spacing: -.035em; }
 .game-hero p { margin: 0; color: var(--tyb-muted); }
+.game-hero-copy { display: grid; gap: 4px; }
+.game .rules-trigger {
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  border-radius: var(--tyb-radius-l);
+  background: transparent;
+  color: var(--tyb-ink);
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.game .rules-trigger:hover { background: var(--tyb-accent-deep); }
+.game-rules {
+  box-sizing: border-box;
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: clamp(1rem, 5vw, 1.75rem);
+  overflow: auto;
+  border: 2px solid var(--tyb-accent);
+  border-radius: var(--tyb-radius-l);
+  background: var(--tyb-page);
+  color: var(--tyb-ink);
+  text-align: left;
+  touch-action: auto;
+  user-select: text;
+}
+.game-rules::backdrop { background: rgb(0 0 0 / .72); }
+.game-rules h2 { margin: 0; }
+.game-rules ol { padding-inline-start: 1.5em; }
+.game-rules li + li { margin-top: .5em; }
 .game-art {
   display: grid;
   grid-template-columns: repeat(3, 1em);
@@ -680,7 +711,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .player-tag { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; margin: 0; font-weight: 800; }
 .player-tag > span { min-width: 0; overflow-wrap: anywhere; }
 .player-badge { flex: none; width: 36px; height: 32px; }
-.play-player { grid-column: 1 / -1; justify-self: start; }
+.play-tools { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.play-tools > .rules-trigger { margin-inline-start: auto; }
 .summary-player { justify-content: center; margin-bottom: 10px; }
 .training-intro { display: grid; grid-template-columns: minmax(6.5rem, 1fr) auto; align-items: center; column-gap: 12px; margin-bottom: 12px; }
 .training-intro > :not(h2, .player-toggle) { grid-column: 1 / -1; }
@@ -696,7 +728,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   border-radius: var(--tyb-radius-pill);
   text-align: start;
 }
-.player-toggle:not(:has(svg)) { padding-inline: 16px; }
+.player-toggle > .icon { margin-inline: 4px 0; }
 .player-toggle-name { min-width: 0; overflow-wrap: anywhere; }
 .player-toggle::after {
   content: '';
@@ -724,6 +756,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .player-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .player-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .player-list form, .player-confirm { display: grid; flex: 1; gap: 8px; min-width: 0; }
+.player-list .player-rename { display: flex; flex-wrap: wrap; align-items: center; }
 .player-confirm p { overflow-wrap: anywhere; }
 .game .player-choice {
   display: flex;
@@ -740,8 +773,12 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .player-choice[aria-pressed=true]::after { content: '\2713' / ''; margin-inline-start: auto; color: var(--tyb-lime); font-weight: 900; }
 .player-row-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .player-row-actions button { padding-inline: 12px; overflow-wrap: anywhere; }
+/* Icon-only actions keep their name for screen readers (aria-label) and pointers (title). */
+.icon { flex: none; width: 24px; height: 24px; }
+.game .icon-button { display: inline-grid; place-items: center; min-width: 44px; padding: 0 10px; }
 .game button.danger { border-color: var(--tyb-alert); color: var(--tyb-alert); }
-.player-add h3 { margin: 0 0 8px; font: 850 1.1rem/1.2 var(--tyb-display); }
+.player-add h3 { display: flex; margin: 0 0 8px; color: var(--tyb-muted); }
+.player-add h3 .icon { width: 28px; height: 28px; }
 .player-type { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; margin-top: 10px; }
 .player-panel label { display: grid; flex: 1 1 10rem; gap: 4px; min-width: 0; font-weight: 750; }
 .player-panel input { width: 100%; padding-inline: 10px; }
@@ -782,13 +819,14 @@ svg.arcade-runner { width: 28px; height: 28px; }
   #standalone-header .short-label { display: inline; }
   .game-hero {
     --art-size: 1.65rem;
-    grid-template: "art title" auto "art hint" auto / calc(var(--art-size) * 3.2) minmax(0, 1fr);
-    min-height: 112px;
+    grid-template: "art copy" auto "art rules" auto / calc(var(--art-size) * 3.2) minmax(0, 1fr);
+    min-height: 146px;
     padding: 10px;
   }
   .game-hero .game-art { grid-area: art; }
-  .game-hero h3 { grid-area: title; align-self: end; font-size: clamp(1.2rem, 5.5vw, 1.45rem); }
-  .game-hero p { grid-area: hint; align-self: start; }
+  .game-hero-copy { grid-area: copy; align-self: end; }
+  .game-hero .rules-trigger { grid-area: rules; align-self: start; }
+  .game-hero h3 { font-size: clamp(1.2rem, 5.5vw, 1.45rem); }
 }
 
 @media (max-width: 340px) {

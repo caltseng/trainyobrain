@@ -35,6 +35,25 @@ const symbols: Record<(typeof looks)[number]['symbol'], string> = {
   diamond: 'M0-58L42 0L0 58L-42 0Z',
 };
 
+const icons = {
+  rename: 'M4 20h4L19 9l-4-4L4 16Z M13.5 6.5l4 4',
+  remove: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6',
+  save: 'M5 12.5l4.5 4.5L19 7',
+  cancel: 'M6 6l12 12 M18 6L6 18',
+  add: 'M12 5v14 M5 12h14',
+  addPlayer: 'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8Z M2 21v-1a6 6 0 0 1 12 0v1 M19 8v6 M16 11h6',
+  players: 'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8Z M2 21v-1a6 6 0 0 1 12 0v1 M16 3.5a4 4 0 0 1 0 7.5 M18 14a6 6 0 0 1 4 6v1',
+};
+
+export function Icon({ name }: { name: keyof typeof icons }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
+      strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d={icons[name]} />
+    </svg>
+  );
+}
+
 // The player's headband, drawn in the Headband Brain's 512-unit space.
 export function Headband({ look }: { look: number }) {
   const { color, symbol } = looks[look] ?? looks[0];
@@ -187,7 +206,12 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
             <PlayerBadge player={player} />
             <span className="player-toggle-name"><span className="visually-hidden">Player: </span>{player.name}</span>
           </>
-        ) : players.length ? 'Players' : 'Add player'}
+        ) : (
+          <>
+            <Icon name={players.length ? 'players' : 'addPlayer'} />
+            <span className="visually-hidden">{players.length ? 'Players' : 'Add player'}</span>
+          </>
+        )}
       </button>
       {open && (
         <div className="player-panel" id="player-panel" role="region" aria-label="Players" onKeyDown={closeOnEscape}>
@@ -200,16 +224,17 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
                   {row?.id === entry.id && row.mode === 'rename' ? (
                     <form className="player-rename" onSubmit={(event) => submitRename(event, entry.id)}>
                       <label>
-                        <span>New name for {entry.name}</span>
+                        <span className="visually-hidden">New name for {entry.name}</span>
                         <input value={draft} maxLength={nameLimit} autoComplete="off" spellCheck={false}
                           onChange={(event) => setDraft(event.target.value)} />
                       </label>
                       <div className="player-row-actions">
-                        <button type="submit" className="primary" disabled={!draft.trim()}>Save</button>
-                        <button type="button" onClick={() => {
+                        <button type="submit" className="primary icon-button" aria-label="Save" title="Save"
+                          disabled={!draft.trim()}><Icon name="save" /></button>
+                        <button type="button" className="icon-button" aria-label="Cancel" title="Cancel" onClick={() => {
                           setRow(null);
                           focus(`[data-player="${entry.id}"] .player-choice`);
-                        }}>Cancel</button>
+                        }}><Icon name="cancel" /></button>
                       </div>
                     </form>
                   ) : row?.id === entry.id && row.mode === 'remove' ? (
@@ -218,11 +243,13 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
                         Remove {entry.name}? {entry.name}'s times and stats on this device will be erased.
                       </p>
                       <div className="player-row-actions">
-                        <button type="button" className="danger" onClick={() => confirmRemove(entry)}>Remove {entry.name}</button>
-                        <button type="button" onClick={() => {
-                          setRow(null);
-                          focus(`[data-player="${entry.id}"] .player-choice`);
-                        }}>Keep {entry.name}</button>
+                        <button type="button" className="danger icon-button" aria-label={`Remove ${entry.name}`}
+                          title={`Remove ${entry.name}`} onClick={() => confirmRemove(entry)}><Icon name="remove" /></button>
+                        <button type="button" className="icon-button" aria-label={`Keep ${entry.name}`} title={`Keep ${entry.name}`}
+                          onClick={() => {
+                            setRow(null);
+                            focus(`[data-player="${entry.id}"] .player-choice`);
+                          }}><Icon name="cancel" /></button>
                       </div>
                     </div>
                   ) : (
@@ -233,17 +260,19 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
                         <span>{entry.name}</span>
                       </button>
                       <div className="player-row-actions">
-                        <button type="button" aria-label={`Rename ${entry.name}`} onClick={() => {
-                          setRow({ id: entry.id, mode: 'rename' });
-                          setDraft(entry.name);
-                          setStatus('');
-                          focus(`[data-player="${entry.id}"] input`);
-                        }}>Rename</button>
-                        <button type="button" aria-label={`Remove ${entry.name}`} onClick={() => {
-                          setRow({ id: entry.id, mode: 'remove' });
-                          setStatus('');
-                          focus(`#remove-${entry.id}`);
-                        }}>Remove</button>
+                        <button type="button" className="icon-button" aria-label={`Rename ${entry.name}`}
+                          title={`Rename ${entry.name}`} onClick={() => {
+                            setRow({ id: entry.id, mode: 'rename' });
+                            setDraft(entry.name);
+                            setStatus('');
+                            focus(`[data-player="${entry.id}"] input`);
+                          }}><Icon name="rename" /></button>
+                        <button type="button" className="icon-button" aria-label={`Remove ${entry.name}`}
+                          title={`Remove ${entry.name}`} onClick={() => {
+                            setRow({ id: entry.id, mode: 'remove' });
+                            setStatus('');
+                            focus(`#remove-${entry.id}`);
+                          }}><Icon name="remove" /></button>
                       </div>
                     </>
                   )}
@@ -260,22 +289,24 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
               <div className="player-row-actions">
                 <button type="button" onClick={() => create(pending, true)}>{pending} takes the saved times</button>
                 <button type="button" onClick={() => create(pending, false)}>{pending} starts fresh</button>
-                <button type="button" onClick={() => {
+                <button type="button" className="icon-button" aria-label="Cancel" title="Cancel" onClick={() => {
                   setPending(null);
                   focus('.player-add input');
-                }}>Cancel</button>
+                }}><Icon name="cancel" /></button>
               </div>
             </div>
           ) : (
             <div className="player-add">
-              <h3>Add a player</h3>
+              <h3><Icon name="addPlayer" /><span className="visually-hidden">Add a player</span></h3>
               <form className="player-type" onSubmit={submitTyped}>
                 <label>
-                  <span>Player name</span>
+                  <span className="visually-hidden">Player name</span>
                   <input value={typed} maxLength={nameLimit} autoComplete="off" spellCheck={false}
                     onChange={(event) => setTyped(event.target.value)} />
                 </label>
-                <button type="submit" disabled={!typed.trim()}>Add</button>
+                <button type="submit" className="icon-button" aria-label="Add" title="Add" disabled={!typed.trim()}>
+                  <Icon name="add" />
+                </button>
               </form>
             </div>
           ))}
