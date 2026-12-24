@@ -2740,6 +2740,52 @@ async function checkUnreadableGridSoundProfile(browser, base) {
   }
 }
 
+const lobbyViewports = [
+  [1440, 900, 1, false],
+  [1227, 870, 1.5, false],
+  [390, 844, 1, true],
+  [320, 740, 1, true],
+];
+
+async function checkLobbyFeedback(browser, base, screenshots) {
+  const destination = 'https://github.com/caltseng/trainyobrain/issues/new';
+  for (const [width, height, deviceScaleFactor, hasTouch] of lobbyViewports) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch });
+    try {
+      await page.goto(new URL('/trainyobrain/', base).href);
+      const menu = page.getByRole('button', { name: 'Menu', exact: true });
+      const feedback = page.getByRole('link', { name: 'Feedback and requests', exact: true });
+      assert.equal(await feedback.count(), 0, 'feedback waits in the closed menu');
+      if (hasTouch) await menu.tap();
+      else await menu.press('Enter');
+      const topLevel = page.locator('#lobby-menu-list > li > a');
+      assert.deepEqual(await topLevel.allTextContents(), ['Stats', 'Feedback and requests']);
+      assert.equal(await feedback.getAttribute('href'), destination);
+      const box = await feedback.boundingBox();
+      assert(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= width
+        && box.y >= 0 && box.y + box.height <= height, 'feedback fits as a full-height touch target');
+      await assertFits(page);
+      await menu.focus();
+      await page.keyboard.press('Tab');
+      assert(await topLevel.first().evaluate((link) => link === document.activeElement), 'Tab reaches Stats');
+      await page.keyboard.press('Tab');
+      assert(await page.locator('.lobby-about summary').evaluate((summary) => summary === document.activeElement), 'Tab reaches About & contact');
+      await page.keyboard.press('Tab');
+      assert(await feedback.evaluate((link) => link === document.activeElement && link.matches(':focus-visible')), 'Tab visibly focuses feedback');
+      await page.screenshot({ path: path.join(screenshots, `lobby-feedback-${width}.png`) });
+
+      await feedback.evaluate((link) => link.addEventListener('click', (event) => {
+        link.dataset.activatedHref = link.href;
+        event.preventDefault();
+      }, { once: true }));
+      await page.keyboard.press('Enter');
+      assert.equal(await feedback.getAttribute('data-activated-href'), destination, 'Enter activates the issue link');
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function run() {
   const headerOnly = process.argv.includes('--header-only');
   const hostingOnly = process.argv.includes('--hosting-only');
@@ -2764,6 +2810,11 @@ async function run() {
     }
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    if (process.argv.includes('--lobby-feedback-only')) {
+      await checkLobbyFeedback(browser, base, screenshots);
+      console.log('Lobby feedback checks passed.');
+      return;
+    }
     if (process.argv.includes('--game-rules-only')) {
       await checkGameRules(browser, base, screenshots);
       console.log('Game rules checks passed.');
@@ -2807,6 +2858,7 @@ async function run() {
     }
     await checkHeaderAndQuicksum(browser, base);
     if (headerOnly) return;
+    await checkLobbyFeedback(browser, base, screenshots);
     await checkGameRules(browser, base, screenshots);
     await require('./stats-reset.cjs')(browser, base, screenshots);
     await checkCorrectCelebration(browser, base, screenshots);
@@ -2816,12 +2868,7 @@ async function run() {
     await checkGridControls(browser, base, screenshots);
     await checkGridSound(browser, base, screenshots);
 
-    for (const [width, height, scale, touch] of [
-      [1440, 900, 1, false],
-      [1227, 870, 1.5, false],
-      [390, 844, 1, true],
-      [320, 740, 1, true],
-    ]) {
+    for (const [width, height, scale, touch] of lobbyViewports) {
       const options = {
         viewport: { width, height },
         deviceScaleFactor: scale,

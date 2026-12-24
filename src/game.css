@@ -523,7 +523,6 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .arcade-panel strong { font: 900 1.4rem/1 var(--tyb-display); color: var(--tyb-lime); }
 .arcade-summary-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .arcade-summary-actions button { min-width: 160px; padding-inline: 20px; }
-.stats-link { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 12px; color: var(--tyb-lime); font-weight: 750; }
 .lobby-menu { position: relative; flex: none; margin-inline-start: auto; }
 .game .lobby-menu-toggle { display: grid; place-items: center; width: 44px; margin-block: -1px; padding: 0; color: var(--tyb-ink); }
 .lobby-menu-toggle[aria-expanded=true] { border-color: var(--tyb-lime); }
@@ -533,6 +532,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   top: calc(100% + 6px);
   right: 0;
   display: grid;
+  width: max-content;
   min-width: 10rem;
   margin: 0;
   padding: 6px;
@@ -542,12 +542,11 @@ svg.arcade-runner { width: 28px; height: 28px; }
   list-style: none;
 }
 .lobby-menu-list[hidden] { display: none; }
-.lobby-menu-list .stats-link { display: flex; }
 .lobby-menu-list:has(.lobby-about[open]) { width: min(20rem, calc(100vw - 32px)); box-sizing: border-box; }
 .game .lobby-about summary { padding-inline: 12px; color: var(--tyb-lime); }
 .lobby-about p { margin: 0 12px 4px; color: var(--tyb-muted); }
 .lobby-about ul { margin: 0; padding: 0; list-style: none; }
-.lobby-about a { display: flex; align-items: center; min-height: 44px; padding-inline: 12px; color: var(--tyb-lime); font-weight: 750; overflow-wrap: anywhere; }
+.lobby-menu-list a { display: flex; align-items: center; min-height: 44px; padding-inline: 12px; color: var(--tyb-lime); font-weight: 750; overflow-wrap: anywhere; }
 .stats-page { grid-column: 1 / -1; min-width: 0; }
 .stats-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .stats-header h2 { margin: 0; font-size: clamp(1.65rem, 7vw, 2.3rem); }
