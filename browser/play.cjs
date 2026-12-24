@@ -1917,6 +1917,7 @@ async function playArcade(page, touch, screenshots, width) {
   await activate(page.getByRole('button', { name: 'Pick another game' }));
   await page.locator('html[data-grid-audio-closed="closed"]').waitFor();
   assert.equal(await regularStorage(), saved);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await checkSavedStats();
   for (const name of ['GridSum', 'Ten Frame', 'Number Bonds']) {
     await page.getByRole('region', { name }).getByText('Runs finished: 2', { exact: true }).waitFor();
@@ -2858,6 +2859,19 @@ async function run() {
       assert.deepEqual(await statsPage.locator('.training-intro').boundingBox(), intro, 'the open menu does not shift the lobby');
       await assertFits(statsPage);
       await statsPage.screenshot({ path: path.join(screenshots, `lobby-menu-${width}.png`) });
+      const about = statsPage.locator('.lobby-about');
+      await statsPage.keyboard.press('Tab');
+      assert(await about.locator('summary').evaluate((summary) => summary === document.activeElement), 'Tab reaches About & contact');
+      await statsPage.keyboard.press('Enter');
+      assert.equal(await about.evaluate((details) => details.open), true, 'Enter expands About & contact');
+      assert.equal(await menu.getAttribute('aria-expanded'), 'true', 'expanding About keeps the menu open');
+      assert.equal(await statsPage.getByRole('link', { name: "Creator's GitHub profile" }).getAttribute('href'), 'https://github.com/caltseng');
+      assert.equal(await statsPage.getByRole('link', { name: 'TrainYoBrain source on GitHub' }).getAttribute('href'), 'https://github.com/caltseng/trainyobrain');
+      const aboutBox = await statsPage.locator('.lobby-menu-list').boundingBox();
+      assert(aboutBox.x >= 0 && aboutBox.x + aboutBox.width <= width, 'About & contact stays inside the viewport');
+      assert.deepEqual(await statsPage.locator('.training-intro').boundingBox(), intro, 'About & contact does not shift the lobby');
+      await assertFits(statsPage);
+      await statsPage.screenshot({ path: path.join(screenshots, `lobby-about-${width}.png`) });
       await statsPage.mouse.click(1, intro.y + intro.height + 200);
       assert.equal(await menu.getAttribute('aria-expanded'), 'false', 'clicking elsewhere closes the menu');
       await menu.click();
