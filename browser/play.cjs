@@ -2710,6 +2710,7 @@ async function checkGridSound(browser, base, screenshots) {
     await page.close();
   }
   await checkUnreadableGridSoundProfile(browser, base);
+  await checkTwoTabGridMute(browser, base);
 }
 
 async function checkUnreadableGridSoundProfile(browser, base) {
@@ -2735,8 +2736,66 @@ async function checkUnreadableGridSoundProfile(browser, base) {
     assert.equal(await sound.isChecked(), false, 'the Arcade sound setting still applies in memory');
     await page.getByText('Saved progress could not be loaded. The sound setting was not saved.', { exact: true }).waitFor();
     assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable);
+
+    // Regular launches and in-play board changes must not replace the unreadable save with fallback records.
+    await page.reload();
+    await page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    await page.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
+    await page.getByRole('button', { name: "Let's play" }).click();
+    await page.locator('.board').waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable, 'Regular launch skips the write');
+    await page.locator('details').filter({ has: page.locator('summary', { hasText: 'Game settings' }) }).locator('summary').click();
+    await page.getByRole('combobox', { name: 'Difficulty', exact: true }).selectOption('hard');
+    await page.locator('.board [data-tile]').nth(35).waitFor();
+    await page.getByText('Saved progress could not be loaded.', { exact: true }).waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable, 'in-play board save skips the write');
   } finally {
     await page.close();
+  }
+}
+
+// An explicit mute from another open tab survives this tab's Regular launch and in-play board save.
+async function checkTwoTabGridMute(browser, base) {
+  const context = await browser.newContext();
+  try {
+    const key = 'trainyobrain.make-10.v1';
+    const home = new URL('/trainyobrain/', base).href;
+    const records = { boards: 7, groups: 9, best: {} };
+    const stale = await context.newPage();
+    await stale.goto(home);
+    await stale.evaluate(({ key, records }) => localStorage.setItem(key, JSON.stringify({
+      preferences: { level: 'easy', mode: 'leftovers', timed: false, sound: true, soundChosen: true },
+      records,
+    })), { key, records });
+    await stale.reload();
+    await stale.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+
+    const muting = await context.newPage();
+    await muting.goto(home);
+    await muting.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
+    const sound = muting.getByRole('switch', { name: 'Sound', exact: true });
+    await sound.click();
+    assert.equal(await sound.isChecked(), false);
+    await muting.close();
+
+    const saved = () => stale.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+    const muted = { sound: false, soundChosen: true };
+    await stale.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
+    await stale.getByRole('button', { name: "Let's play" }).click();
+    await stale.locator('.board').waitFor();
+    assert.deepEqual(await saved(), {
+      preferences: { level: 'easy', mode: 'leftovers', timed: false, ...muted },
+      records,
+    }, 'Regular launch keeps the other tab\'s mute');
+    await stale.locator('details').filter({ has: stale.locator('summary', { hasText: 'Game settings' }) }).locator('summary').click();
+    await stale.getByRole('combobox', { name: 'Difficulty', exact: true }).selectOption('medium');
+    await stale.locator('.board [data-tile]').nth(24).waitFor();
+    assert.deepEqual(await saved(), {
+      preferences: { level: 'medium', mode: 'leftovers', timed: false, ...muted },
+      records,
+    }, 'in-play board save keeps the other tab\'s mute');
+  } finally {
+    await context.close();
   }
 }
 
