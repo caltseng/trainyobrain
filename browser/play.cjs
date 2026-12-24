@@ -2380,6 +2380,17 @@ async function checkGridSound(browser, base, screenshots) {
         return start.apply(this, args);
       };
     });
+    if (width === 320) {
+      await page.addInitScript(() => {
+        const key = 'trainyobrain.make-10.v1';
+        if (localStorage.getItem(key) === null) {
+          localStorage.setItem(key, JSON.stringify({
+            preferences: { level: 'easy', mode: 'leftovers', timed: false, sound: false },
+            records: { boards: 7, groups: 9, best: {} },
+          }));
+        }
+      });
+    }
     await page.goto(home);
     await page.addStyleTag({ content: 'html::-webkit-scrollbar { width: 17px; } body { min-height: calc(100vh + 1px); }' });
     assert.equal(await page.evaluate(() => innerWidth - document.documentElement.clientWidth), 17);
@@ -2447,6 +2458,12 @@ async function checkGridSound(browser, base, screenshots) {
     await page.goto(`${home}?game=grid-sum`);
     await assertSound(true);
     assert.equal(await page.evaluate(() => window.audioStarts), 0, 'reloading with sound on remains quiet');
+    await page.goto(home);
+    await chooseGrid();
+    await sound.click();
+    await page.reload();
+    await chooseGrid();
+    await assertSound(false);
     await page.close();
   }
 }

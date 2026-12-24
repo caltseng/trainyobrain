@@ -195,7 +195,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   }
 
   function setGridSound(sound: boolean) {
-    setGrid((previous) => ({ ...previous, sound }));
+    setGrid((previous) => ({ ...previous, sound, soundChosen: true }));
   }
 
   function changeLobbySound(sound: boolean) {
@@ -205,7 +205,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
       setSaveWarning(`${saved.warning} The sound setting was not saved.`);
       return;
     }
-    setSaveWarning(saveProfile({ ...saved.preferences, sound }, saved.records) ? '' : 'This browser cannot save your progress.');
+    setSaveWarning(saveProfile({ ...saved.preferences, sound, soundChosen: true }, saved.records) ? '' : 'This browser cannot save your progress.');
   }
 
   function startArcade() {

@@ -157,8 +157,8 @@ function GridSum({ arcade, initialSettings, onSoundChange }: {
   }
 
   function changeSound(sound: boolean) {
-    setPrefs({ ...prefs, sound });
-    persist({ sound });
+    setPrefs({ ...prefs, sound, soundChosen: true });
+    persist({ sound, soundChosen: true });
     onSoundChange?.(sound);
   }
 

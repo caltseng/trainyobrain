@@ -176,12 +176,16 @@ test('only beating an earlier saved time is a personal best', () => {
   assert.equal(beatsBest({}, 'toString', 0), false);
 });
 
-test('GridSum defaults to sound on without overwriting a saved mute or records', () => {
+test('GridSum resets unmarked legacy sound values but preserves explicit choices and records', () => {
   const preferences = { level: 'hard', mode: 'perfect', timed: true };
   const records = { boards: 3, groups: 7, best: {} };
   assert.equal(readProfile({ getItem: () => null }).preferences.sound, true);
+  const read = (sound) => readProfile({ getItem: () => JSON.stringify({ preferences: { ...preferences, ...sound }, records }) });
   for (const sound of [undefined, false, true]) {
-    const saved = readProfile({ getItem: () => JSON.stringify({ preferences: { ...preferences, sound }, records }) });
-    assert.deepEqual(saved, { preferences: { ...preferences, sound: sound ?? true }, records, warning: '' });
+    assert.deepEqual(read({ sound }), { preferences: { ...preferences, sound: true }, records, warning: '' });
+  }
+  for (const sound of [false, true]) {
+    const choice = { sound, soundChosen: true };
+    assert.deepEqual(read(choice), { preferences: { ...preferences, ...choice }, records, warning: '' });
   }
 });
