@@ -1,17 +1,106 @@
-import { Fragment, useState } from 'react';
-import { averageTime, describeCategory, gameIds, gameNames, loadArcadeHistory, resetArcadeHistory, usualTime } from './arcade-stats.ts';
-import { secondsLabel } from './timing.ts';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createBarModel, type BarModel } from 'graphiti/bars';
+import { mountBars, type BarsBrowser } from 'graphiti/bars-browser';
+import 'graphiti/bars.css';
+import { averageTime, describeCategory, gameIds, gameNames, loadArcadeHistory, resetArcadeHistory, usualTime, type ArcadeRun } from './arcade-stats.ts';
 import { PlayerTag } from './PlayerProfiles.tsx';
 import { currentPlayer } from './players.ts';
 
 const dateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const timeNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
+const runTime = (ms: number) => `${timeNumber.format(ms / 1000)} s`;
+const roundsLabel = (count: number) => `${count} ${count === 1 ? 'round' : 'rounds'}`;
+
+function chartRecords(runs: readonly ArcadeRun[]) {
+  return runs.map(({ id, date, times }, index) => {
+    const value = averageTime(times);
+    return { id, label: `#${runs.length - index} · ${dateLabel.format(date)}`, value, display: runTime(value), metadata: roundsLabel(times.length) };
+  });
+}
+type ChartRecord = ReturnType<typeof chartRecords>[number];
+
+function RunChart({ model, selectedId, onSelect }: {
+  model: BarModel<ChartRecord>;
+  selectedId: string;
+  onSelect: (id: string) => void;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const chart = useRef<BarsBrowser<ChartRecord>>(null);
+  useLayoutEffect(() => {
+    if (!host.current) return;
+    const mounted = mountBars(host.current, model, {
+      caption: 'Recent runs',
+      categoryHeader: 'Run',
+      valueHeader: 'Average per question',
+      detailsHeader: 'Rounds',
+      describeMetadata: (record) => record.metadata,
+      axisLabel: runTime,
+      onSelect: ({ id }) => onSelect(id),
+      motion: { level: 'off' },
+    });
+    chart.current = mounted;
+    return () => {
+      mounted.destroy();
+      chart.current = null;
+    };
+  }, [model, onSelect]);
+  useLayoutEffect(() => { chart.current?.setSelected(selectedId); }, [model, onSelect, selectedId]);
+  return <div className="stats-chart" ref={host} />;
+}
+
+function RecentRuns({ runs }: { runs: ArcadeRun[] }) {
+  const [selectedId, setSelectedId] = useState(runs[0].id);
+  const selected = runs.find(({ id }) => id === selectedId) ?? runs[0];
+  const model = useMemo(() => {
+    if (runs.length < 2) return;
+    const records = chartRecords(runs);
+    return createBarModel({ records, domain: [0, Math.max(...records.map(({ value }) => value))] });
+  }, [runs]);
+
+  return (
+    <div className="stats-history">
+      <section className="stats-run" aria-labelledby="stats-run-heading">
+        <h4 id="stats-run-heading">Selected run</h4>
+        <div aria-live="polite" aria-atomic="true">
+          <p className="stats-run-date">
+            <span>#{runs.length - runs.indexOf(selected)} · </span>
+            <time dateTime={new Date(selected.date).toISOString()}>{dateLabel.format(selected.date)}</time>
+          </p>
+          <dl className="stats-run-times">
+            <div><dt>Rounds</dt><dd>{selected.times.length}</dd></div>
+            <div><dt>Average per question</dt><dd>{runTime(averageTime(selected.times))}</dd></div>
+            <div><dt>Fastest question</dt><dd>{runTime(Math.min(...selected.times))}</dd></div>
+            <div><dt>Total answer time</dt><dd>{runTime(selected.times.reduce((sum, time) => sum + time, 0))}</dd></div>
+          </dl>
+        </div>
+      </section>
+      {model?.ok ? (
+        <RunChart model={model.value} selectedId={selected.id} onSelect={setSelectedId} />
+      ) : runs.length === 1 ? (
+        <p className="stats-note">Finish another run with these settings to compare it here.</p>
+      ) : (
+        <section aria-label="Recent runs">
+          <p role="status">The chart is unavailable. You can still select a run below.</p>
+          <ul className="stats-run-list">
+            {chartRecords(runs).map(({ id, label, display }) => (
+              <li key={id}><button type="button" aria-current={id === selected.id} onClick={() => setSelectedId(id)}>{label}: {display}</button></li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
 
 export function ArcadeStats() {
   const [{ history, warning }, setHistory] = useState(() => loadArcadeHistory());
+  const [gameChoice, setGameChoice] = useState('');
+  const [categoryChoice, setCategoryChoice] = useState('');
   const [resetting, setResetting] = useState(false);
   const [resetMessage, setResetMessage] = useState('');
+  const player = currentPlayer();
   async function resetStats() {
-    const name = currentPlayer()?.name;
+    const name = player?.name;
     const question = name
       ? `Reset ${name}'s arcade stats? This permanently deletes ${name}'s finished runs and arcade best times in this browser. Practice records, settings and other players' stats stay.`
       : 'Reset arcade stats? This permanently deletes finished runs and arcade best times in this browser. Practice records and settings will stay.';
@@ -19,7 +108,11 @@ export function ArcadeStats() {
     setResetting(true);
     setResetMessage('');
     const result = await resetArcadeHistory();
-    if (!result.warning) setHistory(loadArcadeHistory());
+    if (!result.warning) {
+      setHistory(loadArcadeHistory());
+      setGameChoice('');
+      setCategoryChoice('');
+    }
     setResetMessage(result.warning || 'Arcade stats reset.');
     setResetting(false);
   }
@@ -27,72 +120,72 @@ export function ArcadeStats() {
     const description = describeCategory(key);
     return description ? [{ key, stats, ...description }] : [];
   });
+  const latest = history?.recent[0]?.category;
+  const latestGame = categories.find(({ key }) => key === latest)?.game;
+  const game = gameIds.find((id) => id === gameChoice) ?? latestGame ?? categories[0]?.game ?? gameIds[0];
+  const groups = categories.filter((category) => category.game === game);
+  const latestForGame = history?.recent.find(({ category }) => groups.some(({ key }) => key === category))?.category;
+  const group = groups.find(({ key }) => key === categoryChoice)
+    ?? groups.find(({ key }) => key === latestForGame) ?? groups[0];
+  const recent = useMemo(
+    () => history?.recent.filter(({ category }) => category === group?.key) ?? [],
+    [history, group?.key],
+  );
 
   return (
     <section className="stats-page" aria-labelledby="stats-heading">
       <header className="stats-header">
-        <h2 id="stats-heading">Arcade Stats</h2>
-        <PlayerTag className="stats-player" />
+        <div>
+          <p className="stats-kicker">Player progress</p>
+          <h2 id="stats-heading">Arcade Stats</h2>
+        </div>
+        {player ? <PlayerTag player={player} className="stats-player" /> : <p className="stats-player stats-note">This browser</p>}
         <a className="stats-link" href="./">Back to Home</a>
       </header>
-      <button type="button" onClick={resetStats} disabled={resetting || (history !== null && categories.length === 0)}>
-        {resetting ? 'Resetting stats...' : 'Reset stats'}
-      </button>
-      {resetMessage && <p role="status">{resetMessage}</p>}
       {warning ? <p role="status">{warning}</p> : (
         <>
-          <p className="stats-explainer">Usual time is the median of up to 10 recent run averages for the same settings.</p>
-          <div className="stats-games">
-            {gameIds.map((game) => {
-              const groups = categories.filter((category) => category.game === game);
-              return (
-                <section className="card stats-game" data-game={game} key={game} aria-labelledby={`stats-${game}`}>
-                  <h3 id={`stats-${game}`}>{gameNames[game]}</h3>
-                  {groups.length === 0 ? <p>Play an arcade run to start your stats!</p> : (
-                    <>
-                      <p>Runs finished: <strong>{groups.reduce((total, { stats }) => total + stats.count, 0)}</strong></p>
-                      {groups.map(({ key, label, stats }, index) => {
-                        const recent = history?.recent.filter((run) => run.category === key) ?? [];
-                        const content = (
-                          <>
-                            <dl className="stats-times">
-                              <div><dt>Runs with these settings</dt><dd>{stats.count}</dd></div>
-                              <div><dt>Usual time per question</dt><dd>{secondsLabel(usualTime(stats.recentAverages))}</dd></div>
-                              <div><dt>Best average per question</dt><dd>{secondsLabel(stats.bestAverage)}</dd></div>
-                              <div><dt>Fastest single question</dt><dd>{secondsLabel(stats.fastestQuestion)}</dd></div>
-                            </dl>
-                            {recent.length > 0 && (
-                              <>
-                                <h4>Recent runs</h4>
-                                <ul className="stats-recent">
-                                  {recent.map(({ id, date, times }) => (
-                                    <li key={id}>
-                                      <time dateTime={new Date(date).toISOString()}>{dateLabel.format(date)}</time>
-                                      <span>{times.length} {times.length === 1 ? 'round' : 'rounds'} / {secondsLabel(averageTime(times))} per question</span>
-                                    </li>
-                                  ))}
-                                </ul>
-                              </>
-                            )}
-                          </>
-                        );
-                        return groups.length === 1 ? (
-                          <Fragment key={key}><p className="stats-settings">{label}</p>{content}</Fragment>
-                        ) : (
-                          <details className="stats-group" key={key} open={index === 0}>
-                            <summary>{label}</summary>
-                            {content}
-                          </details>
-                        );
-                      })}
-                    </>
-                  )}
-                </section>
-              );
-            })}
+          <div className="stats-filters">
+            <label>Game
+              <select value={game} onChange={(event) => { setGameChoice(event.target.value); setCategoryChoice(''); }}>
+                {gameIds.map((id) => <option key={id} value={id}>{gameNames[id]}</option>)}
+              </select>
+            </label>
+            {group && (
+              <label>Challenge settings
+                <select value={group.key} onChange={(event) => setCategoryChoice(event.target.value)}>
+                  {groups.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </label>
+            )}
           </div>
+          <section className="card stats-game" data-game={game} aria-labelledby="stats-game-heading">
+            <h3 id="stats-game-heading">{gameNames[game]}</h3>
+            {group ? (
+              <>
+                <p className="stats-note"><span>{group.label}</span> · <span>Runs finished: {groups.reduce((total, { stats }) => total + stats.count, 0)}</span></p>
+                <dl className="stats-times">
+                  <div><dt>Personal best</dt><dd>{runTime(group.stats.bestAverage)}</dd></div>
+                  <div><dt>Usual time</dt><dd>{runTime(usualTime(group.stats.recentAverages))}</dd></div>
+                  <div><dt>Fastest single question</dt><dd>{runTime(group.stats.fastestQuestion)}</dd></div>
+                  <div><dt>Runs with these settings</dt><dd>{group.stats.count}</dd></div>
+                </dl>
+                <p className="stats-note">Personal best is your fastest run average per question. Usual time is the median of up to 10 recent run averages with these settings.</p>
+                {recent.length > 0 ? <RecentRuns key={group.key} runs={recent} /> : (
+                  <p className="stats-note">Older runs still count toward your stats. Finish a run with these settings to see its details here.</p>
+                )}
+              </>
+            ) : (
+              <p className="stats-note">Play an arcade run to start your stats!</p>
+            )}
+          </section>
         </>
       )}
+      <footer className="stats-footer">
+        <button type="button" onClick={resetStats} disabled={resetting || (history !== null && categories.length === 0)}>
+          {resetting ? 'Resetting stats...' : 'Reset stats'}
+        </button>
+        {resetMessage && <p role="status">{resetMessage}</p>}
+      </footer>
     </section>
   );
 }
