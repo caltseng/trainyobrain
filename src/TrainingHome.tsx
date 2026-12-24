@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type 
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
 import { BondSettings, FrameSettings, GridSettings, QuicksumSettings } from './GameSettings.tsx';
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
+import { GameRules, GameWithRules } from './GameRules.tsx';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
@@ -70,7 +71,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   GridSum: ComponentType<{ arcade?: ArcadePlay<Preferences>; initialSettings?: Preferences }>;
   onActiveGame: (id?: string) => void;
 }) {
-  const { prepare, release, reset } = useGameSound();
+  const { prepare, cancel, release, reset } = useGameSound();
   const [game, setGame] = useState<GameId>('quicksum');
   const [mode, setMode] = useState<'arcade' | 'regular'>('arcade');
   const [playing, setPlaying] = useState(false);
@@ -88,6 +89,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   const run = useRef<{ category: string; times: number[] } | null>(null);
   const [summaryCelebration, setSummaryCelebration] = useState<ArcadeCelebrationVariant | 'best' | null>(null);
   const [summaryDue, setSummaryDue] = useState(false);
+  const [paused, setPaused] = useState(false);
   const summary = useRef<HTMLHeadingElement>(null);
   const gamePicker = useRef<HTMLFieldSetElement>(null);
   const replaying = useRef(false);
@@ -101,15 +103,15 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   }, [game, playing, onActiveGame]);
 
   useEffect(() => {
-    if (!finished) return;
+    if (!finished || paused) return;
     const timer = window.setTimeout(() => setSummaryDue(true), 900);
     return () => window.clearTimeout(timer);
-  }, [finished]);
+  }, [finished, paused]);
 
   // A best run gets one combined celebration without advancing the ordinary rotation.
   useEffect(() => {
-    if (summaryDue && result && !summaryCelebration) setSummaryCelebration(result.best ? 'best' : nextArcadeCelebration());
-  }, [summaryDue, result, summaryCelebration]);
+    if (!paused && summaryDue && result && !summaryCelebration) setSummaryCelebration(result.best ? 'best' : nextArcadeCelebration());
+  }, [paused, summaryDue, result, summaryCelebration]);
 
   useLayoutEffect(() => {
     if (summaryCelebration && result) summary.current?.focus();
@@ -207,6 +209,7 @@ export function TrainingHome({ GridSum, onActiveGame }: {
   }
 
   function startArcade() {
+    cancel();
     const categories = {
       grid: `grid:${grid.level}:${grid.mode}`,
       frame: `frame:${frame.size}:${frame.mode}`,
@@ -255,12 +258,16 @@ export function TrainingHome({ GridSum, onActiveGame }: {
       <>
         {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
         <GameSoundWarning />
-        <PlayerTag className="play-player" />
-        {completed !== null && <ArcadeProgress completed={completed} rounds={rounds} />}
-        {game === 'grid' && <GridSum initialSettings={grid} arcade={play && { ...play, settings: grid }} />}
-        {game === 'frame' && <TenFrame initialSettings={frame} arcade={play && { ...play, settings: frame }} />}
-        {game === 'bonds' && <NumberBonds initialSettings={bonds} arcade={play && { ...play, settings: bonds }} />}
-        {game === 'quicksum' && <Quicksum initialSettings={quicksum} arcade={play && { ...play, settings: quicksum }} />}
+        <GameWithRules game={game} onPauseChange={(open) => {
+          setPaused(open);
+          if (open) setSummaryDue(false);
+        }}>
+          {completed !== null && <ArcadeProgress completed={completed} rounds={rounds} />}
+          {game === 'grid' && <GridSum initialSettings={grid} arcade={play && { ...play, settings: grid }} />}
+          {game === 'frame' && <TenFrame initialSettings={frame} arcade={play && { ...play, settings: frame }} />}
+          {game === 'bonds' && <NumberBonds initialSettings={bonds} arcade={play && { ...play, settings: bonds }} />}
+          {game === 'quicksum' && <Quicksum initialSettings={quicksum} arcade={play && { ...play, settings: quicksum }} />}
+        </GameWithRules>
       </>
     );
   }
@@ -292,9 +299,9 @@ export function TrainingHome({ GridSum, onActiveGame }: {
         setPlayerMessage('');
         setPlaying(true);
       }}>
-        <div className="game-hero" data-game={game} aria-live="polite" aria-atomic="true"
+        <div className="game-hero" data-game={game}
           onPointerDown={(event) => {
-            if (event.pointerType === 'touch' && event.isPrimary) {
+            if (event.pointerType === 'touch' && event.isPrimary && event.target instanceof Element && !event.target.closest('button, dialog')) {
               swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
             }
           }}
@@ -310,8 +317,11 @@ export function TrainingHome({ GridSum, onActiveGame }: {
             if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.5) stepGame(dx < 0 ? 1 : -1);
           }}>
           <GameArt game={game} />
-          <h3>{gameNames[game]}</h3>
-          <p>{games[game].hint}</p>
+          <div className="game-hero-copy" aria-live="polite" aria-atomic="true">
+            <h3>{gameNames[game]}</h3>
+            <p>{games[game].hint}</p>
+          </div>
+          <GameRules game={game} />
         </div>
         <div className="lobby-controls">
           <fieldset className="game-shelf" ref={gamePicker}>

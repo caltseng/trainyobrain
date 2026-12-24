@@ -25,6 +25,7 @@ const SoundContext = createContext<{
   changeSound: (enabled: boolean) => void;
   prepare: () => void;
   play: (cue: Cue, options?: PlayOptions) => void;
+  cancel: () => void;
   release: () => void;
   reset: () => void;
 } | null>(null);
@@ -36,25 +37,26 @@ export function GameSoundProvider({ children }: { children: ReactNode }) {
   const audio = useRef<{ context: AudioContext | null; output: GainNode | null; request: number }>({
     context: null, output: null, request: 0,
   });
+  const cancel = useCallback(() => stopCue(audio.current), []);
 
   const release = useCallback(() => {
     const current = audio.current;
-    stopCue(current);
+    cancel();
     const { context } = current;
     current.context = null;
     if (context && context.state !== 'closed') {
       void context.close().catch((error: unknown) => console.warn('Could not close game audio.', error));
     }
-  }, []);
+  }, [cancel]);
   useEffect(() => release, [release]);
 
   const play = useCallback(async (cue?: Cue, { alreadyUnlocked }: PlayOptions = {}) => {
     if (!soundOn.current) return;
     const current = audio.current;
+    if (cue) cancel();
     // Don't queue an unplayable cue for the next gesture (the Arcade summary is delayed).
     if (current.context?.state !== 'running' &&
         (alreadyUnlocked || (navigator.userActivation && !navigator.userActivation.isActive))) return;
-    if (cue) stopCue(current);
     const request = current.request;
     try {
       const context = (current.context ??= new AudioContext());
@@ -88,7 +90,7 @@ export function GameSoundProvider({ children }: { children: ReactNode }) {
       console.warn('Could not play game audio.', error);
       setWarning('Sound is unavailable in this browser.');
     }
-  }, []);
+  }, [cancel]);
   const prepare = useCallback(() => { void play(); }, [play]);
 
   function changeSound(next: boolean) {
@@ -96,7 +98,7 @@ export function GameSoundProvider({ children }: { children: ReactNode }) {
     setEnabled(next);
     setWarning(saveSoundPreference(next));
     if (next) void play();
-    else stopCue(audio.current);
+    else cancel();
   }
 
   function reset() {
@@ -108,7 +110,7 @@ export function GameSoundProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <SoundContext.Provider value={{ enabled, warning, changeSound, prepare, play, release, reset }}>
+    <SoundContext.Provider value={{ enabled, warning, changeSound, prepare, play, cancel, release, reset }}>
       {children}
     </SoundContext.Provider>
   );

@@ -17,6 +17,7 @@ import {
   type BondSettings,
 } from './number-bonds.ts';
 import { beatsBest, secondsLabel, timeSince } from './timing.ts';
+import { useGameClock, useGamePaused } from './GameRules.tsx';
 import { bestLabel } from './players.ts';
 
 function newRound(values: number[] | undefined): BondRound | null {
@@ -24,7 +25,9 @@ function newRound(values: number[] | undefined): BondRound | null {
 }
 
 export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<BondSettings>; initialSettings?: BondSettings }) {
-  const { play } = useGameSound();
+  const { play, cancel } = useGameSound();
+  const gameNow = useGameClock();
+  const paused = useGamePaused();
   const settings = arcade?.settings ?? initialSettings;
   const [profile, setProfile] = useState(() => {
     const saved = readBondProfile();
@@ -69,23 +72,24 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   useLayoutEffect(() => {
     if (!values) return;
     pressedRound.current = null;
-    started.current = performance.now();
+    started.current = gameNow();
     setCursor(0);
     if (advancing.current) focusVisibleGameControl(board.current);
     else focusGameControl(board.current?.querySelector<HTMLButtonElement>('button'));
     advancing.current = false;
-  }, [values]);
+  }, [values, gameNow]);
 
   useEffect(() => {
-    if (!round?.solved || arcade?.finished) return;
+    if (paused || !round?.solved || arcade?.finished) return;
     const timer = window.setTimeout(() => {
       advancing.current = true;
       start(profile.settings);
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [round, profile.settings, arcade?.finished]);
+  }, [paused, round, profile.settings, arcade?.finished]);
 
   function start(settings: BondSettings) {
+    cancel();
     const generated = generateBonds(settings);
     setError(generated.error ?? '');
     setElapsed(0);
@@ -109,7 +113,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
     currentRound.current = next;
     setRound(next);
     if (next.solved) {
-      const duration = timeSince(started.current);
+      const duration = timeSince(started.current, gameNow());
       setElapsed(duration);
       if (arcade) {
         arcade.onComplete(duration);
