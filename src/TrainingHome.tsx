@@ -446,7 +446,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
           <LobbyMenu mostPlayed={grade ? undefined : flight.enabled} onMostPlayedChange={changeFlight}
             animatedPreviews={animatedPreviews.enabled} onAnimatedPreviewsChange={changeAnimatedPreviews} />
         </div>
-        <h2 id="training-lobby" ref={lobbyHeading} tabIndex={-1}>Small games. <span>Big play.</span></h2>
+        <h2 id="training-lobby" ref={lobbyHeading} tabIndex={-1}>Better, Faster, <span>Smarter</span></h2>
         <PlayerBar onChange={loadPlayerSettings} message={playerMessage} />
         {entryWarning && <p className="lobby-save-warning" role="status">{entryWarning}</p>}
         {preferenceWarning && <p className="lobby-save-warning" role="status">{preferenceWarning}</p>}

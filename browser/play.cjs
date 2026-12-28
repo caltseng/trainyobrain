@@ -1474,7 +1474,7 @@ async function checkLobbyHeights(page, touch, screenshots) {
 async function playLobby(page, touch, screenshots, width) {
   const activate = (control) => (touch ? control.tap() : control.press('Enter'));
   const pick = (name) => page.getByRole('radio', { name, exact: true });
-  const lobby = page.getByRole('heading', { name: 'Small games. Big play.' });
+  const lobby = page.getByRole('heading', { name: 'Better, Faster, Smarter', exact: true });
   const hero = page.locator('.game-hero');
   const tapGame = (name) => pick(name).locator('..').tap();
   await lobby.waitFor();
@@ -1844,7 +1844,7 @@ async function checkGridControls(browser, base, screenshots) {
 
 async function playArcade(page, touch, screenshots, width) {
   await page.goto(new URL('./', page.url()).href);
-  await page.getByRole('heading', { name: 'Small games. Big play.' }).waitFor();
+  await page.getByRole('heading', { name: 'Better, Faster, Smarter', exact: true }).waitFor();
   const game = (name) => page.getByRole('radio', { name, exact: true });
   const selectGame = (name) => (touch ? game(name).locator('..').tap() : game(name).press('Space'));
   const rounds = numberPicker(page, 'Rounds');
@@ -2631,7 +2631,7 @@ async function checkQuit(browser, base, screenshots) {
       const keep = dialog.getByRole('button', { name: 'Keep playing', exact: true });
       const leave = dialog.getByRole('button', { name: 'Quit game', exact: true });
       const numbers = page.locator('#quicksum-numbers');
-      const lobby = page.getByRole('heading', { name: 'Small games. Big play.' });
+      const lobby = page.getByRole('heading', { name: 'Better, Faster, Smarter', exact: true });
       const focused = (control) => control.evaluate((element) => element === document.activeElement);
       const saved = () => page.evaluate(() => JSON.stringify([Object.entries(localStorage).sort(), Object.entries(sessionStorage).sort()]));
       const runs = () => page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1') ?? '{"recent":[]}').recent.length);
@@ -2942,7 +2942,7 @@ async function playPlayers(page, touch, screenshots, width) {
   const press = (control) => (touch ? control.tap() : control.click());
   const nameOf = async (tag) => (await tag.textContent()).replace(/^Player: /, '');
   const home = () => page.goto(new URL('./', page.url()).href);
-  const lobby = page.getByRole('heading', { name: 'Small games. Big play.' });
+  const lobby = page.getByRole('heading', { name: 'Better, Faster, Smarter', exact: true });
   const toggle = page.locator('#player-toggle');
   const headbandFill = (badge) => badge.locator('svg.player-badge > path').nth(1).getAttribute('fill');
   const bar = page.locator('.training-intro');
@@ -4042,7 +4042,7 @@ async function run() {
       await assertFits(statsPage);
       await statsPage.screenshot({ path: path.join(screenshots, `stats-empty-${width}.png`), fullPage: true });
       await statsPage.getByRole('link', { name: 'Back to lobby', exact: true }).click();
-      await statsPage.getByRole('heading', { name: 'Small games. Big play.' }).waitFor();
+      await statsPage.getByRole('heading', { name: 'Better, Faster, Smarter', exact: true }).waitFor();
       await statsPage.close();
       if (touch) {
         if (width === 390) await lobbyPage.emulateMedia({ reducedMotion: 'no-preference' });
