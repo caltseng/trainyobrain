@@ -72,7 +72,7 @@ The timer starts when each frame appears. A correct answer briefly celebrates, s
 
 ## Missing Number
 
-Count from 1 to 10 and choose the number that fills the middle blank: in **3, ?, 5**, pick **4**. A wrong answer lets you try the same puzzle again. Play in Practice, choose a round count in Arcade, or open `?game=missing-number` directly. Completed Arcade runs appear in Stats under **Numbers 1 to 10**.
+Count from 1 to 10 and pick one of three answers to fill the middle tile: in **3, \_, 5**, pick **4**. A wrong answer lets you try the same puzzle again. Play in Practice, choose a round count in Arcade, or open `?game=missing-number` directly. Completed Arcade runs appear in Stats under **Numbers 1 to 10**.
 
 ## Number Bonds
 

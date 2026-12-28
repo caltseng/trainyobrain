@@ -69,7 +69,7 @@ export function MissingNumber({ arcade, practice = false }: { arcade?: ArcadePla
           <div id="missing-sequence" className="missing-tiles" role="img"
             aria-label={`${puzzle.start}, ${solved ? puzzle.answer : 'blank'}, ${puzzle.start + 2}`}>
             <span aria-hidden="true">{puzzle.start}</span>
-            <span aria-hidden="true" data-blank={!solved}>{solved ? puzzle.answer : '?'}</span>
+            <span aria-hidden="true" data-blank={!solved}>{solved ? puzzle.answer : null}</span>
             <span aria-hidden="true">{puzzle.start + 2}</span>
           </div>
           {solved && <CorrectCelebration board="missing" />}

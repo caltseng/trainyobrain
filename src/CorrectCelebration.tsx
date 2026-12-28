@@ -20,6 +20,10 @@ function badgeSpot(host: HTMLElement, bounds: DOMRect, board: Board): Spot {
     const lane = parseFloat(style.paddingInlineEnd);
     return { x: width - lane / 2, y: center.y, size: lane * .8 };
   }
+  if (board === 'missing') {
+    const gap = parseFloat(getComputedStyle(host).marginBottom);
+    return { x: center.x, y: height + gap / 2, size: gap * .65 };
+  }
   if (board === 'rows') {
     const distance = (spot: Spot) => Math.hypot(spot.x - center.x, spot.y - center.y);
     const free = Array.from(host.querySelectorAll('.tile[aria-pressed=false]'), (tile) => {
