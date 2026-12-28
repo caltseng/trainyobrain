@@ -1,0 +1,24 @@
+:root {
+  color-scheme: dark;
+  scrollbar-gutter: stable;
+  background: radial-gradient(ellipse at top, #302043, transparent 36rem) no-repeat #190e25;
+  color: #fff8ff;
+  font: 1rem/1.5 system-ui, sans-serif;
+  min-height: 100%;
+}
+body { margin: 0; }
+header, main { width: min(38rem, calc(100% - 32px)); margin: 24px auto; }
+h1, h2 { line-height: 1.15; }
+h1 { font-size: clamp(2rem, 6vw, 3rem); }
+h2 { font-size: 1.25rem; }
+a { display: inline-flex; min-height: 44px; align-items: center; color: inherit; }
+a:focus-visible { outline: 3px solid #cdff64; outline-offset: 3px; }
+.play {
+  padding: 0 16px;
+  border-radius: 16px;
+  background: #cdff64;
+  color: #21112e;
+  font-weight: 700;
+  text-decoration: none;
+}
+.play:hover { background: #e1ff9d; }

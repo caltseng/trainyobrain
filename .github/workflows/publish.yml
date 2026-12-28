@@ -56,6 +56,6 @@ jobs:
 
           SHA-256 of \`$name\`: \`$checksum\`
 
-          Unpack it into any directory, such as \`/trainyobrain/\`; every URL in it is relative."
+          Unpack it into any directory, such as \`/trainyobrain/\`; assets and navigation use relative URLs."
           gh release create "$tag" "$name" "$name.sha256" \
             --target "$SHA" --title "Build ${SHA:0:12}" --notes "$notes" --latest
