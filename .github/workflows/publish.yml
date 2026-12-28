@@ -26,6 +26,7 @@ jobs:
     permissions:
       actions: read
       contents: write
+      pull-requests: read
     steps:
       - name: Download the tested build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -52,10 +53,21 @@ jobs:
             exit 0
           fi
           checksum="$(cut -d ' ' -f 1 "$name.sha256")"
-          notes="TrainYoBrain static build of [\`$SHA\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$SHA), tested by [this run]($RUN_URL).
-
-          SHA-256 of \`$name\`: \`$checksum\`
-
-          Unpack it into any directory, such as \`/trainyobrain/\`; assets and navigation use relative URLs."
+          # Title the release by what changed: the merged PR, else the commit subject.
+          title="$(gh api "repos/$GH_REPO/commits/$SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "main")][0].title // empty' || true)"
+          if [[ -z "$title" ]]; then
+            title="$(gh api "repos/$GH_REPO/commits/$SHA" --jq '.commit.message | split("\n")[0]')"
+          fi
+          # List the merged PRs since the previous build release.
+          previous="$(gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name' 2> /dev/null || true)"
+          args=(-f "tag_name=$tag" -f "target_commitish=$SHA")
+          if [[ "$previous" == build-* ]]; then
+            args+=(-f "previous_tag_name=$previous")
+          fi
+          changes="$(gh api --method POST "repos/$GH_REPO/releases/generate-notes" "${args[@]}" --jq '.body')"
+          server="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          notes="$(printf '%s\n\n---\n\nCommit [`%s`](%s/commit/%s) · [CI run](%s) · SHA-256 of `%s`: `%s` · [Verify and unpack](%s#build-and-release)\n' \
+            "$changes" "${SHA:0:12}" "$server" "$SHA" "$RUN_URL" "$name" "$checksum" "$server")"
           gh release create "$tag" "$name" "$name.sha256" \
-            --target "$SHA" --title "Build ${SHA:0:12}" --notes "$notes" --latest
+            --target "$SHA" --title "$title" --notes "$notes" --latest
