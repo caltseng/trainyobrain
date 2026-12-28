@@ -177,3 +177,20 @@ export function saveBondProfile(profile: BondProfile, storage?: Pick<Storage, 's
     return false;
   }
 }
+
+type BondSave =
+  | { status: 'saved' | 'failed'; previous: BestTimes; profile: BondProfile }
+  | { status: 'unreadable'; warning: string };
+
+// Best times are merged into the latest save; an unreadable save is left untouched
+// rather than replaced with fallback records.
+export function updateBondProfile(
+  settings: BondSettings,
+  updateBest: (latest: BestTimes) => BestTimes = (latest) => latest,
+  storage?: Pick<Storage, 'getItem' | 'setItem'>,
+): BondSave {
+  const saved = readBondProfile(storage);
+  if (saved.warning) return { status: 'unreadable', warning: saved.warning };
+  const profile = { settings, best: updateBest(saved.best) };
+  return { status: saveBondProfile(profile, storage) ? 'saved' : 'failed', previous: saved.best, profile };
+}

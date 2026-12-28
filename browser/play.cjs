@@ -2904,7 +2904,55 @@ async function checkGridSound(browser, base, screenshots) {
     await page.close();
   }
   await checkUnreadableGridSoundProfile(browser, base);
+  await checkUnreadableFrameAndBondProfiles(browser, base);
   await checkTwoTabGridMute(browser, base);
+}
+
+// Practice launches, solved rounds and settings changes must not replace an unreadable save
+// (for example one written by a newer build) with fallback records.
+async function checkUnreadableFrameAndBondProfiles(browser, base) {
+  const saves = [
+    ['Ten Frame', 'trainyobrain.ten-frame.v1', '{"mode":"subitize","size":10,"best":{"10:count":1500}}'],
+    ['Number Bonds', 'trainyobrain.number-bonds.v1', '{"settings":{"tiles":5,"maximum":10},"best":{"5:10":1800,"10:200":2500}}'],
+  ];
+  for (const [name, key, unreadable] of saves) {
+    const page = await browser.newPage();
+    try {
+      await page.addInitScript(({ key, unreadable }) => localStorage.setItem(key, unreadable), { key, unreadable });
+      await page.goto(new URL('/trainyobrain/', base).href);
+      const stored = () => page.evaluate((key) => localStorage.getItem(key), key);
+      const warning = page.getByText('Saved progress could not be loaded.', { exact: true });
+      await page.getByRole('radio', { name, exact: true }).check({ force: true });
+      await page.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
+      await page.getByRole('button', { name: "Let's play" }).click();
+      await warning.waitFor();
+      assert.equal(await stored(), unreadable, `${name} Practice launch skips the write`);
+
+      if (name === 'Ten Frame') {
+        const count = await page.locator('.dot-frame .frame-dot:not(.missing)').count();
+        await page.getByRole('group', { name: 'Number choices' }).getByRole('button', { name: String(count), exact: true }).click();
+        await page.locator('.frame-feedback', { hasText: 'Nice!' }).waitFor();
+      } else {
+        const board = page.getByRole('group', { name: 'Number bond tiles' });
+        const values = (await board.getByRole('button').allTextContents()).map(Number);
+        for (const index of findBonds(values)[0]) await board.locator(`[data-tile="${index}"]`).click();
+        await page.locator('.frame-feedback', { hasText: 'You found it!' }).waitFor();
+      }
+      await warning.waitFor();
+      assert.equal(await stored(), unreadable, `${name} correct answer skips the write`);
+
+      await page.getByText('Game settings', { exact: true }).click();
+      if (name === 'Ten Frame') await page.getByLabel('Frame size').selectOption('5');
+      else {
+        await page.getByLabel('Layout').selectOption('rows');
+        await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
+      }
+      await warning.waitFor();
+      assert.equal(await stored(), unreadable, `${name} settings change skips the write`);
+    } finally {
+      await page.close();
+    }
+  }
 }
 
 async function checkUnreadableGridSoundProfile(browser, base) {
