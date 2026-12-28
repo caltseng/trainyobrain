@@ -453,6 +453,10 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   const visibleGames = mixed ? [...featured, ...lobbyGameIds.filter((id) => !featured.includes(id))] : shelf.games;
   const difficulty = lobbyDifficulty(game, settings, store);
   const selectedDifficulty = difficulty.find((preset) => preset.selected);
+  const modeSummary = mode === 'arcade' ? `Arcade · ${rounds} ${rounds === 1 ? 'round' : 'rounds'}` : 'Practice';
+  const setupSummary = <p className="lobby-setup-summary" id="lobby-setup-summary" role="status">
+    {difficulty.length > 0 ? `${selectedDifficulty?.hint ?? 'Custom difficulty'} · ${modeSummary}` : modeSummary}
+  </p>;
   const preferenceWarning = flight.warning || animatedPreviews.warning;
 
   return (
@@ -461,6 +465,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
         <div className="training-brand">
           <img className="training-brand-mark" src="./brand/trainyobrain-mark.svg" width="52" height="52" alt="" />
           <img className="training-brand-wordmark" src="./brand/trainyobrain-wordmark.svg" width="252" height="32" alt="" />
+          <GameSoundToggle />
           <LobbyMenu mostPlayed={grade ? undefined : flight.enabled} onMostPlayedChange={changeFlight}
             animatedPreviews={animatedPreviews.enabled} onAnimatedPreviewsChange={changeAnimatedPreviews} />
         </div>
@@ -515,38 +520,44 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
             </div>
           </fieldset>
           {shelfWarning && <p className="lobby-save-warning" role="status">{shelfWarning}</p>}
-          {difficulty.length > 0 && <fieldset className="lobby-difficulty" aria-describedby="difficulty-hint">
-            <legend>Difficulty</legend>
-            <div className="difficulty-choices">
-              {difficulty.map(({ label, selected, save }, index) => (
-                <label key={label}>
-                  <input type="radio" name="difficulty" checked={selected} onChange={() => {
-                    const warning = save();
-                    setSaveWarning(warning ? `${cannotSave} The change was not applied.` : '');
-                    if (!warning) reloadSettings(mode);
-                  }} />
-                  <span>
-                    <span className="difficulty-brains" aria-hidden="true">
-                      {Array.from({ length: index + 1 }, (_, brain) => (
-                        <img key={brain} src="./brand/trainyobrain-mark.svg" width="16" height="16" alt="" />
-                      ))}
-                    </span>
-                    {label}
-                  </span>
-                </label>
-              ))}
+          <div className="lobby-setup">
+            <div className="lobby-setup-heading">
+              {difficulty.length > 0 ? <h3 id="lobby-difficulty">Difficulty</h3> : setupSummary}
+              <button type="button" className="lobby-customize-trigger" ref={customizeTrigger} aria-haspopup="dialog" onClick={() => setCustomizing(true)}>
+                <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 20 20"
+                  fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                  <path d="M3 5h5m4 0h5M3 10h9m4 0h1M3 15h2m4 0h8M8 3v4m4 1v4m-7 1v4" />
+                </svg>
+                Customize
+              </button>
             </div>
-            <p id="difficulty-hint" role="status">{selectedDifficulty?.hint ?? 'Custom difficulty'}</p>
-          </fieldset>}
-          <div className="lobby-customize-row">
-            <span>{mode === 'arcade' ? `Arcade · ${rounds} ${rounds === 1 ? 'round' : 'rounds'}` : 'Practice'}</span>
-            <button type="button" ref={customizeTrigger} aria-haspopup="dialog" onClick={() => setCustomizing(true)}>Customize</button>
+            {difficulty.length > 0 && <>
+              <div className="difficulty-choices" role="group" aria-labelledby="lobby-difficulty" aria-describedby="lobby-setup-summary">
+                {difficulty.map(({ label, selected, save }, index) => (
+                  <label key={label}>
+                    <input type="radio" name="difficulty" checked={selected} onChange={() => {
+                      const warning = save();
+                      setSaveWarning(warning ? `${cannotSave} The change was not applied.` : '');
+                      if (!warning) reloadSettings(mode);
+                    }} />
+                    <span>
+                      <span className="difficulty-brains" aria-hidden="true">
+                        {Array.from({ length: index + 1 }, (_, brain) => (
+                          <img key={brain} src="./brand/trainyobrain-mark.svg" width="16" height="16" alt="" />
+                        ))}
+                      </span>
+                      {label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {setupSummary}
+            </>}
           </div>
           {error && <p className="lobby-error" role="alert" ref={alert} tabIndex={-1}>{error}</p>}
           <div className="lobby-play-actions">
             <span className="lobby-play-game">{gameCatalog[game].name}</span>
             <button type="submit" className="primary lobby-play">Let's play</button>
-            <GameSoundToggle />
           </div>
           <GameSoundWarning />
           {(saveWarning || settings.warning) && <p className="lobby-save-warning" role="status">{saveWarning || settings.warning}</p>}
