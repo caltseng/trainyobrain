@@ -32,6 +32,71 @@ async function assertFits(page, context = 'page') {
   );
 }
 
+async function checkLobbyPlayBar(browser, home) {
+  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 568, 1]]) {
+    const phone = width < 500;
+    const page = await browser.newPage({
+      viewport: { width, height }, deviceScaleFactor: scale, hasTouch: phone, isMobile: phone,
+    });
+    try {
+      await page.goto(home);
+      const play = page.getByRole('button', { name: "Let's play", exact: true });
+      const bar = page.locator('.lobby-play-actions');
+      const gameName = bar.locator('.lobby-play-game');
+      await play.waitFor();
+      assert.equal(await page.locator('.lobby-form [type=submit]').count(), 1, 'the lobby has one submit control');
+      if (!phone) {
+        assert.equal(await bar.evaluate((element) => getComputedStyle(element).position), 'static');
+        assert.equal(await gameName.isVisible(), false, 'desktop keeps the original action row');
+        await assertFits(page, 'desktop lobby');
+        continue;
+      }
+
+      const assertPinned = async (name) => {
+        assert.equal(await gameName.innerText(), name);
+        assert(await gameName.isVisible(), 'the selected game is visible beside Play');
+        const box = await bar.boundingBox();
+        assert(box && Math.abs(box.y + box.height - height) <= 1 && box.height < 80, 'the slim bar meets the viewport bottom');
+        assert((await play.boundingBox()).height >= 44, 'Play keeps its touch target');
+        await assertFits(page, 'phone lobby');
+        return box.y;
+      };
+      const top = await assertPinned('Quicksum');
+      await page.getByRole('button', { name: 'See all' }).tap();
+      await page.getByRole('button', { name: 'Show less' }).waitFor();
+      await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+      if (width === 320) assert(await page.evaluate(() => window.scrollY > 0), 'the short expanded lobby scrolls');
+      assert.equal(await assertPinned('Quicksum'), top);
+      await page.getByRole('radio', { name: 'Array Multiply', exact: true }).locator('..').tap();
+      assert.equal(await assertPinned('Array Multiply'), top);
+      await page.locator('.mode-picker label').filter({ hasText: 'Practice' }).tap();
+      await page.locator('.lobby-settings summary').tap();
+      await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+      const lastSetting = page.getByRole('combobox', { name: 'Answer choices', exact: true });
+      const setting = await lastSetting.boundingBox();
+      assert(setting && setting.y >= 0 && setting.y + setting.height < top, 'the final setting clears the bar');
+      await lastSetting.selectOption('4');
+
+      const help = page.getByRole('button', { name: 'How to play', exact: true });
+      await help.tap();
+      await page.getByRole('dialog', { name: 'How to play Array Multiply' }).waitFor();
+      assert.equal(await bar.isVisible(), false, 'a modal hides the bar');
+      await page.getByRole('button', { name: 'Close', exact: true }).tap();
+      await assertPinned('Array Multiply');
+
+      await lastSetting.focus();
+      await page.keyboard.press('Tab');
+      assert(await play.evaluate((button) => button === document.activeElement && button.matches(':focus-visible')),
+        'Play follows the settings in keyboard order with a visible focus indicator');
+      await page.keyboard.press('Enter');
+      await page.getByRole('button', { name: 'Quit', exact: true }).waitFor();
+      assert.equal(await bar.count(), 0, 'starting play removes the lobby bar');
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function checkRetryCue(browser, home) {
   for (const reducedMotion of ['no-preference', 'reduce']) {
     const touch = reducedMotion === 'reduce';
@@ -2606,6 +2671,9 @@ async function checkHosting(browser, home, expectWelcome = false) {
     }
     await page.locator('.training-home').waitFor();
     assert.equal(page.url(), home, 'Quit returns to the lobby on the same host');
+    await page.locator('.training-brand-mark, .training-brand-wordmark').evaluateAll(
+      (images) => Promise.all(images.map((image) => image.decode())),
+    );
     assert.equal((await page.goto(new URL('?game=wordmix', home).href)).status(), 200);
     await page.getByRole('heading', { name: 'Make the word', exact: true }).waitFor();
     assert.equal((await page.goto(new URL('?game=missing-number', home).href)).status(), 200);
@@ -2627,12 +2695,84 @@ async function checkHosting(browser, home, expectWelcome = false) {
   }
 }
 
+async function checkGameGuides(browser, home) {
+  const canonical = 'https://trainyobrain.com/';
+  const games = [
+    ['First Letter', 'first-letter', 'firstletter', /sun starts with S/],
+    ['Ten Frame', 'ten-frame', 'frame', /six spaces have dots/],
+    ['Array Multiply', 'array-multiply', 'multiply', /three rows with four dots/],
+  ];
+  const staticPage = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 740 } });
+  const playPage = await browser.newPage();
+  try {
+    const canonicalLink = (page) => page.locator('link[rel="canonical"]').getAttribute('href');
+    const description = (page) => page.locator('meta[name="description"]').getAttribute('content');
+    assert.equal((await staticPage.goto(home)).status(), 200);
+    assert.match(await staticPage.title(), /Free Math & Word Games for Kids/);
+    assert.equal(await canonicalLink(staticPage), canonical);
+    const titles = new Set([await staticPage.title()]);
+    const homeDescription = await description(staticPage);
+    assert.match(homeDescription, /home or school/);
+    const descriptions = new Set([homeDescription]);
+    const urls = [canonical];
+    for (const [name, slug, id, example] of games) {
+      const path = `games/${slug}/`;
+      const url = new URL(path, home).href;
+      urls.push(new URL(path, canonical).href);
+      const link = staticPage.getByRole('navigation', { name: 'Game guides' }).getByRole('link', { name, exact: true });
+      assert(await link.isVisible(), `${name} is discoverable without JavaScript`);
+      assert((await link.boundingBox()).height >= 44);
+      const [guideResponse] = await Promise.all([
+        staticPage.waitForResponse((response) => response.url() === url && response.request().isNavigationRequest()),
+        link.click(),
+      ]);
+      assert.equal(guideResponse.status(), 200);
+      assert.equal(await canonicalLink(staticPage), urls.at(-1));
+      assert.match(await staticPage.title(), new RegExp(name));
+      assert((await description(staticPage))?.trim());
+      titles.add(await staticPage.title());
+      descriptions.add(await description(staticPage));
+      assert.match(await staticPage.getByRole('heading', { level: 1 }).innerText(), new RegExp(name));
+      assert.match(await staticPage.locator('main').innerText(), example);
+      const play = staticPage.getByRole('link', { name: `Play ${name}`, exact: true });
+      assert((await play.boundingBox()).height >= 44);
+      assert.equal(await play.evaluate((link) => link.href), new URL(`?game=${slug}`, home).href);
+      await assertFits(staticPage, name);
+
+      await playPage.goto(url);
+      await playPage.getByRole('link', { name: `Play ${name}`, exact: true }).click();
+      await playPage.locator(`#play [data-game="${id}"]`).first().waitFor();
+      assert.equal(playPage.url(), new URL(`?game=${slug}`, home).href);
+      assert.equal(await playPage.title(), `${name} · TrainYoBrain`);
+      assert.equal(await canonicalLink(playPage), canonical);
+      assert(await playPage.locator('#game-guides').isHidden());
+      await staticPage.getByRole('link', { name: 'TrainYoBrain home' }).click();
+    }
+    assert.equal(titles.size, 4);
+    assert.equal(descriptions.size, 4);
+    await playPage.goto(new URL('?view=stats', home).href);
+    await playPage.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
+    assert.equal(await playPage.title(), 'Arcade Stats · TrainYoBrain');
+    const sitemap = await staticPage.request.get(new URL('sitemap.xml', home).href);
+    assert.equal(sitemap.status(), 200);
+    assert.deepEqual(Array.from((await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g), ([, url]) => url), urls);
+    const robots = await staticPage.request.get(new URL('robots.txt', home).href);
+    assert.equal(robots.status(), 200);
+    assert.match(await robots.text(), /^Sitemap: https:\/\/trainyobrain\.com\/sitemap\.xml$/m);
+  } finally {
+    await staticPage.close();
+    await playPage.close();
+  }
+}
+
 async function checkLocalHosting(browser, dist, base) {
   const rootSite = createServer(dist, '/');
   await new Promise((resolve) => rootSite.listen(0, '127.0.0.1', resolve));
   try {
-    await checkHosting(browser, `http://127.0.0.1:${rootSite.address().port}/`, true);
-    await checkHosting(browser, new URL('/trainyobrain/', base).href, true);
+    for (const home of [`http://127.0.0.1:${rootSite.address().port}/`, new URL('/trainyobrain/', base).href]) {
+      await checkHosting(browser, home, true);
+      await checkGameGuides(browser, home);
+    }
   } finally {
     rootSite.close();
   }
@@ -3550,6 +3690,11 @@ async function run() {
       newPage: (options) => actualBrowser.newPage({ storageState, ...options }),
       newContext: (options) => actualBrowser.newContext({ storageState, ...options }),
     };
+    if (process.argv.includes('--lobby-play-bar-only')) {
+      await checkLobbyPlayBar(browser, home);
+      console.log('Lobby Play bar checks passed.');
+      return;
+    }
     if (process.argv.includes('--retry-only')) {
       await checkRetryCue(browser, home);
       console.log('Wrong-answer cue checks passed.');
@@ -3635,6 +3780,7 @@ async function run() {
     if (!playersOnly) {
       await checkHeaderAndQuicksum(browser, base);
       if (headerOnly) return;
+      await checkLobbyPlayBar(browser, home);
       await checkRetryCue(browser, home);
       await checkLobbyFeedback(browser, base, screenshots);
       await checkGameRules(browser, base, screenshots);

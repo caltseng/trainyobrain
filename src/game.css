@@ -50,6 +50,19 @@
 }
 .game h2 { font-family: var(--tyb-display); font-weight: 850; letter-spacing: -.02em; }
 
+.game-guides {
+  width: var(--tyb-width);
+  margin: 0 auto 32px;
+  padding-top: 12px;
+  border-top: 1px solid var(--tyb-border);
+  color: var(--tyb-muted);
+  font: var(--tyb-body);
+}
+.game-guides p { margin: 0; }
+.game-guides nav { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.game-guides a { display: inline-flex; align-items: center; min-height: 44px; color: var(--tyb-ink); }
+.game-guides a:focus-visible { outline: 3px solid var(--tyb-lime); outline-offset: 2px; }
+
 /* Standalone header. The lobby lockup, Quit and Back to Home replace its link strip, so only the
    page title remains, for screen readers. Keep the markup: Main Branch's release step reads the nav from it. */
 #standalone-header {
@@ -1022,6 +1035,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .lobby-options .settings { gap: 10px; padding: 2px 0 16px; }
 .lobby-options :is(.settings, .max-picker) > label { font-size: .95rem; }
 .lobby-options .max-picker legend { margin-bottom: 8px; font-size: .95rem; }
+.lobby-play-game { display: none; }
 .lobby-form button.lobby-play {
   flex: 1;
   min-height: 58px;
@@ -1159,12 +1173,41 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 720px) {
+  .tyb:has(.training-home) {
+    --lobby-bar-row: max(44px, 2.5rem);
+    --lobby-bar-inset: env(safe-area-inset-bottom, 0px);
+    --lobby-bar-clearance: calc(var(--lobby-bar-row) + 17px + var(--lobby-bar-inset));
+    scroll-padding-block-end: var(--lobby-bar-clearance);
+  }
   .grid-sum-tools .speed { grid-column-end: 3; margin-inline-end: 0; }
   .grid-sum-tools .pace { grid-area: 1 / 1; }
   .grid-sum-tools .sound-toggle { grid-row: 1; }
   .game-shelf-compact .game-shelf-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .game { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
   .game:has(.training-home) { width: calc(100% - 32px); }
+  .training-home { padding-block-end: var(--lobby-bar-clearance); }
+  .lobby-play-actions {
+    position: fixed;
+    z-index: 10;
+    inset: auto 0 0;
+    padding: 8px max(16px, env(safe-area-inset-right)) calc(8px + var(--lobby-bar-inset)) max(16px, env(safe-area-inset-left));
+    border-top: 1px solid var(--tyb-border);
+    background: var(--tyb-page);
+  }
+  .lobby-play-game {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font: 850 .95rem/1.2 var(--tyb-display);
+  }
+  .lobby-form button.lobby-play {
+    flex: none;
+    min-height: var(--lobby-bar-row);
+    padding-inline: 14px;
+    font-size: 1rem;
+  }
+  .tyb:has(dialog[open]) .lobby-play-actions { visibility: hidden; }
   .board { gap: 6px; }
   .game .tile { aspect-ratio: 1.28; }
   .actions button { font-size: .9rem; }
