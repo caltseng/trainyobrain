@@ -1194,8 +1194,9 @@ async function checkLobbyHeights(page, touch, screenshots) {
       firstHeight ??= height;
       assert.equal(height, firstHeight, `hero height changed on ${name} at ${width}px`);
       const tiles = await shelf
-        .locator('.shelf-art')
+        .locator('.shelf-art:visible')
         .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
+      assert.equal(tiles.length, width <= 720 ? 4 : 5, `compact tile count at ${width}px`);
       assert(
         Math.max(...tiles) - Math.min(...tiles) < 0.1,
         `shelf tile heights differ on ${name} at ${width}px: ${tiles.join(', ')}`,
