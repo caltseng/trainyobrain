@@ -29,6 +29,8 @@ const params = new URLSearchParams(location.search);
 const exercise = params.get('game');
 const showStats = params.get('view') === 'stats';
 const selected = gameIds.find((id) => gameCatalog[id].slug === exercise);
+const guides = document.getElementById('game-guides');
+if (guides) guides.hidden = showStats || Boolean(selected) || exercise === 'arcade';
 function goToLobby() {
   window.location.assign(new URL('./', window.location.href).href);
 }
@@ -36,16 +38,20 @@ function markCurrentGame(id?: string) {
   const nav = document.querySelector<HTMLElement>('.game-nav')!;
   nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
   nav.querySelector(`a[href="${id ? `?game=${id}` : './'}"]`)?.setAttribute('aria-current', 'page');
+  if (guides) guides.hidden = Boolean(id) || exercise === 'arcade';
 }
+const gameTitleBase = document.getElementById('standalone-header') ? 'TrainYoBrain' : document.title;
 if (showStats) {
-  document.title = `Arcade Stats · ${document.title}`;
+  document.title = `Arcade Stats · ${gameTitleBase}`;
   document.querySelector('.game-nav [aria-current]')?.removeAttribute('aria-current');
 } else if (selected) {
   const { name, slug } = gameCatalog[selected];
   document.querySelector('h1')!.textContent = `TrainYoBrain · ${name}`;
-  document.title = `${name} · ${document.title}`;
+  document.title = `${name} · ${gameTitleBase}`;
   document.querySelector('meta[property="og:title"]')?.setAttribute('content', `${name} · TrainYoBrain`);
   markCurrentGame(slug);
+} else if (exercise === 'arcade') {
+  document.title = gameTitleBase;
 }
 const Game = selected && gameComponents[selected];
 createRoot(document.getElementById('play')!).render(
