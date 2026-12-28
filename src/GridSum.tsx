@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Board } from './Board.tsx';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
+import { RetryFeedback, useWrongAnswer } from './RetryFeedback.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { GridSettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
@@ -50,8 +51,9 @@ export function GridSum({ arcade, initialSettings }: {
   const [hint, setHint] = useState<number[]>([]);
   const [showCollected, setShowCollected] = useState(false);
   const [answer, setAnswer] = useState('');
-  const [incorrectAnswer, setIncorrectAnswer] = useState(false);
-  const [feedback, setFeedback] = useState('');
+  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<string>();
+  const [feedback, setPromptMessage] = useState('');
+  const [showRetry, setShowRetry] = useState(false);
   const [storageWarning, setStorageWarning] = useState(profile.warning);
   const [started, setStarted] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -59,6 +61,7 @@ export function GridSum({ arcade, initialSettings }: {
   const answerStart = useRef<number | null>(null);
   const keyboardStep = useRef(false);
   const pendingAnswer = useRef<string | null>(null);
+  const popupRetry = useRef<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const answerPanelRef = useRef<HTMLDivElement>(null);
   const revealAnswer = useRef(false);
@@ -137,10 +140,11 @@ export function GridSum({ arcade, initialSettings }: {
     setShowCollected(false);
     setFeedback('');
     setAnswer('');
-    setIncorrectAnswer(false);
+    clearRetry();
     answerStart.current = null;
     keyboardStep.current = false;
     pendingAnswer.current = null;
+    popupRetry.current = null;
     setStarted(null);
     setElapsed(0);
     setNewBest(null);
@@ -182,20 +186,27 @@ export function GridSum({ arcade, initialSettings }: {
     if (started === null) setStarted(now);
   }
 
+  function setFeedback(message: string) {
+    setPromptMessage(message);
+    setShowRetry(false);
+  }
+
   function checkAnswer(value: string, focusFeedback: boolean) {
     pendingAnswer.current = null;
+    popupRetry.current = null;
     if (complete || value === '') return;
     const next = submitAnswer(game, value);
     const now = gameNow();
     beginAnswer(now);
     if (next === game) {
-      setIncorrectAnswer(true);
+      retry(value);
+      setShowRetry(true);
       play('retry');
       return;
     }
     setGame(next);
     setAnswer('');
-    setIncorrectAnswer(false);
+    clearRetry();
     const answerTime = timeSince(answerStart.current ?? now, now);
     const recordTime = (latest: Records) => recordAnswer(latest, prefs, 'total', answerTime);
     const quick = answerTime < 10000 ? ' ★ Quick answer!' : '';
@@ -256,14 +267,14 @@ export function GridSum({ arcade, initialSettings }: {
               ) : (
                 <strong>Add up every tile.</strong>
               )}
-              {feedback ? (
+              {!(wrongAnswer && showRetry) && (feedback ? (
                 <p>{feedback}</p>
               ) : game.phase === 'grouping' && selected.length === 0 ? (
                 <p>Lock in {game.target}s to help.</p>
-              ) : null}
+              ) : null)}
             </div>
             <div className="answer-status" role="status">
-              {incorrectAnswer && <span key={answer}>Try adding again.</span>}
+              {wrongAnswer && showRetry && <RetryFeedback key={wrongAnswer.revision} />}
             </div>
           </div>
           <div
@@ -276,12 +287,14 @@ export function GridSum({ arcade, initialSettings }: {
             <label htmlFor="grid-total" className="visually-hidden">Total</label>
             <select
               id="grid-total"
-              aria-invalid={incorrectAnswer || undefined}
+              aria-invalid={!!wrongAnswer || undefined}
+              data-retry={!!wrongAnswer || undefined}
               value={answer}
               disabled={complete}
               onFocus={() => beginAnswer()}
               onPointerDown={(event) => {
                 keyboardStep.current = false;
+                if (!isNumberMenuOpen(event.currentTarget)) popupRetry.current = wrongAnswer?.value ?? null;
                 if (event.pointerType === 'mouse') prepare();
               }}
               onPointerUp={prepare}
@@ -296,23 +309,32 @@ export function GridSum({ arcade, initialSettings }: {
                   // Closed native selects change value as the player moves through options.
                   keyboardStep.current = /^(Arrow(Up|Down|Left|Right)|Home|End|Page(Up|Down)|[0-9])$/.test(event.key);
                 }
+                if (!event.defaultPrevented && !event.repeat) {
+                  const opensMenu = /^( |Enter|F4)$/.test(event.key) ||
+                    (event.altKey && /^(ArrowUp|ArrowDown)$/.test(event.key));
+                  popupRetry.current = opensMenu ? (wrongAnswer?.value ?? null) : null;
+                }
               }}
               onKeyUp={() => { keyboardStep.current = false; }}
               onClick={(event) => {
                 // Native popup confirmation can click the select without changing its value.
-                if (pendingAnswer.current !== null && CSS.supports('selector(:open)') && !isNumberMenuOpen(event.currentTarget)) {
-                  checkAnswer(pendingAnswer.current, true);
+                if (CSS.supports('selector(:open)') && !isNumberMenuOpen(event.currentTarget)) {
+                  const value = event.currentTarget.value;
+                  if (value === pendingAnswer.current || value === popupRetry.current) checkAnswer(value, true);
+                  popupRetry.current = null;
                 }
               }}
               onChange={(event) => {
                 const { value } = event.currentTarget;
+                popupRetry.current = null;
                 setAnswer(value);
-                setIncorrectAnswer(false);
+                if (keyboardStep.current || value === '') clearRetry();
                 if (keyboardStep.current) pendingAnswer.current = value || null;
                 else checkAnswer(value, document.activeElement === event.currentTarget);
               }}
               onBlur={(event) => {
                 keyboardStep.current = false;
+                popupRetry.current = null;
                 if (pendingAnswer.current !== null) {
                   const destination = event.relatedTarget;
                   if (destination?.matches('.rules-trigger, .quit-game')) return;

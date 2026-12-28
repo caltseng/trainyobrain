@@ -58,7 +58,8 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       await page.screenshot({ path: path.join(screenshots, `first-letter-play-${width}.png`), fullPage: true });
       if (touch) await activate(letters.first());
       else await page.keyboard.press('Enter');
-      await feedback.getByText('Try another letter.').waitFor();
+      await feedback.getByText('Try again!', { exact: true }).waitFor();
+      assert.equal(await letters.first().getAttribute('data-retry'), 'true');
       assert.equal(await group.locator('button:disabled').count(), 0);
       await activate(hint);
       assert.equal(await word.textContent(), 'apple');

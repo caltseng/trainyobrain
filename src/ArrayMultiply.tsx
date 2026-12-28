@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ArcadePlay } from './arcade.ts';
 import { generateArrayMultiply, type ArraySettings } from './array-multiply.ts';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
+import { RetryFeedback, useWrongAnswer } from './RetryFeedback.tsx';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { ArrayMultiplySettings } from './GameSettings.tsx';
@@ -19,8 +20,8 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
   const [puzzle, setPuzzle] = useState(() => arcade || initialSettings !== undefined ? generateArrayMultiply(settings) : null);
   const [first, setFirst] = useState<number>();
   const [second, setSecond] = useState<number>();
-  const [feedback, setFeedback] = useState<'retry' | 'correct' | null>(null);
-  const solved = feedback === 'correct';
+  const [solved, setSolved] = useState(false);
+  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<number>();
   const step = first === undefined ? 0 : second === undefined ? 1 : 2;
   const { prepare, play, cancel } = useGameSound();
   const now = useGameClock();
@@ -53,7 +54,7 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
       released.current = undefined;
       setFirst(undefined);
       setSecond(undefined);
-      setFeedback(null);
+      setSolved(false);
       setPuzzle(generateArrayMultiply(settings, puzzle));
     }, advanceDelay);
     return () => window.clearTimeout(timer);
@@ -65,18 +66,18 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
     const correct = step === 0 ? value === puzzle.rows || value === puzzle.columns
       : step === 1 ? value === other : value === puzzle.total;
     if (!correct) {
-      setFeedback('retry');
+      retry(value);
       play('retry');
       return;
     }
+    clearRetry();
     if (step < 2) {
       if (step === 0) setFirst(value);
       else setSecond(value);
-      setFeedback(null);
       play('tile', { tile: step + 1 });
       return;
     }
-    setFeedback('correct');
+    setSolved(true);
     if (arcade) arcade.onComplete(timeSince(started.current, now()));
     else practiceComplete?.();
     play('correct');
@@ -114,6 +115,7 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
           aria-label={solved ? 'Round complete' : ['First factor', 'Second factor', 'Total'][step]}>
           {puzzle.choices.map((value, index) => (
             <button key={index} type="button" disabled={solved} data-correct={solved && value === puzzle.total}
+              data-retry={wrongAnswer?.value === value || undefined}
               onPointerDown={({ pointerId }) => {
                 released.current = undefined;
                 presses.current.set(pointerId, { puzzle, step, value });
@@ -138,7 +140,7 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
         </div>
         <div className="frame-feedback array-feedback" role="status">
           {solved ? <strong>Nice! {first} &times; {second} = {puzzle.total}</strong>
-            : feedback === 'retry' ? <span className="try-again">Try again!</span>
+            : wrongAnswer ? <RetryFeedback key={wrongAnswer.revision} />
             : step > 0 && <span className="visually-hidden">{step === 1
               ? `${first} accepted. Choose the second factor.`
               : `${second} accepted. Choose the total.`}</span>}
