@@ -38,6 +38,11 @@ const rules: Record<GameId, readonly string[]> = {
     'Pick the letter the word starts with. Use Show word if you need a hint.',
     'Example: For a picture of a cat, pick C.',
   ],
+  multiply: [
+    'Count the rows and the dots in each row. Pick either count first, then the other.',
+    'Pick the total number of dots to finish the equation.',
+    'Example: For two rows with four dots each, pick 2, 4, and 8, or 4, 2, and 8.',
+  ],
 };
 
 const GameClock = createContext(() => performance.now());

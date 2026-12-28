@@ -1,5 +1,6 @@
 import { defaultArcadeRounds, validArcadeRounds } from './arcade.ts';
 import { gameIds, type GameId } from './arcade-stats.ts';
+import { arrayMaximumPresets, isArrayMaximum, readArrayProfile, type ArrayMaximum } from './array-multiply.ts';
 import { levels, modes } from './board.ts';
 import { isKey, isObject } from './guards.ts';
 import { bondSettingsError, defaultBondSettings, isBondLayout, readBondProfile, validBondSettings, type BondSettings } from './number-bonds.ts';
@@ -28,6 +29,7 @@ interface GameSettings {
   wordmix: number;
   missing: null;
   firstletter: null;
+  multiply: ArrayMaximum;
 }
 
 type StorageView = ReturnType<typeof playerStorage>;
@@ -86,6 +88,14 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
   firstletter: {
     defaults: null,
     valid: (value): value is null => value === null,
+  },
+  multiply: {
+    defaults: arrayMaximumPresets[0],
+    valid: isArrayMaximum,
+    legacy: (storage) => {
+      const { maximum, warning } = readArrayProfile(storage);
+      return { value: maximum, warning };
+    },
   },
 };
 

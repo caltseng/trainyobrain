@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { gameCatalog, gameIds } = require('../src/arcade-stats.ts');
+const { arrayMultiplyPlayHistoryKey } = require('../src/players.ts');
 
 const order = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
 const historyKey = 'trainyobrain.play-history.v1';
@@ -75,11 +76,11 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       await shelf.getByRole('heading', { name: 'Pick a game' }).waitFor();
       assert.deepEqual(await names(), defaults);
 
-      const selected = order.at(-1);
+      const selected = 'multiply';
       const personalized = [selected, ...order.filter((id) => id !== selected)].slice(0, count);
       await page.evaluate(({ key, game }) => {
         localStorage.setItem(key, JSON.stringify(Array.from({ length: 3 }, (_, index) => ({ game, date: Date.now() - index }))));
-      }, { key: 'trainyobrain.first-letter-play-history.v1', game: selected });
+      }, { key: arrayMultiplyPlayHistoryKey, game: selected });
       await expansion.focus();
       assert(await expansion.evaluate((button) => button.matches(':focus-visible')));
       await page.keyboard.press('Enter');

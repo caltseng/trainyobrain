@@ -1,6 +1,6 @@
 import { gameIds, type GameId } from './arcade-stats.ts';
 import { isObject } from './guards.ts';
-import { firstLetterPlayHistoryKey, mostPlayedFlightKey, playerStorage, playHistoryKey } from './players.ts';
+import { arrayMultiplyPlayHistoryKey, firstLetterPlayHistoryKey, mostPlayedFlightKey, playerStorage, playHistoryKey } from './players.ts';
 
 type ProfileStorage = ReturnType<typeof playerStorage>;
 type Session = { game: GameId; date: number };
@@ -26,7 +26,9 @@ function isSession(value: unknown): value is Session {
 
 function historyKey(game: GameId) {
   // Older builds reject unfamiliar game IDs in the shared play history.
-  return game === 'firstletter' ? firstLetterPlayHistoryKey : playHistoryKey;
+  if (game === 'firstletter') return firstLetterPlayHistoryKey;
+  if (game === 'multiply') return arrayMultiplyPlayHistoryKey;
+  return playHistoryKey;
 }
 
 function readHistory(storage: ProfileStorage, now: number, key: string) {
@@ -43,6 +45,7 @@ export function mostPlayed(catalog: readonly GameId[], storage = playerStorage()
   const sessions = [
     ...readHistory(storage, now, playHistoryKey),
     ...readHistory(storage, now, firstLetterPlayHistoryKey),
+    ...readHistory(storage, now, arrayMultiplyPlayHistoryKey),
   ];
   if (sessions.length < 3) return { personalized: false, games: catalog };
 

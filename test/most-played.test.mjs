@@ -89,14 +89,15 @@ test('unreadable history is not replaced by a successful session', async () => {
   assert.equal(storage.getItem(playHistoryKey), '{');
 });
 
-test('ranks First Letter without writing unknown game IDs to older builds', async () => {
+test('ranks new games without writing unknown game IDs to older builds', async () => {
   const now = Date.now();
   const older = JSON.stringify([{ game: 'quicksum', date: now }]);
   const storage = playerStorage(fresh({ [playHistoryKey]: older }));
   assert.equal(await playSession('firstletter', storage, locks)(now), '');
   assert.equal(await playSession('firstletter', storage, locks)(now), '');
+  assert.equal(await playSession('multiply', storage, locks)(now), '');
   assert.equal(storage.getItem(playHistoryKey), older);
-  assert.deepEqual(mostPlayed([...order, 'firstletter'], storage, now), {
-    personalized: true, games: ['firstletter', ...order],
+  assert.deepEqual(mostPlayed([...order, 'firstletter', 'multiply'], storage, now), {
+    personalized: true, games: ['firstletter', order[0], 'multiply', ...order.slice(1)],
   });
 });

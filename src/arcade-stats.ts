@@ -8,6 +8,7 @@ import { frameModes, isFrameMode } from './ten-frame.ts';
 import { validWordMixMaximum } from './wordmix.ts';
 import { missingNumberCategory } from './missing-number.ts';
 import { firstLetterCategory } from './first-letter.ts';
+import { isArrayMaximum } from './array-multiply.ts';
 
 export const gameCatalog = {
   grid: { slug: 'grid-sum', name: 'GridSum' },
@@ -17,6 +18,7 @@ export const gameCatalog = {
   wordmix: { slug: 'wordmix', name: 'WordMix' },
   missing: { slug: 'missing-number', name: 'Missing Number' },
   firstletter: { slug: 'first-letter', name: 'First Letter' },
+  multiply: { slug: 'array-multiply', name: 'Array Multiply' },
 };
 export type GameId = keyof typeof gameCatalog;
 export const gameIds = Object.keys(gameCatalog) as GameId[];
@@ -25,12 +27,14 @@ export const arcadeStatsKey = 'trainyobrain.arcade-stats.v1';
 const wordMixStatsKey = 'trainyobrain.wordmix-arcade.v1';
 const missingNumberStatsKey = 'trainyobrain.missing-number-arcade.v1';
 const firstLetterStatsKey = 'trainyobrain.first-letter-arcade.v1';
-const historyKeys = [arcadeStatsKey, wordMixStatsKey, missingNumberStatsKey, firstLetterStatsKey];
+const arrayMultiplyStatsKey = 'trainyobrain.array-multiply-arcade.v1';
+const historyKeys = [arcadeStatsKey, wordMixStatsKey, missingNumberStatsKey, firstLetterStatsKey, arrayMultiplyStatsKey];
 
 function historyKey(game: GameId) {
   if (game === 'wordmix') return wordMixStatsKey;
   if (game === 'missing') return missingNumberStatsKey;
   if (game === 'firstletter') return firstLetterStatsKey;
+  if (game === 'multiply') return arrayMultiplyStatsKey;
   return arcadeStatsKey;
 }
 export const recentRunLimit = 30;
@@ -62,6 +66,10 @@ export function describeCategory(category: string): { game: GameId; label: strin
   if (category === missingNumberCategory) return { game: 'missing', label: 'Numbers 1 to 10' };
   if (category === firstLetterCategory) return { game: 'firstletter', label: 'Picture to letter' };
   const [game, first, second, extra] = category.split(':');
+  if (game === 'multiply' && second === undefined) {
+    const maximum = Number(first);
+    return String(maximum) === first && isArrayMaximum(maximum) ? { game, label: `Max number: ${maximum}` } : undefined;
+  }
   if (game === 'wordmix' && second === undefined) {
     const maximum = Number(first);
     return String(maximum) === first && validWordMixMaximum(maximum) ? { game, label: `Max letters: ${maximum}` } : undefined;
