@@ -25,8 +25,8 @@ import { mergeEditedSettings, playerSettings, type PlayMode } from './player-set
 import { largestMaximum, validQuicksumMaximum } from './quicksum.ts';
 import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, secondsLabel } from './timing.ts';
-import { NextPlayer, PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
-import { currentPlayer, newId } from './players.ts';
+import { PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
+import { currentPlayer, newId, playerStorage } from './players.ts';
 
 const games = {
   grid: { tiles: ['7', '2', '5', '3', '8', '1', '9', '4', '6'], hint: 'Find 10s to lock in' },
@@ -157,14 +157,23 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   const [playerMessage, setPlayerMessage] = useState('');
   const [completed, setCompleted] = useState<number | null>(null);
   const [result, setResult] = useState<{ average: number; best: boolean; warning: string } | null>(null);
-  const run = useRef<{ category: string; times: number[]; record: ReturnType<typeof playSession> } | null>(null);
+  const run = useRef<{
+    category: string;
+    times: number[];
+    player: ReturnType<typeof currentPlayer>;
+    storage: ReturnType<typeof playerStorage>;
+    record: ReturnType<typeof playSession>;
+  } | null>(null);
   const [summaryCelebration, setSummaryCelebration] = useState<ArcadeCelebrationVariant | 'best' | null>(null);
   const [summaryDue, setSummaryDue] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [handoffGame, setHandoffGame] = useState<GameId | null>(null);
   const summary = useRef<HTMLHeadingElement>(null);
+  const handoffHeading = useRef<HTMLHeadingElement>(null);
   const lobbyHeading = useRef<HTMLHeadingElement>(null);
+  const setupHeading = useRef<HTMLHeadingElement>(null);
   const gamePicker = useRef<HTMLFieldSetElement>(null);
-  const replaying = useRef(false);
+  const returnFocus = useRef<'picker' | 'setup' | null>(null);
   const alert = useRef<HTMLParagraphElement>(null);
   const finished = completed === rounds;
 
@@ -206,13 +215,17 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
 
   useLayoutEffect(() => {
     if (summaryCelebration && result) summary.current?.focus();
-    else if (!playing && replaying.current) {
-      const picker = gamePicker.current;
-      const expansion = picker?.querySelector<HTMLButtonElement>('.game-shelf-header button');
-      (picker?.querySelector<HTMLInputElement>('input:checked') ?? expansion ?? picker?.querySelector('input'))?.focus();
-      replaying.current = false;
+    else if (handoffGame) handoffHeading.current?.focus();
+    else if (!playing && returnFocus.current) {
+      if (returnFocus.current === 'setup') setupHeading.current?.focus();
+      else {
+        const picker = gamePicker.current;
+        const expansion = picker?.querySelector<HTMLButtonElement>('.game-shelf-header button');
+        (picker?.querySelector<HTMLInputElement>('input:checked') ?? expansion ?? picker?.querySelector('input'))?.focus();
+      }
+      returnFocus.current = null;
     }
-  }, [summaryCelebration, result, playing, game]);
+  }, [summaryCelebration, result, playing, game, handoffGame]);
 
   useLayoutEffect(() => {
     if (error) alert.current?.focus();
@@ -241,7 +254,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
       window.addEventListener('beforeunload', warnBeforeLeaving);
       const date = Date.now();
       void Promise.all([
-        saveArcadeRun({ id, date, category: current.category, times: current.times }),
+        saveArcadeRun({ id, date, category: current.category, times: current.times }, current.storage),
         current.record(date),
       ]).then(([saved, warning]) => {
         document.removeEventListener('click', deferLink);
@@ -280,13 +293,30 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   function backToLobby(reload = true) {
     release();
     if (reload) reloadSettings(mode);
-    replaying.current = true;
+    returnFocus.current = 'picker';
     run.current = null;
     setSummaryCelebration(null);
     setSummaryDue(false);
     setCompleted(null);
     setResult(null);
     setPlaying(false);
+  }
+
+  function switchAfterArcade(message?: string) {
+    if (settingsPlayer.current === currentPlayer()?.id) return;
+    setPlayerMessage(message ?? '');
+    loadPlayerSettings();
+    backToLobby(false);
+    setHandoffGame(game);
+  }
+
+  function continueHandoff(game: GameId | null) {
+    chooseGame(game ?? firstGame());
+    if (game) {
+      setExpanded(true);
+      returnFocus.current = 'setup';
+    }
+    setHandoffGame(null);
   }
 
   function settingsError() {
@@ -318,8 +348,23 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
       firstletter: firstLetterCategory,
       multiply: arrayArcadeCategory(multiply),
     };
-    run.current = { category: categories[game], times: [], record: playSession(game) };
+    const storage = playerStorage();
+    run.current = { category: categories[game], times: [], player: currentPlayer(), storage, record: playSession(game, storage) };
     setCompleted(0);
+  }
+
+  if (handoffGame) {
+    const player = currentPlayer();
+    return (
+      <section className="card arcade-panel" data-game={handoffGame} aria-labelledby="arcade-handoff">
+        <h2 id="arcade-handoff" ref={handoffHeading} tabIndex={-1}>{player ? `${player.name}'s turn` : 'Your turn'}</h2>
+        <p>Play {gameCatalog[handoffGame].name} or pick something different.</p>
+        <div className="arcade-summary-actions">
+          <button type="button" className="primary" onClick={() => continueHandoff(handoffGame)}>Same game</button>
+          <button type="button" onClick={() => continueHandoff(null)}>Choose a game</button>
+        </div>
+      </section>
+    );
   }
 
   if (summaryCelebration && result) {
@@ -329,7 +374,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
           {summaryCelebration === 'best' ? 'Arcade complete! Personal best!' : 'Arcade complete!'}
         </h2>
         <ArcadeCelebration variant={summaryCelebration} time={secondsLabel(result.average)} />
-        <PlayerTag className="summary-player" />
+        <PlayerTag player={run.current?.player ?? null} className="summary-player" />
         <p>{gameCatalog[game].name}: {rounds} {rounds === 1 ? 'round' : 'rounds'} completed</p>
         <p>Average time per question: <strong>{secondsLabel(result.average)}</strong></p>
         {result.warning && <p role="status">{result.warning}</p>}
@@ -345,11 +390,9 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
           <a className="stats-link" href="?view=stats">Stats</a>
           <GameSoundToggle />
         </div>
-        <NextPlayer onChosen={(message) => {
-          setPlayerMessage(message);
-          loadPlayerSettings();
-          backToLobby(false);
-        }} />
+        <div className="switch-player">
+          <PlayerBar switchPlayer onChange={switchAfterArcade} />
+        </div>
       </section>
     );
   }
@@ -432,7 +475,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
         <div className="game-hero" data-game={game}>
           <GameArt game={game} />
           <div className="game-hero-copy" aria-live="polite" aria-atomic="true">
-            <h3>{gameCatalog[game].name}</h3>
+            <h3 ref={setupHeading} tabIndex={-1}>{gameCatalog[game].name}</h3>
             <p>{games[game].hint}</p>
           </div>
           <GameRules game={game} />
