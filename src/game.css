@@ -873,7 +873,6 @@ svg.arcade-runner { width: 28px; height: 28px; }
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: clamp(1px, (100% - 264px) / 5, 12px);
 }
-.game-shelf-compact .game-shelf-tiles label:nth-of-type(n+6) { display: none; }
 @media (max-width: 460px) {
   .game-shelf:not(.game-shelf-compact) .game-shelf-tiles {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1086,7 +1085,6 @@ svg.arcade-runner { width: 28px; height: 28px; }
 
 @media (max-width: 720px) {
   .game-shelf-compact .game-shelf-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .game-shelf-compact .game-shelf-tiles label:nth-of-type(n+5) { display: none; }
   .game { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
   .game:has(.training-home) { width: calc(100% - 32px); }
   .board { gap: 6px; }

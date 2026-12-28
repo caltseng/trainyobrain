@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
 import { ArrayMultiply } from './ArrayMultiply.tsx';
 import { ArrayMultiplySettings, BondSettings, FrameSettings, GridSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
@@ -38,6 +38,17 @@ const games = {
 };
 const roundsError = 'Enter a whole number of rounds from 1 to 99.';
 const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
+const phoneQuery = '(max-width: 720px)';
+
+function subscribeToPickerWidth(onChange: () => void) {
+  const media = window.matchMedia(phoneQuery);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
+function compactLimit() {
+  return window.matchMedia(phoneQuery).matches ? 4 : 5;
+}
 
 function loadFlight() {
   try {
@@ -123,6 +134,9 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
   const [playing, setPlaying] = useState(false);
   const [flight, setFlight] = useState(loadFlight);
   const [expanded, setExpanded] = useState(false);
+  const limit = useSyncExternalStore(subscribeToPickerWidth, compactLimit);
+  const canExpand = lobbyGameIds.length > limit;
+  const showAll = canExpand && expanded;
   const rounds = settings.rounds[game];
   const hasGameSettings = game !== 'missing' && game !== 'firstletter';
   const [error, setError] = useState('');
@@ -137,7 +151,6 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
   const summary = useRef<HTMLHeadingElement>(null);
   const gamePicker = useRef<HTMLFieldSetElement>(null);
   const replaying = useRef(false);
-  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const alert = useRef<HTMLParagraphElement>(null);
   const finished = completed === rounds;
 
@@ -153,7 +166,6 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
     try {
       saveMostPlayedFlight(enabled);
       setFlight({ enabled, warning: '' });
-      setExpanded(false);
     } catch {
       setFlight((previous) => ({ ...previous, warning: flightWarning }));
     }
@@ -177,10 +189,9 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
   useLayoutEffect(() => {
     if (summaryCelebration && result) summary.current?.focus();
     else if (!playing && replaying.current) {
-      const visible = Array.from(gamePicker.current?.querySelectorAll<HTMLInputElement>('input') ?? [])
-        .filter((input) => input.parentElement?.getClientRects().length);
-      const expansion = gamePicker.current?.querySelector<HTMLButtonElement>('.game-shelf-header button');
-      (visible.find((input) => input.checked) ?? expansion ?? visible[0])?.focus();
+      const picker = gamePicker.current;
+      const expansion = picker?.querySelector<HTMLButtonElement>('.game-shelf-header button');
+      (picker?.querySelector<HTMLInputElement>('input:checked') ?? expansion ?? picker?.querySelector('input'))?.focus();
       replaying.current = false;
     }
   }, [summaryCelebration, result, playing, game]);
@@ -256,10 +267,6 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
     setCompleted(null);
     setResult(null);
     setPlaying(false);
-  }
-
-  function stepGame(step: number) {
-    chooseGame(lobbyGameIds[(lobbyGameIds.indexOf(game) + step + lobbyGameIds.length) % lobbyGameIds.length]);
   }
 
   function settingsError() {
@@ -360,6 +367,7 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
       shelfWarning = historyWarning;
     }
   }
+  const visibleGames = showAll ? lobbyGameIds : shelf.games.slice(0, limit);
 
   return (
     <section className="training-home" aria-labelledby="training-lobby">
@@ -388,23 +396,7 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
         setPlayerMessage('');
         setPlaying(true);
       }}>
-        <div className="game-hero" data-game={game}
-          onPointerDown={(event) => {
-            if (event.pointerType === 'touch' && event.isPrimary && event.target instanceof Element && !event.target.closest('button, dialog')) {
-              swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
-            }
-          }}
-          onPointerCancel={(event) => {
-            if (swipe.current?.id === event.pointerId) swipe.current = null;
-          }}
-          onPointerUp={(event) => {
-            const start = swipe.current;
-            if (!start || start.id !== event.pointerId) return;
-            swipe.current = null;
-            const dx = event.clientX - start.x;
-            const dy = event.clientY - start.y;
-            if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.5) stepGame(dx < 0 ? 1 : -1);
-          }}>
+        <div className="game-hero" data-game={game}>
           <GameArt game={game} />
           <div className="game-hero-copy" aria-live="polite" aria-atomic="true">
             <h3>{gameCatalog[game].name}</h3>
@@ -413,15 +405,15 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
           <GameRules game={game} />
         </div>
         <div className="lobby-controls">
-          <fieldset className={`game-shelf${flight.enabled ? ' game-shelf-flight' : ''}${flight.enabled && !expanded ? ' game-shelf-compact' : ''}`} ref={gamePicker}>
+          <fieldset className={`game-shelf${showAll ? '' : ' game-shelf-compact'}`} ref={gamePicker}>
             <legend className="visually-hidden">Choose a game</legend>
-            {flight.enabled && <div className="game-shelf-header">
-              <h3>{expanded ? 'All games' : shelf.personalized ? 'Most played' : 'Pick a game'}</h3>
-              <button type="button" aria-expanded={expanded} aria-controls="game-shelf-tiles"
-                onClick={() => setExpanded(!expanded)}>{expanded ? 'Show less' : 'See all'}</button>
-            </div>}
+            <div className="game-shelf-header">
+              <h3>{showAll ? 'All games' : shelf.personalized ? 'Most played' : 'Pick a game'}</h3>
+              {canExpand && <button type="button" aria-expanded={showAll} aria-controls="game-shelf-tiles"
+                onClick={() => setExpanded(!showAll)}>{showAll ? 'Show less' : 'See all'}</button>}
+            </div>
             <div className="game-shelf-tiles" id="game-shelf-tiles">
-              {(flight.enabled && !expanded ? shelf.games : lobbyGameIds).map((id) => (
+              {visibleGames.map((id) => (
                 <label key={id} data-game={id}>
                   <input type="radio" name="game" checked={game === id} onChange={() => chooseGame(id)} />
                   <span className="shelf-art">
