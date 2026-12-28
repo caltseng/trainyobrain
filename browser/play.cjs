@@ -71,6 +71,8 @@ async function checkGameRules(browser, base, screenshots) {
         assert(await trigger.evaluate((element) => element === document.activeElement), 'focus returns to How to play');
       };
       const play = page.getByRole('button', { name: "Let's play", exact: true });
+      if (touch) await page.getByRole('button', { name: 'See all' }).tap();
+      else await page.getByRole('button', { name: 'See all' }).click();
       for (const [name, , rule] of games) {
         await page.getByRole('radio', { name, exact: true }).locator('..').click();
         assert.equal(await trigger.count(), 1);
@@ -83,6 +85,8 @@ async function checkGameRules(browser, base, screenshots) {
         assert(await page.getByRole('radio', { name, exact: true }).isChecked(), 'help does not switch games');
       }
       if (touch) {
+        await page.getByRole('button', { name: 'Show less' }).tap();
+        await page.evaluate(() => window.scrollTo(0, 0));
         const box = await play.boundingBox();
         assert(box && box.y + box.height <= height, 'help keeps Play in the initial phone viewport');
       }
@@ -185,7 +189,9 @@ async function checkHeaderAndQuicksum(browser, base) {
       for (const mode of ['Arcade', 'Practice']) {
         await page.goto(home);
         await verify();
-        await page.getByRole('radio', { name, exact: true }).check({ force: true });
+        const choice = page.getByRole('radio', { name, exact: true });
+        if (!await choice.count()) await page.getByRole('button', { name: 'See all' }).click();
+        await choice.check({ force: true });
         assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked(), `${name} defaults to Arcade`);
         if (mode === 'Practice') await page.getByRole('radio', { name: 'Practice', exact: true }).locator('..').click();
         await page.getByRole('button', { name: "Let's play", exact: true }).click();
@@ -1188,8 +1194,9 @@ async function checkLobbyHeights(page, touch, screenshots) {
       firstHeight ??= height;
       assert.equal(height, firstHeight, `hero height changed on ${name} at ${width}px`);
       const tiles = await shelf
-        .locator('.shelf-art')
+        .locator('.shelf-art:visible')
         .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
+      assert.equal(tiles.length, width <= 720 ? 4 : 5, `compact tile count at ${width}px`);
       assert(
         Math.max(...tiles) - Math.min(...tiles) < 0.1,
         `shelf tile heights differ on ${name} at ${width}px: ${tiles.join(', ')}`,
@@ -1229,6 +1236,7 @@ async function playLobby(page, touch, screenshots, width) {
   await page.getByText('Add fast, pick the total', { exact: true }).waitFor();
   await assertFits(page);
   const shelf = page.getByRole('group', { name: 'Choose a game' });
+  await activate(shelf.getByRole('button', { name: 'See all' }));
   assert.deepEqual(
     await shelf.locator('label').evaluateAll((labels) => labels.map((label) => label.dataset.game)),
     ['quicksum', 'grid', 'frame', 'bonds', 'wordmix', 'missing', 'firstletter'],
@@ -1245,10 +1253,14 @@ async function playLobby(page, touch, screenshots, width) {
     assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
     boxes.push(box);
   }
-  assert(
-    new Set(boxes.map((box) => box.y)).size === ((await shelf.boundingBox()).width < 326 ? 2 : 1),
-    'the shelf wraps on narrow phones and fits side by side elsewhere',
-  );
+  if ((await shelf.boundingBox()).width < 326) {
+    assert(boxes.slice(0, 4).every((box) => box.y === boxes[0].y));
+    assert(boxes[4].y > boxes[0].y && boxes.slice(4).every((box) => box.y === boxes[4].y),
+      'expanded narrow shelf wraps after four games');
+  } else {
+    assert(boxes.every((box) => box.y === boxes[0].y), 'expanded shelf fits all games side by side when there is room');
+  }
+  await activate(shelf.getByRole('button', { name: 'Show less' }));
   assert.equal(await shelf.locator('.shelf-selected:visible').count(), 1);
   assert(await pick('Quicksum').locator('..').locator('.shelf-selected').isVisible());
   const viewport = page.viewportSize();
