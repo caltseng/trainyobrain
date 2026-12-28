@@ -1467,6 +1467,7 @@ async function playLobby(page, touch, screenshots, width) {
     await page.getByRole('group', { name: 'Number Bonds settings' }).waitFor();
     await activate(settings);
     await page.setViewportSize({ width, height: 460 });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     const surface = await hero.boundingBox();
     assert(surface);
     const protocol = await page.context().newCDPSession(page);
@@ -1485,22 +1486,8 @@ async function playLobby(page, touch, screenshots, width) {
       await drag(surface.x + surface.width * 0.1, y, surface.width * 0.8, 0);
       assert(await hero.getByRole('heading', { name: 'Number Bonds' }).isVisible(), 'the hero is not a carousel');
       const scrollY = await page.evaluate(() => window.scrollY);
-      await page.evaluate(() => {
-        document.documentElement.dataset.lobbyScrollEnded = 'false';
-        document.addEventListener(
-          'scrollend',
-          () => {
-            document.documentElement.dataset.lobbyScrollEnded = 'true';
-          },
-          { once: true },
-        );
-      });
       await drag(surface.x + surface.width / 2, y, 0, -Math.min(160, y - 10));
-      await page.locator('html[data-lobby-scroll-ended=true]').waitFor();
-      assert(
-        (await page.evaluate(() => window.scrollY)) > scrollY,
-        'swiping vertically over the hero must scroll the page',
-      );
+      await page.waitForFunction((start) => window.scrollY > start, scrollY);
       assert(await hero.getByRole('heading', { name: 'Number Bonds' }).isVisible(),
         'vertical gestures must not select a different game');
     } finally {
