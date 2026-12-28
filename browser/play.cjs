@@ -2386,6 +2386,31 @@ async function checkQuit(browser, base, screenshots) {
       assert(await focused(page.getByRole('radio', { name: 'Quicksum', exact: true })), 'focus returns to the chosen game');
       assert.equal(await runs(), 1, 'a quit arcade run is not recorded');
       assert.equal(await saved(), midRun, 'quitting keeps stats, the player and saved preferences');
+
+      const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+      const choose = (name) => page.getByRole('radio', { name, exact: true }).locator('..').click();
+      await choose('Ten Frame');
+      await choose('Practice');
+      await play.click();
+      const dots = page.locator('#dot-frame .frame-dot:not(.missing)');
+      await dots.first().waitFor();
+      await page.clock.runFor(500);
+      await page.getByRole('group', { name: 'Number choices' })
+        .getByRole('button', { name: String(await dots.count()), exact: true }).click();
+      const frameBest = page.getByRole('region', { name: 'My best times' }).locator('dl > div')
+        .filter({ hasText: /^10-frame.*Count dots/s }).locator('dd');
+      const recordedBest = await frameBest.textContent();
+      assert.match(recordedBest, /^\d/);
+
+      for (const mode of ['Practice', 'Arcade']) {
+        await quit.click();
+        await leave.click();
+        await lobby.waitFor();
+        await choose(mode);
+        await play.click();
+        assert.equal(await frameBest.textContent(), recordedBest, `${mode} immediately shows the saved Ten Frame best`);
+        assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin, 'replaying does not reload the lobby');
+      }
     } finally {
       await page.close();
     }
