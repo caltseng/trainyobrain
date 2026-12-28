@@ -224,8 +224,9 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
         assert.equal(await countSetting.inputValue(), '6', 'the Arcade choice count is saved for direct Practice');
       } else {
         if (width === 1440) {
-          const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.game-settings.v1')).games);
-          assert.equal(saved.multiplyChoices, count, 'direct Practice saves the choice count');
+          const raw = await page.evaluate(() => localStorage.getItem('trainyobrain.game-settings.v1'));
+          if (maximum === 5) assert.equal(raw, null, 'starting with unchanged settings does not save a preference');
+          else assert.deepEqual(JSON.parse(raw).games, { multiply: maximum, multiplyChoices: count }, 'direct Practice saves changed settings');
         }
         await activate(page.getByRole('button', { name: 'Quit', exact: true }));
         await activate(page.getByRole('button', { name: 'Quit game', exact: true }));

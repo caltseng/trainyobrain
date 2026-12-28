@@ -1084,7 +1084,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .player-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .player-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .player-list form, .player-confirm { display: grid; flex: 1; gap: 8px; min-width: 0; }
-.player-list .player-rename { display: flex; flex-wrap: wrap; align-items: center; }
+.player-list .player-edit { display: flex; flex-wrap: wrap; align-items: end; }
 .player-confirm p { overflow-wrap: anywhere; }
 .game .player-choice {
   display: flex;

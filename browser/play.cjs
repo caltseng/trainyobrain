@@ -3009,7 +3009,7 @@ async function playPlayers(page, touch, screenshots, width) {
   await press(toggle);
   assert.equal(await headbandFill(choice('Rocket')), '#c7a4ff', 'the other saved headband survives a reload');
   const rename = async (from, to) => {
-    await press(bar.getByRole('button', { name: `Rename ${from}`, exact: true }));
+    await press(bar.getByRole('button', { name: `Edit ${from}`, exact: true }));
     const field = bar.getByLabel(`New name for ${from}`);
     assert(await field.evaluate((input) => input.matches(':focus')), 'Rename moves focus to the name field');
     await field.fill(to);

@@ -31,9 +31,9 @@ test('all supported arrays have one compact bank including both factors and thei
 test('Array Multiply reads a legacy maximum and warns on damaged settings', () => {
   let raw = null;
   const storage = { getItem: () => raw };
-  assert.deepEqual(readArrayProfile(storage), { maximum: 5, warning: '' });
+  assert.deepEqual(readArrayProfile(storage), { maximum: 5, warning: '', saved: false });
   raw = '12';
-  assert.deepEqual(readArrayProfile(storage), { maximum: 12, warning: '' });
+  assert.deepEqual(readArrayProfile(storage), { maximum: 12, warning: '', saved: true });
   raw = '8';
   assert.equal(readArrayProfile(storage).maximum, 5);
   assert(readArrayProfile(storage).warning);
