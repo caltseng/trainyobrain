@@ -2639,6 +2639,8 @@ async function playPlayers(page, touch, screenshots, width) {
   await page.reload();
   await lobby.waitFor();
   assert.equal(await headbandFill(toggle), '#59d8ff', 'the edited headband survives a reload');
+  await page.goto(new URL('./?game=arcade', page.url()).href);
+  await lobby.waitFor();
   await press(toggle);
   assert.equal(await headbandFill(choice('Rocket')), '#c7a4ff', 'the other saved headband survives a reload');
   const rename = async (from, to) => {
@@ -2651,6 +2653,7 @@ async function playPlayers(page, touch, screenshots, width) {
   };
   await rename('Tiger', 'Tigger');
   assert.equal(await nameOf(toggle), 'Tigger', 'renaming keeps the current player');
+  assert(await pick('Arcade').isChecked(), 'renaming the current player preserves the Arcade visit override');
   await assertFits(page);
   await rename('Tigger', 'Tiger');
   await press(choice('Rocket'));
@@ -2671,7 +2674,7 @@ async function playPlayers(page, touch, screenshots, width) {
     }, key);
     await page.getByLabel('Numbers to add').selectOption('2');
     const quicksum = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)).games.quicksum, key);
-    assert.deepEqual(await quicksum(), { addends: 2, maximum: 8 }, 'an edit preserves another tab’s maximum');
+    assert.deepEqual(await quicksum(), { addends: 2, maximum: 8 }, "an edit preserves another tab's maximum");
     await page.evaluate((key) => {
       const setItem = Storage.prototype.setItem;
       Storage.prototype.setItem = function (name, value) {
@@ -3138,8 +3141,22 @@ async function checkTwoTabGridMute(browser, base) {
       records,
     }, 'Regular launch keeps the other tab\'s mute');
     await stale.locator('details').filter({ has: stale.locator('summary', { hasText: 'Game settings' }) }).locator('summary').click();
+    await stale.evaluate(() => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'trainyobrain.game-settings.v1') {
+          Storage.prototype.setItem = setItem;
+          throw new DOMException('Storage full', 'QuotaExceededError');
+        }
+        return setItem.call(this, key, value);
+      };
+    });
     await stale.getByRole('combobox', { name: 'Difficulty', exact: true }).selectOption('medium');
     await stale.locator('.board [data-tile]').nth(24).waitFor();
+    await stale.getByText('This browser cannot save your progress.', { exact: true }).waitFor();
+    await stale.getByLabel('Board mode').selectOption('perfect');
+    const grid = await stale.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.game-settings.v1')).games.grid);
+    assert.deepEqual(grid, { level: 'medium', mode: 'perfect', timed: false }, 'the next edit also retries the failed in-game edit');
     assert.deepEqual(await saved(), {
       preferences: { level: 'easy', mode: 'leftovers', timed: false, ...muted },
       records,

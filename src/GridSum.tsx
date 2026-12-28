@@ -43,6 +43,7 @@ export function GridSum({ arcade, initialSettings }: {
   const [profile] = useState(readProfile);
   const settings = useGameSettings('grid');
   const [prefs, setPrefs] = useState(arcade?.settings ?? initialSettings ?? settings.value);
+  const pendingSettings = useRef<Partial<BoardSettings>>({});
   const [records, setRecords] = useState(profile.records);
   const [game, setGame] = useState(() => newBoard(prefs));
   const [boardVersion, setBoardVersion] = useState(0);
@@ -146,8 +147,14 @@ export function GridSum({ arcade, initialSettings }: {
   }
 
   function changeBoardSettings(changes: Partial<BoardSettings>) {
-    start({ ...prefs, ...changes });
-    settings.save((latest) => ({ ...latest, ...changes }));
+    const edits = { ...pendingSettings.current, ...changes };
+    let applied = { ...prefs, ...edits };
+    const warning = settings.save((latest) => {
+      applied = { ...latest, ...edits };
+      return applied;
+    });
+    pendingSettings.current = warning ? edits : {};
+    start(warning ? { ...prefs, ...edits } : applied);
   }
 
   function pick(index: number) {

@@ -33,6 +33,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   const practiceComplete = usePracticeComplete();
   const settings = arcade?.settings ?? initialSettings;
   const preferences = useGameSettings('frame');
+  const pendingSettings = useRef<Partial<FrameSettingsValue>>({});
   const [profile, setProfile] = useState(() => ({ ...readFrameProfile(), ...preferences.value, ...settings }));
   const [frame, setFrame] = useState<Frame | null>(() => settings ? generateFrame(profile.mode, profile.size) : null);
   const [answer, setAnswer] = useState<CorrectAnswer | null>(null);
@@ -236,8 +237,14 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
           <summary>Game settings</summary>
           <div className="settings">
             <FrameSettings value={profile} onChange={(changes) => {
-              preferences.save((latest) => ({ ...latest, ...changes }));
-              setProfile({ ...profile, ...changes });
+              const edits = { ...pendingSettings.current, ...changes };
+              let applied: FrameSettingsValue = { ...profile, ...edits };
+              const warning = preferences.save((latest) => {
+                applied = { ...latest, ...edits };
+                return applied;
+              });
+              pendingSettings.current = warning ? edits : {};
+              setProfile({ ...profile, ...(warning ? edits : applied) });
               setFrame(null);
               resetAnswer();
             }} />

@@ -113,6 +113,7 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
     return initialMode ? { ...saved, mode: initialMode } : saved;
   });
   const { store, mode, grid, frame, bonds, quicksum, wordmix } = settings;
+  const settingsPlayer = useRef(currentPlayer()?.id);
   const bondDraftBase = useRef(bonds);
   const quicksumDraftBase = useRef(quicksum);
   const [playing, setPlaying] = useState(false);
@@ -228,13 +229,14 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
     reset();
     setFlight(loadFlight());
     setExpanded(false);
-    reloadSettings();
+    reloadSettings(settingsPlayer.current === currentPlayer()?.id ? mode : undefined);
     setSaveWarning('');
     setError('');
   }
 
   function reloadSettings(visitMode?: PlayMode) {
     const next = loadSettings();
+    settingsPlayer.current = currentPlayer()?.id;
     bondDraftBase.current = next.bonds;
     quicksumDraftBase.current = next.quicksum;
     setSettings({ ...next, mode: visitMode ?? next.mode });
