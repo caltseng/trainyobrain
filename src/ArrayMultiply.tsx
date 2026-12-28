@@ -74,7 +74,7 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
     if (step < 2) {
       if (step === 0) setFirst(value);
       else setSecond(value);
-      play('tile');
+      play('tile', { tile: step + 1 });
       return;
     }
     setSolved(true);
