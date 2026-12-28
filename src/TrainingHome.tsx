@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
 import { ArrayMultiply } from './ArrayMultiply.tsx';
 import { arrayArcadeCategory } from './array-multiply.ts';
-import { ArrayMultiplySettings, BondSettings, FrameSettings, GridSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
+import { LobbyCustomize, type LobbySettings } from './LobbyCustomize.tsx';
+import { lobbyDifficulty } from './lobby-difficulty.ts';
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { GameRules, GameWithRules } from './GameRules.tsx';
 import { gradeSuggestions } from './grades.ts';
@@ -11,7 +12,6 @@ import { LobbyMenu } from './LobbyMenu.tsx';
 import { flightWarning, historyWarning, mixedRow, mostPlayed, playSession, readMostPlayedFlight, saveMostPlayedFlight } from './most-played.ts';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
-import { NumberOptions } from './NumberOptions.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { WordMix } from './WordMix.tsx';
 import { MissingNumber } from './MissingNumber.tsx';
@@ -20,9 +20,7 @@ import { FirstLetter } from './FirstLetter.tsx';
 import { firstLetterCategory } from './first-letter.ts';
 import { nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant } from './arcade.ts';
 import { averageTime, gameCatalog, gameIds, saveArcadeRun, type GameId } from './arcade-stats.ts';
-import { bondSettingsError } from './number-bonds.ts';
-import { mergeEditedSettings, playerSettings, type PlayMode } from './player-settings.ts';
-import { largestMaximum, validQuicksumMaximum } from './quicksum.ts';
+import { playerSettings, type PlayMode } from './player-settings.ts';
 import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, secondsLabel } from './timing.ts';
 import { PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
@@ -38,23 +36,11 @@ const games = {
   firstletter: { tiles: ['A', 'B', 'C'], hint: 'Match a picture to its first letter' },
   multiply: { tiles: ['', '', '', '', '', ''], hint: 'Match the dots to a multiplication' },
 };
-const roundsError = 'Enter a whole number of rounds from 1 to 99.';
 const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
-const phoneQuery = '(max-width: 720px)';
 
 function firstGame() {
   const grade = currentPlayer()?.grade;
   return grade ? gradeSuggestions[grade].find((id) => lobbyGameIds.includes(id)) ?? lobbyGameIds[0] : lobbyGameIds[0];
-}
-
-function subscribeToPickerWidth(onChange: () => void) {
-  const media = window.matchMedia(phoneQuery);
-  media.addEventListener('change', onChange);
-  return () => media.removeEventListener('change', onChange);
-}
-
-function compactLimit() {
-  return window.matchMedia(phoneQuery).matches ? 4 : 5;
 }
 
 function loadFlight() {
@@ -66,7 +52,7 @@ function loadFlight() {
   }
 }
 
-function loadSettings() {
+function loadSettings(): LobbySettings & { store: ReturnType<typeof playerSettings>; warning: string } {
   const store = playerSettings();
   const saved = store.read();
   const grid = saved.game('grid');
@@ -143,16 +129,12 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   const { store, mode, grid, frame, bonds, quicksum, wordmix, multiply } = settings;
   const settingsPlayer = useRef(currentPlayer()?.id);
   const settingsGrade = useRef(currentPlayer()?.grade);
-  const bondDraftBase = useRef(bonds);
-  const quicksumDraftBase = useRef(quicksum);
   const [playing, setPlaying] = useState(false);
   const [flight, setFlight] = useState(loadFlight);
-  const [expanded, setExpanded] = useState(false);
-  const limit = useSyncExternalStore(subscribeToPickerWidth, compactLimit);
-  const canExpand = lobbyGameIds.length > limit;
-  const showAll = canExpand && expanded;
   const rounds = settings.rounds[game];
   const hasGameSettings = game !== 'missing' && game !== 'firstletter';
+  const [customizing, setCustomizing] = useState(false);
+  const customizeTrigger = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState('');
   const [saveWarning, setSaveWarning] = useState('');
   const [playerMessage, setPlayerMessage] = useState('');
@@ -221,8 +203,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
       if (returnFocus.current === 'setup') setupHeading.current?.focus();
       else {
         const picker = gamePicker.current;
-        const expansion = picker?.querySelector<HTMLButtonElement>('.game-shelf-header button');
-        (picker?.querySelector<HTMLInputElement>('input:checked') ?? expansion ?? picker?.querySelector('input'))?.focus();
+        picker?.querySelector<HTMLInputElement>('input:checked')?.focus();
       }
       returnFocus.current = null;
     }
@@ -278,7 +259,6 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
     const player = currentPlayer();
     const samePlayer = settingsPlayer.current === player?.id;
     const gradeChanged = samePlayer && settingsGrade.current !== player?.grade;
-    setExpanded(gradeChanged && !player?.grade);
     if (!samePlayer && player?.grade) setGame(firstGame());
     else if (gradeChanged && player?.grade) {
       const featured = mixedRow(player.grade, lobbyGameIds);
@@ -295,8 +275,6 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
     const next = loadSettings();
     settingsPlayer.current = currentPlayer()?.id;
     settingsGrade.current = currentPlayer()?.grade;
-    bondDraftBase.current = next.bonds;
-    quicksumDraftBase.current = next.quicksum;
     setSettings({ ...next, mode: visitMode ?? next.mode });
   }
 
@@ -323,27 +301,14 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   function continueHandoff(game: GameId | null) {
     chooseGame(game ?? firstGame());
     if (game) {
-      setExpanded(true);
       returnFocus.current = 'setup';
     }
     setHandoffGame(null);
   }
 
-  function settingsError() {
-    if (game === 'bonds') return bondSettingsError(bonds);
-    if (game === 'quicksum' && !validQuicksumMaximum(quicksum.maximum)) {
-      return `${gameCatalog[game].name}: enter a whole-number maximum from 1 to ${largestMaximum} in Settings.`;
-    }
-    return '';
-  }
-
-  function changeMode(mode: PlayMode) {
-    saveEdit(store.saveMode(mode), { ...settings, mode });
-  }
-
-  function saveEdit(warning: string, next: typeof settings, rejected = settings) {
-    setSettings(warning ? rejected : next);
-    setSaveWarning(warning ? `${cannotSave} The change was not applied.` : '');
+  function closeCustomize() {
+    setCustomizing(false);
+    customizeTrigger.current?.focus();
   }
 
   function startArcade() {
@@ -442,17 +407,10 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
       shelfWarning = historyWarning;
     }
   }
-  const visibleGames = showAll ? lobbyGameIds : shelf.games.slice(0, limit);
-  const tile = (id: GameId, name = 'game') => (
-    <label key={id} data-game={id}>
-      <input type="radio" name={name} checked={game === id} onChange={() => chooseGame(id)} />
-      <span className="shelf-art">
-        <GameArt game={id} />
-        <span className="shelf-selected" aria-hidden="true">&#10003;</span>
-      </span>
-      {gameCatalog[id].name}
-    </label>
-  );
+  const featured = mixed ? [...(mixed.last ? [mixed.last] : []), ...mixed.suggested] : [];
+  const visibleGames = mixed ? [...featured, ...lobbyGameIds.filter((id) => !featured.includes(id))] : shelf.games;
+  const difficulty = lobbyDifficulty(game, settings, store);
+  const selectedDifficulty = difficulty.find((preset) => preset.selected);
 
   return (
     <section className="training-home" aria-labelledby="training-lobby">
@@ -469,10 +427,8 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
       </div>
       <form className="lobby-form" noValidate onChange={() => setError('')} onSubmit={(event) => {
         event.preventDefault();
-        const problem = mode === 'arcade' && !validArcadeRounds(rounds)
-          ? roundsError
-          : settingsError();
-        if (problem) {
+        if (mode === 'arcade' && !validArcadeRounds(rounds)) {
+          const problem = 'Choose a whole number of rounds from 1 to 99 in Customize.';
           setError(problem);
           if (problem === error) alert.current?.focus();
           return;
@@ -491,83 +447,55 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
           <GameRules game={game} />
         </div>
         <div className="lobby-controls">
-          <fieldset className={`game-shelf${showAll ? '' : ' game-shelf-compact'}`} ref={gamePicker}>
+          <fieldset className="game-shelf" ref={gamePicker}>
             <legend className="visually-hidden">Choose a game</legend>
-            {mixed && <div className="game-shelf-mixed" data-has-last={Boolean(mixed.last)}>
-              {mixed.last && <>
-                <h3 className="game-shelf-last">Last played</h3>
-                {tile(mixed.last, 'featured-game')}
-              </>}
-              <h3 className="game-shelf-suggested">Suggested</h3>
-              {mixed.suggested.map((id) => tile(id, 'featured-game'))}
-            </div>}
-            <div className="game-shelf-header">
-              {(!mixed || showAll) && <h3>{showAll ? 'All games' : shelf.personalized ? 'Most played' : 'Pick a game'}</h3>}
-              {canExpand && <button type="button" aria-expanded={showAll} aria-controls="game-shelf-tiles"
-                onClick={() => setExpanded(!showAll)}>{showAll ? 'Show less' : 'See all'}</button>}
-            </div>
-            <div className="game-shelf-tiles" id="game-shelf-tiles" hidden={Boolean(mixed && !showAll)}>
-              {(!mixed || showAll) && visibleGames.map((id) => tile(id))}
+            <h3 className="game-shelf-heading">{shelf.personalized ? 'Most played' : 'Pick a game'}</h3>
+            <div className="game-shelf-tiles">
+              {visibleGames.map((id) => {
+                const note = mixed?.last === id ? 'Last played' : mixed?.suggested.includes(id) ? 'Suggested' : undefined;
+                return (
+                  <label key={id} data-game={id}>
+                    <input type="radio" name="game" aria-label={gameCatalog[id].name} aria-describedby={note ? `shelf-note-${id}` : undefined}
+                      checked={game === id} onChange={() => chooseGame(id)} />
+                    <span className="shelf-art">
+                      <GameArt game={id} />
+                      <span className="shelf-selected" aria-hidden="true">&#10003;</span>
+                    </span>
+                    {gameCatalog[id].name}
+                    {note && <small id={`shelf-note-${id}`}>{note}</small>}
+                  </label>
+                );
+              })}
             </div>
           </fieldset>
           {shelfWarning && <p className="lobby-save-warning" role="status">{shelfWarning}</p>}
-          <fieldset className="mode-picker">
-            <legend className="visually-hidden">Play mode</legend>
-            <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => changeMode('regular')} /><span>Practice</span></label>
-            <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => changeMode('arcade')} /><span>Arcade</span></label>
-          </fieldset>
-          {(mode === 'arcade' || hasGameSettings) && <div className="lobby-options card">
-            {mode === 'arcade' && <label className="lobby-rounds">
-              <span>Rounds</span>
-              <select value={rounds} onChange={(event) => {
-                const count = Number(event.target.value);
-                saveEdit(store.saveRounds(game, count), { ...settings, rounds: { ...settings.rounds, [game]: count } });
-              }}>
-                <NumberOptions min={1} max={99} />
-              </select>
-            </label>}
-            {hasGameSettings && <details className="lobby-settings">
-              <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
-              <fieldset className="settings">
-                <legend className="visually-hidden">{gameCatalog[game].name} settings</legend>
-                {game === 'grid' && <GridSettings value={grid} onChange={(changes) => {
-                  const warning = store.saveGame('grid', (latest) => ({ ...latest, ...changes }));
-                  saveEdit(warning, { ...settings, grid: store.read().game('grid').value });
-                }} />}
-                {game === 'frame' && <FrameSettings value={frame} onChange={(changes) => {
-                  const warning = store.saveGame('frame', (latest) => ({ ...latest, ...changes }));
-                  saveEdit(warning, { ...settings, frame: store.read().game('frame').value });
-                }} />}
-                {game === 'bonds' && <BondSettings value={bonds} onChange={(bonds) => {
-                  if (bondSettingsError(bonds)) {
-                    setSettings({ ...settings, bonds });
-                    return;
-                  }
-                  const previous = bondDraftBase.current;
-                  const warning = store.saveGame('bonds', (latest) => mergeEditedSettings(latest, previous, bonds));
-                  if (!warning) bondDraftBase.current = store.read().game('bonds').value;
-                  saveEdit(warning, { ...settings, bonds: bondDraftBase.current }, { ...settings, bonds: previous });
-                }} />}
-                {game === 'quicksum' && <QuicksumSettings value={quicksum} onChange={(quicksum) => {
-                  if (!validQuicksumMaximum(quicksum.maximum)) {
-                    setSettings({ ...settings, quicksum });
-                    return;
-                  }
-                  const previous = quicksumDraftBase.current;
-                  const warning = store.saveGame('quicksum', (latest) => mergeEditedSettings(latest, previous, quicksum));
-                  if (!warning) quicksumDraftBase.current = store.read().game('quicksum').value;
-                  saveEdit(warning, { ...settings, quicksum: quicksumDraftBase.current }, { ...settings, quicksum: previous });
-                }} />}
-                {game === 'wordmix' && <WordMixSettings value={wordmix} onChange={(wordmix) => {
-                  saveEdit(store.saveGame('wordmix', () => wordmix), { ...settings, wordmix });
-                }} />}
-                {game === 'multiply' && <ArrayMultiplySettings value={multiply} onChange={(changes) => {
-                  const warning = store.saveGame('multiply', (latest) => ({ ...latest, ...changes }));
-                  saveEdit(warning, { ...settings, multiply: store.read().game('multiply').value });
-                }} />}
-              </fieldset>
-            </details>}
-          </div>}
+          {difficulty.length > 0 && <fieldset className="lobby-difficulty" aria-describedby="difficulty-hint">
+            <legend>Difficulty</legend>
+            <div className="difficulty-choices">
+              {difficulty.map(({ label, selected, save }, index) => (
+                <label key={label}>
+                  <input type="radio" name="difficulty" checked={selected} onChange={() => {
+                    const warning = save();
+                    setSaveWarning(warning ? `${cannotSave} The change was not applied.` : '');
+                    if (!warning) reloadSettings(mode);
+                  }} />
+                  <span>
+                    <span className="difficulty-brains" aria-hidden="true">
+                      {Array.from({ length: index + 1 }, (_, brain) => (
+                        <img key={brain} src="./brand/trainyobrain-mark.svg" width="16" height="16" alt="" />
+                      ))}
+                    </span>
+                    {label}
+                  </span>
+                </label>
+              ))}
+            </div>
+            <p id="difficulty-hint" role="status">{selectedDifficulty?.hint ?? 'Custom difficulty'}</p>
+          </fieldset>}
+          <div className="lobby-customize-row">
+            <span>{mode === 'arcade' ? `Arcade · ${rounds} ${rounds === 1 ? 'round' : 'rounds'}` : 'Practice'}</span>
+            <button type="button" ref={customizeTrigger} aria-haspopup="dialog" onClick={() => setCustomizing(true)}>Customize</button>
+          </div>
           {error && <p className="lobby-error" role="alert" ref={alert} tabIndex={-1}>{error}</p>}
           <div className="lobby-play-actions">
             <span className="lobby-play-game">{gameCatalog[game].name}</span>
@@ -578,6 +506,11 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
           {(saveWarning || settings.warning) && <p className="lobby-save-warning" role="status">{saveWarning || settings.warning}</p>}
         </div>
       </form>
+      {customizing && <LobbyCustomize game={game} settings={settings} store={store} onClose={closeCustomize} onSaved={(mode) => {
+        reloadSettings(mode);
+        setSaveWarning('');
+        setError('');
+      }} />}
     </section>
   );
 }

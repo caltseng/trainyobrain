@@ -1,9 +1,11 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const { openCustomize, closeCustomize, customize } = require('./customize.cjs');
 const { gameCatalog, gameIds } = require('../src/arcade-stats.ts');
 const { arrayMultiplyPlayHistoryKey, mostPlayedFlightKey } = require('../src/players.ts');
 
 const order = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
+const first = (...games) => [...games, ...order.filter((id) => !games.includes(id))];
 const historyKey = 'trainyobrain.play-history.v1';
 const rosterKey = 'trainyobrain.players.v1';
 
@@ -58,51 +60,46 @@ async function checkMixedRow(browser, home, screenshots) {
       }
       await add('Ada', 'Second Grade');
       assert.match(await player.innerText(), /Ada\s+Second Grade/);
-      const mixed = page.locator('.game-shelf-mixed');
+      const mixed = page.locator('.game-shelf-tiles');
       const ids = (section) => section.locator('label').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.game));
-      const defaults = ['quicksum', 'grid', 'wordmix', 'bonds'];
+      const defaults = first('quicksum', 'grid', 'wordmix', 'bonds');
+      const last = mixed.getByText('Last played', { exact: true });
       assert.deepEqual(await ids(mixed), defaults);
-      assert.equal(await mixed.getByRole('heading', { name: 'Last played' }).count(), 0);
-      const expansion = page.getByRole('button', { name: 'See all' });
-      await mixed.getByRole('radio', { name: 'Quicksum' }).focus();
-      await page.keyboard.press('Tab');
-      assert(await expansion.evaluate((button) => button.matches(':focus-visible')));
-      await expansion.press('Enter');
-      assert.deepEqual(await ids(page.locator('#game-shelf-tiles')), order);
-      assert.deepEqual(await ids(mixed), defaults);
-      await page.getByRole('button', { name: 'Show less' }).click();
+      assert.equal(await last.count(), 0);
+      assert.equal(await mixed.getByText('Suggested', { exact: true }).count(), 4);
       await mixed.locator('label[data-game=grid]').click();
-      assert.equal(await mixed.getByRole('heading', { name: 'Last played' }).count(), 0);
-      const settings = page.locator('.lobby-settings');
-      await settings.locator('summary').click();
+      assert.equal(await last.count(), 0);
+      const settings = await openCustomize(page);
       const level = settings.getByRole('combobox', { name: 'Difficulty' });
       assert.equal(await level.inputValue(), 'hard');
       await level.selectOption('easy');
+      await closeCustomize(page);
       const start = () => page.getByRole('button', { name: "Let's play" }).click();
       await mixed.locator('label[data-game=quicksum]').click();
-      await page.getByText('Practice', { exact: true }).click();
+      await customize(page, (dialog) => dialog.getByRole('radio', { name: 'Practice' }).locator('..').click());
       await start();
       await solve(page);
       await quit(page);
-      await mixed.getByRole('heading', { name: 'Last played' }).waitFor();
+      await last.waitFor();
       assert.deepEqual(await ids(mixed), defaults);
       const tiles = await mixed.locator('label').all();
       const boxes = await Promise.all(tiles.map((tile) => tile.boundingBox()));
-      assert(boxes.every((box) => box && box.width >= 44 && box.height >= 44 && box.y === boxes[0].y && box.x >= 0 && box.x + box.width <= width));
+      assert(boxes.every((box) => box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width));
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
       await page.locator('.training-home').screenshot({ path: path.join(screenshots, `grade-after-${width}.png`) });
       if (width === 320) {
-        await page.getByText('Arcade', { exact: true }).click();
-        await expansion.click();
-        await page.locator('#game-shelf-tiles label[data-game=missing]').click();
-        await page.getByRole('combobox', { name: 'Rounds' }).selectOption('1');
+        await mixed.locator('label[data-game=missing]').click();
+        await customize(page, async (dialog) => {
+          await dialog.getByRole('radio', { name: 'Arcade' }).locator('..').click();
+          await dialog.getByRole('combobox', { name: 'Rounds' }).selectOption('1');
+        });
         await start();
         await solveMissingNumber(page);
         await page.getByRole('button', { name: 'Pick another game' }).click();
-        assert.deepEqual(await ids(mixed), ['missing', 'quicksum', 'grid', 'wordmix']);
+        assert.deepEqual(await ids(mixed), first('missing', 'quicksum', 'grid', 'wordmix', 'bonds'));
         await add('Bo', 'Pre-K');
-        assert.deepEqual(await ids(mixed), ['missing', 'firstletter', 'frame', 'bonds']);
-        assert.equal(await mixed.getByRole('heading', { name: 'Last played' }).count(), 0);
+        assert.deepEqual(await ids(mixed), first('missing', 'firstletter', 'frame', 'bonds'));
+        assert.equal(await last.count(), 0);
         await player.click();
         await page.getByRole('button', { name: 'Ada Second Grade', exact: true }).click();
         await page.evaluate(({ rosterKey, mostPlayedFlightKey, historyKey }) => {
@@ -116,14 +113,14 @@ async function checkMixedRow(browser, home, screenshots) {
           ]));
         }, { rosterKey, mostPlayedFlightKey, historyKey });
         await page.reload();
-        await mixed.getByRole('heading', { name: 'Last played' }).waitFor();
-        assert.deepEqual(await ids(mixed), ['missing', 'quicksum', 'grid', 'wordmix']);
+        await last.waitFor();
+        assert.deepEqual(await ids(mixed), first('missing', 'quicksum', 'grid', 'wordmix', 'bonds'));
         await menu(page).click();
         assert.equal(await page.getByText('Display options', { exact: true }).count(), 0);
         await page.keyboard.press('Escape');
-        assert.deepEqual(await ids(mixed), ['missing', 'quicksum', 'grid', 'wordmix']);
+        assert.deepEqual(await ids(mixed), first('missing', 'quicksum', 'grid', 'wordmix', 'bonds'));
         await mixed.locator('label[data-game=grid]').click();
-        await settings.locator('summary').click();
+        await openCustomize(page);
         assert.equal(await level.inputValue(), 'easy');
       }
     } finally {
@@ -143,10 +140,6 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       const shelf = page.getByRole('group', { name: 'Choose a game' });
       const names = () => shelf.getByRole('radio').evaluateAll((radios) => radios.map((radio) => radio.parentElement.dataset.game));
       await shelf.getByRole('radio', { name: 'Quicksum' }).waitFor();
-      const count = phone ? 4 : 5;
-      const defaults = order.slice(0, count);
-      const expansion = shelf.getByRole('button', { name: 'See all' });
-      const collapse = shelf.getByRole('button', { name: 'Show less' });
       const fits = async () => {
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
         for (const tile of await shelf.locator('label').all()) {
@@ -154,8 +147,7 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
           assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
         }
       };
-      assert.deepEqual(await names(), defaults);
-      assert.equal(await expansion.getAttribute('aria-expanded'), 'false');
+      assert.deepEqual(await names(), order);
       await fits();
       await page.locator('.training-home').screenshot({ path: path.join(screenshots, `picker-after-${width}.png`) });
       assert.equal(await (await flightToggle(page)).isChecked(), true);
@@ -166,45 +158,33 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       await page.keyboard.press('Escape');
       assert(await menu(page).evaluate((button) => button === document.activeElement));
       await shelf.getByRole('heading', { name: 'Pick a game' }).waitFor();
-      assert.deepEqual(await names(), defaults);
+      assert.deepEqual(await names(), order);
 
       const selected = 'multiply';
-      const personalized = [selected, ...order.filter((id) => id !== selected)].slice(0, count);
+      const personalized = first(selected);
       await page.evaluate(({ key, game }) => {
         localStorage.setItem(key, JSON.stringify(Array.from({ length: 3 }, (_, index) => ({ game, date: Date.now() - index }))));
       }, { key: arrayMultiplyPlayHistoryKey, game: selected });
-      await expansion.focus();
-      assert(await expansion.evaluate((button) => button.matches(':focus-visible')));
-      await page.keyboard.press('Enter');
-      assert.equal(await collapse.getAttribute('aria-expanded'), 'true');
-      assert.deepEqual(await names(), order);
-      await fits();
+      await page.reload();
       const label = shelf.locator(`label[data-game="${selected}"]`);
       await (phone ? label.tap() : label.click());
-      const rounds = page.getByRole('combobox', { name: 'Rounds' });
-      await rounds.selectOption('2');
-      await collapse.click();
-      assert(await expansion.evaluate((button) => button === document.activeElement));
+      await customize(page, (dialog) => dialog.getByRole('combobox', { name: 'Rounds' }).selectOption('2'));
       assert.equal(await page.locator('.game-hero').getAttribute('data-game'), selected);
       await shelf.getByRole('heading', { name: 'Most played' }).waitFor();
       assert.deepEqual(await names(), personalized);
       await page.locator('.training-home').screenshot({ path: path.join(screenshots, `most-played-${width}.png`) });
 
-      await expansion.click();
       await (await flightToggle(page)).uncheck();
       await page.keyboard.press('Escape');
       assert.deepEqual(await names(), order);
       assert(await shelf.getByRole('radio', { name: gameCatalog[selected].name }).isChecked());
-      await collapse.click();
-      assert.deepEqual(await names(), defaults);
       assert.equal(await page.locator('.game-hero').getAttribute('data-game'), selected);
-      assert.equal(await rounds.inputValue(), '2');
-      await expansion.press('Space');
-      assert.deepEqual(await names(), order);
-      assert(await shelf.getByRole('radio', { name: gameCatalog[selected].name }).isChecked());
+      const dialog = await openCustomize(page);
+      assert.equal(await dialog.getByRole('combobox', { name: 'Rounds' }).inputValue(), '2');
+      await closeCustomize(page, 'Cancel');
       await page.reload();
       assert.equal(await (await flightToggle(page)).isChecked(), false);
-      assert.deepEqual(await names(), defaults);
+      assert.deepEqual(await names(), order);
     } finally {
       await page.close();
     }

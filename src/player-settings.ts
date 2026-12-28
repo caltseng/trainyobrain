@@ -22,7 +22,7 @@ export function mergeEditedSettings<T extends object>(latest: T, previous: T, dr
   return merged;
 }
 
-interface GameSettings {
+export interface GameSettings {
   grid: BoardSettings;
   frame: typeof initialFrameSettings;
   bonds: BondSettings;
@@ -200,13 +200,26 @@ export function playerSettings(disk?: Parameters<typeof playerStorage>[0]) {
     saveMode: (mode: PlayMode) => update((saved) => validMode(mode) ? { ...saved, mode } : undefined),
     saveRounds: (id: GameId, rounds: number) => update((saved) => validArcadeRounds(rounds)
       ? { ...saved, rounds: { ...saved.rounds, [id]: rounds } } : undefined),
-    saveGame: <K extends GameId>(id: K, edit: (latest: GameSettings[K]) => GameSettings[K]) => update((saved) => {
+    saveGame: <K extends GameId>(id: K, edit: (latest: GameSettings[K]) => GameSettings[K]) => saveLobby(id, { edit }),
+    saveLobby,
+  };
+
+  function saveLobby<K extends GameId>(id: K, { mode, rounds, edit }: {
+    mode?: PlayMode;
+    rounds?: number;
+    edit?: (latest: GameSettings[K]) => GameSettings[K];
+  }) {
+    if (mode === undefined && rounds === undefined && !edit) return '';
+    return update((saved) => {
+      if ((mode !== undefined && !validMode(mode)) || (rounds !== undefined && !validArcadeRounds(rounds))) return undefined;
+      const next = { ...saved, mode: mode ?? saved.mode, rounds: rounds === undefined ? saved.rounds : { ...saved.rounds, [id]: rounds } };
+      if (!edit) return next;
       const rule = rules[id];
       const latest = game(id, savedGame(id, saved.games));
       if (latest.warning) return undefined;
       const value = edit(latest.value);
       if (!rule.valid(value)) return undefined;
-      return { ...saved, games: { ...saved.games, ...(rule.encode?.(value) ?? { [id]: value }) } };
-    }),
-  };
+      return { ...next, games: { ...next.games, ...(rule.encode?.(value) ?? { [id]: value }) } };
+    });
+  }
 }

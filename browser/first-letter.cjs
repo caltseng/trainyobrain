@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { customize } = require('./customize.cjs');
 const path = require('node:path');
 
 module.exports = async function checkFirstLetter(browser, base, screenshots) {
@@ -17,7 +18,6 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       }
       const activate = (locator) => touch ? locator.tap() : locator.click();
       const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px page overflowed`);
-      await activate(page.getByRole('button', { name: 'See all' }));
       const choice = page.getByRole('radio', { name: 'First Letter', exact: true });
       await activate(choice.locator('..'));
       const shelf = page.getByRole('group', { name: 'Choose a game' });
@@ -28,7 +28,7 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       }
       await fits();
       await page.screenshot({ path: path.join(screenshots, `first-letter-lobby-${width}.png`), fullPage: true });
-      await page.getByRole('combobox', { name: 'Rounds' }).selectOption('2');
+      await customize(page, (dialog) => dialog.getByRole('combobox', { name: 'Rounds' }).selectOption('2'));
       const play = page.getByRole('button', { name: "Let's play" });
       await activate(play);
       const group = page.getByRole('group', { name: 'Letter choices' });
@@ -75,9 +75,8 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       assert.equal(await stats.locator('dt:text-is("Runs") + dd').textContent(), '1');
 
       await page.goto(home);
-      if (!await choice.count()) await activate(page.getByRole('button', { name: 'See all' }));
       await activate(choice.locator('..'));
-      await activate(page.getByRole('radio', { name: 'Practice' }).locator('..'));
+      await customize(page, (dialog) => activate(dialog.getByRole('radio', { name: 'Practice' }).locator('..')));
       await activate(play);
       await checkRound('apple');
       await activate(group.getByRole('button', { name: 'A', exact: true }));

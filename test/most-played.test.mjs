@@ -39,6 +39,7 @@ test('the latest qualifying play leads grade suggestions without duplicates or c
   ]));
   assert.equal(await playSession('multiply', storage, locks)(now), '');
   assert.deepEqual(row('Pre-K'), { last: 'missing', suggested: ['firstletter', 'frame', 'bonds'], warning: '' });
+  assert.deepEqual(row('Second Grade'), { last: 'missing', suggested: ['quicksum', 'grid', 'wordmix', 'bonds'], warning: '' });
   assert.equal(await playSession('firstletter', storage, locks)(now - 1), '');
   assert.deepEqual(row('Pre-K'), { last: 'firstletter', suggested: ['missing', 'frame', 'bonds'], warning: '' });
   assert.equal(await playSession('frame', storage, locks)(now), '');

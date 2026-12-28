@@ -66,7 +66,6 @@ module.exports = async function checkMissingNumber(browser, base, screenshots) {
       await page.screenshot({ path: path.join(screenshots, `missing-number-${width}.png`) });
 
       await page.goto(home);
-      await activate(page.getByRole('button', { name: 'See all' }));
       await activate(page.locator('.game-shelf label[data-game=missing]'));
       const artBackground = await page.locator('.game-hero[data-game=missing] .game-art span').first()
         .evaluate((tile) => getComputedStyle(tile).backgroundColor);
