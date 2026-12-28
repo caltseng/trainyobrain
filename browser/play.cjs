@@ -3057,6 +3057,12 @@ async function run() {
     }
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    const flightHome = siteUrl || new URL('/trainyobrain/', base).href;
+    if (process.argv.includes('--most-played-only')) {
+      await require('./most-played.cjs')(browser, flightHome, screenshots);
+      console.log('Most played flight checks passed.');
+      return;
+    }
     if (process.argv.includes('--wordmix-only')) {
       await require('./wordmix.cjs')(browser, base, screenshots, trackSound, notesPlayed, expectNotes);
       console.log('WordMix checks passed.');
@@ -3118,6 +3124,7 @@ async function run() {
       if (headerOnly) return;
       await checkLobbyFeedback(browser, base, screenshots);
       await checkGameRules(browser, base, screenshots);
+      await require('./most-played.cjs')(browser, flightHome, screenshots);
       await require('./wordmix.cjs')(browser, base, screenshots, trackSound, notesPlayed, expectNotes);
       await require('./stats-reset.cjs')(browser, base, screenshots);
       await checkCorrectCelebration(browser, base, screenshots);

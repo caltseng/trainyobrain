@@ -19,7 +19,7 @@ import {
 } from './number-bonds.ts';
 import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
-import { useGameClock, useGamePaused } from './GameRules.tsx';
+import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { bestLabel } from './players.ts';
 
 function newRound(values: number[] | undefined): BondRound | null {
@@ -30,6 +30,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   const { play, cancel } = useGameSound();
   const gameNow = useGameClock();
   const paused = useGamePaused();
+  const practiceComplete = usePracticeComplete();
   const settings = arcade?.settings ?? initialSettings;
   const [profile, setProfile] = useState(() => {
     const saved = readBondProfile();
@@ -118,6 +119,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
     if (next.solved) {
       const duration = timeSince(started.current, gameNow());
       setElapsed(duration);
+      practiceComplete?.();
       if (arcade) {
         arcade.onComplete(duration);
         play('correct', { tile });

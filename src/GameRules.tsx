@@ -1,4 +1,5 @@
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from 'react';
+import { playSession } from './most-played.ts';
 import { gameCatalog, type GameId } from './arcade-stats.ts';
 import { PlayerTag } from './PlayerProfiles.tsx';
 
@@ -32,6 +33,11 @@ const rules: Record<GameId, readonly string[]> = {
 
 const GameClock = createContext(() => performance.now());
 const GamePaused = createContext(false);
+const PracticeComplete = createContext<(() => void) | undefined>(undefined);
+
+export function usePracticeComplete() {
+  return useContext(PracticeComplete);
+}
 
 export function useGameClock() {
   return useContext(GameClock);
@@ -133,6 +139,8 @@ export function GameWithRules({ game, children, onPauseChange, arcade = false, f
   onQuit: () => void;
 }) {
   const [paused, setPaused] = useState(false);
+  const [recordPractice] = useState(() => arcade ? undefined : playSession(game));
+  const [historyWarning, setHistoryWarning] = useState('');
   const pausedAt = useRef<number | null>(null);
   const pausedTime = useRef(0);
   const now = useRef(() => (pausedAt.current ?? performance.now()) - pausedTime.current);
@@ -158,7 +166,12 @@ export function GameWithRules({ game, children, onPauseChange, arcade = false, f
         {/* Stays in place once a run's last round is answered so the play area does not move. */}
         <QuitGame arcade={arcade} disabled={finished} onOpen={pause} onClose={resume} onQuit={onQuit} />
       </div>
-      <GamePaused.Provider value={paused}>{children}</GamePaused.Provider>
+      {historyWarning && <p className="lobby-save-warning" role="status">{historyWarning}</p>}
+      <GamePaused.Provider value={paused}>
+        <PracticeComplete.Provider value={recordPractice && (() => {
+          void recordPractice().then(setHistoryWarning);
+        })}>{children}</PracticeComplete.Provider>
+      </GamePaused.Provider>
     </GameClock.Provider>
   );
 }
