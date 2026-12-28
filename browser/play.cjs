@@ -1293,7 +1293,7 @@ async function playLobby(page, touch, screenshots, width) {
     try {
       const y = Math.round(surface.y + surface.height / 2);
       await drag(surface.x + surface.width * 0.1, y, surface.width * 0.8, 0);
-      assert(await pick('Number Bonds').isChecked(), 'the hero is not a carousel');
+      assert(await hero.getByRole('heading', { name: 'Number Bonds' }).isVisible(), 'the hero is not a carousel');
       const scrollY = await page.evaluate(() => window.scrollY);
       await page.evaluate(() => {
         document.documentElement.dataset.lobbyScrollEnded = 'false';
@@ -1311,7 +1311,8 @@ async function playLobby(page, touch, screenshots, width) {
         (await page.evaluate(() => window.scrollY)) > scrollY,
         'swiping vertically over the hero must scroll the page',
       );
-      assert(await pick('Number Bonds').isChecked(), 'vertical gestures must not select a different game');
+      assert(await hero.getByRole('heading', { name: 'Number Bonds' }).isVisible(),
+        'vertical gestures must not select a different game');
     } finally {
       await protocol.detach();
     }
