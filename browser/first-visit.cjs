@@ -72,6 +72,24 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
     }
   }
 
+  for (const width of [320, 720]) {
+    const enlarged = await browser.newPage({ viewport: { width, height: 900 } });
+    try {
+      await enlarged.goto(home);
+      await welcome(enlarged).waitFor();
+      await enlarged.addStyleTag({ content: 'html { font-size: 200%; }' });
+      assert(await welcome(enlarged).evaluate((element) => {
+        const root = document.documentElement;
+        const heading = element.getBoundingClientRect();
+        const form = document.querySelector('.first-visit-form').getBoundingClientRect();
+        return root.scrollWidth <= root.clientWidth && element.scrollWidth <= element.clientWidth &&
+          (heading.right <= form.left || heading.bottom <= form.top);
+      }), `enlarged headline fits without overlapping the form at ${width}px`);
+    } finally {
+      await enlarged.close();
+    }
+  }
+
   const outcomes = [];
   for (const action of ['blank', 'whitespace', 'skip']) {
     const page = await browser.newPage();

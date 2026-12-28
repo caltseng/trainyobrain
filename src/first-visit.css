@@ -28,7 +28,7 @@
   margin: 6px 0 0;
   font-size: clamp(1.125rem, 2.5vw, 1.625rem);
   line-height: 1.1;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .first-visit-art { display: flex; align-items: center; gap: 7px; padding-inline: 3px; }
 .first-visit-mascot { width: clamp(68px, 16vw, 125px); height: auto; }
