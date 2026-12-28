@@ -53,7 +53,7 @@ createRoot(document.getElementById('play')!).render(
           <GameSoundWarning />
           <GameWithRules game={selected} onQuit={goToLobby}><Game /></GameWithRules>
         </>
-      ) : <TrainingHome onActiveGame={markCurrentGame} />}
+      ) : <TrainingHome onActiveGame={markCurrentGame} initialMode={exercise === 'arcade' ? 'arcade' : undefined} />}
     </GameSoundProvider>
   ),
 );
