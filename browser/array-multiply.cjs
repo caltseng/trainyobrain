@@ -64,6 +64,16 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
       assert.deepEqual(await round(), Array(rows).fill(columns));
       assert.equal(await board.getAttribute('aria-label'), 'Rows');
       assert.equal(await board.getByText('Dot', { exact: true }).count(), rows * columns);
+      if (width === 1440) {
+        await page.emulateMedia({ forcedColors: 'active' });
+        const visibleOutline = await board.locator('.array-dot').first().evaluate((dot) => {
+          const style = getComputedStyle(dot);
+          return style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) > 0
+            && style.outlineColor !== style.backgroundColor;
+        });
+        assert(visibleOutline, 'dots have a contrasting outline in forced colors');
+        await page.emulateMedia({ forcedColors: 'none' });
+      }
       assert(await game.getByRole('switch', { name: 'Sound' }).isVisible());
       assert.match(await equation.innerText(), /\?\s*×\s*\?\s*=\s*\?/);
       assert(await fits());

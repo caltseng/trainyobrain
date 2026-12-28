@@ -1,4 +1,5 @@
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from 'react';
+import { playSession } from './most-played.ts';
 import { gameCatalog, type GameId } from './arcade-stats.ts';
 import { PlayerTag } from './PlayerProfiles.tsx';
 
@@ -32,6 +33,11 @@ const rules: Record<GameId, readonly string[]> = {
     'Count up by one to find the number that goes in the blank.',
     'Example: In 3, ?, 5, pick 4.',
   ],
+  firstletter: [
+    'Look at the picture and say its name.',
+    'Pick the letter the word starts with. Use Show word if you need a hint.',
+    'Example: For a picture of a cat, pick C.',
+  ],
   multiply: [
     'Count the rows and the dots in each row. Pick either count first, then the other.',
     'Pick the total number of dots to finish the equation.',
@@ -41,6 +47,11 @@ const rules: Record<GameId, readonly string[]> = {
 
 const GameClock = createContext(() => performance.now());
 const GamePaused = createContext(false);
+const PracticeComplete = createContext<(() => void) | undefined>(undefined);
+
+export function usePracticeComplete() {
+  return useContext(PracticeComplete);
+}
 
 export function useGameClock() {
   return useContext(GameClock);
@@ -142,6 +153,10 @@ export function GameWithRules({ game, children, onPauseChange, arcade = false, f
   onQuit: () => void;
 }) {
   const [paused, setPaused] = useState(false);
+  const [recordPractice] = useState(() => arcade ? undefined : playSession(game));
+  const [historyWarning, setHistoryWarning] = useState('');
+  const practiceSave = useRef<Promise<string> | undefined>(undefined);
+  const [quitting, setQuitting] = useState(false);
   const pausedAt = useRef<number | null>(null);
   const pausedTime = useRef(0);
   const now = useRef(() => (pausedAt.current ?? performance.now()) - pausedTime.current);
@@ -159,15 +174,32 @@ export function GameWithRules({ game, children, onPauseChange, arcade = false, f
     setPaused(false);
     onPauseChange?.(false);
   }
+  function quit() {
+    const save = practiceSave.current;
+    if (!save) {
+      onQuit();
+      return;
+    }
+    setQuitting(true);
+    void save.then(() => onQuit());
+  }
   return (
     <GameClock.Provider value={now.current}>
       <div className="play-tools" data-game={game}>
         <PlayerTag className="play-player" />
         <GameRules game={game} onOpen={pause} onClose={resume} />
         {/* Stays in place once a run's last round is answered so the play area does not move. */}
-        <QuitGame arcade={arcade} disabled={finished} onOpen={pause} onClose={resume} onQuit={onQuit} />
+        <QuitGame arcade={arcade} disabled={finished || quitting} onOpen={pause} onClose={resume} onQuit={quit} />
       </div>
-      <GamePaused.Provider value={paused}>{children}</GamePaused.Provider>
+      {historyWarning && <p className="lobby-save-warning" role="status">{historyWarning}</p>}
+      <GamePaused.Provider value={paused}>
+        <PracticeComplete.Provider value={recordPractice && (() => {
+          if (!practiceSave.current) {
+            practiceSave.current = recordPractice();
+            void practiceSave.current.then(setHistoryWarning);
+          }
+        })}>{children}</PracticeComplete.Provider>
+      </GamePaused.Provider>
     </GameClock.Provider>
   );
 }

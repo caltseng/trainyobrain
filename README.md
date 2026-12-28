@@ -24,6 +24,7 @@ Pick a game in the lobby, choose a mode, then select **Let's play**.
 - [**Number Bonds**](https://trainyobrain.com/?game=number-bonds): Pick two numbers and their sum, in any order. Start with **Petals** or switch to **Rows**.
 - [**Quicksum**](https://trainyobrain.com/?game=quicksum): Add the numbers and choose the sum. If you miss, try again.
 - [**WordMix**](https://trainyobrain.com/?game=wordmix): Put the mixed-up letters in order. Use **Hint** to reveal the clue, or **Undo** or **Clear** to make another try. **Max letters** lets you choose a cap of 3–7 letters; shorter words can still appear. Arcade stats are tracked separately for each cap.
+- [**First Letter**](https://trainyobrain.com/?game=first-letter): Look at a picture and pick the letter its name starts with. Use **Show word** for a hint. The game includes 200 pictures and never repeats one during an Arcade run.
 
 <img src="docs/screenshots/ten-frame.jpg" width="280" alt="Ten Frame puzzle with dots in a two-row grid and numbered answer buttons">
 <img src="docs/screenshots/wordmix.jpg" width="280" alt="WordMix puzzle with scrambled letter tiles, empty answer slots, and a revealed clue">
@@ -37,6 +38,8 @@ After an Arcade run, choose **Play again** to keep the same settings or **Pick a
 Open [**Stats**](https://trainyobrain.com/?view=stats) from the lobby's **Menu** or the Arcade finish screen. Choose a game and settings to see your fastest and typical averages, fastest question, and run count for those settings. With two recent runs, select a bar to inspect its rounds and times. **About these stats** explains the averages. Stats stay in this browser and are separate from Practice records.
 
 Sharing a browser? Add [player profiles](docs/games.md#players) to keep everyone's settings and records separate. Use **Next player** after an Arcade run to take turns.
+
+Try the **Most played** picker under **Menu → Feature flights**. It starts in catalog order and personalizes after three sessions in the past 28 days. Each finished Arcade run counts once. Practice counts once when you solve your first puzzle after entering from the lobby or a direct game link; additional puzzles before leaving don't count again. Use **See all** for the full catalog. The toggle is off by default and both the setting and recent plays stay in this browser, separately for each player and the guest.
 
 ## Set up and develop
 

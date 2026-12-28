@@ -3,7 +3,7 @@ import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { FrameSettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
-import { useGameClock, useGamePaused } from './GameRules.tsx';
+import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import {
@@ -13,7 +13,7 @@ import {
   frameAnswer,
   readFrameProfile,
   recordFrameAnswer,
-  saveFrameProfile,
+  updateFrameProfile,
   type CorrectAnswer,
   type Frame,
   type FrameMode,
@@ -29,6 +29,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   const { play, cancel } = useGameSound();
   const gameNow = useGameClock();
   const paused = useGamePaused();
+  const practiceComplete = usePracticeComplete();
   const settings = arcade?.settings ?? initialSettings;
   const [profile, setProfile] = useState(() => ({ ...readFrameProfile(), ...settings }));
   const [frame, setFrame] = useState<Frame | null>(() => settings ? generateFrame(profile.mode, profile.size) : null);
@@ -67,12 +68,16 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   }, [paused, answer, frame, profile.mode, profile.size, arcade?.finished]);
 
   function persist(changes: { mode?: FrameMode; size?: FrameSize } = {}, updateBest = (best: BestTimes) => best) {
-    const saved = readFrameProfile();
-    const latest = profile.warning || saved.warning ? profile : saved;
-    const next = { mode: latest.mode, size: latest.size, ...changes, best: updateBest(latest.best) };
-    const warning = saveFrameProfile(next) ? '' : cannotSave;
-    setProfile({ ...profile, ...changes, best: next.best, warning });
-    return latest.best;
+    // After a failed write, this tab's best times hold progress the save is missing.
+    const unsaved = profile.warning === cannotSave;
+    const result = updateFrameProfile(changes, (latest) => updateBest(unsaved ? profile.best : latest));
+    if (result.status === 'unreadable') {
+      // Keep playing from memory; never replace an unreadable save with these records.
+      setProfile({ ...profile, ...changes, best: updateBest(profile.best), warning: result.warning });
+      return profile.best;
+    }
+    setProfile({ ...profile, ...changes, best: result.profile.best, warning: result.status === 'saved' ? '' : cannotSave });
+    return unsaved ? profile.best : result.previous;
   }
 
   function resetAnswer() {
@@ -93,6 +98,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
       return;
     }
     setAnswer(result);
+    practiceComplete?.();
     let best = false;
     if (arcade) arcade.onComplete(result.elapsed);
     else if (result.firstTry) {

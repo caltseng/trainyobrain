@@ -1,0 +1,109 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ArcadePlay } from './arcade.ts';
+import { CorrectCelebration } from './CorrectCelebration.tsx';
+import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
+import { GameSoundToggle, useGameSound } from './GameSound.tsx';
+import { drawFirstLetter } from './first-letter.ts';
+import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
+
+type Play = Pick<ArcadePlay<never>, 'finished' | 'onComplete'>;
+
+export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; focusOnStart?: boolean }) {
+  const { play, cancel } = useGameSound();
+  const gameNow = useGameClock();
+  const paused = useGamePaused();
+  const practiceComplete = usePracticeComplete();
+  const [prompt, setPrompt] = useState(() => drawFirstLetter(new Set()));
+  const [retries, setRetries] = useState(0);
+  const [elapsed, setElapsed] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [imageStatus, setImageStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  const used = useRef(new Set<string>());
+  const started = useRef(0);
+  const firstChoice = useRef<HTMLButtonElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
+  const focusNext = useRef(focusOnStart || Boolean(arcade));
+  const pressedPrompt = useRef<typeof prompt | null>(null);
+  const solved = elapsed !== null;
+  const ready = imageStatus !== 'loading';
+
+  useLayoutEffect(() => {
+    if (!ready) return;
+    pressedPrompt.current = null;
+    started.current = gameNow();
+  }, [ready, gameNow]);
+
+  useLayoutEffect(() => {
+    if (!ready || paused || !focusNext.current) return;
+    firstChoice.current?.focus();
+    focusNext.current = false;
+  }, [ready, paused]);
+
+  useLayoutEffect(() => {
+    if (solved) feedback.current?.focus();
+  }, [solved]);
+
+  useEffect(() => {
+    if (paused || !solved || arcade?.finished) return;
+    const timer = window.setTimeout(() => {
+      cancel();
+      if (arcade) used.current.add(prompt.word);
+      focusNext.current = true;
+      setPrompt(drawFirstLetter(arcade ? used.current : new Set([prompt.word])));
+      setRetries(0);
+      setElapsed(null);
+      setRevealed(false);
+      setImageStatus('loading');
+    }, advanceDelay);
+    return () => window.clearTimeout(timer);
+  }, [paused, solved, arcade, prompt, cancel]);
+
+  return (
+    <section className="play-area first-letter" data-game="firstletter"
+      aria-labelledby="first-letter-prompt" onKeyDown={preventRepeatActivation}>
+      <div className="game-prompt">
+        <h2 id="first-letter-prompt">Pick the first letter</h2>
+        <GameSoundToggle />
+      </div>
+      <div className="first-letter-picture correct-host">
+        {imageStatus === 'failed'
+          ? <p className="first-letter-fallback" role="status">Picture unavailable. The word is <strong>{prompt.word}</strong>.</p>
+          : <img key={prompt.word} src={`./first-letter/${prompt.word.replaceAll(' ', '-')}.svg`} width="160" height="160"
+            alt="Mystery picture. Use Show word to find out what it is."
+            onLoad={() => setImageStatus('loaded')} onError={() => setImageStatus('failed')} />}
+        {solved && <CorrectCelebration board="firstletter" />}
+      </div>
+      <div className="first-letter-name">
+        <button type="button" disabled={imageStatus !== 'loaded'} onClick={() => setRevealed(true)}
+          aria-controls="first-letter-word">Show word</button>
+        <span id="first-letter-word" role="status">{revealed ? prompt.word : ''}</span>
+      </div>
+      <div className="frame-choices first-letter-choices" role="group" aria-label="Letter choices">
+        {prompt.choices.map((choice, index) => (
+          <button key={index} type="button" ref={index === 0 ? firstChoice : undefined}
+            disabled={!ready || solved} data-correct={solved && choice === prompt.answer}
+            onPointerDown={() => { pressedPrompt.current = prompt; }}
+            onClick={(event) => {
+              if (!ready || solved || paused || (event.detail !== 0 && pressedPrompt.current !== prompt)) return;
+              if (choice !== prompt.answer) {
+                setRetries((count) => count + 1);
+                play('retry');
+                return;
+              }
+              const duration = timeSince(started.current, gameNow());
+              setElapsed(duration);
+              if (arcade) arcade.onComplete(duration);
+              else practiceComplete?.();
+              play('correct');
+            }}>
+            {choice}
+          </button>
+        ))}
+      </div>
+      <div className="frame-feedback" role="status" tabIndex={-1} ref={feedback}>
+        {solved ? <><strong>Correct!</strong><span>{secondsLabel(elapsed)}</span></>
+          : retries > 0 ? <span key={retries} className="try-again">Try another letter.</span> : null}
+      </div>
+    </section>
+  );
+}

@@ -7,6 +7,7 @@ import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx
 import { GameRules, GameWithRules } from './GameRules.tsx';
 import { GridSum } from './GridSum.tsx';
 import { LobbyMenu } from './LobbyMenu.tsx';
+import { flightWarning, historyWarning, mostPlayed, playSession, readMostPlayedFlight, saveMostPlayedFlight } from './most-played.ts';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
@@ -14,12 +15,14 @@ import { TenFrame } from './TenFrame.tsx';
 import { WordMix } from './WordMix.tsx';
 import { MissingNumber } from './MissingNumber.tsx';
 import { missingNumberCategory } from './missing-number.ts';
+import { FirstLetter } from './FirstLetter.tsx';
+import { firstLetterCategory } from './first-letter.ts';
 import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant } from './arcade.ts';
 import { averageTime, gameCatalog, gameIds, saveArcadeRun, type GameId } from './arcade-stats.ts';
-import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
+import { bondSettingsError, readBondProfile, updateBondProfile } from './number-bonds.ts';
 import { readProfile, saveBoardProfile } from './profile.ts';
 import { defaultQuicksumSettings, largestMaximum, validQuicksumMaximum } from './quicksum.ts';
-import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
+import { readFrameProfile, updateFrameProfile } from './ten-frame.ts';
 import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, secondsLabel } from './timing.ts';
 import { NextPlayer, PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
@@ -33,10 +36,19 @@ const games = {
   quicksum: { tiles: ['1', '+', '4', '?'], hint: 'Add fast, pick the total' },
   wordmix: { tiles: ['X', 'M', 'I'], hint: 'Use the clue to make a word' },
   missing: { tiles: ['3', '?', '5'], hint: 'Find the missing number' },
+  firstletter: { tiles: ['A', 'B', 'C'], hint: 'Match a picture to its first letter' },
   multiply: { tiles: ['', '', '', '', '', ''], hint: 'Match the dots to a multiplication' },
 };
 const roundsError = 'Enter a whole number of rounds from 1 to 99.';
 const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
+
+function loadFlight() {
+  try {
+    return { enabled: readMostPlayedFlight(), warning: '' };
+  } catch {
+    return { enabled: false, warning: flightWarning };
+  }
+}
 
 function GameArt({ game }: { game: GameId }) {
   return (
@@ -84,8 +96,11 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
   const [game, setGame] = useState<GameId>('quicksum');
   const [mode, setMode] = useState<'arcade' | 'regular'>('arcade');
   const [playing, setPlaying] = useState(false);
+  const [flight, setFlight] = useState(loadFlight);
+  const [expanded, setExpanded] = useState(false);
   const [roundsByGame, setRoundsByGame] = useState<Partial<Record<GameId, number>>>({});
   const rounds = roundsByGame[game] ?? defaultArcadeRounds(game);
+  const hasGameSettings = game !== 'missing' && game !== 'firstletter';
   const [grid, setGrid] = useState(() => readProfile().preferences);
   const [frame, setFrame] = useState(readFrameProfile);
   const [bonds, setBonds] = useState(() => readBondProfile().settings);
@@ -97,7 +112,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
   const [playerMessage, setPlayerMessage] = useState('');
   const [completed, setCompleted] = useState<number | null>(null);
   const [result, setResult] = useState<{ average: number; best: boolean; warning: string } | null>(null);
-  const run = useRef<{ category: string; times: number[] } | null>(null);
+  const run = useRef<{ category: string; times: number[]; record: ReturnType<typeof playSession> } | null>(null);
   const [summaryCelebration, setSummaryCelebration] = useState<ArcadeCelebrationVariant | 'best' | null>(null);
   const [summaryDue, setSummaryDue] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -107,6 +122,24 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const alert = useRef<HTMLParagraphElement>(null);
   const finished = completed === rounds;
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('flight') !== 'most-played') return;
+    changeFlight(true);
+    url.searchParams.delete('flight');
+    window.history.replaceState(window.history.state, '', url);
+  }, []);
+
+  function changeFlight(enabled: boolean) {
+    try {
+      saveMostPlayedFlight(enabled);
+      setFlight({ enabled, warning: '' });
+      setExpanded(false);
+    } catch {
+      setFlight((previous) => ({ ...previous, warning: flightWarning }));
+    }
+  }
 
   useLayoutEffect(() => {
     onActiveGame(playing ? gameCatalog[game].slug : undefined);
@@ -126,7 +159,10 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
   useLayoutEffect(() => {
     if (summaryCelebration && result) summary.current?.focus();
     else if (!playing && replaying.current) {
-      gamePicker.current?.querySelector<HTMLInputElement>('input:checked')?.focus();
+      const visible = Array.from(gamePicker.current?.querySelectorAll<HTMLInputElement>('input') ?? [])
+        .filter((input) => input.parentElement?.getClientRects().length);
+      const expansion = gamePicker.current?.querySelector<HTMLButtonElement>('.game-shelf-header button');
+      (visible.find((input) => input.checked) ?? expansion ?? visible[0])?.focus();
       replaying.current = false;
     }
   }, [summaryCelebration, result, playing, game]);
@@ -156,10 +192,14 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
       };
       document.addEventListener('click', deferLink);
       window.addEventListener('beforeunload', warnBeforeLeaving);
-      void saveArcadeRun({ id, date: Date.now(), ...current }).then((saved) => {
+      const date = Date.now();
+      void Promise.all([
+        saveArcadeRun({ id, date, category: current.category, times: current.times }),
+        current.record(date),
+      ]).then(([saved, warning]) => {
         document.removeEventListener('click', deferLink);
         window.removeEventListener('beforeunload', warnBeforeLeaving);
-        setResult({ average, ...saved });
+        setResult({ average, best: saved.best, warning: [saved.warning, warning].filter(Boolean).join(' ') });
         if (destination && !saved.warning) window.location.assign(destination);
       });
     }
@@ -174,6 +214,8 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
   // Each player keeps their own game settings.
   function loadPlayerSettings() {
     reset();
+    setFlight(loadFlight());
+    setExpanded(false);
     setGrid(readProfile().preferences);
     setFrame(readFrameProfile());
     setBonds(readBondProfile().settings);
@@ -209,15 +251,16 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
     switch (game) {
       case 'grid': {
         const { level, mode, timed } = grid;
-        // GridSum reports an unreadable save itself.
+        // Each game reports an unreadable save itself.
         return saveBoardProfile({ level, mode, timed }).status !== 'failed';
       }
-      case 'frame': return saveFrameProfile({ size: frame.size, mode: frame.mode, best: readFrameProfile().best });
-      case 'bonds': return saveBondProfile({ settings: bonds, best: readBondProfile().best });
+      case 'frame': return updateFrameProfile({ size: frame.size, mode: frame.mode }).status !== 'failed';
+      case 'bonds': return updateBondProfile(bonds).status !== 'failed';
       case 'quicksum':
       case 'missing':
       case 'multiply':
-      case 'wordmix': return true;
+      case 'wordmix':
+      case 'firstletter': return true;
     }
   }
 
@@ -230,9 +273,10 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
       quicksum: `quicksum:${quicksum.addends}:${quicksum.maximum}`,
       wordmix: `wordmix:${wordmix}`,
       missing: missingNumberCategory,
+      firstletter: firstLetterCategory,
       multiply: `multiply:${multiply.maximum}`,
     };
-    run.current = { category: categories[game], times: [] };
+    run.current = { category: categories[game], times: [], record: playSession(game) };
     setCompleted(0);
   }
 
@@ -285,10 +329,21 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
           {game === 'quicksum' && <Quicksum initialSettings={quicksum} arcade={play && { ...play, settings: quicksum }} />}
           {game === 'wordmix' && <WordMix initialSettings={wordmix} arcade={play && { ...play, settings: wordmix }} />}
           {game === 'missing' && <MissingNumber practice arcade={play && { ...play, settings: undefined }} />}
+          {game === 'firstletter' && <FirstLetter arcade={play} focusOnStart />}
           {game === 'multiply' && <ArrayMultiply initialSettings={multiply.maximum} arcade={play && { ...play, settings: multiply.maximum }} />}
         </GameWithRules>
       </>
     );
+  }
+
+  let shelf: ReturnType<typeof mostPlayed> = { personalized: false, games: lobbyGameIds };
+  let shelfWarning = '';
+  if (flight.enabled) {
+    try {
+      shelf = mostPlayed(lobbyGameIds);
+    } catch {
+      shelfWarning = historyWarning;
+    }
   }
 
   return (
@@ -297,10 +352,11 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
         <div className="training-brand">
           <img className="training-brand-mark" src="./brand/trainyobrain-mark.svg" width="52" height="52" alt="" />
           <img className="training-brand-wordmark" src="./brand/trainyobrain-wordmark.svg" width="252" height="32" alt="" />
-                    <LobbyMenu />
+          <LobbyMenu mostPlayed={flight.enabled} onMostPlayedChange={changeFlight} />
         </div>
         <h2 id="training-lobby">Small games. <span>Big play.</span></h2>
         <PlayerBar onChange={loadPlayerSettings} message={playerMessage} />
+        {flight.warning && <p className="lobby-save-warning" role="status">{flight.warning}</p>}
       </div>
       <form className="lobby-form" noValidate onChange={() => setError('')} onSubmit={(event) => {
         event.preventDefault();
@@ -348,25 +404,33 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
           <GameRules game={game} />
         </div>
         <div className="lobby-controls">
-          <fieldset className="game-shelf" ref={gamePicker}>
+          <fieldset className={`game-shelf${flight.enabled ? ' game-shelf-flight' : ''}${flight.enabled && !expanded ? ' game-shelf-compact' : ''}`} ref={gamePicker}>
             <legend className="visually-hidden">Choose a game</legend>
-            {lobbyGameIds.map((id) => (
-              <label key={id} data-game={id}>
-                <input type="radio" name="game" checked={game === id} onChange={() => chooseGame(id)} />
-                <span className="shelf-art">
-                  <GameArt game={id} />
-                  <span className="shelf-selected" aria-hidden="true">&#10003;</span>
-                </span>
-                {gameCatalog[id].name}
-              </label>
-            ))}
+            {flight.enabled && <div className="game-shelf-header">
+              <h3>{expanded ? 'All games' : shelf.personalized ? 'Most played' : 'Pick a game'}</h3>
+              <button type="button" aria-expanded={expanded} aria-controls="game-shelf-tiles"
+                onClick={() => setExpanded(!expanded)}>{expanded ? 'Show less' : 'See all'}</button>
+            </div>}
+            <div className="game-shelf-tiles" id="game-shelf-tiles">
+              {(flight.enabled && !expanded ? shelf.games : lobbyGameIds).map((id) => (
+                <label key={id} data-game={id}>
+                  <input type="radio" name="game" checked={game === id} onChange={() => chooseGame(id)} />
+                  <span className="shelf-art">
+                    <GameArt game={id} />
+                    <span className="shelf-selected" aria-hidden="true">&#10003;</span>
+                  </span>
+                  {gameCatalog[id].name}
+                </label>
+              ))}
+            </div>
           </fieldset>
+          {shelfWarning && <p className="lobby-save-warning" role="status">{shelfWarning}</p>}
           <fieldset className="mode-picker">
             <legend className="visually-hidden">Play mode</legend>
             <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Practice</span></label>
             <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => setMode('arcade')} /><span>Arcade</span></label>
           </fieldset>
-          {(mode === 'arcade' || game !== 'missing') && <div className="lobby-options card">
+          {(mode === 'arcade' || hasGameSettings) && <div className="lobby-options card">
             {mode === 'arcade' && <label className="lobby-rounds">
               <span>Rounds</span>
               <select value={rounds} onChange={(event) => {
@@ -376,7 +440,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
                 <NumberOptions min={1} max={99} />
               </select>
             </label>}
-            {game !== 'missing' && <details className="lobby-settings">
+            {hasGameSettings && <details className="lobby-settings">
               <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
               <fieldset className="settings">
                 <legend className="visually-hidden">{gameCatalog[game].name} settings</legend>

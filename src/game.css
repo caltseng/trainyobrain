@@ -32,6 +32,7 @@
 .tyb [data-game=quicksum], .game:has(> [data-game=quicksum]) { --tyb-accent: #ffdf85; --tyb-accent-mid: #bc7315; --tyb-accent-deep: #7c4008; }
 .tyb [data-game=wordmix], .game:has(> [data-game=wordmix]) { --tyb-accent: #7cf2b0; --tyb-accent-mid: #197455; --tyb-accent-deep: #124536; }
 .tyb [data-game=missing], .game:has(> [data-game=missing]) { --tyb-accent: #ffbe9f; --tyb-accent-mid: #ac5033; --tyb-accent-deep: #682813; }
+.tyb [data-game=firstletter], .game:has(> [data-game=firstletter]) { --tyb-accent: #ffd98c; --tyb-accent-mid: #8a521a; --tyb-accent-deep: #48240e; }
 .tyb [data-game=multiply], .game:has(> [data-game=multiply]) { --tyb-accent: #ace9fc; --tyb-accent-mid: #3c7cab; --tyb-accent-deep: #254d7f; }
 
 /* 2. Page */
@@ -519,6 +520,23 @@
 }
 .quicksum-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .frame-choices button { min-height: 48px; font-size: 1.35rem; }
+.first-letter { min-width: 0; text-align: center; }
+.first-letter-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 12rem);
+  aspect-ratio: 1;
+  margin: 0 auto 8px;
+  background: #fff8e5;
+  border-radius: var(--tyb-radius-m);
+}
+.first-letter-picture img { display: block; width: 83%; height: auto; }
+.first-letter-fallback { margin: 12px; color: #2a1b36; }
+.first-letter-name { display: grid; justify-items: center; gap: 4px; margin-bottom: 8px; }
+.first-letter-name span { min-height: 1.5em; font-weight: 750; }
+.first-letter-choices { max-width: 22rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.game .first-letter-choices button { min-height: 64px; font-size: 2rem; }
 .frame-feedback { display: grid; align-content: center; gap: 2px; min-height: 64px; }
 .frame-feedback strong { font: 900 1.25rem/1.2 var(--tyb-display); }
 .array-multiply { text-align: center; }
@@ -536,6 +554,9 @@
   height: var(--dot-size);
   border-radius: 50%;
   background: var(--tyb-accent);
+}
+@media (forced-colors: active) {
+  .array-dot { outline: 2px solid CanvasText; outline-offset: -2px; }
 }
 .array-equation {
   display: flex;
@@ -639,7 +660,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 .lobby-menu-list[hidden] { display: none; }
 .lobby-menu-list:has(.lobby-about[open]) { width: min(20rem, calc(100vw - 32px)); box-sizing: border-box; }
-.game .lobby-about summary { padding-inline: 12px; color: var(--tyb-lime); }
+.game .lobby-about summary, .game .lobby-flights summary { padding-inline: 12px; color: var(--tyb-lime); }
+.lobby-flights label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px; }
 .lobby-about p { margin: 0 12px 4px; color: var(--tyb-muted); }
 .lobby-about ul { margin: 0; padding: 0; list-style: none; }
 .lobby-menu-list a { display: flex; align-items: center; min-height: 44px; padding-inline: 12px; color: var(--tyb-lime); font-weight: 750; overflow-wrap: anywhere; }
@@ -707,6 +729,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .training-intro h2 { margin: 0; font-size: clamp(1rem, 4vw, 1.25rem); line-height: 1.2; }
 .training-intro h2 span { display: inline-block; color: var(--tyb-lime); }
 .lobby-form, .lobby-controls { display: grid; min-width: 0; gap: 12px; align-content: start; }
+.lobby-controls { container-type: inline-size; }
 .lobby-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .visually-hidden, .lobby-form input[type=radio] {
   position: absolute;
@@ -824,13 +847,25 @@ svg.arcade-runner { width: 28px; height: 28px; }
 [data-game=multiply] .game-art span { border-radius: 50%; }
 
 .lobby-form .game-shelf {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: clamp(2px, (100% - 308px) / 6, 12px);
   margin-block: 6px 2px;
 }
+.game-shelf-tiles {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: clamp(3px, (100% - 352px) / 7, 6px);
+}
+.game-shelf-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.game-shelf-header h3 { margin: 0; font-size: 1rem; }
+.game-shelf-compact .game-shelf-tiles {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(1px, (100% - 264px) / 5, 12px);
+}
+.game-shelf-compact .game-shelf-tiles label:nth-of-type(n+6) { display: none; }
 @media (max-width: 460px) {
-  .lobby-form .game-shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .game-shelf:not(.game-shelf-compact) .game-shelf-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
 }
 .game-shelf label {
   position: relative;
@@ -846,6 +881,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
+.game-shelf:not(.game-shelf-compact) label { font-size: clamp(.625rem, 2.8cqi, .75rem); }
 .shelf-art {
   position: relative;
   display: grid;
@@ -1036,6 +1072,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 720px) {
+  .game-shelf-flight .game-shelf-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .game-shelf-compact .game-shelf-tiles label:nth-of-type(n+5) { display: none; }
   .game { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
   .game:has(.training-home) { width: calc(100% - 32px); }
   .board { gap: 6px; }
@@ -1072,6 +1110,12 @@ svg.arcade-runner { width: 28px; height: 28px; }
      The prompt reserves its tallest common height so the board stays put. */
   .grid-sum-controls { flex-wrap: wrap; }
   .grid-sum-prompt { flex-basis: 100%; min-height: 3.5rem; }
+}
+
+/* Seven 44px targets and six 3px gaps require 326px. */
+@container (width < 326px) {
+  .game-shelf-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .game-shelf:not(.game-shelf-compact) label { font-size: .75rem; }
 }
 
 @media (max-width: 340px) {

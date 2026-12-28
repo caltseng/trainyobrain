@@ -5,7 +5,7 @@ import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import type { ArcadePlay } from './arcade.ts';
 import { defaultQuicksumSettings, generateQuicksum, validQuicksumMaximum } from './quicksum.ts';
 import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
-import { useGameClock, useGamePaused } from './GameRules.tsx';
+import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 
 type QuicksumSettingsValue = typeof defaultQuicksumSettings;
 
@@ -13,6 +13,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
   const { play, cancel } = useGameSound();
   const gameNow = useGameClock();
   const paused = useGamePaused();
+  const practiceComplete = usePracticeComplete();
   const [settings, setSettings] = useState(arcade?.settings ?? initialSettings ?? defaultQuicksumSettings);
   const [draft, setDraft] = useState(settings);
   const [problem, setProblem] = useState(() => generateQuicksum(settings));
@@ -84,6 +85,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
                 if (choice === problem.total) {
                   const duration = timeSince(started.current, gameNow());
                   setElapsed(duration);
+                  practiceComplete?.();
                   arcade?.onComplete(duration);
                   play('correct');
                 } else {

@@ -7,6 +7,7 @@ import { addendCounts, validQuicksumMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode } from './ten-frame.ts';
 import { validWordMixMaximum } from './wordmix.ts';
 import { missingNumberCategory } from './missing-number.ts';
+import { firstLetterCategory } from './first-letter.ts';
 import { isArrayMaximum } from './array-multiply.ts';
 
 export const gameCatalog = {
@@ -16,6 +17,7 @@ export const gameCatalog = {
   quicksum: { slug: 'quicksum', name: 'Quicksum' },
   wordmix: { slug: 'wordmix', name: 'WordMix' },
   missing: { slug: 'missing-number', name: 'Missing Number' },
+  firstletter: { slug: 'first-letter', name: 'First Letter' },
   multiply: { slug: 'array-multiply', name: 'Array Multiply' },
 };
 export type GameId = keyof typeof gameCatalog;
@@ -24,12 +26,14 @@ export const arcadeStatsKey = 'trainyobrain.arcade-stats.v1';
 // Older builds reject unrecognized categories in their shared history.
 const wordMixStatsKey = 'trainyobrain.wordmix-arcade.v1';
 const missingNumberStatsKey = 'trainyobrain.missing-number-arcade.v1';
+const firstLetterStatsKey = 'trainyobrain.first-letter-arcade.v1';
 const arrayMultiplyStatsKey = 'trainyobrain.array-multiply-arcade.v1';
-const historyKeys = [arcadeStatsKey, wordMixStatsKey, missingNumberStatsKey, arrayMultiplyStatsKey];
+const historyKeys = [arcadeStatsKey, wordMixStatsKey, missingNumberStatsKey, firstLetterStatsKey, arrayMultiplyStatsKey];
 
 function historyKey(game: GameId) {
   if (game === 'wordmix') return wordMixStatsKey;
   if (game === 'missing') return missingNumberStatsKey;
+  if (game === 'firstletter') return firstLetterStatsKey;
   if (game === 'multiply') return arrayMultiplyStatsKey;
   return arcadeStatsKey;
 }
@@ -60,6 +64,7 @@ type WriteStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 export function describeCategory(category: string): { game: GameId; label: string } | undefined {
   if (category === missingNumberCategory) return { game: 'missing', label: 'Numbers 1 to 10' };
+  if (category === firstLetterCategory) return { game: 'firstletter', label: 'Picture to letter' };
   const [game, first, second, extra] = category.split(':');
   if (game === 'multiply' && second === undefined) {
     const maximum = Number(first);
@@ -69,6 +74,7 @@ export function describeCategory(category: string): { game: GameId; label: strin
     const maximum = Number(first);
     return String(maximum) === first && validWordMixMaximum(maximum) ? { game, label: `Max letters: ${maximum}` } : undefined;
   }
+
   if (!first || !second || extra !== undefined) return;
   if (game === 'grid' && isKey(first, levels) && isKey(second, modes)) {
     const { label, size } = levels[first];
@@ -142,11 +148,12 @@ export function usualTime(averages: readonly number[]) {
 export function loadArcadeHistory(storage?: ReadStorage) {
   try {
     const target = storage ?? playerStorage();
-    const [original, ...other] = historyKeys.map((key) => readHistory(target, key));
+    const [original, ...extra] = historyKeys.map((key) => readHistory(target, key));
+    const extraRuns = extra.flatMap(({ recent }) => recent);
     const history: ArcadeHistory = {
-      categories: Object.assign({}, original.categories, ...other.map(({ categories }) => categories)),
-      recent: other.some(({ recent }) => recent.length)
-        ? [...original.recent, ...other.flatMap(({ recent }) => recent)].sort((a, b) => b.date - a.date).slice(0, recentRunLimit)
+      categories: Object.assign({ ...original.categories }, ...extra.map(({ categories }) => categories)),
+      recent: extraRuns.length
+        ? [...original.recent, ...extraRuns].sort((a, b) => b.date - a.date).slice(0, recentRunLimit)
         : original.recent,
     };
     return { history, warning: '' };

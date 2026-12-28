@@ -32,6 +32,7 @@ async function checkGameRules(browser, base, screenshots) {
     ['Ten Frame', 'ten-frame', /empty spaces with dashed outlines/i],
     ['Number Bonds', 'number-bonds', /Rows.*Petals/],
     ['WordMix', 'wordmix', /pick letter tiles in order/i],
+    ['First Letter', 'first-letter', /pick the letter the word starts with/i],
   ];
   const home = new URL('/trainyobrain/', base).href;
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
@@ -154,6 +155,7 @@ async function checkHeaderAndQuicksum(browser, base) {
     ['Number Bonds', 'number-bonds'],
     ['Quicksum', 'quicksum'],
     ['WordMix', 'wordmix'],
+    ['First Letter', 'first-letter'],
   ];
   for (const width of [320, 390, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 500 });
@@ -1229,7 +1231,7 @@ async function playLobby(page, touch, screenshots, width) {
   const shelf = page.getByRole('group', { name: 'Choose a game' });
   assert.deepEqual(
     await shelf.locator('label').evaluateAll((labels) => labels.map((label) => label.dataset.game)),
-    ['quicksum', 'grid', 'frame', 'bonds', 'wordmix', 'missing', 'multiply'],
+    ['quicksum', 'grid', 'frame', 'bonds', 'wordmix', 'missing', 'firstletter', 'multiply'],
     'Quicksum leads the shelf and the other games keep their order',
   );
   await activate(settings);
@@ -1237,7 +1239,7 @@ async function playLobby(page, touch, screenshots, width) {
   assert.equal(await pickerValue(page, 'Maximum number'), 9, 'Quicksum defaults to a maximum of 9');
   await activate(settings);
   const boxes = [];
-  for (const name of ['Quicksum', 'GridSum', 'Ten Frame', 'Number Bonds', 'WordMix', 'Missing Number', 'Array Multiply']) {
+  for (const name of ['Quicksum', 'GridSum', 'Ten Frame', 'Number Bonds', 'WordMix', 'Missing Number', 'First Letter', 'Array Multiply']) {
     const label = shelf.getByRole('radio', { name, exact: true }).locator('..');
     const box = await label.boundingBox();
     assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
@@ -1565,7 +1567,8 @@ async function playArcade(page, touch, screenshots, width) {
     }
   };
   const regularStorage = () => page.evaluate(() => JSON.stringify(
-    Object.entries(localStorage).filter(([key]) => key !== 'trainyobrain.arcade-stats.v1'),
+    Object.entries(localStorage).filter(([key]) =>
+      key !== 'trainyobrain.arcade-stats.v1' && key !== 'trainyobrain.play-history.v1'),
   ));
   const reducedMotion = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const activeAnimations = () => celebration.evaluate((svg) => svg.getAnimations({ subtree: true }).length);
@@ -2405,6 +2408,8 @@ async function checkHosting(browser, home) {
     await page.getByRole('heading', { name: 'Make the word', exact: true }).waitFor();
     assert.equal((await page.goto(new URL('?game=missing-number', home).href)).status(), 200);
     await page.getByRole('heading', { name: 'What number is missing?', exact: true }).waitFor();
+    assert.equal((await page.goto(new URL('?game=first-letter', home).href)).status(), 200);
+    await page.locator('.first-letter-picture img').evaluate((image) => image.decode());
     assert.equal((await page.goto(new URL('?game=array-multiply', home).href)).status(), 200);
     await page.getByRole('heading', { name: 'What multiplication matches?', exact: true }).waitFor();
     assert.equal((await page.goto(new URL('?view=stats', home).href)).status(), 200);
@@ -2898,7 +2903,55 @@ async function checkGridSound(browser, base, screenshots) {
     await page.close();
   }
   await checkUnreadableGridSoundProfile(browser, base);
+  await checkUnreadableFrameAndBondProfiles(browser, base);
   await checkTwoTabGridMute(browser, base);
+}
+
+// Practice launches, solved rounds and settings changes must not replace an unreadable save
+// (for example one written by a newer build) with fallback records.
+async function checkUnreadableFrameAndBondProfiles(browser, base) {
+  const saves = [
+    ['Ten Frame', 'trainyobrain.ten-frame.v1', '{"mode":"subitize","size":10,"best":{"10:count":1500}}'],
+    ['Number Bonds', 'trainyobrain.number-bonds.v1', '{"settings":{"tiles":5,"maximum":10},"best":{"5:10":1800,"10:200":2500}}'],
+  ];
+  for (const [name, key, unreadable] of saves) {
+    const page = await browser.newPage();
+    try {
+      await page.addInitScript(({ key, unreadable }) => localStorage.setItem(key, unreadable), { key, unreadable });
+      await page.goto(new URL('/trainyobrain/', base).href);
+      const stored = () => page.evaluate((key) => localStorage.getItem(key), key);
+      const warning = page.getByText('Saved progress could not be loaded.', { exact: true });
+      await page.getByRole('radio', { name, exact: true }).check({ force: true });
+      await page.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
+      await page.getByRole('button', { name: "Let's play" }).click();
+      await warning.waitFor();
+      assert.equal(await stored(), unreadable, `${name} Practice launch skips the write`);
+
+      if (name === 'Ten Frame') {
+        const count = await page.locator('.dot-frame .frame-dot:not(.missing)').count();
+        await page.getByRole('group', { name: 'Number choices' }).getByRole('button', { name: String(count), exact: true }).click();
+        await page.locator('.frame-feedback', { hasText: 'Nice!' }).waitFor();
+      } else {
+        const board = page.getByRole('group', { name: 'Number bond tiles' });
+        const values = (await board.getByRole('button').allTextContents()).map(Number);
+        for (const index of findBonds(values)[0]) await board.locator(`[data-tile="${index}"]`).click();
+        await page.locator('.frame-feedback', { hasText: 'You found it!' }).waitFor();
+      }
+      await warning.waitFor();
+      assert.equal(await stored(), unreadable, `${name} correct answer skips the write`);
+
+      await page.getByText('Game settings', { exact: true }).click();
+      if (name === 'Ten Frame') await page.getByLabel('Frame size').selectOption('5');
+      else {
+        await page.getByLabel('Layout').selectOption('rows');
+        await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
+      }
+      await warning.waitFor();
+      assert.equal(await stored(), unreadable, `${name} settings change skips the write`);
+    } finally {
+      await page.close();
+    }
+  }
 }
 
 async function checkUnreadableGridSoundProfile(browser, base) {
@@ -3063,6 +3116,12 @@ async function run() {
       console.log('Array Multiply checks passed.');
       return;
     }
+    const flightHome = siteUrl || new URL('/trainyobrain/', base).href;
+    if (process.argv.includes('--most-played-only')) {
+      await require('./most-played.cjs')(browser, flightHome, screenshots);
+      console.log('Most played flight checks passed.');
+      return;
+    }
     if (process.argv.includes('--missing-number-only')) {
       await require('./missing-number.cjs')(browser, base, screenshots);
       console.log('Missing Number checks passed.');
@@ -3071,6 +3130,11 @@ async function run() {
     if (process.argv.includes('--wordmix-only')) {
       await require('./wordmix.cjs')(browser, base, screenshots, trackSound, notesPlayed, expectNotes);
       console.log('WordMix checks passed.');
+      return;
+    }
+    if (process.argv.includes('--first-letter-only')) {
+      await require('./first-letter.cjs')(browser, base, screenshots);
+      console.log('First Letter checks passed.');
       return;
     }
     if (process.argv.includes('--lobby-feedback-only')) {
@@ -3129,7 +3193,9 @@ async function run() {
       if (headerOnly) return;
       await checkLobbyFeedback(browser, base, screenshots);
       await checkGameRules(browser, base, screenshots);
+      await require('./most-played.cjs')(browser, flightHome, screenshots);
       await require('./wordmix.cjs')(browser, base, screenshots, trackSound, notesPlayed, expectNotes);
+      await require('./first-letter.cjs')(browser, base, screenshots);
       await require('./stats-reset.cjs')(browser, base, screenshots);
       await require('./missing-number.cjs')(browser, base, screenshots);
       await require('./array-multiply.cjs')(browser, base, screenshots);
