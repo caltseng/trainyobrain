@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { ArcadePlay } from './arcade.ts';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
+import { RetryFeedback } from './RetryFeedback.tsx';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { WordMixSettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
@@ -22,7 +23,6 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
   const [hintVisible, setHintVisible] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [elapsed, setElapsed] = useState<number | null>(null);
-  const [retries, setRetries] = useState(0);
   const started = useRef(0);
   const focusTile = useRef<number | null>(arcade || initialSettings ? 0 : null);
   const pointerPuzzle = useRef<typeof puzzle | null>(null);
@@ -50,7 +50,6 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
     setHintVisible(false);
     setPicked([]);
     setElapsed(null);
-    setRetries(0);
   }
 
   useEffect(() => {
@@ -72,7 +71,6 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
         arcade?.onComplete(duration);
         play('correct', { tile });
       } else {
-        setRetries(retries + 1);
         play('retry', { tile });
       }
       return;
@@ -112,7 +110,7 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
           <p id="wordmix-clue" aria-live="polite" aria-atomic="true">
             {hintVisible && <><strong>Clue:</strong> {puzzle.clue}</>}
           </p>
-          <div className="wordmix-slots correct-host" role="list" aria-label="Word slots"
+          <div className="wordmix-slots correct-host" role="list" aria-label="Word slots" data-retry={incorrect || undefined}
             style={{ '--wordmix-slot-count': puzzle.letters.length } as CSSProperties}>
             {puzzle.letters.map((_, slot) => {
               const letter = puzzle.letters[picked[slot]];
@@ -155,7 +153,7 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
         </div>
         <div className="frame-feedback" role="status" tabIndex={-1} ref={feedback}>
           {solved ? <><strong>Correct!</strong><span>{secondsLabel(elapsed)}</span></>
-            : incorrect ? <span className="try-again" key={retries}>Not quite. Try another order.</span> : null}
+            : incorrect && <RetryFeedback />}
         </div>
       </section>
       {!arcade && <aside className="side">

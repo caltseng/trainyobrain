@@ -10,13 +10,19 @@ const { findBonds } = require('../src/number-bonds.ts');
 
 const lockInCopy = 'Lock in 10s to help.';
 
-// Every game shows wrong answers in the shared alert color.
-async function assertTryAgain(status) {
+async function assertTryAgain(status, attempted, outline = false) {
+  await status.getByText('Try again!', { exact: true }).waitFor();
+  assert.equal(await status.locator('.retry-icon[aria-hidden=true]').count(), 1);
   assert.equal(
     await status.locator('.try-again').evaluate((element) => getComputedStyle(element).color),
     'rgb(255, 207, 222)',
     'wrong-answer feedback uses the shared alert color',
   );
+  assert.equal(await attempted.getAttribute('data-retry'), 'true');
+  assert.equal(await attempted.evaluate((element, outline) => {
+    const style = getComputedStyle(element);
+    return outline ? style.outlineStyle : style.borderTopStyle;
+  }, outline), 'dashed');
 }
 
 async function assertFits(page, context = 'page') {
@@ -24,6 +30,65 @@ async function assertFits(page, context = 'page') {
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
     `${context} overflows horizontally`,
   );
+}
+
+async function checkRetryCue(browser, home) {
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const touch = reducedMotion === 'reduce';
+    const page = await browser.newPage({
+      viewport: touch ? { width: 320, height: 740 } : { width: 1440, height: 900 },
+      hasTouch: touch,
+      reducedMotion,
+      forcedColors: touch ? 'active' : 'none',
+    });
+    try {
+      await trackSound(page);
+      await page.goto(`${home}?game=quicksum`);
+      const group = page.getByRole('group', { name: 'Answer choices' });
+      const status = page.locator('.quicksum .frame-feedback');
+      const total = (await page.locator('#quicksum-numbers').innerText()).split('+').reduce((sum, n) => sum + Number(n), 0);
+      const value = (await group.getByRole('button').allTextContents()).map(Number).find((n) => n !== total);
+      const wrong = group.getByRole('button', { name: String(value), exact: true });
+      const activate = () => touch ? wrong.tap() : wrong.press('Enter');
+      const icon = status.locator('.retry-icon');
+      const check = async () => {
+        await status.getByText('Try again!', { exact: true }).waitFor();
+        assert.equal(await icon.getAttribute('aria-hidden'), 'true');
+        assert.equal(await wrong.getAttribute('data-retry'), 'true');
+        assert.deepEqual(await page.locator('.quicksum').evaluate((section) => {
+          const animated = [...section.querySelectorAll('*')].filter((el) =>
+            getComputedStyle(el).animationName.split(',').some((name) => name.trim() === 'retry-wiggle'));
+          return animated.map((el) => ({ icon: el.matches('.retry-icon'), duration: getComputedStyle(el).animationDuration }));
+        }), touch ? [] : [{ icon: true, duration: '0.2s' }]);
+        if (touch) {
+          assert(await wrong.evaluate((el) => {
+            const style = getComputedStyle(el);
+            return style.borderTopStyle === 'dashed' && style.borderTopColor !== style.backgroundColor;
+          }), 'the attempted control is still marked in forced colors');
+        } else {
+          assert(await wrong.evaluate((el) => el.matches(':focus-visible')), 'retry preserves keyboard focus');
+        }
+      };
+      await activate();
+      await check();
+      let offset = await expectNotes(page, 0, [392, 330]);
+      await icon.evaluate((el) => { el.setAttribute('data-previous-icon', 'true'); });
+      await activate();
+      await check();
+      assert.equal(await icon.getAttribute('data-previous-icon'), null, 'repeating the same pick restarts the cue');
+      offset = await expectNotes(page, offset, [392, 330]);
+
+      const sound = page.getByRole('switch', { name: 'Sound', exact: true });
+      await sound.click();
+      assert.equal(await sound.isChecked(), false);
+      await activate();
+      await check();
+      assert.equal(await notesPlayed(page), offset, 'muted attempts add no audio notes');
+      await assertFits(page);
+    } finally {
+      await page.close();
+    }
+  }
 }
 
 async function checkGameRules(browser, base, screenshots) {
@@ -576,7 +641,7 @@ async function play(page, screenshots) {
   assert.equal(await board.locator('.tile').count(), initial.length, 'all original numbers remain visible');
   await page.screenshot({ path: path.join(screenshots, 'grid-total-after-1440.png') });
   await setPickerValue(page, totalLabel, groups * 10 + leftover + 1);
-  await page.getByText('Try adding again.').waitFor();
+  await assertTryAgain(page.locator('.answer-status'), numberPicker(page, totalLabel));
   await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
   await page.screenshot({ path: path.join(screenshots, 'after-total-1440.png'), fullPage: true });
   await numberPicker(page, totalLabel).selectOption(String(groups * 10 + leftover));
@@ -690,8 +755,7 @@ async function playTenFrame(page, touch, screenshots, width) {
       }
       if (touch) await choice(wrong).tap();
       else await page.keyboard.press(key(wrong));
-      assert.match(await status.textContent(), /Not quite/);
-      await assertTryAgain(status);
+      await assertTryAgain(status, choice(wrong));
       assert.deepEqual(await playPosition(page, '.frame-choices'), position, 'wrong answer moved the choices');
       assert.equal(await count(), initial, 'wrong answers keep the same frame');
       assert.equal(await frame.locator('.frame-dot.missing').count(), mode === 'missing' ? size - initial : 0);
@@ -913,8 +977,8 @@ async function playNumberBonds(page, touch, screenshots, width) {
   const solution = findBonds(values)[0];
   const wrong = [0, 1, 2, 3, 4].filter((i) => i !== solution[0]).slice(0, 3);
   for (const index of wrong) await pick(index);
-  assert.match(await status.textContent(), /Not quite/);
-  await assertTryAgain(status);
+  await assertTryAgain(status, board, true);
+  assert.equal(await board.locator('button[data-retry]').count(), 0, 'mark the trio, not its individual tiles');
   assert.equal(await board.locator('button:disabled').count(), 0);
   for (const index of wrong) await pick(index);
   for (const index of solution) await pick(index);
@@ -1099,8 +1163,7 @@ async function playQuicksum(page, touch, screenshots, width) {
   const wrong = group.getByRole('button', { name: String(options.find((option) => option !== total)), exact: true });
   if (touch) await wrong.tap();
   else await wrong.press('Space');
-  assert.match(await status.textContent(), /Not quite/);
-  await assertTryAgain(status);
+  await assertTryAgain(status, wrong);
   assert.deepEqual(await addends(), numbers, 'a wrong answer must not advance the problem');
   const correct = group.getByRole('button', { name: String(total), exact: true });
   await page.clock.runFor(300);
@@ -1512,7 +1575,8 @@ async function checkGridControls(browser, base, screenshots) {
         assert.equal(selection.length, 7, 'fixture must allow a long unfinished selection');
         const hint = page.getByRole('button', { name: 'Hint', exact: true });
         await total.selectOption('0');
-        await prompt.getByRole('status').getByText('Try adding again.').waitFor();
+        await assertTryAgain(prompt.getByRole('status'), total);
+        await checkLayout();
         let longestHint = 0;
         while (await hint.isEnabled()) {
           await activate(hint);
@@ -3266,6 +3330,11 @@ async function run() {
       newPage: (options) => actualBrowser.newPage({ storageState, ...options }),
       newContext: (options) => actualBrowser.newContext({ storageState, ...options }),
     };
+    if (process.argv.includes('--retry-only')) {
+      await checkRetryCue(browser, home);
+      console.log('Wrong-answer cue checks passed.');
+      return;
+    }
     if (process.argv.includes('--array-multiply-only')) {
       await require('./array-multiply.cjs')(browser, base, screenshots);
       console.log('Array Multiply checks passed.');
@@ -3346,6 +3415,7 @@ async function run() {
     if (!playersOnly) {
       await checkHeaderAndQuicksum(browser, base);
       if (headerOnly) return;
+      await checkRetryCue(browser, home);
       await checkLobbyFeedback(browser, base, screenshots);
       await checkGameRules(browser, base, screenshots);
       await require('./most-played.cjs')(browser, flightHome, screenshots);
@@ -3543,13 +3613,13 @@ async function run() {
         assert.equal(await pickerValue(page, totalLabel), 1);
         assert.equal(await totalStatus.textContent(), '', 'closed-menu arrows must not check');
         await page.keyboard.press('Enter');
-        assert.equal(await totalStatus.textContent(), 'Try adding again.');
+        assert.equal((await totalStatus.textContent()).trim(), 'Try again!');
         assert(await total.evaluate((select) => select === document.activeElement), 'wrong answer keeps focus');
         await page.keyboard.press('2');
         assert.equal(await pickerValue(page, totalLabel), 2);
         assert.equal(await totalStatus.textContent(), '', 'closed-menu typing must not check');
         await page.keyboard.press('Tab');
-        assert.equal(await totalStatus.textContent(), 'Try adding again.');
+        assert.equal((await totalStatus.textContent()).trim(), 'Try again!');
         await total.selectOption('');
         assert.equal(await totalStatus.textContent(), '', 'the empty option must not check');
         await total.focus();
@@ -3559,7 +3629,7 @@ async function run() {
         assert.equal(await totalStatus.textContent(), '', 'cancelling the open menu must not check');
         await page.keyboard.press('Space');
         await page.keyboard.press('Enter');
-        assert.equal(await totalStatus.textContent(), 'Try adding again.', 'confirming the same pending number in the menu checks it');
+        assert.equal((await totalStatus.textContent()).trim(), 'Try again!', 'confirming the same pending number in the menu checks it');
         await total.selectOption('');
       }
 
@@ -3660,7 +3730,7 @@ async function run() {
         assert.equal(await page.getByRole('timer').textContent(), '0:01', 'first picker use starts the board clock');
         const beforeIncorrect = await playPosition(page, '.actions');
         await total.selectOption(String(answer + 1));
-        await page.getByText('Try adding again.', { exact: true }).waitFor();
+        await page.getByText('Try again!', { exact: true }).waitFor();
         assert.equal(await pickerValue(page, totalLabel), answer + 1, 'wrong total remains selected');
         assert.deepEqual(await playPosition(page, '.actions'), beforeIncorrect, 'incorrect answer moved the actions');
         await total.selectOption(String(answer));

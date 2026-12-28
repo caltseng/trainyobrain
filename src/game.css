@@ -145,7 +145,29 @@
 .game details[open] > summary::after { transform: rotate(135deg); }
 .game :is([role=alert], .lobby-error) { margin: 0; padding: 8px 12px; border-left: 3px solid var(--tyb-alert); color: var(--tyb-alert); }
 /* Wrong-answer feedback in every game. */
-.game :is(.try-again, .answer-status) { color: var(--tyb-alert); }
+.game .try-again { display: inline-flex; align-items: center; gap: .375em; color: var(--tyb-alert); font-weight: 800; }
+.frame-feedback .try-again { justify-self: center; }
+.retry-icon {
+  inline-size: 1.2em;
+  block-size: 1.2em;
+  flex: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .retry-icon { animation: retry-wiggle 200ms ease-out; }
+}
+@keyframes retry-wiggle {
+  30% { transform: rotate(-12deg); }
+  65% { transform: rotate(10deg); }
+}
+.game .play-area :is(.frame-choices button, .answer select)[data-retry] {
+  border-color: var(--tyb-alert);
+  border-style: dashed;
+}
+.game :is(.bond-board, .wordmix-slots)[data-retry] {
+  outline: 1px dashed var(--tyb-alert);
+  outline-offset: 3px;
+  border-radius: var(--tyb-radius-s);
+}
 
 /* Prompt panels share the lobby hero's accent glow. */
 .game .equation {
@@ -229,6 +251,7 @@
 .grid-sum-prompt { flex: 1 1 8rem; min-width: 0; display: grid; align-content: center; align-self: stretch; padding-inline: 4px; }
 .grid-sum-prompt strong { display: block; font: 850 1rem/1.125 var(--tyb-display); }
 .grid-sum-prompt :is(p, .answer-status) { margin: 0; font-size: .8125rem; line-height: 1.15; }
+.grid-sum-prompt .answer-status { display: flex; min-block-size: 1.2em; }
 .grid-sum-prompt p { color: var(--tyb-muted); }
 /* The answer picker is a native select dressed as a raised lime button; the chevron ignores the pointer. */
 .answer { position: relative; flex: 0 0 auto; align-self: stretch; display: grid; align-content: center; border-radius: var(--tyb-radius-m); }

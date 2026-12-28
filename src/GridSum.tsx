@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Board } from './Board.tsx';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
+import { RetryFeedback, useWrongAnswer } from './RetryFeedback.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { GridSettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
@@ -50,7 +51,7 @@ export function GridSum({ arcade, initialSettings }: {
   const [hint, setHint] = useState<number[]>([]);
   const [showCollected, setShowCollected] = useState(false);
   const [answer, setAnswer] = useState('');
-  const [incorrectAnswer, setIncorrectAnswer] = useState(false);
+  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<string>();
   const [feedback, setFeedback] = useState('');
   const [storageWarning, setStorageWarning] = useState(profile.warning);
   const [started, setStarted] = useState<number | null>(null);
@@ -137,7 +138,7 @@ export function GridSum({ arcade, initialSettings }: {
     setShowCollected(false);
     setFeedback('');
     setAnswer('');
-    setIncorrectAnswer(false);
+    clearRetry();
     answerStart.current = null;
     keyboardStep.current = false;
     pendingAnswer.current = null;
@@ -189,13 +190,13 @@ export function GridSum({ arcade, initialSettings }: {
     const now = gameNow();
     beginAnswer(now);
     if (next === game) {
-      setIncorrectAnswer(true);
+      retry(value);
       play('retry');
       return;
     }
     setGame(next);
     setAnswer('');
-    setIncorrectAnswer(false);
+    clearRetry();
     const answerTime = timeSince(answerStart.current ?? now, now);
     const recordTime = (latest: Records) => recordAnswer(latest, prefs, 'total', answerTime);
     const quick = answerTime < 10000 ? ' ★ Quick answer!' : '';
@@ -265,7 +266,7 @@ export function GridSum({ arcade, initialSettings }: {
               ) : null}
             </div>
             <div className="answer-status" role="status">
-              {incorrectAnswer && <span key={answer}>Try adding again.</span>}
+              {wrongAnswer && <RetryFeedback key={wrongAnswer.revision} />}
             </div>
           </div>
           <div
@@ -278,7 +279,8 @@ export function GridSum({ arcade, initialSettings }: {
             <label htmlFor="grid-total" className="visually-hidden">Total</label>
             <select
               id="grid-total"
-              aria-invalid={incorrectAnswer || undefined}
+              aria-invalid={!!wrongAnswer || undefined}
+              data-retry={!!wrongAnswer || undefined}
               value={answer}
               disabled={complete}
               onFocus={() => beginAnswer()}
@@ -309,7 +311,7 @@ export function GridSum({ arcade, initialSettings }: {
               onChange={(event) => {
                 const { value } = event.currentTarget;
                 setAnswer(value);
-                setIncorrectAnswer(false);
+                if (keyboardStep.current || value === '') clearRetry();
                 if (keyboardStep.current) pendingAnswer.current = value || null;
                 else checkAnswer(value, document.activeElement === event.currentTarget);
               }}

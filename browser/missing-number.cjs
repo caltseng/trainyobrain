@@ -81,6 +81,7 @@ module.exports = async function checkMissingNumber(browser, base, screenshots) {
       const wrong = values.find((value) => value !== right(first));
       await activate(button(wrong));
       await status.getByText('Try again!').waitFor();
+      assert.equal(await button(wrong).getAttribute('data-retry'), 'true');
       assert.equal(await blank(), first);
       if (width === 320) await page.screenshot({ path: path.join(screenshots, 'missing-number-retry.png') });
       await page.clock.install();
