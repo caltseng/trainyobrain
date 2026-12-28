@@ -61,6 +61,23 @@ export function useGamePaused() {
   return useContext(GamePaused);
 }
 
+function GameplayDemo({ game }: { game: GameId }) {
+  const [playing, setPlaying] = useState(false);
+  const { slug, name } = gameCatalog[game];
+  const demo = `./gameplay/${slug}`;
+  return (
+    <div className="game-rules-demo">
+      <button type="button" className="rules-trigger" onClick={() => setPlaying(!playing)}>
+        {playing ? 'Show still image' : 'Play gameplay demo'}
+      </button>
+      <picture>
+        {playing && <source media="(prefers-reduced-motion: no-preference)" srcSet={`${demo}.gif`} />}
+        <img src={`${demo}.png`} alt={`${name} gameplay example`} />
+      </picture>
+    </div>
+  );
+}
+
 export function GameRules({ game, onOpen, onClose }: {
   game: GameId;
   onOpen?: () => void;
@@ -70,8 +87,10 @@ export function GameRules({ game, onOpen, onClose }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const title = useId();
+  const [open, setOpen] = useState(false);
   function dismiss() {
     dialog.current?.close();
+    setOpen(false);
     onClose?.();
     trigger.current?.focus();
   }
@@ -79,6 +98,7 @@ export function GameRules({ game, onOpen, onClose }: {
     <>
       <button type="button" className="rules-trigger" ref={trigger} aria-haspopup="dialog" onClick={() => {
         dialog.current?.showModal();
+        setOpen(true);
         onOpen?.();
         close.current?.focus();
       }}>
@@ -95,6 +115,7 @@ export function GameRules({ game, onOpen, onClose }: {
         <button type="button" className="rules-trigger" ref={close} onClick={dismiss}>
           Close
         </button>
+        {open && <GameplayDemo key={game} game={game} />}
       </dialog>
     </>
   );

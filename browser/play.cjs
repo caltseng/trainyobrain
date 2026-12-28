@@ -26,6 +26,15 @@ async function assertFits(page, context = 'page') {
   );
 }
 
+async function checkDemoImage(dialog, home, slug, extension) {
+  const image = dialog.locator('.game-rules-demo img');
+  const expected = new URL(`gameplay/${slug}.${extension}`, home).href;
+  assert.equal(await image.evaluate(async (element) => {
+    await element.decode();
+    return element.currentSrc;
+  }), expected);
+}
+
 async function checkGameRules(browser, base, screenshots) {
   const games = [
     ['Quicksum', 'quicksum', /add all the numbers/i],
@@ -33,7 +42,9 @@ async function checkGameRules(browser, base, screenshots) {
     ['Ten Frame', 'ten-frame', /empty spaces with dashed outlines/i],
     ['Number Bonds', 'number-bonds', /Rows.*Petals/],
     ['WordMix', 'wordmix', /pick letter tiles in order/i],
+    ['Missing Number', 'missing-number', /count up by one/i],
     ['First Letter', 'first-letter', /pick the letter the word starts with/i],
+    ['Array Multiply', 'array-multiply', /pick the total number of dots/i],
   ];
   const home = new URL('/trainyobrain/', base).href;
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
@@ -74,10 +85,23 @@ async function checkGameRules(browser, base, screenshots) {
       const play = page.getByRole('button', { name: "Let's play", exact: true });
       if (touch) await page.getByRole('button', { name: 'See all' }).tap();
       else await page.getByRole('button', { name: 'See all' }).click();
-      for (const [name, , rule] of games) {
+      for (const [name, slug, rule] of games) {
         await page.getByRole('radio', { name, exact: true }).locator('..').click();
         assert.equal(await trigger.count(), 1);
+        assert.equal(await page.locator('.game-rules-demo img').count(), 0, 'closed help does not load media');
         const help = await open(name, rule);
+        await checkDemoImage(help.dialog, home, slug, 'png');
+        const demo = help.dialog.getByRole('button', { name: 'Play gameplay demo' });
+        if (touch) {
+          assert.equal(await demo.count(), 0, 'reduced motion only shows the still');
+          assert.equal(await help.dialog.locator('picture source').count(), 0);
+        } else {
+          assert((await demo.boundingBox()).height >= 44);
+          await demo.press('Enter');
+          await checkDemoImage(help.dialog, home, slug, 'gif');
+          await help.dialog.getByRole('button', { name: 'Show still image' }).press('Enter');
+          await checkDemoImage(help.dialog, home, slug, 'png');
+        }
         if (name === 'Quicksum') {
           await page.screenshot({ path: path.join(screenshots, `rules-open-${width}.png`) });
         }
@@ -102,7 +126,9 @@ async function checkGameRules(browser, base, screenshots) {
           await gridAnswer.press('ArrowDown');
           assert.equal(await gridAnswer.inputValue(), '0');
         }
-        await dismiss(await open(name, rule), false);
+        const help = await open(name, rule);
+        await checkDemoImage(help.dialog, home, slug, 'png');
+        await dismiss(help, false);
         if (slug === 'grid-sum') {
           assert.equal(await gridAnswer.inputValue(), '0', 'help keeps the pending selection');
           assert.equal(await gridAnswer.getAttribute('aria-invalid'), null, 'help does not check an unconfirmed answer');
@@ -2454,6 +2480,12 @@ async function checkHosting(browser, home, expectWelcome = false) {
   try {
     assert.equal((await page.goto(new URL('?game=quicksum', home).href)).status(), 200);
     await page.locator('.quicksum-problem strong').waitFor();
+    await page.getByRole('button', { name: 'How to play', exact: true }).click();
+    const rules = page.getByRole('dialog', { name: 'How to play Quicksum' });
+    await checkDemoImage(rules, home, 'quicksum', 'png');
+    await rules.getByRole('button', { name: 'Play gameplay demo' }).click();
+    await checkDemoImage(rules, home, 'quicksum', 'gif');
+    await rules.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('button', { name: 'Quit', exact: true }).click();
     await page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }).click();
     const firstVisit = page.locator('.first-visit');
