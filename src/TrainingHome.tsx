@@ -420,7 +420,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
           <img className="training-brand-wordmark" src="./brand/trainyobrain-wordmark.svg" width="252" height="32" alt="" />
           <LobbyMenu mostPlayed={grade ? undefined : flight.enabled} onMostPlayedChange={changeFlight} />
         </div>
-        <h2 id="training-lobby" ref={lobbyHeading} tabIndex={-1}>Small games. <span>Big play.</span></h2>
+        <h2 id="training-lobby" ref={lobbyHeading} tabIndex={-1}>Better, Faster, <span>Smarter</span></h2>
         <PlayerBar onChange={loadPlayerSettings} message={playerMessage} />
         {entryWarning && <p className="lobby-save-warning" role="status">{entryWarning}</p>}
         {flight.warning && <p className="lobby-save-warning" role="status">{flight.warning}</p>}
