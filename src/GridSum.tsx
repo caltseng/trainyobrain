@@ -16,14 +16,15 @@ import {
   recordBoard,
   saveBoardProfile,
   timeCategory,
-  type Preferences,
+  type BoardSettings,
   type Records,
 } from './profile.ts';
 import { advanceDelay, beatsBest, clock, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
 import { bestLabel } from './players.ts';
 import { cannotSave } from './storage-warnings.ts';
+import { useGameSettings } from './use-game-settings.ts';
 
-function newBoard(prefs: Preferences) {
+function newBoard(prefs: BoardSettings) {
   return createGame(generateBoard(prefs.level, prefs.mode), levels[prefs.level].target);
 }
 
@@ -32,15 +33,16 @@ function isNumberMenuOpen(select: HTMLSelectElement) {
 }
 
 export function GridSum({ arcade, initialSettings }: {
-  arcade?: ArcadePlay<Preferences>;
-  initialSettings?: Preferences;
+  arcade?: ArcadePlay<BoardSettings>;
+  initialSettings?: BoardSettings;
 }) {
   const { prepare, play, cancel } = useGameSound();
   const gameNow = useGameClock();
   const paused = useGamePaused();
   const practiceComplete = usePracticeComplete();
   const [profile] = useState(readProfile);
-  const [prefs, setPrefs] = useState(arcade?.settings ?? initialSettings ?? profile.preferences);
+  const settings = useGameSettings('grid');
+  const [prefs, setPrefs] = useState(arcade?.settings ?? initialSettings ?? settings.value);
   const [records, setRecords] = useState(profile.records);
   const [game, setGame] = useState(() => newBoard(prefs));
   const [boardVersion, setBoardVersion] = useState(0);
@@ -109,11 +111,10 @@ export function GridSum({ arcade, initialSettings }: {
     pendingFocus.current = null;
   }, [game]);
 
-  function persist(changes: Partial<Preferences>, updateRecords = (latest: Records) => latest) {
-    const { level, mode, timed } = changes;
+  function persist(updateRecords: (latest: Records) => Records) {
     // After a failed write, this tab's records hold progress the save is missing.
     const unsaved = storageWarning === cannotSave;
-    const result = saveBoardProfile({ level, mode, timed }, (latest) => updateRecords(unsaved ? records : latest));
+    const result = saveBoardProfile({}, (latest) => updateRecords(unsaved ? records : latest));
     if (result.status === 'unreadable') {
       // Keep playing from memory; never replace an unreadable save with these records.
       setRecords(updateRecords(records));
@@ -125,7 +126,7 @@ export function GridSum({ arcade, initialSettings }: {
     return unsaved ? records : result.previous;
   }
 
-  function start(settings: Preferences, focusBoard = false) {
+  function start(settings: BoardSettings, focusBoard = false) {
     cancel();
     if (focusBoard) pendingFocus.current = 'tile';
     setGame(newBoard(settings));
@@ -144,9 +145,9 @@ export function GridSum({ arcade, initialSettings }: {
     setNewBest(null);
   }
 
-  function changeBoardSettings(changes: Partial<Preferences>) {
+  function changeBoardSettings(changes: Partial<BoardSettings>) {
     start({ ...prefs, ...changes });
-    persist(changes);
+    settings.save((latest) => ({ ...latest, ...changes }));
   }
 
   function pick(index: number) {
@@ -196,7 +197,7 @@ export function GridSum({ arcade, initialSettings }: {
     practiceComplete?.();
     if (arcade) arcade.onComplete(duration);
     else {
-      const previous = persist({}, (latest) => recordBoard(recordTime(latest), prefs, next.groups.length, duration));
+      const previous = persist((latest) => recordBoard(recordTime(latest), prefs, next.groups.length, duration));
       if (beatsBest(previous.best, timeCategory(prefs, 'board'), duration)) {
         personalBest = ` ★ ${bestLabel()}`;
         setNewBest(duration);
@@ -429,7 +430,7 @@ export function GridSum({ arcade, initialSettings }: {
             </div>
           </dl>
         </details>
-        {storageWarning && <p role="status">{storageWarning}</p>}
+        {(storageWarning || settings.warning) && <p role="status">{storageWarning || settings.warning}</p>}
       </aside>
     </>
   );

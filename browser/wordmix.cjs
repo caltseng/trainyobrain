@@ -163,13 +163,14 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       assert.equal(await page.locator('.arcade-progress').count(), 0);
       await assertHiddenHint();
       await activate(hint);
-      await clue.filter({ hasText: /clear liquid/ }).waitFor();
+      await clue.filter({ hasText: /helps students learn/ }).waitFor();
       await page.evaluate(() => {
         let time = 1000;
         performance.now = () => time;
         window.advanceWordMixClock = (ms) => { time += ms; };
       });
       await activate(page.locator('.side summary', { hasText: 'Game settings' }));
+      assert.equal(await cap.inputValue(), '7', 'direct Practice keeps the maximum set in the lobby');
       await cap.selectOption('3');
       await activate(page.getByRole('button', { name: 'Apply settings', exact: true }));
       await assertHiddenHint();

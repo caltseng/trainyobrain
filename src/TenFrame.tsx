@@ -22,6 +22,7 @@ import {
 import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, type BestTimes } from './timing.ts';
 import { bestLabel } from './players.ts';
+import { useGameSettings } from './use-game-settings.ts';
 
 type FrameSettingsValue = { mode: FrameMode; size: FrameSize };
 
@@ -31,7 +32,8 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   const paused = useGamePaused();
   const practiceComplete = usePracticeComplete();
   const settings = arcade?.settings ?? initialSettings;
-  const [profile, setProfile] = useState(() => ({ ...readFrameProfile(), ...settings }));
+  const preferences = useGameSettings('frame');
+  const [profile, setProfile] = useState(() => ({ ...readFrameProfile(), ...preferences.value, ...settings }));
   const [frame, setFrame] = useState<Frame | null>(() => settings ? generateFrame(profile.mode, profile.size) : null);
   const [answer, setAnswer] = useState<CorrectAnswer | null>(null);
   const [feedback, setFeedback] = useState('');
@@ -67,13 +69,13 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
     return () => window.clearTimeout(timer);
   }, [paused, answer, frame, profile.mode, profile.size, arcade?.finished]);
 
-  function persist(changes: { mode?: FrameMode; size?: FrameSize } = {}, updateBest = (best: BestTimes) => best) {
+  function persist(updateBest: (best: BestTimes) => BestTimes) {
     const saved = readFrameProfile();
-    const latest = profile.warning || saved.warning ? profile : saved;
-    const next = { mode: latest.mode, size: latest.size, ...changes, best: updateBest(latest.best) };
-    const warning = saveFrameProfile(next) ? '' : cannotSave;
-    setProfile({ ...profile, ...changes, best: next.best, warning });
-    return latest.best;
+    const previous = profile.warning || saved.warning ? profile.best : saved.best;
+    const best = updateBest(previous);
+    const warning = saved.warning || (saveFrameProfile({ mode: saved.mode, size: saved.size, best }) ? '' : cannotSave);
+    setProfile({ ...profile, best, warning });
+    return previous;
   }
 
   function resetAnswer() {
@@ -98,7 +100,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
     let best = false;
     if (arcade) arcade.onComplete(result.elapsed);
     else if (result.firstTry) {
-      const previous = persist({}, (times) => recordFrameAnswer(times, frame, result));
+      const previous = persist((times) => recordFrameAnswer(times, frame, result));
       best = beatsBest(previous, `${frame.size}:${frame.mode}`, result.elapsed);
     }
     if (best) setNewBest(result.elapsed);
@@ -230,13 +232,14 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
           <summary>Game settings</summary>
           <div className="settings">
             <FrameSettings value={profile} onChange={(changes) => {
-              persist(changes);
+              preferences.save((latest) => ({ ...latest, ...changes }));
+              setProfile({ ...profile, ...changes });
               setFrame(null);
               resetAnswer();
             }} />
           </div>
         </details>}
-        {profile.warning && <p role="status">{profile.warning}</p>}
+        {(profile.warning || preferences.warning) && <p role="status">{profile.warning || preferences.warning}</p>}
       </aside>
     </>
   );

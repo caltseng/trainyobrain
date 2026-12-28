@@ -13,17 +13,14 @@ import { TenFrame } from './TenFrame.tsx';
 import { WordMix } from './WordMix.tsx';
 import { MissingNumber } from './MissingNumber.tsx';
 import { missingNumberCategory } from './missing-number.ts';
-import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant } from './arcade.ts';
+import { nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant } from './arcade.ts';
 import { averageTime, gameCatalog, gameIds, saveArcadeRun, type GameId } from './arcade-stats.ts';
-import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
-import { readProfile, saveBoardProfile } from './profile.ts';
-import { defaultQuicksumSettings, largestMaximum, validQuicksumMaximum } from './quicksum.ts';
-import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
-import { cannotSave } from './storage-warnings.ts';
+import { bondSettingsError } from './number-bonds.ts';
+import { playerSettings, type PlayMode } from './player-settings.ts';
+import { largestMaximum, validQuicksumMaximum } from './quicksum.ts';
 import { advanceDelay, secondsLabel } from './timing.ts';
 import { NextPlayer, PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
 import { currentPlayer, newId } from './players.ts';
-import { defaultWordMixMaximum } from './wordmix.ts';
 
 const games = {
   grid: { tiles: ['7', '2', '5', '3', '8', '1', '9', '4', '6'], hint: 'Find 10s to lock in' },
@@ -42,6 +39,25 @@ function loadFlight() {
   } catch {
     return { enabled: false, warning: flightWarning };
   }
+}
+
+function loadSettings() {
+  const store = playerSettings();
+  const saved = store.read();
+  const grid = saved.game('grid');
+  const frame = saved.game('frame');
+  const bonds = saved.game('bonds');
+  return {
+    store,
+    mode: saved.mode,
+    rounds: Object.fromEntries(gameIds.map((id) => [id, saved.rounds(id)])),
+    grid: grid.value,
+    frame: frame.value,
+    bonds: bonds.value,
+    quicksum: saved.game('quicksum').value,
+    wordmix: saved.game('wordmix').value,
+    warning: saved.warning || grid.warning || frame.warning || bonds.warning,
+  };
 }
 
 function GameArt({ game }: { game: GameId }) {
@@ -85,20 +101,18 @@ function ArcadeProgress({ completed, rounds }: { completed: number; rounds: numb
   );
 }
 
-export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => void }) {
+export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?: string) => void; initialMode?: PlayMode }) {
   const { prepare, cancel, release, reset } = useGameSound();
   const [game, setGame] = useState<GameId>('quicksum');
-  const [mode, setMode] = useState<'arcade' | 'regular'>('arcade');
+  const [settings, setSettings] = useState(() => {
+    const saved = loadSettings();
+    return initialMode ? { ...saved, mode: initialMode } : saved;
+  });
+  const { store, mode, grid, frame, bonds, quicksum, wordmix } = settings;
   const [playing, setPlaying] = useState(false);
   const [flight, setFlight] = useState(loadFlight);
   const [expanded, setExpanded] = useState(false);
-  const [roundsByGame, setRoundsByGame] = useState<Partial<Record<GameId, number>>>({});
-  const rounds = roundsByGame[game] ?? defaultArcadeRounds(game);
-  const [grid, setGrid] = useState(() => readProfile().preferences);
-  const [frame, setFrame] = useState(readFrameProfile);
-  const [bonds, setBonds] = useState(() => readBondProfile().settings);
-  const [quicksum, setQuicksum] = useState(defaultQuicksumSettings);
-  const [wordmix, setWordMix] = useState(defaultWordMixMaximum);
+  const rounds = settings.rounds[game];
   const [error, setError] = useState('');
   const [saveWarning, setSaveWarning] = useState('');
   const [playerMessage, setPlayerMessage] = useState('');
@@ -203,20 +217,18 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
     setError('');
   }
 
-  // Each player keeps their own game settings.
   function loadPlayerSettings() {
     reset();
     setFlight(loadFlight());
     setExpanded(false);
-    setGrid(readProfile().preferences);
-    setFrame(readFrameProfile());
-    setBonds(readBondProfile().settings);
+    setSettings(loadSettings());
     setSaveWarning('');
     setError('');
   }
 
-  function backToLobby() {
+  function backToLobby(reload = true) {
     release();
+    if (reload) setSettings(loadSettings());
     replaying.current = true;
     run.current = null;
     setSummaryCelebration(null);
@@ -238,19 +250,9 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
     return '';
   }
 
-  function saveRegularSettings() {
-    switch (game) {
-      case 'grid': {
-        const { level, mode, timed } = grid;
-        // GridSum reports an unreadable save itself.
-        return saveBoardProfile({ level, mode, timed }).status !== 'failed';
-      }
-      case 'frame': return saveFrameProfile({ size: frame.size, mode: frame.mode, best: readFrameProfile().best });
-      case 'bonds': return saveBondProfile({ settings: bonds, best: readBondProfile().best });
-      case 'quicksum':
-      case 'missing':
-      case 'wordmix': return true;
-    }
+  function changeMode(mode: PlayMode) {
+    setSettings({ ...settings, mode });
+    setSaveWarning(store.saveMode(mode));
   }
 
   function startArcade() {
@@ -286,14 +288,14 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
             setSummaryDue(false);
             setResult(null);
           }}>Play again</button>
-          <button type="button" onClick={backToLobby}>Pick another game</button>
+          <button type="button" onClick={() => backToLobby()}>Pick another game</button>
           <a className="stats-link" href="?view=stats">Stats</a>
           <GameSoundToggle />
         </div>
         <NextPlayer onChosen={(message) => {
           setPlayerMessage(message);
           loadPlayerSettings();
-          backToLobby();
+          backToLobby(false);
         }} />
       </section>
     );
@@ -303,7 +305,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
     const play = completed !== null ? { finished, onComplete } : undefined;
     return (
       <>
-        {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
+        {(saveWarning || (game === 'missing' && settings.warning)) && <p className="lobby-save-warning" role="status">{saveWarning || settings.warning}</p>}
         <GameSoundWarning />
         <GameWithRules game={game} arcade={completed !== null} finished={finished} onQuit={backToLobby} onPauseChange={(open) => {
           setPaused(open);
@@ -353,9 +355,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
           if (problem === error) alert.current?.focus();
           return;
         }
-        if (mode === 'arcade') {
-          startArcade();
-        } else if (!saveRegularSettings()) setSaveWarning(cannotSave);
+        if (mode === 'arcade') startArcade();
         prepare();
         setPlayerMessage('');
         setPlaying(true);
@@ -408,15 +408,16 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
           {shelfWarning && <p className="lobby-save-warning" role="status">{shelfWarning}</p>}
           <fieldset className="mode-picker">
             <legend className="visually-hidden">Play mode</legend>
-            <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Practice</span></label>
-            <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => setMode('arcade')} /><span>Arcade</span></label>
+            <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => changeMode('regular')} /><span>Practice</span></label>
+            <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => changeMode('arcade')} /><span>Arcade</span></label>
           </fieldset>
           {(mode === 'arcade' || game !== 'missing') && <div className="lobby-options card">
             {mode === 'arcade' && <label className="lobby-rounds">
               <span>Rounds</span>
               <select value={rounds} onChange={(event) => {
                 const count = Number(event.target.value);
-                setRoundsByGame((previous) => ({ ...previous, [game]: count }));
+                setSettings({ ...settings, rounds: { ...settings.rounds, [game]: count } });
+                setSaveWarning(store.saveRounds(game, count));
               }}>
                 <NumberOptions min={1} max={99} />
               </select>
@@ -425,11 +426,26 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
               <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
               <fieldset className="settings">
                 <legend className="visually-hidden">{gameCatalog[game].name} settings</legend>
-                {game === 'grid' && <GridSettings value={grid} onChange={(changes) => setGrid({ ...grid, ...changes })} />}
-                {game === 'frame' && <FrameSettings value={frame} onChange={(changes) => setFrame({ ...frame, ...changes })} />}
-                {game === 'bonds' && <BondSettings value={bonds} onChange={setBonds} />}
-                {game === 'quicksum' && <QuicksumSettings value={quicksum} onChange={setQuicksum} />}
-                {game === 'wordmix' && <WordMixSettings value={wordmix} onChange={setWordMix} />}
+                {game === 'grid' && <GridSettings value={grid} onChange={(changes) => {
+                  setSettings({ ...settings, grid: { ...grid, ...changes } });
+                  setSaveWarning(store.saveGame('grid', (latest) => ({ ...latest, ...changes })));
+                }} />}
+                {game === 'frame' && <FrameSettings value={frame} onChange={(changes) => {
+                  setSettings({ ...settings, frame: { ...frame, ...changes } });
+                  setSaveWarning(store.saveGame('frame', (latest) => ({ ...latest, ...changes })));
+                }} />}
+                {game === 'bonds' && <BondSettings value={bonds} onChange={(bonds) => {
+                  setSettings({ ...settings, bonds });
+                  if (!bondSettingsError(bonds)) setSaveWarning(store.saveGame('bonds', () => bonds));
+                }} />}
+                {game === 'quicksum' && <QuicksumSettings value={quicksum} onChange={(quicksum) => {
+                  setSettings({ ...settings, quicksum });
+                  if (validQuicksumMaximum(quicksum.maximum)) setSaveWarning(store.saveGame('quicksum', () => quicksum));
+                }} />}
+                {game === 'wordmix' && <WordMixSettings value={wordmix} onChange={(wordmix) => {
+                  setSettings({ ...settings, wordmix });
+                  setSaveWarning(store.saveGame('wordmix', () => wordmix));
+                }} />}
               </fieldset>
             </details>}
           </div>}
@@ -439,7 +455,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
             <GameSoundToggle />
           </div>
           <GameSoundWarning />
-          {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
+          {(saveWarning || settings.warning) && <p className="lobby-save-warning" role="status">{saveWarning || settings.warning}</p>}
         </div>
       </form>
     </section>

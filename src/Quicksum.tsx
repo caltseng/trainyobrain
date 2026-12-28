@@ -6,6 +6,7 @@ import type { ArcadePlay } from './arcade.ts';
 import { defaultQuicksumSettings, generateQuicksum, validQuicksumMaximum } from './quicksum.ts';
 import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
+import { useGameSettings } from './use-game-settings.ts';
 
 type QuicksumSettingsValue = typeof defaultQuicksumSettings;
 
@@ -14,7 +15,8 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
   const gameNow = useGameClock();
   const paused = useGamePaused();
   const practiceComplete = usePracticeComplete();
-  const [settings, setSettings] = useState(arcade?.settings ?? initialSettings ?? defaultQuicksumSettings);
+  const preferences = useGameSettings('quicksum');
+  const [settings, setSettings] = useState(arcade?.settings ?? initialSettings ?? preferences.value);
   const [draft, setDraft] = useState(settings);
   const [problem, setProblem] = useState(() => generateQuicksum(settings));
   const [incorrect, setIncorrect] = useState(false);
@@ -119,6 +121,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
             onSubmit={(event) => {
               event.preventDefault();
               if (!validMaximum) return;
+              preferences.save(() => draft);
               start(draft);
               setSettings(draft);
             }}
@@ -128,6 +131,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
           </form>
         </details>
       </aside>}
+      {preferences.warning && <p role="status">{preferences.warning}</p>}
     </>
   );
 }
