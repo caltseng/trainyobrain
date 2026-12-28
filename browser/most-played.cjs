@@ -21,6 +21,14 @@ async function quit(page) {
   await page.locator('.training-home').waitFor();
 }
 
+async function solveMissingNumber(page) {
+  const choices = page.getByRole('group', { name: 'Number choices' });
+  await choices.locator('button:enabled').first().waitFor();
+  const start = Number(await page.locator('#missing-sequence span').first().innerText());
+  await choices.getByRole('button', { name: String(start + 1), exact: true }).click();
+  await page.getByText(/^Nice!/).waitFor();
+}
+
 function menu(page) {
   return page.getByRole('button', { name: 'Menu', exact: true });
 }
@@ -98,9 +106,11 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
     await waitForSessions(1);
     await page.getByRole('button', { name: 'Pick another game' }).click();
     await page.getByText('Practice', { exact: true }).click();
+    await page.getByRole('button', { name: 'See all' }).click();
+    await page.locator('.game-shelf label[data-game=missing]').click();
     await start();
-    await solve(page);
-    await solve(page);
+    await solveMissingNumber(page);
+    await solveMissingNumber(page);
     await quit(page);
     await waitForSessions(2);
     await page.goto(`${home}?game=quicksum`);
@@ -119,6 +129,7 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
     await page.locator('.training-home').waitFor();
     await waitForSessions(3);
     await page.getByRole('heading', { name: 'Most played' }).waitFor();
+    assert.equal(await page.locator('.game-shelf-tiles label').nth(1).getAttribute('data-game'), 'missing');
 
     await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({
       current: 'a'.repeat(32),

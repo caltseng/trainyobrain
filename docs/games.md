@@ -70,6 +70,10 @@ The default is a **Ten-frame** (two rows) with **Count dots**. In Game settings 
 
 The timer starts when each frame appears. A correct answer briefly celebrates, shows your time and an addition fact, then automatically advances. Celebration time is not included in the next question. Reduced motion keeps the feedback and automatic advance without animated movement. A first try under three seconds earns a star. Take as many tries as you need with no countdown. A first try that beats your best plays the personal-best celebration. First-try personal bests are saved separately by frame size and question goal, alongside preferences on this device, separately from GridSum. Other controls work with touch, clicks, or Tab and Enter. While a number button has focus, press 1–9 or T for ten to answer directly; answers outside the selected frame's range are ignored.
 
+## Missing Number
+
+Count from 1 to 10 and choose the number that fills the middle blank: in **3, ?, 5**, pick **4**. A wrong answer lets you try the same puzzle again. Play in Practice, choose a round count in Arcade, or open `?game=missing-number` directly. Completed Arcade runs appear in Stats under **Numbers 1 to 10**.
+
 ## Number Bonds
 
 At the direct link, press **Start** to reveal the board. Play launched from the home page begins immediately. The default is five tiles with a maximum value of 10. Select the three tiles in any order whose values satisfy `a + b = c`. All tiles start neutral; only the child's selections are highlighted. There is exactly one unordered triple of distinct positions that forms a bond.

@@ -31,6 +31,7 @@
 .tyb [data-game=bonds], .game:has(> [data-game=bonds]) { --tyb-accent: #e2b6ff; --tyb-accent-mid: #8450c5; --tyb-accent-deep: #50228c; }
 .tyb [data-game=quicksum], .game:has(> [data-game=quicksum]) { --tyb-accent: #ffdf85; --tyb-accent-mid: #bc7315; --tyb-accent-deep: #7c4008; }
 .tyb [data-game=wordmix], .game:has(> [data-game=wordmix]) { --tyb-accent: #7cf2b0; --tyb-accent-mid: #197455; --tyb-accent-deep: #124536; }
+.tyb [data-game=missing], .game:has(> [data-game=missing]) { --tyb-accent: #ffbe9f; --tyb-accent-mid: #ac5033; --tyb-accent-deep: #682813; }
 
 /* 2. Page */
 .tyb body { margin: 0; }
@@ -374,6 +375,31 @@
 /* 6. Ten Frame, Number Bonds and Quicksum */
 .ten-frame, .quicksum, .number-bonds { position: relative; text-align: center; }
 .wordmix { min-width: 0; text-align: center; }
+.missing-number { text-align: center; }
+.missing-sequence { width: min(100%, 17rem); margin: 0 auto 12px; }
+.missing-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--tyb-accent);
+  border-radius: var(--tyb-radius-m);
+  background: var(--tyb-accent-deep);
+}
+.missing-tiles > span {
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  border: 2px solid var(--tyb-accent);
+  border-radius: var(--tyb-radius-m);
+  font-size: 2rem;
+  font-weight: 800;
+}
+.missing-tiles > [data-blank=true] { border-style: dashed; }
+.missing-tiles > [data-blank=false] { background: var(--tyb-lime); color: var(--tyb-on-lime); }
+.game .missing-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 12rem); }
+.game .missing-choices button { min-height: 56px; font-size: 1.75rem; }
+.game .missing-feedback { min-height: 3lh; }
 .wordmix-tools, .wordmix-hint { display: flex; align-items: center; gap: 6px; }
 .game .wordmix-hint { padding-inline: 8px; }
 .wordmix-answer, .wordmix-tiles { max-width: 30rem; margin: 0 auto 12px; }
@@ -766,11 +792,12 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 .game-shelf-tiles {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: clamp(5px, 2vw, 12px);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(1px, (100% - 264px) / 5, 12px);
 }
 .game-shelf-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .game-shelf-header h3 { margin: 0; font-size: 1rem; }
+.game-shelf-compact .game-shelf-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .game-shelf-compact .game-shelf-tiles label:nth-of-type(n+6) { display: none; }
 .game-shelf label {
   position: relative;

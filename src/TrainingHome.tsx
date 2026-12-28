@@ -11,6 +11,8 @@ import { Quicksum } from './Quicksum.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { WordMix } from './WordMix.tsx';
+import { MissingNumber } from './MissingNumber.tsx';
+import { missingNumberCategory } from './missing-number.ts';
 import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant } from './arcade.ts';
 import { averageTime, gameCatalog, gameIds, saveArcadeRun, type GameId } from './arcade-stats.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
@@ -29,6 +31,7 @@ const games = {
   bonds: { tiles: ['3', '2', '5'], hint: 'Find three numbers that fit' },
   quicksum: { tiles: ['1', '+', '4', '?'], hint: 'Add fast, pick the total' },
   wordmix: { tiles: ['X', 'M', 'I'], hint: 'Use the clue to make a word' },
+  missing: { tiles: ['3', '?', '5'], hint: 'Find the missing number' },
 };
 const roundsError = 'Enter a whole number of rounds from 1 to 99.';
 const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
@@ -245,6 +248,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
       case 'frame': return saveFrameProfile({ size: frame.size, mode: frame.mode, best: readFrameProfile().best });
       case 'bonds': return saveBondProfile({ settings: bonds, best: readBondProfile().best });
       case 'quicksum':
+      case 'missing':
       case 'wordmix': return true;
     }
   }
@@ -257,6 +261,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
       bonds: `bonds:${bonds.tiles}:${bonds.maximum}`,
       quicksum: `quicksum:${quicksum.addends}:${quicksum.maximum}`,
       wordmix: `wordmix:${wordmix}`,
+      missing: missingNumberCategory,
     };
     run.current = { category: categories[game], times: [], record: playSession(game) };
     setCompleted(0);
@@ -310,6 +315,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
           {game === 'bonds' && <NumberBonds initialSettings={bonds} arcade={play && { ...play, settings: bonds }} />}
           {game === 'quicksum' && <Quicksum initialSettings={quicksum} arcade={play && { ...play, settings: quicksum }} />}
           {game === 'wordmix' && <WordMix initialSettings={wordmix} arcade={play && { ...play, settings: wordmix }} />}
+          {game === 'missing' && <MissingNumber practice arcade={play && { ...play, settings: undefined }} />}
         </GameWithRules>
       </>
     );
@@ -405,7 +411,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
             <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Practice</span></label>
             <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => setMode('arcade')} /><span>Arcade</span></label>
           </fieldset>
-          <div className="lobby-options card">
+          {(mode === 'arcade' || game !== 'missing') && <div className="lobby-options card">
             {mode === 'arcade' && <label className="lobby-rounds">
               <span>Rounds</span>
               <select value={rounds} onChange={(event) => {
@@ -415,7 +421,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
                 <NumberOptions min={1} max={99} />
               </select>
             </label>}
-            <details className="lobby-settings">
+            {game !== 'missing' && <details className="lobby-settings">
               <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
               <fieldset className="settings">
                 <legend className="visually-hidden">{gameCatalog[game].name} settings</legend>
@@ -425,8 +431,8 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
                 {game === 'quicksum' && <QuicksumSettings value={quicksum} onChange={setQuicksum} />}
                 {game === 'wordmix' && <WordMixSettings value={wordmix} onChange={setWordMix} />}
               </fieldset>
-            </details>
-          </div>
+            </details>}
+          </div>}
           {error && <p className="lobby-error" role="alert" ref={alert} tabIndex={-1}>{error}</p>}
           <div className="lobby-play-actions">
             <button type="submit" className="primary lobby-play">Let's play</button>

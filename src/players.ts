@@ -15,6 +15,7 @@ const dataKeys = [
   'trainyobrain.number-bonds.v1',
   'trainyobrain.arcade-stats.v1',
   'trainyobrain.wordmix-arcade.v1',
+  'trainyobrain.missing-number-arcade.v1',
 ] as const;
 export const nameLimit = 20;
 export const playerLimit = 8;
