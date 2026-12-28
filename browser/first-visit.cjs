@@ -16,7 +16,8 @@ async function guestState(page) {
 }
 
 module.exports = async function checkFirstVisit(browser, home, screenshots) {
-  const welcome = (page) => page.getByRole('heading', { name: 'Better, Faster, Smarter' });
+  const welcome = (page) => page.locator('#first-visit-heading')
+    .and(page.getByRole('heading', { name: 'Better, Faster, Smarter', exact: true }));
   const form = (page) => page.locator('.first-visit-form');
   const name = (page) => page.getByRole('textbox', { name: 'Player name (optional)' });
   const grade = (page) => page.getByRole('combobox', { name: 'Grade (optional)' });
@@ -64,7 +65,14 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
         await page.setViewportSize({ width, height });
       }
       await skip(page).click();
-      await page.locator('#training-lobby:focus').waitFor();
+      const lobby = page.locator('#training-lobby:focus')
+        .and(page.getByRole('heading', { name: 'Better, Faster, Smarter', exact: true }));
+      await lobby.waitFor();
+      assert(await lobby.evaluate((element) =>
+        element.getBoundingClientRect().height <= parseFloat(getComputedStyle(element).lineHeight) + 1 &&
+        element.scrollWidth <= element.clientWidth &&
+        document.documentElement.scrollWidth <= document.documentElement.clientWidth
+      ), `lobby tagline fits on one line without horizontal overflow at ${width}px`);
       await page.mouse.click(1, 1);
       await page.screenshot({ path: path.join(screenshots, `standard-lobby-${width}.png`) });
     } finally {

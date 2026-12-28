@@ -88,7 +88,7 @@ Count the rows and the dots in each row. Fill the two factor slots in either ord
 
 With sound on, the first and second accepted factors play rising notes, regardless of the order you pick them.
 
-**Max number** sets the largest factor in Practice and Arcade: **5** by default, **9**, or **12**. The total can be larger than the maximum (up to 144). **Answer choices** sets the bank size to **4**, **5**, or **6** (the default). Both settings are saved per player. Arcade compares records with the same maximum and bank size, and existing records count as five-choice runs. Use the lobby or open `?game=array-multiply` for Practice. Choices work with touch, clicks, or Tab and Enter.
+**Max number** sets the largest factor in Practice and Arcade: **5** by default, **9**, or **12**. The total can be larger than the maximum (up to 144). **Answer choices** sets the bank size to **5**, **6** (the default), or **8**; a saved 4-choice setting now plays with 5. Both settings are saved per player. Arcade compares records with the same maximum and bank size, existing records count as five-choice runs, and earlier 4-choice records stay separate. Use the lobby or open `?game=array-multiply` for Practice. Choices work with touch, clicks, or Tab and Enter.
 
 ## Number Bonds
 
@@ -101,6 +101,8 @@ Three or four tiles fit in one row. Larger boards use two rows that differ by at
 ## Quicksum
 
 Add the numbers shown and choose their sum from four distinct answers. The default is **three numbers**, each between **1 and 9**; repeats are allowed. **Game settings** lets you choose 2–8 numbers and a maximum from 1–100. Apply settings to start a new problem with both changes.
+
+In both Arcade and Practice, the **Hard** preset gives you four numbers, each from 1 to 20. The limit applies to each number, not the sum.
 
 Use clicks, taps, or Tab and Enter to answer. A wrong answer lets you try again without a time limit. A correct answer shows your time, celebrates briefly, and starts the next problem automatically. Quicksum does not keep personal bests.
 

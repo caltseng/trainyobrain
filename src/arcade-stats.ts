@@ -8,7 +8,7 @@ import { frameModes, isFrameMode } from './ten-frame.ts';
 import { validWordMixMaximum } from './wordmix.ts';
 import { missingNumberCategory } from './missing-number.ts';
 import { firstLetterCategory } from './first-letter.ts';
-import { arrayArcadeCategory, isArrayChoiceCount, isArrayMaximum, legacyArrayChoiceCount } from './array-multiply.ts';
+import { arrayArcadeCategory, isArrayMaximum, isRecordedArrayChoiceCount, legacyArrayChoiceCount } from './array-multiply.ts';
 
 export const gameCatalog = {
   grid: { slug: 'grid-sum', name: 'GridSum' },
@@ -29,14 +29,19 @@ const missingNumberStatsKey = 'trainyobrain.missing-number-arcade.v1';
 const firstLetterStatsKey = 'trainyobrain.first-letter-arcade.v1';
 const arrayMultiplyStatsKey = 'trainyobrain.array-multiply-arcade.v1';
 const arrayMultiplyExtraChoicesStatsKey = 'trainyobrain.array-multiply-choices-arcade.v1';
+const arrayMultiplyEightChoicesStatsKey = 'trainyobrain.array-multiply-eight-choices-arcade.v1';
 const historyKeys = [arcadeStatsKey, wordMixStatsKey, missingNumberStatsKey, firstLetterStatsKey,
-  arrayMultiplyStatsKey, arrayMultiplyExtraChoicesStatsKey];
+  arrayMultiplyStatsKey, arrayMultiplyExtraChoicesStatsKey, arrayMultiplyEightChoicesStatsKey];
 
 function historyKey(game: GameId, category: string) {
   if (game === 'wordmix') return wordMixStatsKey;
   if (game === 'missing') return missingNumberStatsKey;
   if (game === 'firstletter') return firstLetterStatsKey;
-  if (game === 'multiply') return category.split(':').length === 2 ? arrayMultiplyStatsKey : arrayMultiplyExtraChoicesStatsKey;
+  if (game === 'multiply') {
+    const choices = category.split(':')[2];
+    return choices === undefined ? arrayMultiplyStatsKey
+      : choices === '8' ? arrayMultiplyEightChoicesStatsKey : arrayMultiplyExtraChoicesStatsKey;
+  }
   return arcadeStatsKey;
 }
 export const recentRunLimit = 30;
@@ -71,7 +76,7 @@ export function describeCategory(category: string): { game: GameId; label: strin
   if (game === 'multiply') {
     const maximum = Number(first);
     const choiceCount = second === undefined ? legacyArrayChoiceCount : Number(second);
-    if (isArrayMaximum(maximum) && isArrayChoiceCount(choiceCount) && category === arrayArcadeCategory({ maximum, choiceCount })) {
+    if (isArrayMaximum(maximum) && isRecordedArrayChoiceCount(choiceCount) && category === arrayArcadeCategory({ maximum, choiceCount })) {
       return { game, label: `Max number: ${maximum} / ${choiceCount} choices` };
     }
     return;
