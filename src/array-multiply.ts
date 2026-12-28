@@ -32,18 +32,14 @@ export function generateArrayMultiply(maximum: ArrayMaximum, previous?: Dimensio
   const rows = Math.floor(index / maximum) + 1;
   const columns = index % maximum + 1;
   const total = rows * columns;
-  const dimensions = rows === columns ? [rows] : [rows, columns];
-
-  function choices(answers: number[], limit: number) {
-    const pool = Array.from({ length: limit }, (_, i) => i + 1).filter((value) => !answers.includes(value));
-    return shuffle([...answers, ...shuffle(pool, random).slice(0, 3 - answers.length)], random);
+  const bank = [...new Set([rows, columns, total])];
+  if (total > maximum) {
+    const nearTotals = [...new Set([total - rows, total + rows, total - columns, total + columns])]
+      .filter((value) => value > maximum && value <= size);
+    bank.push(...shuffle(nearTotals, random).slice(0, 1));
   }
-
-  return {
-    rows, columns, total,
-    firstChoices: choices(dimensions, maximum),
-    forRows: choices([rows], maximum),
-    forColumns: rows === columns ? undefined : choices([columns], maximum),
-    totalChoices: choices([total], size),
-  };
+  const smallNumbers = Array.from({ length: maximum }, (_, i) => i + 1)
+    .filter((value) => !bank.includes(value));
+  bank.push(...shuffle(smallNumbers, random).slice(0, 5 - bank.length));
+  return { rows, columns, total, choices: shuffle(bank, random) };
 }

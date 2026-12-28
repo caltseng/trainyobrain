@@ -78,7 +78,7 @@ Count from 1 to 10 and pick one of three answers to fill the middle tile: in **3
 
 ## Array Multiply
 
-Count the rows and the dots in each row. Fill the two factor slots in either order, then choose the total. For two rows with three dots each, both **2 × 3 = 6** and **3 × 2 = 6** work. Try again without losing a correct choice. A completed equation briefly celebrates before the next array appears.
+Count the rows and the dots in each row. Fill the two factor slots in either order, then choose the total. For two rows with three dots each, both **2 × 3 = 6** and **3 × 2 = 6** work. The same number buttons stay in place for the whole puzzle, and you can use a number more than once when it fits. Try again without losing a correct choice. A completed equation briefly celebrates before the next array appears.
 
 **Max number** sets the largest factor in Practice and Arcade: **5** by default, **9**, or **12**. The total can be larger than the maximum (up to 144). The setting is saved per player, and Arcade records are compared only at the same maximum. Use the lobby or open `?game=array-multiply` for Practice. Choices work with touch, clicks, or Tab and Enter.
 

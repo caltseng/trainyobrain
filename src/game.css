@@ -588,7 +588,7 @@
   border-radius: var(--tyb-radius-m);
 }
 .array-equation [data-active=true] { border-color: var(--tyb-accent); }
-.array-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(100%, 280px); }
+.array-choices { max-width: 320px; }
 .array-feedback { min-height: 48px; }
 .number-bonds .frame-feedback { min-height: calc(3.2em * 1.4 + 4px); }
 .frame-next { min-width: 140px; padding-inline: 16px; }

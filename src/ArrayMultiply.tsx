@@ -9,6 +9,8 @@ import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import { playerSettings } from './player-settings.ts';
 import { advanceDelay, preventRepeatActivation, timeSince } from './timing.ts';
 
+type ChoicePress = { puzzle: ReturnType<typeof generateArrayMultiply>; step: number; value: number };
+
 export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay<ArrayMaximum>; initialSettings?: ArrayMaximum }) {
   const [store] = useState(playerSettings);
   const [profile] = useState(() => initialSettings === undefined ? store.read().game('multiply') : { value: initialSettings, warning: '' });
@@ -26,7 +28,8 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
   const practiceComplete = usePracticeComplete();
   const started = useRef(0);
   const choices = useRef<HTMLDivElement>(null);
-  const pressedChoices = useRef<number[] | undefined>(undefined);
+  const presses = useRef(new Map<number, ChoicePress>());
+  const released = useRef<(ChoicePress & { pointerId: number }) | undefined>(undefined);
   const advancing = useRef(false);
 
   useLayoutEffect(() => {
@@ -46,6 +49,8 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
     const timer = window.setTimeout(() => {
       cancel();
       advancing.current = true;
+      presses.current.clear();
+      released.current = undefined;
       setFirst(undefined);
       setSecond(undefined);
       setFeedback(null);
@@ -77,9 +82,6 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
     play('correct');
   }
 
-  const values = !puzzle ? undefined : step === 0 ? puzzle.firstChoices : step === 2 ? puzzle.totalChoices
-    : first === puzzle.rows ? puzzle.forColumns ?? puzzle.forRows : puzzle.forRows;
-
   return (
     <section className="play-area array-multiply" data-game="multiply" aria-labelledby="array-multiply-prompt"
       onKeyDown={preventRepeatActivation}>
@@ -88,7 +90,7 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
         <GameSoundToggle />
       </div>
       {warning && <p role="status">{warning}</p>}
-      {puzzle && values ? <>
+      {puzzle ? <>
         <div className="correct-host array-board">
           <ul className="array-rows" role="list" aria-label="Rows">
             {Array.from({ length: puzzle.rows }, (_, row) => (
@@ -110,17 +112,36 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
         </div>
         <div className="frame-choices array-choices" role="group" ref={choices} tabIndex={-1}
           aria-label={solved ? 'Round complete' : ['First factor', 'Second factor', 'Total'][step]}>
-          {values.map((value, index) => (
+          {puzzle.choices.map((value, index) => (
             <button key={index} type="button" disabled={solved} data-correct={solved && value === puzzle.total}
-              onPointerDown={() => { pressedChoices.current = values; }}
+              onPointerDown={({ pointerId }) => {
+                released.current = undefined;
+                presses.current.set(pointerId, { puzzle, step, value });
+              }}
+              onPointerCancel={({ pointerId }) => { presses.current.delete(pointerId); }}
+              onPointerUp={({ pointerId }) => {
+                const press = presses.current.get(pointerId);
+                presses.current.delete(pointerId);
+                released.current = press?.value === value ? { ...press, pointerId } : undefined;
+              }}
               onClick={(event) => {
-                if (event.detail === 0 || pressedChoices.current === values) pick(value);
+                const release = released.current;
+                released.current = undefined;
+                // Older browsers dispatch click as a MouseEvent without a pointer ID.
+                const native = event.nativeEvent;
+                const samePointer = !('pointerId' in native) || native.pointerId === release?.pointerId;
+                if (event.detail === 0 || (samePointer && release?.puzzle === puzzle && release.step === step && release.value === value)) {
+                  pick(value);
+                }
               }}>{value}</button>
           ))}
         </div>
         <div className="frame-feedback array-feedback" role="status">
           {solved ? <strong>Nice! {first} &times; {second} = {puzzle.total}</strong>
-            : feedback === 'retry' && <span className="try-again">Try again!</span>}
+            : feedback === 'retry' ? <span className="try-again">Try again!</span>
+            : step > 0 && <span className="visually-hidden">{step === 1
+              ? `${first} accepted. Choose the second factor.`
+              : `${second} accepted. Choose the total.`}</span>}
         </div>
       </> : <>
         <div className="settings"><ArrayMultiplySettings value={maximum} onChange={setMaximum} /></div>
