@@ -1,22 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ArcadePlay } from './arcade.ts';
-import { generateArrayMultiply, type ArrayMaximum } from './array-multiply.ts';
+import { generateArrayMultiply, type ArraySettings } from './array-multiply.ts';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { ArrayMultiplySettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
-import { playerSettings } from './player-settings.ts';
+import { mergeEditedSettings, playerSettings } from './player-settings.ts';
 import { advanceDelay, preventRepeatActivation, timeSince } from './timing.ts';
 
 type ChoicePress = { puzzle: ReturnType<typeof generateArrayMultiply>; step: number; value: number };
 
-export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay<ArrayMaximum>; initialSettings?: ArrayMaximum }) {
+export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay<ArraySettings>; initialSettings?: ArraySettings }) {
   const [store] = useState(playerSettings);
   const [profile] = useState(() => initialSettings === undefined ? store.read().game('multiply') : { value: initialSettings, warning: '' });
-  const [maximum, setMaximum] = useState(arcade?.settings ?? profile.value);
+  const [settings, setSettings] = useState(arcade?.settings ?? profile.value);
   const [warning, setWarning] = useState(profile.warning);
-  const [puzzle, setPuzzle] = useState(() => arcade || initialSettings !== undefined ? generateArrayMultiply(maximum) : null);
+  const [puzzle, setPuzzle] = useState(() => arcade || initialSettings !== undefined ? generateArrayMultiply(settings) : null);
   const [first, setFirst] = useState<number>();
   const [second, setSecond] = useState<number>();
   const [feedback, setFeedback] = useState<'retry' | 'correct' | null>(null);
@@ -54,10 +54,10 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
       setFirst(undefined);
       setSecond(undefined);
       setFeedback(null);
-      setPuzzle(generateArrayMultiply(maximum, puzzle));
+      setPuzzle(generateArrayMultiply(settings, puzzle));
     }, advanceDelay);
     return () => window.clearTimeout(timer);
-  }, [puzzle, solved, paused, arcade?.finished, cancel, maximum]);
+  }, [puzzle, solved, paused, arcade?.finished, cancel, settings]);
 
   function pick(value: number) {
     if (!puzzle || paused || solved) return;
@@ -110,7 +110,7 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
           <span data-active={step === 1}>{second ?? '?'}</span> ={' '}
           <span data-active={!solved && step === 2}>{solved ? puzzle.total : '?'}</span>
         </div>
-        <div className="frame-choices array-choices" role="group" ref={choices} tabIndex={-1}
+        <div className="frame-choices array-choices" data-count={puzzle.choices.length} role="group" ref={choices} tabIndex={-1}
           aria-label={solved ? 'Round complete' : ['First factor', 'Second factor', 'Total'][step]}>
           {puzzle.choices.map((value, index) => (
             <button key={index} type="button" disabled={solved} data-correct={solved && value === puzzle.total}
@@ -144,11 +144,16 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
               : `${second} accepted. Choose the total.`}</span>}
         </div>
       </> : <>
-        <div className="settings"><ArrayMultiplySettings value={maximum} onChange={setMaximum} /></div>
+        <div className="settings"><ArrayMultiplySettings value={settings} onChange={(changes) => {
+          setSettings((previous) => ({ ...previous, ...changes }));
+        }} /></div>
         <button type="button" className="primary" onClick={() => {
-          setWarning(store.saveGame('multiply', () => maximum));
+          const warning = store.saveGame('multiply', (latest) => mergeEditedSettings(latest, profile.value, settings));
+          const applied = warning ? settings : store.read().game('multiply').value;
+          setWarning(warning);
+          setSettings(applied);
           prepare();
-          setPuzzle(generateArrayMultiply(maximum));
+          setPuzzle(generateArrayMultiply(applied));
         }}>Start</button>
       </>}
     </section>

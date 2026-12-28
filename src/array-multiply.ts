@@ -4,10 +4,23 @@ import { cannotLoad } from './storage-warnings.ts';
 
 export const arrayMaximumPresets = [5, 9, 12] as const;
 export type ArrayMaximum = (typeof arrayMaximumPresets)[number];
+export const arrayChoicePresets = [4, 5, 6] as const;
+export type ArrayChoiceCount = (typeof arrayChoicePresets)[number];
+export type ArraySettings = { maximum: ArrayMaximum; choiceCount: ArrayChoiceCount };
+export const defaultArraySettings: ArraySettings = { maximum: 5, choiceCount: 6 };
+export const legacyArrayChoiceCount = 5;
 export const arrayProfileKey = 'trainyobrain.array-multiply.v1';
 
 export function isArrayMaximum(value: unknown): value is ArrayMaximum {
   return value === 5 || value === 9 || value === 12;
+}
+
+export function isArrayChoiceCount(value: unknown): value is ArrayChoiceCount {
+  return value === 4 || value === 5 || value === 6;
+}
+
+export function arrayArcadeCategory({ maximum, choiceCount }: ArraySettings) {
+  return choiceCount === legacyArrayChoiceCount ? `multiply:${maximum}` : `multiply:${maximum}:${choiceCount}`;
 }
 
 export function readArrayProfile(storage?: Pick<Storage, 'getItem'>): { maximum: ArrayMaximum; warning: string } {
@@ -25,7 +38,7 @@ export function readArrayProfile(storage?: Pick<Storage, 'getItem'>): { maximum:
 
 type Dimensions = { rows: number; columns: number };
 
-export function generateArrayMultiply(maximum: ArrayMaximum, previous?: Dimensions, random = Math.random) {
+export function generateArrayMultiply({ maximum, choiceCount }: ArraySettings, previous?: Dimensions, random = Math.random) {
   const size = maximum * maximum;
   let index = Math.floor(random() * (previous ? size - 1 : size));
   if (previous && index >= (previous.rows - 1) * maximum + previous.columns - 1) index++;
@@ -40,6 +53,11 @@ export function generateArrayMultiply(maximum: ArrayMaximum, previous?: Dimensio
   }
   const smallNumbers = Array.from({ length: maximum }, (_, i) => i + 1)
     .filter((value) => !bank.includes(value));
-  bank.push(...shuffle(smallNumbers, random).slice(0, 5 - bank.length));
-  return { rows, columns, total, choices: shuffle(bank, random) };
+  bank.push(...shuffle(smallNumbers, random).slice(0, choiceCount - bank.length));
+  if (bank.length < choiceCount) {
+    const largerNumbers = Array.from({ length: size - maximum }, (_, i) => maximum + i + 1)
+      .filter((value) => !bank.includes(value));
+    bank.push(...shuffle(largerNumbers, random).slice(0, choiceCount - bank.length));
+  }
+  return { rows, columns, total, choices: bank.sort((a, b) => a - b) };
 }

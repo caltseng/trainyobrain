@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
 import { ArrayMultiply } from './ArrayMultiply.tsx';
+import { arrayArcadeCategory } from './array-multiply.ts';
 import { ArrayMultiplySettings, BondSettings, FrameSettings, GridSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { GameRules, GameWithRules } from './GameRules.tsx';
@@ -296,7 +297,7 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
       wordmix: `wordmix:${wordmix}`,
       missing: missingNumberCategory,
       firstletter: firstLetterCategory,
-      multiply: `multiply:${multiply}`,
+      multiply: arrayArcadeCategory(multiply),
     };
     run.current = { category: categories[game], times: [], record: playSession(game) };
     setCompleted(0);
@@ -476,8 +477,9 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
                 {game === 'wordmix' && <WordMixSettings value={wordmix} onChange={(wordmix) => {
                   saveEdit(store.saveGame('wordmix', () => wordmix), { ...settings, wordmix });
                 }} />}
-                {game === 'multiply' && <ArrayMultiplySettings value={multiply} onChange={(multiply) => {
-                  saveEdit(store.saveGame('multiply', () => multiply), { ...settings, multiply });
+                {game === 'multiply' && <ArrayMultiplySettings value={multiply} onChange={(changes) => {
+                  const warning = store.saveGame('multiply', (latest) => ({ ...latest, ...changes }));
+                  saveEdit(warning, { ...settings, multiply: store.read().game('multiply').value });
                 }} />}
               </fieldset>
             </details>}

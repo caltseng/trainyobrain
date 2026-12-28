@@ -1,6 +1,6 @@
 import { defaultArcadeRounds, validArcadeRounds } from './arcade.ts';
 import { gameIds, type GameId } from './arcade-stats.ts';
-import { arrayMaximumPresets, isArrayMaximum, readArrayProfile, type ArrayMaximum } from './array-multiply.ts';
+import { defaultArraySettings, isArrayChoiceCount, isArrayMaximum, readArrayProfile, type ArraySettings } from './array-multiply.ts';
 import { levels, modes } from './board.ts';
 import { isKey, isObject } from './guards.ts';
 import { bondSettingsError, defaultBondSettings, isBondLayout, readBondProfile, validBondSettings, type BondSettings } from './number-bonds.ts';
@@ -29,7 +29,7 @@ interface GameSettings {
   wordmix: number;
   missing: null;
   firstletter: null;
-  multiply: ArrayMaximum;
+  multiply: ArraySettings;
 }
 
 type StorageView = ReturnType<typeof playerStorage>;
@@ -38,6 +38,8 @@ type Rule<T> = {
   defaults: T;
   valid: (value: unknown) => value is T;
   legacy?: (storage: StorageView) => Setting<T>;
+  decode?: (games: Record<string, unknown>) => unknown;
+  encode?: (value: T) => Record<string, unknown>;
 };
 
 function boardSettings({ level, mode, timed }: BoardSettings): BoardSettings {
@@ -90,17 +92,27 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
     valid: (value): value is null => value === null,
   },
   multiply: {
-    defaults: arrayMaximumPresets[0],
-    valid: isArrayMaximum,
+    defaults: defaultArraySettings,
+    valid: (value): value is ArraySettings => isObject(value) && isArrayMaximum(value.maximum)
+      && isArrayChoiceCount(value.choiceCount),
+    // Keep the existing numeric field so older builds can still read all game settings.
+    decode: ({ multiply, multiplyChoices }) => multiply === undefined && multiplyChoices === undefined
+      ? undefined : { maximum: multiply, choiceCount: multiplyChoices === undefined ? defaultArraySettings.choiceCount : multiplyChoices },
+    encode: ({ maximum, choiceCount }) => ({ multiply: maximum, multiplyChoices: choiceCount }),
     legacy: (storage) => {
       const { maximum, warning } = readArrayProfile(storage);
-      return { value: maximum, warning };
+      return { value: { ...defaultArraySettings, maximum }, warning };
     },
   },
 };
 
 function validMode(value: unknown): value is PlayMode {
   return value === 'arcade' || value === 'regular';
+}
+
+function savedGame(id: GameId, games: Record<string, unknown>) {
+  const decode = rules[id].decode;
+  return decode ? decode(games) : games[id];
 }
 
 function readSaved(storage: StorageView) {
@@ -112,8 +124,9 @@ function readSaved(storage: StorageView) {
   const { mode, rounds, games } = data;
   for (const id of gameIds) {
     const count = rounds[id];
+    const value = savedGame(id, games);
     if ((count !== undefined && (typeof count !== 'number' || !validArcadeRounds(count)))
-      || (games[id] !== undefined && !rules[id].valid(games[id]))) throw new Error(`Invalid saved settings for ${id}`);
+      || (value !== undefined && !rules[id].valid(value))) throw new Error(`Invalid saved settings for ${id}`);
   }
   return { ...data, mode, rounds, games };
 }
@@ -136,7 +149,7 @@ export function playerSettings(disk?: Parameters<typeof playerStorage>[0]) {
           const rounds = saved.rounds[id];
           return typeof rounds === 'number' ? rounds : defaultArcadeRounds(id);
         },
-        game: <K extends GameId>(id: K) => game(id, saved.games[id]),
+        game: <K extends GameId>(id: K) => game(id, savedGame(id, saved.games)),
         warning: '',
       } as const;
     } catch {
@@ -162,10 +175,12 @@ export function playerSettings(disk?: Parameters<typeof playerStorage>[0]) {
     saveRounds: (id: GameId, rounds: number) => update((saved) => validArcadeRounds(rounds)
       ? { ...saved, rounds: { ...saved.rounds, [id]: rounds } } : undefined),
     saveGame: <K extends GameId>(id: K, edit: (latest: GameSettings[K]) => GameSettings[K]) => update((saved) => {
-      const latest = game(id, saved.games[id]);
+      const rule = rules[id];
+      const latest = game(id, savedGame(id, saved.games));
       if (latest.warning) return undefined;
       const value = edit(latest.value);
-      return rules[id].valid(value) ? { ...saved, games: { ...saved.games, [id]: value } } : undefined;
+      if (!rule.valid(value)) return undefined;
+      return { ...saved, games: { ...saved.games, ...(rule.encode?.(value) ?? { [id]: value }) } };
     }),
   };
 }
