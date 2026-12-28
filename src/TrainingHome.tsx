@@ -13,6 +13,8 @@ import { TenFrame } from './TenFrame.tsx';
 import { WordMix } from './WordMix.tsx';
 import { MissingNumber } from './MissingNumber.tsx';
 import { missingNumberCategory } from './missing-number.ts';
+import { FirstLetter } from './FirstLetter.tsx';
+import { firstLetterCategory } from './first-letter.ts';
 import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant } from './arcade.ts';
 import { averageTime, gameCatalog, gameIds, saveArcadeRun, type GameId } from './arcade-stats.ts';
 import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
@@ -32,6 +34,7 @@ const games = {
   quicksum: { tiles: ['1', '+', '4', '?'], hint: 'Add fast, pick the total' },
   wordmix: { tiles: ['X', 'M', 'I'], hint: 'Use the clue to make a word' },
   missing: { tiles: ['3', '?', '5'], hint: 'Find the missing number' },
+  firstletter: { tiles: ['A', 'B', 'C'], hint: 'Match a picture to its first letter' },
 };
 const roundsError = 'Enter a whole number of rounds from 1 to 99.';
 const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
@@ -94,6 +97,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
   const [expanded, setExpanded] = useState(false);
   const [roundsByGame, setRoundsByGame] = useState<Partial<Record<GameId, number>>>({});
   const rounds = roundsByGame[game] ?? defaultArcadeRounds(game);
+  const hasGameSettings = game !== 'missing' && game !== 'firstletter';
   const [grid, setGrid] = useState(() => readProfile().preferences);
   const [frame, setFrame] = useState(readFrameProfile);
   const [bonds, setBonds] = useState(() => readBondProfile().settings);
@@ -249,7 +253,8 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
       case 'bonds': return saveBondProfile({ settings: bonds, best: readBondProfile().best });
       case 'quicksum':
       case 'missing':
-      case 'wordmix': return true;
+      case 'wordmix':
+      case 'firstletter': return true;
     }
   }
 
@@ -262,6 +267,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
       quicksum: `quicksum:${quicksum.addends}:${quicksum.maximum}`,
       wordmix: `wordmix:${wordmix}`,
       missing: missingNumberCategory,
+      firstletter: firstLetterCategory,
     };
     run.current = { category: categories[game], times: [], record: playSession(game) };
     setCompleted(0);
@@ -316,6 +322,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
           {game === 'quicksum' && <Quicksum initialSettings={quicksum} arcade={play && { ...play, settings: quicksum }} />}
           {game === 'wordmix' && <WordMix initialSettings={wordmix} arcade={play && { ...play, settings: wordmix }} />}
           {game === 'missing' && <MissingNumber practice arcade={play && { ...play, settings: undefined }} />}
+          {game === 'firstletter' && <FirstLetter arcade={play} focusOnStart />}
         </GameWithRules>
       </>
     );
@@ -411,7 +418,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
             <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => setMode('regular')} /><span>Practice</span></label>
             <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => setMode('arcade')} /><span>Arcade</span></label>
           </fieldset>
-          {(mode === 'arcade' || game !== 'missing') && <div className="lobby-options card">
+          {(mode === 'arcade' || hasGameSettings) && <div className="lobby-options card">
             {mode === 'arcade' && <label className="lobby-rounds">
               <span>Rounds</span>
               <select value={rounds} onChange={(event) => {
@@ -421,7 +428,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
                 <NumberOptions min={1} max={99} />
               </select>
             </label>}
-            {game !== 'missing' && <details className="lobby-settings">
+            {hasGameSettings && <details className="lobby-settings">
               <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
               <fieldset className="settings">
                 <legend className="visually-hidden">{gameCatalog[game].name} settings</legend>

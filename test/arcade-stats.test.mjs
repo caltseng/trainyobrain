@@ -141,6 +141,21 @@ test('WordMix stats separate caps without writing an unsupported category to old
   assert.deepEqual(loadArcadeHistory(disk).history, { categories: {}, recent: [] });
 });
 
+test('First Letter records stay separate from older histories and are reset with them', async () => {
+  const disk = storage();
+  await saveArcadeRun(run(1, [1200]), disk, immediateLock);
+  await saveArcadeRun(run(2, [1500], 'wordmix:3'), disk, immediateLock);
+  await saveArcadeRun(run(3, [1000], 'missing:1-10'), disk, immediateLock);
+  const olderKeys = [arcadeStatsKey, 'trainyobrain.wordmix-arcade.v1', 'trainyobrain.missing-number-arcade.v1'];
+  const old = olderKeys.map(disk.getItem);
+  assert.equal((await saveArcadeRun(run(4, [500], 'firstletter'), disk, immediateLock)).warning, '');
+  assert.deepEqual(olderKeys.map(disk.getItem), old);
+  assert.deepEqual(loadArcadeHistory(disk).history.recent.map(({ category }) => category),
+    ['firstletter', 'missing:1-10', 'wordmix:3', quicksum]);
+  await resetArcadeHistory(disk, immediateLock);
+  assert.deepEqual(loadArcadeHistory(disk).history, { categories: {}, recent: [] });
+});
+
 test('reset serializes with saves, and storage or locking failures preserve saved history and warn', async () => {
   const disk = storage();
   await saveArcadeRun(run(1, [1000]), disk, immediateLock);

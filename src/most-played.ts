@@ -1,6 +1,6 @@
 import { gameIds, type GameId } from './arcade-stats.ts';
 import { isObject } from './guards.ts';
-import { mostPlayedFlightKey, playerStorage, playHistoryKey } from './players.ts';
+import { firstLetterPlayHistoryKey, mostPlayedFlightKey, playerStorage, playHistoryKey } from './players.ts';
 
 type ProfileStorage = ReturnType<typeof playerStorage>;
 type Session = { game: GameId; date: number };
@@ -21,16 +21,26 @@ function isSession(value: unknown): value is Session {
     && typeof value.date === 'number' && Number.isSafeInteger(value.date) && value.date > 0;
 }
 
-function readHistory(storage: ProfileStorage, now: number) {
-  const raw = storage.getItem(playHistoryKey);
+function historyKey(game: GameId) {
+  // Older builds reject unfamiliar game IDs in the shared play history.
+  return game === 'firstletter' ? firstLetterPlayHistoryKey : playHistoryKey;
+}
+
+function readHistory(storage: ProfileStorage, now: number, key: string) {
+  const raw = storage.getItem(key);
   if (raw === null) return [];
   const data: unknown = JSON.parse(raw);
-  if (!Array.isArray(data) || !data.every(isSession)) throw new Error('Invalid play history');
+  if (!Array.isArray(data) || !data.every((value): value is Session => isSession(value) && historyKey(value.game) === key)) {
+    throw new Error('Invalid play history');
+  }
   return data.filter(({ date }) => date > now - windowMs && date <= now);
 }
 
 export function mostPlayed(catalog: readonly GameId[], storage = playerStorage(), now = Date.now()) {
-  const sessions = readHistory(storage, now);
+  const sessions = [
+    ...readHistory(storage, now, playHistoryKey),
+    ...readHistory(storage, now, firstLetterPlayHistoryKey),
+  ];
   if (sessions.length < 3) return { personalized: false, games: catalog };
 
   const scores = new Map<GameId, { count: number; recent: number }>();
@@ -58,8 +68,9 @@ export function playSession(
     try {
       if (!locks) throw new Error('Play history locking is unavailable');
       await locks.request(playHistoryKey, { signal: AbortSignal.timeout(2000) }, () => {
-        const sessions = readHistory(storage, Date.now());
-        storage.setItem(playHistoryKey, JSON.stringify([...sessions, { game, date }]));
+        const key = historyKey(game);
+        const sessions = readHistory(storage, Date.now(), key);
+        storage.setItem(key, JSON.stringify([...sessions, { game, date }]));
       });
       return '';
     } catch {
