@@ -11,6 +11,7 @@ import {
   nameLimit,
   nextPlayerLook,
   playerLimit,
+  readPlayerRoster,
   removePlayer,
   renamePlayer,
   type Player,
@@ -153,8 +154,13 @@ type Row = { id: string; mode: 'rename' | 'remove' | 'color' } | null;
 
 // Player management on the home page. Choosing an existing player takes two taps: Players, then the name.
 // The players open in a modal dialog so the lobby below never moves.
-export function PlayerBar({ onChange, message = '' }: { onChange: () => void; message?: string }) {
-  const [{ roster, warning: loadWarning }, setLoaded] = useState(() => loadPlayers());
+export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
+  onChange: (message?: string) => void;
+  message?: string;
+  switchPlayer?: boolean;
+}) {
+  const readRoster = switchPlayer ? readPlayerRoster : loadPlayers;
+  const [{ roster, warning: loadWarning }, setLoaded] = useState(() => readRoster());
   const [open, setOpen] = useState(false);
   const [row, setRow] = useState<Row>(null);
   const [draft, setDraft] = useState('');
@@ -182,7 +188,7 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
   const invalidName = typed.length > 0 && !canAdd;
 
   function refresh() {
-    setLoaded(loadPlayers());
+    setLoaded(readRoster());
   }
 
   function close(message = '', shown = false) {
@@ -200,11 +206,14 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
   function choose(id: string) {
     const result = choosePlayer(id);
     refresh();
-    if (result.ok) onChange();
-    if (result.ok && !result.warning) close(`Playing as ${result.player!.name}.`);
-    else close(result.warning, true);
+    if (!result.ok) {
+      close(result.warning, true);
+      return;
+    }
+    const message = result.warning || `Playing as ${result.player!.name}.`;
+    close(message, Boolean(result.warning));
+    onChange(message);
   }
-
   function create(name: string, takeEarlier: boolean) {
     const result = addPlayer(name, takeEarlier, undefined, newLook, grade);
     refresh();
@@ -214,8 +223,9 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
       focus('.player-add input');
       return;
     }
-    onChange();
-    close(`${result.player!.name} added. Playing as ${result.player!.name}.`);
+    const message = `${result.player!.name} added. Playing as ${result.player!.name}.`;
+    close(message);
+    onChange(message);
   }
 
   function pick(name: string) {
@@ -279,7 +289,7 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
   // The toggle shares the tagline row so Play stays in a phone's first screen; the status spans below.
   return (
     <>
-      <button type="button" id="player-toggle" className="player-toggle" aria-haspopup="dialog" aria-expanded={open}
+      <button type="button" id="player-toggle" className={switchPlayer ? undefined : 'player-toggle'} aria-haspopup="dialog" aria-expanded={open}
         aria-controls="player-panel"
         onClick={() => {
           refresh();
@@ -287,7 +297,7 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
           setNotice('');
           setStatus({ text: '', shown: false });
         }}>
-        {player ? (
+        {switchPlayer ? 'Switch player' : player ? (
           <>
             <PlayerBadge player={player} />
             <span className="player-toggle-name"><span className="visually-hidden">Player: </span><PlayerName player={player} /></span>
@@ -445,38 +455,5 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
       </dialog>
       <p className={`player-status${status.shown ? '' : ' visually-hidden'}`} role="status">{status.text}</p>
     </>
-  );
-}
-
-// On the end-of-run screen: the next player is two taps away.
-export function NextPlayer({ onChosen }: { onChosen: (message: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const { focus } = useFocusTarget();
-  const { roster } = loadPlayers();
-  const player = currentPlayer();
-  const others = roster?.players.filter(({ id }) => id !== player?.id) ?? [];
-  if (!others.length) return null;
-  return (
-    <div className="next-player">
-      <button type="button" id="next-player-toggle" aria-expanded={open} aria-controls="next-player-list" onClick={() => {
-        setOpen(!open);
-        if (!open) focus('#next-player-list button');
-      }}>Next player</button>
-      {open && (
-        <ul className="player-list next-player-list" id="next-player-list" aria-label="Next player">
-          {others.map((entry) => (
-            <li key={entry.id}>
-              <button type="button" className="player-choice" onClick={() => {
-                const result = choosePlayer(entry.id);
-                onChosen(result.ok ? (result.warning || `Playing as ${entry.name}.`) : result.warning);
-              }}>
-                <PlayerBadge player={entry} />
-                <span>{entry.name}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }

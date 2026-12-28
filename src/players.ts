@@ -165,18 +165,25 @@ function rememberTab(player: Player | null) {
   }
 }
 
-export function loadPlayers(storage?: ReadStorage) {
+export function readPlayerRoster(storage?: ReadStorage) {
   try {
-    const roster = readRoster(storage ?? localStorage);
+    return { roster: readRoster(storage ?? localStorage), warning: '' };
+  } catch {
+    return { roster: null, warning: unreadable };
+  }
+}
+
+export function loadPlayers(storage?: ReadStorage) {
+  const loaded = readPlayerRoster(storage);
+  const { roster } = loaded;
+  if (!roster) session ??= { player: null, warning: loaded.warning };
+  else {
     const find = (id: string | null | undefined) => (id ? roster.players.find((player) => player.id === id) : undefined);
     const player = (session ? find(session.player?.id) : find(tabPlayerId())) ?? find(roster.current) ?? null;
     session = { player, warning: '' };
     rememberTab(player);
-    return { roster, warning: '' };
-  } catch {
-    session ??= { player: null, warning: unreadable };
-    return { roster: null, warning: unreadable };
   }
+  return loaded;
 }
 
 export function currentPlayer() {
@@ -190,8 +197,7 @@ export function resetPlayerSession(tabStore: Pick<Storage, 'getItem' | 'setItem'
   tab = tabStore;
 }
 
-// Saved data for the current player. Writes are refused if the player was removed in another tab,
-// so a removed player's data is never recreated or written into someone else's.
+// Bind saves to the current player, and don't recreate removed data or write into claimed guest data.
 export function playerStorage(storage?: WriteStorage): Pick<Storage, 'getItem' | 'setItem'> {
   const player = currentPlayer();
   return {
@@ -205,7 +211,7 @@ export function playerStorage(storage?: WriteStorage): Pick<Storage, 'getItem' |
         if (key === gameSettingsKey || profileOnlyKeys.some((candidate) => key === candidate)) throw error;
         // An unreadable roster keeps saving as before rather than stopping the game.
       }
-      if (roster && (player ? !roster.players.some(({ id }) => id === player.id) : roster.players.length > 0)) {
+      if (roster && (player ? !roster.players.some(({ id }) => id === player.id) : roster.players.some(({ existing }) => existing))) {
         throw new Error('The current player is no longer available');
       }
       disk.setItem(scopedKey(key, player), value);

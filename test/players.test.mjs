@@ -14,6 +14,7 @@ import {
   gameSettingsKey,
   hasEarlierData,
   loadPlayers,
+  playHistoryKey,
   playersKey,
   playerStorage,
   readRoster,
@@ -226,6 +227,25 @@ test('a first player who starts fresh leaves the earlier times untouched', () =>
   assert.equal(playerStorage(disk).getItem(statsKey), null);
   playerStorage(disk).setItem(statsKey, 'ada');
   assert.equal(disk.getItem(statsKey), 'earlier');
+});
+
+test('an open guest session can save unless a first profile claims the earlier data', () => {
+  for (const takeEarlier of [false, true]) {
+    const disk = fresh({ [statsKey]: 'earlier' });
+    const guest = playerStorage(disk);
+    const { player } = addPlayer('Ada', takeEarlier, disk);
+    assert.equal(player.existing, takeEarlier);
+    for (const key of [statsKey, playHistoryKey]) {
+      if (takeEarlier) {
+        assert.throws(() => guest.setItem(key, 'guest replay'), /current player is no longer available/);
+        assert.equal(disk.getItem(key), key === statsKey ? 'earlier' : null);
+      } else {
+        guest.setItem(key, 'guest replay');
+        assert.equal(disk.getItem(key), 'guest replay');
+        assert.equal(playerStorage(disk).getItem(key), null);
+      }
+    }
+  }
 });
 
 test('chosen headbands persist without switching players or changing their data', () => {

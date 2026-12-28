@@ -39,7 +39,7 @@ After an Arcade run, choose **Play again** to keep the same settings or **Pick a
 
 Open [**Stats**](https://trainyobrain.com/?view=stats) from the lobby's **Menu** or the Arcade finish screen. Choose a game and settings to see your fastest and typical averages, fastest question, and run count for those settings. With two recent runs, select a bar to inspect its rounds and times. **About these stats** explains the averages. Stats stay in this browser and are separate from Practice records.
 
-On your first lobby visit, you can choose a nickname, headband, or grade, or play as a guest. These choices stay in your browser. Sharing a browser? Add [player profiles](docs/games.md#players) to keep everyone's settings and records separate. Use **Next player** after an Arcade run to take turns.
+On your first lobby visit, you can choose a nickname, headband, or grade, or play as a guest. These choices stay in your browser. Sharing a browser? Add [player profiles](docs/games.md#players) to keep everyone's settings and records separate. Use **Switch player** after an Arcade run to take turns.
 
 The picker shows up to four games on phones and five on desktop. **See all** opens the full catalog in its usual order; **Show less** returns to the compact row without changing your game.
 
