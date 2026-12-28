@@ -37,7 +37,7 @@ function menu(page) {
 async function flightToggle(page) {
   await menu(page).click();
   const toggle = page.getByRole('checkbox', { name: 'Most played' });
-  if (!await toggle.isVisible()) await page.getByText('Feature flights', { exact: true }).click();
+  if (!await toggle.isVisible()) await page.getByText('Display options', { exact: true }).click();
   return toggle;
 }
 
@@ -119,7 +119,7 @@ async function checkMixedRow(browser, home, screenshots) {
         await mixed.getByRole('heading', { name: 'Last played' }).waitFor();
         assert.deepEqual(await ids(mixed), ['missing', 'quicksum', 'grid', 'wordmix']);
         await menu(page).click();
-        assert.equal(await page.getByText('Feature flights', { exact: true }).count(), 0);
+        assert.equal(await page.getByText('Display options', { exact: true }).count(), 0);
         await page.keyboard.press('Escape');
         assert.deepEqual(await ids(mixed), ['missing', 'quicksum', 'grid', 'wordmix']);
         await mixed.locator('label[data-game=grid]').click();

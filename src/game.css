@@ -682,27 +682,61 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .game .lobby-menu-toggle { display: grid; place-items: center; width: 44px; margin-block: -1px; padding: 0; color: var(--tyb-ink); }
 .lobby-menu-toggle[aria-expanded=true] { border-color: var(--tyb-lime); }
 .lobby-menu-list {
+  --lobby-menu-gap: 6px;
   position: absolute;
   z-index: 20;
-  top: calc(100% + 6px);
-  right: 0;
-  display: grid;
-  width: max-content;
-  min-width: 10rem;
+  inset-block-start: calc(100% + var(--lobby-menu-gap));
+  inset-inline-end: 0;
+  box-sizing: border-box;
+  width: min(20rem, calc(100vw - 48px));
+  max-height: max(0px, calc(var(--lobby-menu-space) - var(--lobby-menu-gap) - 8px));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
   margin: 0;
-  padding: 6px;
+  padding: 8px;
   border: 1px solid var(--tyb-border);
   border-radius: var(--tyb-radius-m);
   background: var(--tyb-surface);
+  box-shadow: 0 8px 24px #190e2599;
   list-style: none;
 }
-.lobby-menu-list[hidden] { display: none; }
-.lobby-menu-list:has(.lobby-about[open]) { width: min(20rem, calc(100vw - 32px)); box-sizing: border-box; }
-.game .lobby-about summary, .game .lobby-flights summary { padding-inline: 12px; color: var(--tyb-lime); }
-.lobby-flights label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px; }
-.lobby-about p { margin: 0 12px 4px; color: var(--tyb-muted); }
+.lobby-menu-list[data-above] { inset-block: auto calc(100% + var(--lobby-menu-gap)); }
+.lobby-menu-list > li + li { margin-block-start: 2px; }
+.game .lobby-menu-row, .lobby-about a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--tyb-radius-s);
+  color: var(--tyb-ink);
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.lobby-menu-list > li > a { text-decoration: none; }
+.lobby-menu-list :is(.lobby-menu-row, a):hover,
+.lobby-menu-list details[open] > summary { background: var(--tyb-page); }
+.lobby-menu-list :is(.lobby-menu-row, a):focus-visible,
+.lobby-flights label:has(input:focus-visible) { outline: 3px solid var(--tyb-lime); outline-offset: -3px; }
+.lobby-menu-list summary::after { flex: none; margin-inline-end: 3px; }
+.lobby-menu-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--tyb-lime);
+  background: color-mix(in srgb, var(--tyb-lime) 12%, transparent);
+}
+.lobby-about-content { padding: 10px 10px 4px; }
+.lobby-about p { margin: 0 0 8px; color: var(--tyb-muted); font-size: .9rem; }
 .lobby-about ul { margin: 0; padding: 0; list-style: none; }
-.lobby-menu-list a { display: flex; align-items: center; min-height: 44px; padding-inline: 12px; color: var(--tyb-lime); font-weight: 750; overflow-wrap: anywhere; }
+.lobby-about a { padding-inline: 6px; color: var(--tyb-lime); font-size: .9rem; }
+.lobby-menu-list > .lobby-menu-options { margin-block-start: 6px; padding-block-start: 6px; border-top: 1px solid var(--tyb-border); }
+.lobby-menu-options .lobby-menu-icon { color: var(--tyb-muted); background: color-mix(in srgb, var(--tyb-muted) 12%, transparent); }
+.lobby-flights label { cursor: pointer; }
+.lobby-flights input { flex: none; width: 20px; height: 20px; margin: 0 0 0 auto; accent-color: var(--tyb-lime); cursor: pointer; }
 .stats-page { grid-column: 1 / -1; min-width: 0; display: grid; gap: 16px; }
 .stats-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
 .stats-header h2 { margin: 0; font-size: clamp(1.5rem, 5vw, 2rem); }

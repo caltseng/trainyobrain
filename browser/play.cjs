@@ -3412,6 +3412,49 @@ async function checkLobbyFeedback(browser, base, screenshots) {
       }, { once: true }));
       await page.keyboard.press('Enter');
       assert.equal(await feedback.getAttribute('data-activated-href'), destination, 'Enter activates the issue link');
+
+      const panel = page.locator('#lobby-menu-list');
+      const about = page.locator('.lobby-about summary');
+      const closedBox = await panel.boundingBox();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Enter');
+      const expandedBox = await panel.boundingBox();
+      assert.equal(expandedBox.width, closedBox.width, 'expanding About does not resize the panel horizontally');
+      assert.equal(expandedBox.x, closedBox.x, 'expanding About does not move the panel horizontally');
+      await page.keyboard.press('Tab');
+      assert(await page.getByRole('link', { name: "Creator's GitHub profile" })
+        .evaluate((link) => link === document.activeElement), 'Tab enters expanded About');
+      await page.screenshot({ path: path.join(screenshots, `lobby-about-${width}.png`) });
+
+      if (width === 320) {
+        await page.setViewportSize({ width, height: 360 });
+        await page.waitForFunction(() => document.querySelector('#lobby-menu-list').getBoundingClientRect().bottom <= innerHeight);
+        const shortBox = await panel.boundingBox();
+        assert(shortBox.x >= 0 && shortBox.x + shortBox.width <= width
+          && shortBox.y >= 0 && shortBox.y + shortBox.height <= 360, 'expanded panel stays in the short phone viewport');
+        assert(await panel.evaluate((list) => list.scrollHeight > list.clientHeight), 'long content scrolls inside the panel');
+        const options = page.getByText('Display options', { exact: true });
+        await options.tap();
+        const preference = page.getByRole('checkbox', { name: 'Most played' });
+        assert(await preference.isChecked(), 'Most played is on by default');
+        await preference.locator('..').tap({ position: { x: 12, y: 22 } });
+        assert.equal(await preference.isChecked(), false, 'tapping the label away from the checkbox changes the setting');
+        await options.focus();
+        await page.keyboard.press('Tab');
+        assert(await preference.evaluate((input) => input === document.activeElement && input.matches(':focus-visible')),
+          'Tab visibly focuses Most played');
+        await page.keyboard.press('Escape');
+        assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+        assert(await menu.evaluate((button) => button === document.activeElement), 'Escape returns focus from the checkbox');
+        await page.reload();
+        await menu.tap();
+        await options.tap();
+        assert.equal(await preference.isChecked(), false, 'Most played stays off after reload');
+      } else {
+        await about.press('Enter');
+      }
+      await page.mouse.click(1, 100);
+      assert.equal(await menu.getAttribute('aria-expanded'), 'false', 'outside pointer dismissal closes the panel');
     } finally {
       await page.close();
     }
