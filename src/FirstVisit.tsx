@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { grades, isGrade, type Grade } from './grades.ts';
-import { addPlayer, cleanName, hasEarlierData, loadPlayers, looks, nameLimit } from './players.ts';
+import { addPlayer, cleanName, hasGuestData, loadPlayers, looks, nameLimit } from './players.ts';
 import { PlayerBadge } from './PlayerProfiles.tsx';
 import { cannotLoad, cannotSave } from './storage-warnings.ts';
 import { TrainingHome } from './TrainingHome.tsx';
@@ -11,9 +11,9 @@ const names = ['Brainy', 'Thinky', 'Sparky'];
 
 function firstVisit() {
   const { roster } = loadPlayers();
-  if (!roster || roster.players.length || hasEarlierData()) return { welcome: false, warning: '' };
+  if (!roster || roster.players.length) return { welcome: false, warning: '' };
   try {
-    return { welcome: localStorage.getItem(dismissalKey) !== 'done', warning: '' };
+    return { welcome: localStorage.getItem(dismissalKey) !== 'done' && !hasGuestData(), warning: '' };
   } catch {
     return { welcome: false, warning: cannotLoad };
   }
@@ -28,12 +28,11 @@ export function FirstVisitLobby({ onActiveGame }: { onActiveGame: (id?: string) 
   const nameInput = useRef<HTMLInputElement>(null);
   const enter = useRef(false);
 
-  function finish() {
-    let warning = '';
+  function finish(warning = '') {
     try {
       localStorage.setItem(dismissalKey, 'done');
     } catch {
-      warning = cannotSave;
+      warning = [warning, cannotSave].filter(Boolean).join(' ');
     }
     enter.current = true;
     setScreen({ welcome: false, warning });
@@ -43,18 +42,25 @@ export function FirstVisitLobby({ onActiveGame }: { onActiveGame: (id?: string) 
     event.preventDefault();
     const nickname = cleanName(name);
     if (nickname || grade || look !== undefined) {
-      // A player may have been added in another tab while this form was open.
+      // A different tab may have created a player or saved guest progress while the form was open.
       const { roster, warning } = loadPlayers();
       if (!roster) {
         setError(warning);
         return;
       }
-      if (roster.players.length === 0) {
-        const result = addPlayer(nickname || 'Player', false, undefined, look, grade);
-        if (!result.ok) {
-          setError(result.warning);
+      try {
+        if (roster.players.length || hasGuestData()) {
+          finish('Setup was skipped because this browser already has saved play or a player.');
           return;
         }
+      } catch {
+        setError(cannotLoad);
+        return;
+      }
+      const result = addPlayer(nickname || 'Player', false, undefined, look, grade);
+      if (!result.ok) {
+        setError(result.warning);
+        return;
       }
     }
     finish();
@@ -113,7 +119,7 @@ export function FirstVisitLobby({ onActiveGame }: { onActiveGame: (id?: string) 
           {error && <p role="alert">{error}</p>}
           <div className="first-visit-actions">
             <button className="primary" type="submit">Let's play</button>
-            <button className="first-visit-skip" type="button" onClick={finish}>Skip for now</button>
+            <button className="first-visit-skip" type="button" onClick={() => finish()}>Skip for now</button>
           </div>
         </form>
       </div>

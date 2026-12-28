@@ -20,13 +20,13 @@
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   align-items: center;
   gap: clamp(14px, 4vw, 42px);
-  max-width: 710px;
+  max-width: 750px;
   margin-inline: auto;
   padding: clamp(12px, 4vw, 42px);
 }
 .first-visit h2 {
   margin: 6px 0 0;
-  font-size: clamp(1.125rem, 3vw, 1.875rem);
+  font-size: clamp(1.125rem, 2.5vw, 1.625rem);
   line-height: 1.1;
   white-space: nowrap;
 }

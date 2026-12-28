@@ -2443,7 +2443,7 @@ async function checkQuit(browser, base, screenshots) {
   }
 }
 
-async function checkHosting(browser, home) {
+async function checkHosting(browser, home, expectWelcome = false) {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -2456,8 +2456,9 @@ async function checkHosting(browser, home) {
     await page.locator('.quicksum-problem strong').waitFor();
     await page.getByRole('button', { name: 'Quit', exact: true }).click();
     await page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }).click();
-    await page.locator('.first-visit, .training-home').waitFor();
     const firstVisit = page.locator('.first-visit');
+    if (expectWelcome) await firstVisit.waitFor();
+    else await page.locator('.first-visit, .training-home').waitFor();
     if (await firstVisit.isVisible()) {
       await firstVisit.locator('.training-brand-wordmark').evaluate((image) => image.decode());
       await firstVisit.getByRole('button', { name: 'Skip for now' }).click();
@@ -2489,8 +2490,8 @@ async function checkLocalHosting(browser, dist, base) {
   const rootSite = createServer(dist, '/');
   await new Promise((resolve) => rootSite.listen(0, '127.0.0.1', resolve));
   try {
-    await checkHosting(browser, `http://127.0.0.1:${rootSite.address().port}/`);
-    await checkHosting(browser, new URL('/trainyobrain/', base).href);
+    await checkHosting(browser, `http://127.0.0.1:${rootSite.address().port}/`, true);
+    await checkHosting(browser, new URL('/trainyobrain/', base).href, true);
   } finally {
     rootSite.close();
   }

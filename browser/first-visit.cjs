@@ -157,6 +157,37 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
   } finally {
     await page.close();
   }
+
+  const guest = await browser.newPage();
+  try {
+    const flightKey = 'trainyobrain.most-played-flight.v1';
+    await guest.goto(home);
+    await welcome(guest).waitFor();
+    await name(guest).fill('Draft');
+    await guest.evaluate((key) => localStorage.setItem(key, 'on'), flightKey);
+    await play(guest).click();
+    assert.deepEqual((await guestState(guest)).local, { [dismissalKey]: 'done', [flightKey]: 'on' });
+    await guest.evaluate((key) => localStorage.removeItem(key), dismissalKey);
+    await guest.reload();
+    assert.deepEqual((await guestState(guest)).local, { [flightKey]: 'on' });
+  } finally {
+    await guest.close();
+  }
+
+  for (const key of [
+    'trainyobrain.play-history.v1',
+    'trainyobrain.first-letter-play-history.v1',
+    'trainyobrain.array-multiply-play-history.v1',
+  ]) {
+    const returningGuest = await browser.newPage();
+    try {
+      await returningGuest.addInitScript((historyKey) => localStorage.setItem(historyKey, '{}'), key);
+      await returningGuest.goto(home);
+      assert.deepEqual((await guestState(returningGuest)).local, { [key]: '{}' });
+    } finally {
+      await returningGuest.close();
+    }
+  }
 };
 
 module.exports.dismissalKey = dismissalKey;
