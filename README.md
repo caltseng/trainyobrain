@@ -83,6 +83,8 @@ The [Pages workflow](.github/workflows/pages.yml) deploys the tested build from 
 
 GitHub Pages serves the standalone site at [trainyobrain.com](https://trainyobrain.com/) over HTTPS. Main Branch remains a separate deployment.
 
+The searchable game guides live under `public/games/`. When adding a guide, link it from the homepage and list its absolute standalone URL in `public/sitemap.xml`. Guide navigation and Play links stay relative so the same release works under `/trainyobrain/`. The existing `?game=` URLs still play directly and share the homepage canonical.
+
 [Churchtree's site workflow](https://github.com/caltseng/churchtree/actions/workflows/site.yml) continues to consume the published releases. It verifies the archive and tests it with the Main Branch header before deploying to `/trainyobrain/`. If the newest build fails the TrainYoBrain site checks, the workflow tries the currently deployed build instead.
 
 To roll back on Main Branch, set Churchtree's `TRAINYOBRAIN_COMMIT` repository variable to the full commit SHA of a known-good published build and run its site workflow on `main`. Clear the variable to resume automatic updates. Keep browser storage compatible with the previous build.

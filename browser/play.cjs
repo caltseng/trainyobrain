@@ -2536,12 +2536,80 @@ async function checkHosting(browser, home, expectWelcome = false) {
   }
 }
 
+async function checkGameGuides(browser, home) {
+  const canonical = 'https://trainyobrain.com/';
+  const games = [
+    ['First Letter', 'first-letter', 'firstletter', /sun starts with S/],
+    ['Ten Frame', 'ten-frame', 'frame', /six spaces have dots/],
+    ['Array Multiply', 'array-multiply', 'multiply', /three rows with four dots/],
+  ];
+  const staticPage = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 740 } });
+  const playPage = await browser.newPage();
+  try {
+    const canonicalLink = (page) => page.locator('link[rel="canonical"]').getAttribute('href');
+    const description = (page) => page.locator('meta[name="description"]').getAttribute('content');
+    assert.equal((await staticPage.goto(home)).status(), 200);
+    assert.match(await staticPage.title(), /Free Math & Word Games for Kids/);
+    assert.equal(await canonicalLink(staticPage), canonical);
+    const titles = new Set([await staticPage.title()]);
+    const homeDescription = await description(staticPage);
+    assert.match(homeDescription, /home or school/);
+    const descriptions = new Set([homeDescription]);
+    const urls = [canonical];
+    for (const [name, slug, id, example] of games) {
+      const path = `games/${slug}/`;
+      const url = new URL(path, home).href;
+      urls.push(new URL(path, canonical).href);
+      const link = staticPage.getByRole('navigation', { name: 'Game guides' }).getByRole('link', { name, exact: true });
+      assert(await link.isVisible(), `${name} is discoverable without JavaScript`);
+      assert((await link.boundingBox()).height >= 44);
+      const [guideResponse] = await Promise.all([
+        staticPage.waitForResponse((response) => response.url() === url && response.request().isNavigationRequest()),
+        link.click(),
+      ]);
+      assert.equal(guideResponse.status(), 200);
+      assert.equal(await canonicalLink(staticPage), urls.at(-1));
+      assert.match(await staticPage.title(), new RegExp(name));
+      assert((await description(staticPage))?.trim());
+      titles.add(await staticPage.title());
+      descriptions.add(await description(staticPage));
+      assert.match(await staticPage.getByRole('heading', { level: 1 }).innerText(), new RegExp(name));
+      assert.match(await staticPage.locator('main').innerText(), example);
+      const play = staticPage.getByRole('link', { name: `Play ${name}`, exact: true });
+      assert((await play.boundingBox()).height >= 44);
+      assert.equal(await play.evaluate((link) => link.href), new URL(`?game=${slug}`, home).href);
+      await assertFits(staticPage, name);
+
+      await playPage.goto(url);
+      await playPage.getByRole('link', { name: `Play ${name}`, exact: true }).click();
+      await playPage.locator(`#play [data-game="${id}"]`).first().waitFor();
+      assert.equal(playPage.url(), new URL(`?game=${slug}`, home).href);
+      assert.equal(await canonicalLink(playPage), canonical);
+      assert(await playPage.locator('#game-guides').isHidden());
+      await staticPage.getByRole('link', { name: 'TrainYoBrain home' }).click();
+    }
+    assert.equal(titles.size, 4);
+    assert.equal(descriptions.size, 4);
+    const sitemap = await staticPage.request.get(new URL('sitemap.xml', home).href);
+    assert.equal(sitemap.status(), 200);
+    assert.deepEqual(Array.from((await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g), ([, url]) => url), urls);
+    const robots = await staticPage.request.get(new URL('robots.txt', home).href);
+    assert.equal(robots.status(), 200);
+    assert.match(await robots.text(), /^Sitemap: https:\/\/trainyobrain\.com\/sitemap\.xml$/m);
+  } finally {
+    await staticPage.close();
+    await playPage.close();
+  }
+}
+
 async function checkLocalHosting(browser, dist, base) {
   const rootSite = createServer(dist, '/');
   await new Promise((resolve) => rootSite.listen(0, '127.0.0.1', resolve));
   try {
-    await checkHosting(browser, `http://127.0.0.1:${rootSite.address().port}/`, true);
-    await checkHosting(browser, new URL('/trainyobrain/', base).href, true);
+    for (const home of [`http://127.0.0.1:${rootSite.address().port}/`, new URL('/trainyobrain/', base).href]) {
+      await checkHosting(browser, home, true);
+      await checkGameGuides(browser, home);
+    }
   } finally {
     rootSite.close();
   }
