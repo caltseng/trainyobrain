@@ -854,9 +854,13 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .game-hero p { margin: 0; color: var(--tyb-muted); }
 .game-hero-copy { display: grid; gap: 4px; }
 .game-hero-preview {
+  display: grid;
+  place-items: center;
   width: min(100%, 240px);
   height: var(--preview-height);
 }
+.game-hero-preview picture { width: 100%; height: 100%; }
+.game-hero-preview .game-art { --art-size: clamp(2rem, 10vw, 3.5rem); }
 .game-hero-preview img {
   display: block;
   width: 100%;
@@ -1242,6 +1246,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
     padding: 10px;
   }
   .game-hero-preview { grid-area: art; align-self: center; }
+  .game-hero-preview .game-art { --art-size: 1.65rem; }
   .game-hero-copy { grid-area: copy; align-self: end; }
   .game-hero .rules-trigger { grid-area: rules; align-self: start; }
   .game-hero h3 { font-size: clamp(1.2rem, 5.5vw, 1.45rem); }
