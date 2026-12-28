@@ -43,6 +43,8 @@ On your first lobby visit, you can choose a nickname, headband, or grade, or pla
 
 The picker shows up to four games on phones and five on desktop. **See all** opens the full catalog in its usual order; **Show less** returns to the compact row without changing your game.
 
+On phones, the selected game's name and **Let's play** stay at the bottom of the lobby while you browse games or adjust settings.
+
 **Most played** is on by default and can be turned off under **Menu → Display options**. The compact row starts in catalog order and personalizes after three sessions in the past 28 days. Each finished Arcade run counts once. Practice counts once when you solve your first puzzle after entering from the lobby or a direct game link; additional puzzles before leaving don't count again. The setting and recent plays stay in this browser, separately for each player and the guest.
 
 ## Set up and develop
@@ -73,7 +75,7 @@ To refresh the screenshots, run `npm run build` followed by `node browser/screen
 
 ## Build and deploy
 
-`npm run build` writes a portable static site to `dist/`; `npm run preview` serves it locally. All build URLs are relative, and the app needs no API, accounts, or external runtime dependencies.
+`npm run build` writes a portable static site to `dist/`; `npm run preview` serves it locally. App URLs are relative, and the app needs no API, accounts, or external runtime dependencies. Social preview metadata uses absolute URLs on the standalone domain so crawlers can fetch the homepage and its share image.
 
 The Stats chart bundles Graphiti from the checked-in tarball. It is pinned to [the upstream build](https://github.com/caltseng/graphiti/actions/runs/51501133875) by commit and lockfile integrity. To update it, verify the new build artifact against its `provenance.json` and update the tarball, manifest, and lockfile together.
 

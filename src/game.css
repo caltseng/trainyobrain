@@ -683,13 +683,14 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .lobby-menu-toggle[aria-expanded=true] { border-color: var(--tyb-lime); }
 .lobby-menu-list {
   --lobby-menu-gap: 6px;
+  --lobby-menu-clearance: var(--lobby-bar-clearance, 0px);
   position: absolute;
   z-index: 20;
   inset-block-start: calc(100% + var(--lobby-menu-gap));
   inset-inline-end: 0;
   box-sizing: border-box;
   width: min(20rem, calc(100vw - 48px));
-  max-height: max(0px, calc(var(--lobby-menu-space) - var(--lobby-menu-gap) - 8px));
+  max-height: max(0px, calc(var(--lobby-menu-space) - var(--lobby-menu-gap) - 8px - var(--lobby-menu-clearance)));
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-gutter: stable;
@@ -701,7 +702,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
   box-shadow: 0 8px 24px #190e2599;
   list-style: none;
 }
-.lobby-menu-list[data-above] { inset-block: auto calc(100% + var(--lobby-menu-gap)); }
+.lobby-menu-list[data-above] {
+  --lobby-menu-clearance: 0px;
+  inset-block: auto calc(100% + var(--lobby-menu-gap));
+}
 .lobby-menu-list > li + li { margin-block-start: 2px; }
 .game .lobby-menu-row, .lobby-about a {
   display: flex;
@@ -1048,6 +1052,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .lobby-options .settings { gap: 10px; padding: 2px 0 16px; }
 .lobby-options :is(.settings, .max-picker) > label { font-size: .95rem; }
 .lobby-options .max-picker legend { margin-bottom: 8px; font-size: .95rem; }
+.lobby-play-game { display: none; }
 .lobby-form button.lobby-play {
   flex: 1;
   min-height: 58px;
@@ -1185,12 +1190,41 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 720px) {
+  .tyb:has(.training-home) {
+    --lobby-bar-row: max(44px, 2.5rem);
+    --lobby-bar-inset: env(safe-area-inset-bottom, 0px);
+    --lobby-bar-clearance: calc(var(--lobby-bar-row) + 17px + var(--lobby-bar-inset));
+    scroll-padding-block-end: var(--lobby-bar-clearance);
+  }
   .grid-sum-tools .speed { grid-column-end: 3; margin-inline-end: 0; }
   .grid-sum-tools .pace { grid-area: 1 / 1; }
   .grid-sum-tools .sound-toggle { grid-row: 1; }
   .game-shelf-compact .game-shelf-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .game { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
   .game:has(.training-home) { width: calc(100% - 32px); }
+  .training-home { padding-block-end: var(--lobby-bar-clearance); }
+  .lobby-play-actions {
+    position: fixed;
+    z-index: 10;
+    inset: auto 0 0;
+    padding: 8px max(16px, env(safe-area-inset-right)) calc(8px + var(--lobby-bar-inset)) max(16px, env(safe-area-inset-left));
+    border-top: 1px solid var(--tyb-border);
+    background: var(--tyb-page);
+  }
+  .lobby-play-game {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font: 850 .95rem/1.2 var(--tyb-display);
+  }
+  .lobby-form button.lobby-play {
+    flex: none;
+    min-height: var(--lobby-bar-row);
+    padding-inline: 14px;
+    font-size: 1rem;
+  }
+  .tyb:has(dialog[open]) .lobby-play-actions { visibility: hidden; }
   .board { gap: 6px; }
   .game .tile { aspect-ratio: 1.28; }
   .actions button { font-size: .9rem; }
