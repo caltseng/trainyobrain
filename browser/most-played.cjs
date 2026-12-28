@@ -199,7 +199,7 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       JSON.parse(localStorage.getItem(key) || '[]').length === count, [historyKey, count]);
     const start = () => page.getByRole('button', { name: "Let's play" }).click();
     const arcade = page.getByRole('heading', { name: /Arcade complete!/ });
-    await page.getByRole('combobox', { name: 'Rounds' }).selectOption('2');
+    await customize(page, (dialog) => dialog.getByRole('combobox', { name: 'Rounds' }).selectOption('2'));
     await start();
     await solve(page);
     await quit(page);
@@ -210,8 +210,7 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
     await arcade.waitFor();
     await waitForSessions(1);
     await page.getByRole('button', { name: 'Pick another game' }).click();
-    await page.getByText('Practice', { exact: true }).click();
-    await page.getByRole('button', { name: 'See all' }).click();
+    await customize(page, (dialog) => dialog.getByRole('radio', { name: 'Practice' }).locator('..').click());
     await page.locator('.game-shelf label[data-game=missing]').click();
     await start();
     await solveMissingNumber(page);
