@@ -28,7 +28,7 @@ The lobby lockup and browser icon use the Headband Brain SVGs in [`public/brand/
 
 **How to play** shows the selected game's rules without starting a round. The same help is available while playing, including from direct game links. Close it with **Close** or Escape to return to play. Time spent reading does not count toward your score, and the next round or Arcade summary waits until you close help.
 
-Each rules dialog also shows a still from a sample round. **Play gameplay demo** loads a short, single-play GIF of that game; **Show still image** stops playback. With reduced motion enabled, only the still is shown. These local screenshots are used only in the help dialog, not as game art.
+The lobby hero plays a short, silent gameplay GIF once for the selected game. The picker thumbnails stay static. The rules dialog starts with a still from the same demo; **Play gameplay demo** plays the GIF, and **Show still image** stops playback. With reduced motion enabled, both places show only the still.
 
 **Quit** sits beside **How to play** while playing, in Arcade, Practice and direct game links. It asks for confirmation first, with **Keep playing** focused. **Keep playing** or Escape returns to the same problem with focus back on **Quit**. **Quit game** returns to the lobby on the same host without changing the player, settings or records, and a quit Arcade run is never recorded. Quit is disabled once an Arcade run's last round is answered. Both dialogs pause the same game clock in `GameWithRules` ([`src/GameRules.tsx`](../src/GameRules.tsx)), so time spent in either never counts.
 
