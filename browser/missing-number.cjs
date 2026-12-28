@@ -96,6 +96,21 @@ module.exports = async function checkMissingNumber(browser, base, screenshots) {
       assert.equal(await sequence.locator('[data-blank=false]').textContent(), right(first));
       if (width === 320) await page.screenshot({ path: path.join(screenshots, 'missing-number-correct.png') });
       assert.equal(await game.locator('.correct-celebration').evaluate((element) => getComputedStyle(element).display === 'none'), touch);
+      if (!touch) {
+        const badge = game.locator('.correct-badge');
+        const stamp = await badge.evaluate((element) => {
+          const animation = element.getAnimations()[0];
+          animation.pause();
+          animation.currentTime = 500;
+          const { top, bottom } = element.getBoundingClientRect();
+          return { top, bottom, opacity: getComputedStyle(element).opacity };
+        });
+        const filled = await sequence.locator('[data-blank=false]').boundingBox();
+        const choiceRow = await buttons.first().boundingBox();
+        assert.equal(stamp.opacity, '1');
+        assert(stamp.top >= filled.y + filled.height && stamp.bottom <= choiceRow.y, 'celebration leaves the filled tile unobscured');
+        if (width === 1440) await page.screenshot({ path: path.join(screenshots, 'missing-number-celebration.png') });
+      }
       await page.clock.runFor(900);
       const next = await blank();
       assert.match(next, /blank/);
