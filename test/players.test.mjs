@@ -105,19 +105,19 @@ test('Adult starts with challenging puzzles without changing timers, rounds or f
 test('editing a profile grade reseeds untouched games but preserves manual settings', () => {
   const disk = fresh();
   const { player } = addPlayer('Ada', false, disk, undefined, 'First Grade');
-  assert.equal(playerSettings(disk).saveGame('multiply', () => ({ maximum: 9, choiceCount: 4 })), '');
+  assert.equal(playerSettings(disk).saveGame('multiply', () => ({ maximum: 9, choiceCount: 8 })), '');
   assert.equal(editPlayer(player.id, { name: 'Ada', grade: 'Adult' }, disk).ok, true);
   assert.equal(playerSettings(disk).read().game('grid').value.level, 'hard');
   resetPlayerSession();
   loadPlayers(disk);
   assert.equal(currentPlayer().grade, 'Adult');
-  assert.deepEqual(playerSettings(disk).read().game('multiply').value, { maximum: 9, choiceCount: 4 });
+  assert.deepEqual(playerSettings(disk).read().game('multiply').value, { maximum: 9, choiceCount: 8 });
   assert.equal(editPlayer(player.id, { name: 'Ada', grade: undefined }, disk).ok, true);
   resetPlayerSession();
   loadPlayers(disk);
   assert.equal(currentPlayer().grade, undefined);
   assert.equal(playerSettings(disk).read().game('grid').value.level, 'easy');
-  assert.deepEqual(playerSettings(disk).read().game('multiply').value, { maximum: 9, choiceCount: 4 });
+  assert.deepEqual(playerSettings(disk).read().game('multiply').value, { maximum: 9, choiceCount: 8 });
 });
 
 test('claiming earlier data as Adult preserves legacy settings without freezing record-only defaults', () => {
@@ -200,15 +200,30 @@ test('Array Multiply keeps the saved numeric maximum and scopes choice counts to
   const guest = playerSettings(disk);
   assert.deepEqual(guest.read().game('multiply').value, { maximum: 12, choiceCount: 6 });
   assert.equal(guest.saveGame('multiply', (latest) => ({ ...latest, choiceCount: 5 })), '');
-  assert.deepEqual(JSON.parse(disk.getItem(gameSettingsKey)).games, { multiply: 12, multiplyChoices: 5 });
+  assert.deepEqual(JSON.parse(disk.getItem(gameSettingsKey)).games, { multiply: 12, multiplyChoices: 5, multiplyChoiceCount: 5 });
   assert.equal(guest.saveGame('multiply', (latest) => ({ ...latest, choiceCount: 7 })), cannotSave);
   const ada = addPlayer('Ada', true, disk).player;
   addPlayer('Bo', false, disk);
   assert.deepEqual(playerSettings(disk).read().game('multiply').value, { maximum: 5, choiceCount: 6 });
   const bo = playerSettings(disk);
-  assert.equal(bo.saveGame('multiply', () => ({ maximum: 9, choiceCount: 4 })), '');
+  assert.equal(bo.saveGame('multiply', () => ({ maximum: 9, choiceCount: 8 })), '');
   choosePlayer(ada.id, disk);
   assert.deepEqual(playerSettings(disk).read().game('multiply').value, { maximum: 12, choiceCount: 5 });
+});
+
+test('Array Multiply plays saved 4-choice settings with 5 and keeps 8 choices readable by older builds', () => {
+  const disk = fresh({ [gameSettingsKey]: JSON.stringify({ rounds: {}, games: { multiply: 9, multiplyChoices: 4 } }) });
+  const guest = playerSettings(disk);
+  assert.deepEqual(guest.read().game('multiply').value, { maximum: 9, choiceCount: 5 });
+  assert.deepEqual(JSON.parse(disk.getItem(gameSettingsKey)).games, { multiply: 9, multiplyChoices: 4 }, 'reading does not rewrite');
+  assert.equal(guest.saveGame('multiply', (latest) => ({ ...latest, choiceCount: 4 })), cannotSave);
+  assert.equal(guest.saveGame('multiply', (latest) => ({ ...latest, choiceCount: 8 })), '');
+  assert.deepEqual(JSON.parse(disk.getItem(gameSettingsKey)).games, { multiply: 9, multiplyChoices: 6, multiplyChoiceCount: 8 });
+  assert.deepEqual(guest.read().game('multiply').value, { maximum: 9, choiceCount: 8 });
+  // An older build that only knows multiplyChoices changes it to 5.
+  const saved = JSON.parse(disk.getItem(gameSettingsKey));
+  disk.setItem(gameSettingsKey, JSON.stringify({ ...saved, games: { ...saved.games, multiplyChoices: 5 } }));
+  assert.deepEqual(guest.read().game('multiply').value, { maximum: 9, choiceCount: 5 });
 });
 
 test('game settings read legacy preferences without rewriting records or sound', () => {

@@ -74,7 +74,7 @@ async function checkLobbyPlayBar(browser, home) {
       assert.equal(await bar.isVisible(), false, 'Customize hides the Play bar');
       await page.getByRole('radio', { name: 'Practice', exact: true }).locator('..').tap();
       const lastSetting = page.getByRole('combobox', { name: 'Answer choices', exact: true });
-      await lastSetting.selectOption('4');
+      await lastSetting.selectOption('8');
       await closeCustomize(page);
       assert(await customizeTrigger.evaluate((button) => button === document.activeElement), 'Customize restores focus');
 
@@ -1609,7 +1609,7 @@ async function checkArcadeRounds(browser, base, screenshots) {
         ['Number Bonds', [/5 tiles.*10/, /6 tiles.*20/, /7 tiles.*50/]],
         ['Quicksum', [/2 numbers up to 5/, /3 numbers up to 9/, /4 numbers up to 9/]],
         ['WordMix', [/3 letters/, /5 letters/, /7 letters/]],
-        ['Array Multiply', [/5.*4 choices/, /9.*5 choices/, /12.*6 choices/]],
+        ['Array Multiply', [/5.*5 choices/, /9.*6 choices/, /12.*8 choices/]],
         ['Missing Number', []],
         ['First Letter', []],
       ]) {

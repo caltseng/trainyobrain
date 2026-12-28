@@ -622,7 +622,7 @@
 }
 .array-equation [data-active=true] { border-color: var(--tyb-accent); }
 .array-choices { max-width: 320px; }
-.array-choices[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.array-choices[data-count="8"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .array-choices[data-count="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @container (width < 300px) {
   .array-choices[data-count="6"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
