@@ -8,6 +8,7 @@ const { openCustomize, closeCustomize, customize } = require('./customize.cjs');
 const { findCombination } = require('../src/board.ts');
 const { findGroup } = require('../src/game.ts');
 const { findBonds } = require('../src/number-bonds.ts');
+const { arrayChoicePresets, arrayMaximumPresets } = require('../src/array-multiply.ts');
 
 const lockInCopy = 'Lock in 10s to help.';
 
@@ -45,6 +46,20 @@ async function checkLobbyPlayBar(browser, home) {
       const bar = page.locator('.lobby-play-actions');
       const gameName = bar.locator('.lobby-play-game');
       await play.waitFor();
+      const sound = page.getByRole('switch', { name: 'Sound', exact: true });
+      assert.equal(await sound.count(), 1, 'the lobby has one sound control');
+      const soundBox = await sound.boundingBox();
+      const menuBox = await page.getByRole('button', { name: 'Menu', exact: true }).boundingBox();
+      assert(soundBox && menuBox && soundBox.width >= 44 && soundBox.height >= 44);
+      assert(soundBox.x + soundBox.width <= menuBox.x && menuBox.x - soundBox.x - soundBox.width <= 8);
+      assert(Math.abs(soundBox.y - menuBox.y) <= 2, 'sound and menu share the header row');
+      const headingBox = await page.getByRole('heading', { name: 'Difficulty', exact: true }).boundingBox();
+      const customizeTrigger = page.getByRole('button', { name: 'Customize' });
+      const customizeBox = await customizeTrigger.boundingBox();
+      assert(headingBox && customizeBox && customizeBox.height >= 44);
+      assert(headingBox.x + headingBox.width <= customizeBox.x &&
+        Math.abs(headingBox.y + headingBox.height / 2 - customizeBox.y - customizeBox.height / 2) <= 2,
+        'Difficulty and Customize share a row');
       assert.equal(await page.locator('.lobby-form [type=submit]').count(), 1, 'the lobby has one submit control');
       if (!phone) {
         assert.equal(await bar.evaluate((element) => getComputedStyle(element).position), 'static');
@@ -69,7 +84,6 @@ async function checkLobbyPlayBar(browser, home) {
       assert.equal(await assertPinned('Quicksum'), top);
       await page.getByRole('radio', { name: 'Array Multiply', exact: true }).locator('..').tap();
       assert.equal(await assertPinned('Array Multiply'), top);
-      const customizeTrigger = page.getByRole('button', { name: 'Customize' });
       await customizeTrigger.tap();
       assert.equal(await bar.isVisible(), false, 'Customize hides the Play bar');
       await page.getByRole('radio', { name: 'Practice', exact: true }).locator('..').tap();
@@ -77,6 +91,8 @@ async function checkLobbyPlayBar(browser, home) {
       await lastSetting.selectOption('4');
       await closeCustomize(page);
       assert(await customizeTrigger.evaluate((button) => button === document.activeElement), 'Customize restores focus');
+      assert.match(await page.locator('.lobby-setup-summary').innerText(), /Practice$/);
+      assert.doesNotMatch(await page.locator('.lobby-setup-summary').innerText(), /\brounds?\b/);
 
       const help = page.getByRole('button', { name: 'How to play', exact: true });
       await help.tap();
@@ -87,8 +103,11 @@ async function checkLobbyPlayBar(browser, home) {
 
       await customizeTrigger.focus();
       await page.keyboard.press('Tab');
+      assert(await page.getByRole('group', { name: 'Difficulty' }).getByRole('radio').evaluateAll(
+        (radios) => radios.includes(document.activeElement)), 'the presets follow Customize in keyboard order');
+      await page.keyboard.press('Tab');
       assert(await play.evaluate((button) => button === document.activeElement && button.matches(':focus-visible')),
-        'Play follows Customize in keyboard order with a visible focus indicator');
+        'Play follows the presets in keyboard order with a visible focus indicator');
       await page.keyboard.press('Enter');
       await page.getByRole('button', { name: 'Quit', exact: true }).waitFor();
       assert.equal(await bar.count(), 0, 'starting play removes the lobby bar');
@@ -362,7 +381,7 @@ async function checkHeaderAndQuicksum(browser, base) {
       await assertFits(page);
     };
     await verify();
-    await page.locator('.lobby-customize-row').getByText('Arcade · 10 rounds').waitFor();
+    await page.getByText(/Arcade · 10 rounds$/).waitFor();
     let lastMode = 'Arcade';
     for (const [name, slug] of games) {
       await page.goto(`${home}?game=${slug}`);
@@ -1434,7 +1453,7 @@ async function playLobby(page, touch, screenshots, width) {
   if (width === 1440) await assertBrandIcons(page);
   assert.equal(await page.getByRole('navigation', { name: 'Direct game links' }).count(), 0, 'the lobby shows only its own brand');
   assert.equal(await page.getByRole('group', { name: 'Number board' }).count(), 0);
-  await page.locator('.lobby-customize-row').getByText('Arcade · 10 rounds').waitFor();
+  await page.getByText(/Arcade · 10 rounds$/).waitFor();
   await page.getByText('Add fast, pick the total', { exact: true }).waitFor();
   await assertFits(page);
   const shelf = page.getByRole('group', { name: 'Choose a game' });
@@ -1564,7 +1583,7 @@ async function checkArcadeRounds(browser, base, screenshots) {
       await dialog.getByRole('combobox', { name: 'Numbers to add' }).selectOption('8');
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
-      assert.match(await page.locator('.lobby-customize-row').innerText(), /Arcade.*10 rounds/);
+      assert.match(await page.locator('.lobby-setup-summary').innerText(), /3 numbers up to 9 · Arcade · 10 rounds/);
       await openCustomize(page);
       assert.equal(await dialog.getByRole('combobox', { name: 'Numbers to add' }).inputValue(), '3');
       await closeCustomize(page, 'Cancel');
@@ -1609,19 +1628,24 @@ async function checkArcadeRounds(browser, base, screenshots) {
         ['Number Bonds', [/5 tiles.*10/, /6 tiles.*20/, /7 tiles.*50/]],
         ['Quicksum', [/2 numbers up to 5/, /3 numbers up to 9/, /4 numbers up to 9/]],
         ['WordMix', [/3 letters/, /5 letters/, /7 letters/]],
-        ['Array Multiply', [/5.*4 choices/, /9.*5 choices/, /12.*6 choices/]],
+        ['Array Multiply', arrayMaximumPresets.map((max, index) =>
+          new RegExp(`Factors up to ${max}.*${arrayChoicePresets[index]} choices.*Arcade.*10 rounds`))],
         ['Missing Number', []],
         ['First Letter', []],
       ]) {
         await page.getByRole('radio', { name, exact: true }).locator('..').click();
         assert.equal(await difficulty.getByRole('radio').count(), hints.length);
+        if (!hints.length) {
+          assert.equal(await page.getByRole('heading', { name: 'Difficulty' }).count(), 0);
+          assert(await page.getByRole('button', { name: 'Customize' }).isVisible());
+        }
         for (const [index, hint] of hints.entries()) {
           const radio = difficulty.getByRole('radio', { name: ['Easy', 'Medium', 'Hard'][index], exact: true });
           const label = radio.locator('..');
           assert.equal(await label.locator('img').count(), index + 1);
           await label.click();
           assert(await radio.isChecked());
-          assert.match(await page.locator('#difficulty-hint').textContent(), hint);
+          assert.match(await page.locator('.lobby-setup-summary').textContent(), hint);
         }
       }
       await page.reload();
@@ -1631,7 +1655,7 @@ async function checkArcadeRounds(browser, base, screenshots) {
       const dialog = await openCustomize(page);
       await dialog.getByRole('combobox', { name: 'Numbers to add' }).selectOption('5');
       await closeCustomize(page);
-      assert.equal(await page.locator('#difficulty-hint').textContent(), 'Custom difficulty');
+      assert.equal(await page.locator('.lobby-setup-summary').textContent(), 'Custom difficulty · Arcade · 10 rounds');
     } finally {
       await page.close();
     }
@@ -2891,7 +2915,7 @@ async function playPlayers(page, touch, screenshots, width) {
   const headbandFill = (badge) => badge.locator('svg.player-badge > path').nth(1).getAttribute('fill');
   const bar = page.locator('.training-intro');
   const status = page.locator('.player-status');
-  const modeSummary = page.locator('.lobby-customize-row');
+  const modeSummary = page.locator('.lobby-setup-summary');
   const pick = (name) => page.getByRole('radio', { name, exact: true });
   const selectGame = (name) => press(pick(name).locator('..'));
   const start = page.getByRole('button', { name: "Let's play" });
@@ -3388,10 +3412,9 @@ async function checkGridSound(browser, base, screenshots) {
     await chooseGrid();
     await assertSound(true);
     if (!touch) {
-      await page.getByRole('button', { name: "Let's play" }).focus();
-      await page.keyboard.press('Tab');
-      assert(await sound.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));
+      await page.getByRole('button', { name: 'Menu', exact: true }).focus();
       await page.keyboard.press('Shift+Tab');
+      assert(await sound.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));
     }
     assert.equal(await notesPlayed(page), 0, 'the lobby does not play sound');
     if (width === 390) await page.screenshot({ path: path.join(screenshots, 'sound-after-lobby-390.png'), fullPage: true });

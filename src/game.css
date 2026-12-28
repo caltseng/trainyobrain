@@ -815,6 +815,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .training-brand img { display: block; height: auto; }
 .training-brand-mark { flex: none; width: clamp(42px, 14vw, 52px); }
 .training-brand-wordmark { min-width: 0; width: 252px; }
+.training-brand > .sound-toggle { margin-inline-start: auto; }
+.training-brand > .lobby-menu { margin-inline-start: 0; }
 .training-intro h2 { margin: 0; font-size: clamp(1rem, 4vw, 1.25rem); line-height: 1.2; }
 .training-intro h2 span { display: inline-block; color: var(--tyb-lime); }
 .lobby-form, .lobby-controls { display: grid; min-width: 0; gap: 12px; align-content: start; }
@@ -1004,7 +1006,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .game-shelf input:checked + .shelf-art { outline: 2px solid var(--tyb-lime); outline-offset: 2px; }
 .game-shelf input:checked + .shelf-art .shelf-selected { display: grid; }
 .lobby-form input:focus-visible + span { outline: 2px dashed var(--tyb-ink); outline-offset: 4px; }
-.lobby-difficulty legend { margin-block-end: 6px; font-weight: 750; }
+.lobby-setup { display: grid; gap: 6px; }
+.lobby-setup-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lobby-setup-heading h3 { margin: 0; font-size: 1rem; font-weight: 750; }
+.game .lobby-customize-trigger { display: inline-flex; flex: none; align-items: center; gap: 6px; }
 .difficulty-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .difficulty-choices label { position: relative; cursor: pointer; }
 .difficulty-choices label > span {
@@ -1019,9 +1024,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 .difficulty-choices input:checked + span { border-color: var(--tyb-lime); box-shadow: inset 0 0 0 1px var(--tyb-lime); }
 .difficulty-brains { display: flex; gap: 1px; }
-.lobby-difficulty p { min-height: 1.25em; margin: 6px 0 0; color: var(--tyb-muted); font-size: .875rem; }
-.lobby-customize-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.lobby-customize-row > span { color: var(--tyb-muted); font-size: .875rem; }
+.lobby-setup-summary { margin: 0; color: var(--tyb-muted); font-size: .875rem; }
 .lobby-customize h2 { margin: 0 0 12px; }
 .lobby-form.lobby-customize-form { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .lobby-customize-actions { display: flex; justify-content: flex-end; gap: 8px; }
@@ -1210,13 +1213,12 @@ svg.arcade-runner { width: 28px; height: 28px; }
   }
   .lobby-play-game {
     display: block;
-    flex: 1;
+    flex: 0 1 max-content;
     min-width: 0;
     overflow-wrap: anywhere;
     font: 850 .95rem/1.2 var(--tyb-display);
   }
   .lobby-form button.lobby-play {
-    flex: none;
     min-height: var(--lobby-bar-row);
     padding-inline: 14px;
     font-size: 1rem;
