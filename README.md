@@ -88,6 +88,8 @@ Look at a picture and choose the letter its name starts with. [Play First Letter
 
 In the lobby, pick a game and a mode, then select **Let's play**. **Practice** has no round limit. In **Arcade**, you choose how many rounds to play and see your average time per question at the end.
 
+On phones, the selected game's name and **Let's play** stay at the bottom while you browse games or adjust settings.
+
 On your first lobby visit, you can choose a nickname, a headband, and a grade, or skip setup and play as a guest. Guest data and [player profiles](docs/games.md#players) stay in this browser; there are no accounts or cross-device sync. Profiles keep players' settings and records separate.
 
 A grade gives you suggested games and starting settings, with your last-played game shown when available. Any settings you change are saved for that player and override the starting suggestions. Choose **General** to play without grade suggestions. **See all** shows every game in catalog order.
@@ -110,4 +112,6 @@ Run `npm test` for unit tests and `npm run check` for type checking. Run `npm ru
 
 ### Build and release
 
-`npm run build` writes a static site to `dist/`; `npm run preview` serves it locally. The [publish workflow](.github/workflows/publish.yml) packages passing pushes to `main` as immutable [`build-<commit>` releases](https://github.com/caltseng/trainyobrain/releases). Verify the downloaded archive against its `.sha256` file before extracting it. The [Pages workflow](.github/workflows/pages.yml) deploys the tested build from the tip of `main` to GitHub Pages for `trainyobrain.com`.
+`npm run build` writes a portable static site to `dist/`; `npm run preview` serves it locally. App URLs are relative; social preview metadata uses absolute `trainyobrain.com` URLs so crawlers can find the homepage and share image.
+
+The [publish workflow](.github/workflows/publish.yml) packages passing pushes to `main` as immutable [`build-<commit>` releases](https://github.com/caltseng/trainyobrain/releases). Verify the downloaded archive against its `.sha256` file before extracting it. The [Pages workflow](.github/workflows/pages.yml) deploys the tested build from the tip of `main` to GitHub Pages for `trainyobrain.com`.
