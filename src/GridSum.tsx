@@ -225,15 +225,13 @@ export function GridSum({ arcade, initialSettings }: {
         aria-label="Play"
         onKeyDown={preventRepeatActivation}
       >
-        <div className="board-heading">
+        <div className="grid-sum-tools">
           <div className="speed" data-challenge={prefs.timed}>
             <span>{prefs.timed ? 'Challenge' : 'Time'}</span>
             <time role="timer" aria-label="Elapsed time">
               {clock(elapsed)}
             </time>
           </div>
-        </div>
-        <div className="grid-sum-tools">
           {(!arcade || best !== undefined) && <p className="pace">
             {best !== undefined
               ? `${prefs.timed ? 'Beat your best' : 'Your best'}: ${clock(best)}`

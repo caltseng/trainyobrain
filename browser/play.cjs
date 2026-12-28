@@ -1442,6 +1442,24 @@ async function checkGridControls(browser, base, screenshots) {
           await activate(page.getByRole('button', { name: "Let's play", exact: true }));
         }
 
+        if (touch) {
+          const sound = page.getByRole('switch', { name: 'Sound', exact: true });
+          const timer = page.getByRole('timer', { name: 'Elapsed time' });
+          const [toggle, clock, tools] = await Promise.all([
+            sound.boundingBox(), timer.boundingBox(), page.locator('.grid-sum-tools').boundingBox(),
+          ]);
+          assert(toggle && clock && tools, 'the sound switch and timer are visible');
+          assert(toggle.width >= 44 && toggle.height >= 44, 'sound retains its touch target');
+          assert(clock.y >= toggle.y && clock.y + clock.height <= toggle.y + toggle.height,
+            `the clock and sound switch share one row at ${width}px`);
+          assert(clock.x >= tools.x && clock.x + clock.width <= toggle.x
+            && toggle.x + toggle.width <= tools.x + tools.width, 'the controls fit without overlap');
+          if (arcade) {
+            const progress = await page.locator('.arcade-progress').boundingBox();
+            assert(progress && progress.y + progress.height <= tools.y, 'Arcade progress stays visible above the controls');
+          }
+        }
+
         const board = page.getByRole('group', { name: 'Number board' });
         const tiles = board.locator('[data-tile]');
         const prompt = page.locator('.grid-sum-prompt');
