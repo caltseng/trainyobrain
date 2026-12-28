@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const createServer = require('./server.cjs');
+const checkFirstVisit = require('./first-visit.cjs');
 const { findCombination } = require('../src/board.ts');
 const { findGroup } = require('../src/game.ts');
 const { findBonds } = require('../src/number-bonds.ts');
@@ -2442,7 +2443,7 @@ async function checkQuit(browser, base, screenshots) {
   }
 }
 
-async function checkHosting(browser, home) {
+async function checkHosting(browser, home, expectWelcome = false) {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -2455,6 +2456,13 @@ async function checkHosting(browser, home) {
     await page.locator('.quicksum-problem strong').waitFor();
     await page.getByRole('button', { name: 'Quit', exact: true }).click();
     await page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }).click();
+    const firstVisit = page.locator('.first-visit');
+    if (expectWelcome) await firstVisit.waitFor();
+    else await page.locator('.first-visit, .training-home').waitFor();
+    if (await firstVisit.isVisible()) {
+      await firstVisit.locator('.training-brand-wordmark').evaluate((image) => image.decode());
+      await firstVisit.getByRole('button', { name: 'Skip for now' }).click();
+    }
     await page.locator('.training-home').waitFor();
     assert.equal(page.url(), home, 'Quit returns to the lobby on the same host');
     assert.equal((await page.goto(new URL('?game=wordmix', home).href)).status(), 200);
@@ -2482,8 +2490,8 @@ async function checkLocalHosting(browser, dist, base) {
   const rootSite = createServer(dist, '/');
   await new Promise((resolve) => rootSite.listen(0, '127.0.0.1', resolve));
   try {
-    await checkHosting(browser, `http://127.0.0.1:${rootSite.address().port}/`);
-    await checkHosting(browser, new URL('/trainyobrain/', base).href);
+    await checkHosting(browser, `http://127.0.0.1:${rootSite.address().port}/`, true);
+    await checkHosting(browser, new URL('/trainyobrain/', base).href, true);
   } finally {
     rootSite.close();
   }
@@ -3240,12 +3248,30 @@ async function run() {
     }
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    const home = siteUrl || new URL('/trainyobrain/', base).href;
+    if (process.argv.includes('--first-visit-only')) {
+      await checkFirstVisit(browser, home, screenshots);
+      console.log('First-visit checks passed.');
+      return;
+    }
+    if (!siteUrl && process.argv.length === 2) await checkFirstVisit(browser, home, screenshots);
+    // The rest of the suite exercises returning lobby visits rather than the welcome screen.
+    const storageState = {
+      cookies: [],
+      origins: [{ origin: new URL(home).origin, localStorage: [{ name: checkFirstVisit.dismissalKey, value: 'done' }] }],
+    };
+    const actualBrowser = browser;
+    browser = {
+      close: () => actualBrowser.close(),
+      newPage: (options) => actualBrowser.newPage({ storageState, ...options }),
+      newContext: (options) => actualBrowser.newContext({ storageState, ...options }),
+    };
     if (process.argv.includes('--array-multiply-only')) {
       await require('./array-multiply.cjs')(browser, base, screenshots);
       console.log('Array Multiply checks passed.');
       return;
     }
-    const flightHome = siteUrl || new URL('/trainyobrain/', base).href;
+    const flightHome = home;
     if (process.argv.includes('--most-played-only')) {
       await require('./most-played.cjs')(browser, flightHome, screenshots);
       console.log('Most played flight checks passed.');

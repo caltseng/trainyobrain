@@ -126,6 +126,11 @@ export function hasEarlierData(storage?: ReadStorage) {
   }
 }
 
+export function hasGuestData(storage: ReadStorage = localStorage) {
+  return dataKeys.some((key) => storage.getItem(key) !== null)
+    || profileOnlyKeys.some((key) => storage.getItem(key) !== null);
+}
+
 // The player for this tab is chosen once and changes only here, so another tab switching players
 // never redirects saves from a game in progress. The tab also remembers it in sessionStorage, so
 // following a link or reloading keeps this tab's player instead of the one last chosen elsewhere.

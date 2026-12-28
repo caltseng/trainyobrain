@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GridSum } from './GridSum.tsx';
 import { TrainingHome } from './TrainingHome.tsx';
+import { FirstVisitLobby } from './FirstVisit.tsx';
 import { ArcadeStats } from './ArcadeStats.tsx';
 import { GameSoundProvider, GameSoundWarning } from './GameSound.tsx';
 import { GameWithRules } from './GameRules.tsx';
@@ -55,7 +56,8 @@ createRoot(document.getElementById('play')!).render(
           <GameSoundWarning />
           <GameWithRules game={selected} onQuit={goToLobby}><Game /></GameWithRules>
         </>
-      ) : <TrainingHome onActiveGame={markCurrentGame} initialMode={exercise === 'arcade' ? 'arcade' : undefined} />}
+      ) : exercise === 'arcade' ? <TrainingHome onActiveGame={markCurrentGame} initialMode="arcade" />
+        : <FirstVisitLobby onActiveGame={markCurrentGame} />}
     </GameSoundProvider>
   ),
 );
