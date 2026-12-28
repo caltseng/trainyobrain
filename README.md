@@ -118,6 +118,6 @@ Run `npm test` for unit tests and `npm run check` for type checking. Run `npm ru
 
 `npm run build` writes a portable static site to `dist/`; `npm run preview` serves it locally. Assets and navigation use relative URLs; social preview metadata uses absolute `trainyobrain.com` URLs so crawlers can find the homepage and share image.
 
-The [publish workflow](.github/workflows/publish.yml) packages passing pushes to `main` as immutable [`build-<commit>` releases](https://github.com/caltseng/trainyobrain/releases). Verify the downloaded archive against its `.sha256` file before extracting it. The [Pages workflow](.github/workflows/pages.yml) deploys the tested build from the tip of `main` to GitHub Pages for `trainyobrain.com`.
+The [publish workflow](.github/workflows/publish.yml) packages passing pushes to `main` as immutable [`build-<commit>` releases](https://github.com/caltseng/trainyobrain/releases). Each release is titled by its merged pull request (or commit subject) and its notes list the pull requests merged since the previous build, followed by the commit, CI run and archive SHA-256. Verify the downloaded archive against its `.sha256` file before extracting it. The [Pages workflow](.github/workflows/pages.yml) deploys the tested build from the tip of `main` to GitHub Pages for `trainyobrain.com`.
 
 When adding a [game guide](public/games/), link it from the homepage, add its absolute standalone URL to the [sitemap](public/sitemap.xml), and keep its navigation and Play links relative.
