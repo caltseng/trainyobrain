@@ -1663,7 +1663,7 @@ async function checkArcadeRounds(browser, base, screenshots) {
         ['GridSum', [/4.*4/, /5.*5/, /6.*6/]],
         ['Ten Frame', [/Count up to 5/, /Count up to 10/, /missing from 10/]],
         ['Number Bonds', [/5 tiles.*10/, /6 tiles.*20/, /7 tiles.*50/]],
-        ['Quicksum', [/2 numbers up to 5/, /3 numbers up to 9/, /4 numbers up to 9/]],
+        ['Quicksum', [/2 numbers up to 5/, /3 numbers up to 9/, /4 numbers up to 20/]],
         ['WordMix', [/3 letters/, /5 letters/, /7 letters/]],
         ['Array Multiply', [/5.*4 choices/, /9.*5 choices/, /12.*6 choices/]],
         ['Missing Number', []],
@@ -1684,10 +1684,26 @@ async function checkArcadeRounds(browser, base, screenshots) {
       await page.getByRole('radio', { name: 'Quicksum', exact: true }).locator('..').click();
       assert(await difficulty.getByRole('radio', { name: 'Hard' }).isChecked());
       assert.equal(await lobbyRounds(page), 10);
-      const dialog = await openCustomize(page);
-      await dialog.getByRole('combobox', { name: 'Numbers to add' }).selectOption('5');
-      await closeCustomize(page);
+      for (const mode of ['Arcade', 'Practice']) {
+        await customize(page, async (dialog) => {
+          assert.equal(await dialog.getByRole('combobox', { name: 'Numbers to add' }).inputValue(), '4');
+          assert.equal(await dialog.getByRole('combobox', { name: 'Maximum number' }).inputValue(), '20');
+          await dialog.getByRole('radio', { name: mode, exact: true }).locator('..').click();
+        });
+        await page.evaluate(() => { Math.random = () => 0.999; });
+        await page.getByRole('button', { name: "Let's play", exact: true }).click();
+        const problem = page.locator('#quicksum-numbers');
+        await problem.waitFor();
+        assert.deepEqual((await problem.innerText()).split('+').map(Number), [20, 20, 20, 20], mode);
+        await page.locator('.quicksum-choices').getByRole('button', { name: '80', exact: true }).waitFor();
+        await page.reload();
+      }
+      await customize(page, (dialog) => dialog.getByRole('combobox', { name: 'Maximum number' }).selectOption('9'));
+      await page.reload();
       assert.equal(await page.locator('#difficulty-hint').textContent(), 'Custom difficulty');
+      const dialog = await openCustomize(page);
+      assert.equal(await dialog.getByRole('combobox', { name: 'Numbers to add' }).inputValue(), '4');
+      assert.equal(await dialog.getByRole('combobox', { name: 'Maximum number' }).inputValue(), '9');
     } finally {
       await page.close();
     }
