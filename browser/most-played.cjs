@@ -50,29 +50,28 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       const shelf = page.getByRole('group', { name: 'Choose a game' });
       const names = () => shelf.getByRole('radio').evaluateAll((radios) => radios.map((radio) => radio.parentElement.dataset.game));
       await shelf.getByRole('radio', { name: 'Quicksum' }).waitFor();
-      assert.deepEqual(await names(), order);
-      assert.equal(await shelf.getByRole('button').count(), 0);
-      assert.equal(await (await flightToggle(page)).isChecked(), false);
-      await page.getByRole('checkbox', { name: 'Most played' }).check();
+      await shelf.getByRole('heading', { name: 'Pick a game' }).waitFor();
+      assert.deepEqual(await names(), order.slice(0, phone ? 4 : 5));
+      await page.locator('.training-home').screenshot({ path: path.join(screenshots, `most-played-${width}.png`) });
+      assert.equal(await (await flightToggle(page)).isChecked(), true);
       if (width === 390) {
         await page.locator('.training-home').screenshot({ path: path.join(screenshots, 'feature-flights-390.png') });
       }
       await page.keyboard.press('Escape');
       assert(await menu(page).evaluate((button) => button === document.activeElement));
-      await shelf.getByRole('heading', { name: 'Pick a game' }).waitFor();
-      assert.deepEqual(await names(), order.slice(0, phone ? 4 : 5));
-
       const expansion = shelf.getByRole('button', { name: 'See all' });
       await expansion.focus();
+      assert(await expansion.evaluate((button) => button.matches(':focus-visible')));
       await page.keyboard.press('Enter');
       assert.deepEqual(await names(), order);
       const selected = order.at(-1);
-      await shelf.locator(`label[data-game="${selected}"]`).click();
+      const tile = shelf.locator(`label[data-game="${selected}"]`);
+      if (phone) await tile.tap();
+      else await tile.click();
       await shelf.getByRole('button', { name: 'Show less' }).click();
       assert(await expansion.evaluate((button) => button === document.activeElement));
       assert.equal(await page.locator('.game-hero').getAttribute('data-game'), selected);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-      await page.locator('.training-home').screenshot({ path: path.join(screenshots, `most-played-${width}.png`) });
 
       await (await flightToggle(page)).uncheck();
       assert.deepEqual(await names(), order);
@@ -80,6 +79,7 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       assert(await shelf.getByRole('radio', { name: gameCatalog[selected].name }).isChecked());
       await page.reload();
       assert.equal(await (await flightToggle(page)).isChecked(), false);
+      assert.equal(await shelf.getByRole('button').count(), 0);
     } finally {
       await page.close();
     }
@@ -87,6 +87,8 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
 
   const page = await browser.newPage({ reducedMotion: 'reduce' });
   try {
+    await page.goto(home);
+    await (await flightToggle(page)).uncheck();
     await page.goto(`${home}?flight=most-played`);
     await page.getByRole('heading', { name: 'Pick a game' }).waitFor();
     assert.equal(page.url(), home, 'the preview URL enables the flight without leaving a sticky URL override');
@@ -139,21 +141,21 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       ],
     })), rosterKey);
     await page.reload();
-    assert.equal(await (await flightToggle(page)).isChecked(), false, 'Ada does not inherit guest flight or history');
-    await page.getByRole('checkbox', { name: 'Most played' }).check();
+    assert.equal(await (await flightToggle(page)).isChecked(), true);
     await page.getByRole('heading', { name: 'Pick a game' }).waitFor();
+    await page.getByRole('checkbox', { name: 'Most played' }).uncheck();
     await page.keyboard.press('Escape');
     async function switchTo(name) {
       await page.locator('#player-toggle').click();
       await page.getByRole('list', { name: 'Players' }).getByRole('button', { name, exact: true }).click();
     }
     await switchTo('Bo');
-    assert.equal(await (await flightToggle(page)).isChecked(), false);
+    assert.equal(await (await flightToggle(page)).isChecked(), true, "Bo does not inherit Ada's opt-out");
     await page.keyboard.press('Escape');
     await switchTo('Ada');
-    assert.equal(await (await flightToggle(page)).isChecked(), true);
+    assert.equal(await (await flightToggle(page)).isChecked(), false);
     await page.reload();
-    assert.equal(await (await flightToggle(page)).isChecked(), true);
+    assert.equal(await (await flightToggle(page)).isChecked(), false);
   } finally {
     await page.close();
   }
