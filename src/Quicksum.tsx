@@ -6,6 +6,8 @@ import type { ArcadePlay } from './arcade.ts';
 import { defaultQuicksumSettings, generateQuicksum, validQuicksumMaximum } from './quicksum.ts';
 import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
+import { useGameSettings } from './use-game-settings.ts';
+import { mergeEditedSettings } from './player-settings.ts';
 
 type QuicksumSettingsValue = typeof defaultQuicksumSettings;
 
@@ -14,8 +16,10 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
   const gameNow = useGameClock();
   const paused = useGamePaused();
   const practiceComplete = usePracticeComplete();
-  const [settings, setSettings] = useState(arcade?.settings ?? initialSettings ?? defaultQuicksumSettings);
+  const preferences = useGameSettings('quicksum');
+  const [settings, setSettings] = useState(arcade?.settings ?? initialSettings ?? preferences.value);
   const [draft, setDraft] = useState(settings);
+  const savedDraftBase = useRef(settings);
   const [problem, setProblem] = useState(() => generateQuicksum(settings));
   const [incorrect, setIncorrect] = useState(false);
   const [elapsed, setElapsed] = useState<number | null>(null);
@@ -119,8 +123,16 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
             onSubmit={(event) => {
               event.preventDefault();
               if (!validMaximum) return;
-              start(draft);
-              setSettings(draft);
+              let applied = draft;
+              const warning = preferences.save((latest) => {
+                applied = mergeEditedSettings(latest, savedDraftBase.current, draft);
+                return applied;
+              });
+              if (warning) applied = draft;
+              else savedDraftBase.current = applied;
+              setDraft(applied);
+              start(applied);
+              setSettings(applied);
             }}
           >
             <QuicksumSettings value={draft} onChange={setDraft} />
@@ -128,6 +140,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
           </form>
         </details>
       </aside>}
+      {preferences.warning && <p role="status">{preferences.warning}</p>}
     </>
   );
 }

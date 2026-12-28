@@ -5,14 +5,16 @@ import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.ts
 import { WordMixSettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
-import { defaultWordMixMaximum, drawWordMixArcade, generateWordMix } from './wordmix.ts';
+import { useGameSettings } from './use-game-settings.ts';
+import { drawWordMixArcade, generateWordMix } from './wordmix.ts';
 
 export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<number>; initialSettings?: number }) {
   const { play, cancel } = useGameSound();
   const now = useGameClock();
   const paused = useGamePaused();
   const practiceComplete = usePracticeComplete();
-  const [maximum, setMaximum] = useState(arcade?.settings ?? initialSettings ?? defaultWordMixMaximum);
+  const preferences = useGameSettings('wordmix');
+  const [maximum, setMaximum] = useState(arcade?.settings ?? initialSettings ?? preferences.value);
   const [draft, setDraft] = useState(maximum);
   const [{ puzzle, used }, setRound] = useState(() => arcade
     ? drawWordMixArcade(maximum)
@@ -161,6 +163,7 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
           <summary>Game settings</summary>
           <form className="settings" onSubmit={(event) => {
             event.preventDefault();
+            preferences.save(() => draft);
             setMaximum(draft);
             start(draft);
           }}>
@@ -169,6 +172,7 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
           </form>
         </details>
       </aside>}
+      {preferences.warning && <p role="status">{preferences.warning}</p>}
     </>
   );
 }

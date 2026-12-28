@@ -91,7 +91,7 @@ function saveProfile(preferences: Preferences, records: Records, storage?: Pick<
   }
 }
 
-type BoardSettings = Pick<Preferences, 'level' | 'mode' | 'timed'>;
+export type BoardSettings = Pick<Preferences, 'level' | 'mode' | 'timed'>;
 
 type BoardSave =
   | { status: 'saved' | 'failed'; previous: Records; records: Records }
@@ -120,7 +120,7 @@ export function saveSoundPreference(sound: boolean) {
     : cannotSave;
 }
 
-export function recordBoard(records: Records, preferences: Preferences, groups: number, elapsed: number): Records {
+export function recordBoard(records: Records, preferences: BoardSettings, groups: number, elapsed: number): Records {
   return {
     boards: records.boards + 1,
     groups: records.groups + groups,
@@ -130,7 +130,7 @@ export function recordBoard(records: Records, preferences: Preferences, groups: 
 
 export function recordAnswer(
   records: Records,
-  preferences: Preferences,
+  preferences: BoardSettings,
   split: 'leftovers' | 'total',
   elapsed: number,
 ) {

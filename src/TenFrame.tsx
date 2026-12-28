@@ -22,6 +22,7 @@ import {
 import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, type BestTimes } from './timing.ts';
 import { bestLabel } from './players.ts';
+import { useGameSettings } from './use-game-settings.ts';
 
 type FrameSettingsValue = { mode: FrameMode; size: FrameSize };
 
@@ -31,7 +32,9 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   const paused = useGamePaused();
   const practiceComplete = usePracticeComplete();
   const settings = arcade?.settings ?? initialSettings;
-  const [profile, setProfile] = useState(() => ({ ...readFrameProfile(), ...settings }));
+  const preferences = useGameSettings('frame');
+  const pendingSettings = useRef<Partial<FrameSettingsValue>>({});
+  const [profile, setProfile] = useState(() => ({ ...readFrameProfile(), ...preferences.value, ...settings }));
   const [frame, setFrame] = useState<Frame | null>(() => settings ? generateFrame(profile.mode, profile.size) : null);
   const [answer, setAnswer] = useState<CorrectAnswer | null>(null);
   const [feedback, setFeedback] = useState('');
@@ -67,16 +70,16 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
     return () => window.clearTimeout(timer);
   }, [paused, answer, frame, profile.mode, profile.size, arcade?.finished]);
 
-  function persist(changes: { mode?: FrameMode; size?: FrameSize } = {}, updateBest = (best: BestTimes) => best) {
+  function persist(updateBest: (best: BestTimes) => BestTimes) {
     // After a failed write, this tab's best times hold progress the save is missing.
     const unsaved = profile.warning === cannotSave;
-    const result = updateFrameProfile(changes, (latest) => updateBest(unsaved ? profile.best : latest));
+    const result = updateFrameProfile({}, (latest) => updateBest(unsaved ? profile.best : latest));
     if (result.status === 'unreadable') {
       // Keep playing from memory; never replace an unreadable save with these records.
-      setProfile({ ...profile, ...changes, best: updateBest(profile.best), warning: result.warning });
+      setProfile({ ...profile, best: updateBest(profile.best), warning: result.warning });
       return profile.best;
     }
-    setProfile({ ...profile, ...changes, best: result.profile.best, warning: result.status === 'saved' ? '' : cannotSave });
+    setProfile({ ...profile, best: result.profile.best, warning: result.status === 'saved' ? '' : cannotSave });
     return unsaved ? profile.best : result.previous;
   }
 
@@ -102,7 +105,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
     let best = false;
     if (arcade) arcade.onComplete(result.elapsed);
     else if (result.firstTry) {
-      const previous = persist({}, (times) => recordFrameAnswer(times, frame, result));
+      const previous = persist((times) => recordFrameAnswer(times, frame, result));
       best = beatsBest(previous, `${frame.size}:${frame.mode}`, result.elapsed);
     }
     if (best) setNewBest(result.elapsed);
@@ -234,13 +237,20 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
           <summary>Game settings</summary>
           <div className="settings">
             <FrameSettings value={profile} onChange={(changes) => {
-              persist(changes);
+              const edits = { ...pendingSettings.current, ...changes };
+              let applied: FrameSettingsValue = { ...profile, ...edits };
+              const warning = preferences.save((latest) => {
+                applied = { ...latest, ...edits };
+                return applied;
+              });
+              pendingSettings.current = warning ? edits : {};
+              setProfile({ ...profile, ...(warning ? edits : applied) });
               setFrame(null);
               resetAnswer();
             }} />
           </div>
         </details>}
-        {profile.warning && <p role="status">{profile.warning}</p>}
+        {(profile.warning || preferences.warning) && <p role="status">{profile.warning || preferences.warning}</p>}
       </aside>
     </>
   );

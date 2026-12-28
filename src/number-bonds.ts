@@ -16,7 +16,7 @@ type BondPuzzle = Pick<BondSettings, 'tiles' | 'maximum'>;
 
 type Bond = readonly [number, number, number];
 const key = 'trainyobrain.number-bonds.v1';
-const defaultBondSettings: BondSettings = { tiles: 5, maximum: 10, layout: 'petals' };
+export const defaultBondSettings: BondSettings = { tiles: 5, maximum: 10, layout: 'petals' };
 // Quick choices for the maximum; Custom offers any whole number from 3 to 100.
 export const bondMaximumPresets: readonly number[] = [10, 20, 50];
 
@@ -185,12 +185,12 @@ type BondSave =
 // Best times are merged into the latest save; an unreadable save is left untouched
 // rather than replaced with fallback records.
 export function updateBondProfile(
-  settings: BondSettings,
+  settings: BondSettings | undefined,
   updateBest: (latest: BestTimes) => BestTimes = (latest) => latest,
   storage?: Pick<Storage, 'getItem' | 'setItem'>,
 ): BondSave {
   const saved = readBondProfile(storage);
   if (saved.warning) return { status: 'unreadable', warning: saved.warning };
-  const profile = { settings, best: updateBest(saved.best) };
+  const profile = { settings: settings ?? saved.settings, best: updateBest(saved.best) };
   return { status: saveBondProfile(profile, storage) ? 'saved' : 'failed', previous: saved.best, profile };
 }

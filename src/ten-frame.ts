@@ -58,7 +58,8 @@ interface FrameProfile {
   best: BestTimes;
 }
 
-const initialProfile: FrameProfile = { mode: 'count', size: 10, best: {} };
+export const initialFrameSettings: Pick<FrameProfile, 'mode' | 'size'> = { mode: 'count', size: 10 };
+const initialProfile: FrameProfile = { ...initialFrameSettings, best: {} };
 
 export function isFrameMode(value: unknown): value is FrameMode {
   return typeof value === 'string' && Object.hasOwn(frameModes, value);
