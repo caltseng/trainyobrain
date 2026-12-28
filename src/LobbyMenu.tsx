@@ -41,7 +41,8 @@ export function LobbyMenu({ mostPlayed, onMostPlayedChange }: {
         <li>
           <details className="lobby-about">
             <summary>About &amp; contact</summary>
-            <p>TrainYoBrain offers free browser games that help kids count dots, see how numbers fit together, practice addition and unscramble words.</p>
+            <p>TrainYoBrain helps kids practice what they learn at home or at school. Short, playful games make repetition fun, with simple visuals that help kids focus on the skill they are practicing.</p>
+            <p>The free browser games cover skills like counting dots, seeing how numbers fit together, practicing addition and unscrambling words.</p>
             <ul>
               <li><a href="https://github.com/caltseng">Creator's GitHub profile</a></li>
               <li><a href="https://github.com/caltseng/trainyobrain">TrainYoBrain source on GitHub</a></li>

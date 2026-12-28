@@ -91,6 +91,15 @@ async function checkRetryCue(browser, home) {
   }
 }
 
+async function checkDemoImage(dialog, home, slug, extension) {
+  const image = dialog.locator('.game-rules-demo img');
+  const expected = new URL(`gameplay/${slug}.${extension}`, home).href;
+  assert.equal(await image.evaluate(async (element) => {
+    await element.decode();
+    return element.currentSrc;
+  }), expected);
+}
+
 async function checkGameRules(browser, base, screenshots) {
   const games = [
     ['Quicksum', 'quicksum', /add all the numbers/i],
@@ -98,7 +107,9 @@ async function checkGameRules(browser, base, screenshots) {
     ['Ten Frame', 'ten-frame', /empty spaces with dashed outlines/i],
     ['Number Bonds', 'number-bonds', /Rows.*Petals/],
     ['WordMix', 'wordmix', /pick letter tiles in order/i],
+    ['Missing Number', 'missing-number', /count up by one/i],
     ['First Letter', 'first-letter', /pick the letter the word starts with/i],
+    ['Array Multiply', 'array-multiply', /pick the total number of dots/i],
   ];
   const home = new URL('/trainyobrain/', base).href;
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
@@ -139,10 +150,23 @@ async function checkGameRules(browser, base, screenshots) {
       const play = page.getByRole('button', { name: "Let's play", exact: true });
       if (touch) await page.getByRole('button', { name: 'See all' }).tap();
       else await page.getByRole('button', { name: 'See all' }).click();
-      for (const [name, , rule] of games) {
+      for (const [name, slug, rule] of games) {
         await page.getByRole('radio', { name, exact: true }).locator('..').click();
         assert.equal(await trigger.count(), 1);
+        assert.equal(await page.locator('.game-rules-demo img').count(), 0, 'closed help does not load media');
         const help = await open(name, rule);
+        await checkDemoImage(help.dialog, home, slug, 'png');
+        const demo = help.dialog.getByRole('button', { name: 'Play gameplay demo' });
+        if (touch) {
+          assert.equal(await demo.count(), 0, 'reduced motion only shows the still');
+          assert.equal(await help.dialog.locator('picture source').count(), 0);
+        } else {
+          assert((await demo.boundingBox()).height >= 44);
+          await demo.press('Enter');
+          await checkDemoImage(help.dialog, home, slug, 'gif');
+          await help.dialog.getByRole('button', { name: 'Show still image' }).press('Enter');
+          await checkDemoImage(help.dialog, home, slug, 'png');
+        }
         if (name === 'Quicksum') {
           await page.screenshot({ path: path.join(screenshots, `rules-open-${width}.png`) });
         }
@@ -167,7 +191,9 @@ async function checkGameRules(browser, base, screenshots) {
           await gridAnswer.press('ArrowDown');
           assert.equal(await gridAnswer.inputValue(), '0');
         }
-        await dismiss(await open(name, rule), false);
+        const help = await open(name, rule);
+        await checkDemoImage(help.dialog, home, slug, 'png');
+        await dismiss(help, false);
         if (slug === 'grid-sum') {
           assert.equal(await gridAnswer.inputValue(), '0', 'help keeps the pending selection');
           assert.equal(await gridAnswer.getAttribute('aria-invalid'), null, 'help does not check an unconfirmed answer');
@@ -2518,6 +2544,12 @@ async function checkHosting(browser, home, expectWelcome = false) {
   try {
     assert.equal((await page.goto(new URL('?game=quicksum', home).href)).status(), 200);
     await page.locator('.quicksum-problem strong').waitFor();
+    await page.getByRole('button', { name: 'How to play', exact: true }).click();
+    const rules = page.getByRole('dialog', { name: 'How to play Quicksum' });
+    await checkDemoImage(rules, home, 'quicksum', 'png');
+    await rules.getByRole('button', { name: 'Play gameplay demo' }).click();
+    await checkDemoImage(rules, home, 'quicksum', 'gif');
+    await rules.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('button', { name: 'Quit', exact: true }).click();
     await page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }).click();
     const firstVisit = page.locator('.first-visit');
@@ -2558,6 +2590,63 @@ async function checkLocalHosting(browser, dist, base) {
     await checkHosting(browser, new URL('/trainyobrain/', base).href, true);
   } finally {
     rootSite.close();
+  }
+}
+
+async function checkGuestHandoff(browser, home) {
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  try {
+    const guest = await context.newPage();
+    await guest.goto(home);
+    await guest.getByRole('radio', { name: 'Arcade', exact: true }).locator('..').click();
+    await setPickerValue(guest, 'Rounds', 1);
+    await guest.locator('.lobby-settings summary').click();
+    await guest.getByLabel('Numbers to add').selectOption('2');
+    await setPickerValue(guest, 'Maximum number', 1);
+    await guest.getByRole('button', { name: "Let's play", exact: true }).click();
+    const answer = guest.getByRole('group', { name: 'Answer choices' }).getByRole('button', { name: '2', exact: true });
+    await answer.click();
+    const recap = guest.locator('#arcade-summary');
+    await recap.waitFor();
+
+    const otherTab = await context.newPage();
+    await otherTab.goto(home);
+    await otherTab.locator('#player-toggle').click();
+    const otherPicker = otherTab.getByRole('dialog', { name: 'Players', exact: true });
+    await otherPicker.getByLabel('Player name').fill('New player');
+    await otherPicker.getByRole('button', { name: 'Add player', exact: true }).click();
+    await otherPicker.getByRole('button', { name: 'New player starts fresh', exact: true }).click();
+    await otherPicker.waitFor({ state: 'hidden' });
+    await otherTab.close();
+
+    const switchPlayer = guest.getByRole('button', { name: 'Switch player', exact: true });
+    await switchPlayer.press('Enter');
+    const picker = guest.getByRole('dialog', { name: 'Players', exact: true });
+    assert.equal(await picker.getByRole('button', { name: 'New player', exact: true }).getAttribute('aria-pressed'), 'false');
+    await guest.keyboard.press('Escape');
+    await picker.waitFor({ state: 'hidden' });
+    await recap.waitFor();
+    await guest.getByRole('button', { name: 'Play again', exact: true }).click();
+    await answer.click();
+    await recap.waitFor();
+    assert.equal(await guest.locator('.summary-player').count(), 0, 'a guest replay must not adopt the other tab player');
+    const records = await guest.evaluate(() => {
+      const { current } = JSON.parse(localStorage.getItem('trainyobrain.players.v1'));
+      const prefix = `trainyobrain.player.${current}.`;
+      return {
+        guestRuns: JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1')).recent.length,
+        guestPlays: JSON.parse(localStorage.getItem('trainyobrain.play-history.v1')).length,
+        other: ['arcade-stats.v1', 'play-history.v1'].map((key) => localStorage.getItem(`${prefix}${key}`)),
+      };
+    });
+    assert.deepEqual(records, { guestRuns: 2, guestPlays: 2, other: [null, null] }, 'both runs belong only to the guest');
+
+    await switchPlayer.press('Enter');
+    await picker.getByRole('button', { name: 'New player', exact: true }).click();
+    await guest.getByRole('button', { name: 'Same game', exact: true }).waitFor();
+    await guest.getByRole('button', { name: 'Choose a game', exact: true }).waitFor();
+  } finally {
+    await context.close();
   }
 }
 
@@ -2840,15 +2929,79 @@ async function playPlayers(page, touch, screenshots, width) {
     );
     return complete.textContent();
   };
-  const nextPlayer = async (name) => {
-    await press(page.getByRole('button', { name: 'Next player', exact: true }));
-    await press(page.getByRole('list', { name: 'Next player' }).getByRole('button', { name, exact: true }));
+  const switchPlayer = page.getByRole('button', { name: 'Switch player', exact: true });
+  const switchPicker = page.getByRole('dialog', { name: 'Players', exact: true });
+  const closePicker = switchPicker.getByRole('button', { name: 'Close', exact: true });
+  const switchChoice = (name) => switchPicker.getByRole('list', { name: 'Players' }).getByRole('button', { name, exact: true });
+  const isFocused = (locator) => locator.evaluate((element) => element === document.activeElement);
+  const nextPlayer = async (name, action = 'Same game') => {
+    if (touch) await switchPlayer.tap();
+    else await switchPlayer.press('Enter');
+    if (touch) await switchChoice(name).tap();
+    else await switchChoice(name).press('Enter');
+    const heading = page.getByRole('heading', { name: `${name}'s turn`, exact: true });
+    await heading.waitFor();
+    assert(await isFocused(heading), 'focus moves to the incoming player heading');
+    assert.equal(await complete.count(), 0, 'the previous recap is gone after switching');
+    const same = page.getByRole('button', { name: 'Same game', exact: true });
+    const choose = page.getByRole('button', { name: 'Choose a game', exact: true });
+    for (const button of [same, choose]) assert((await button.boundingBox()).height >= 44);
+    await assertFits(page, 'Arcade handoff');
+    if (action === 'Choose a game') await page.screenshot({ path: path.join(screenshots, `players-handoff-${width}.png`) });
+    if (touch) await (action === 'Same game' ? same : choose).tap();
+    else {
+      await page.keyboard.press('Tab');
+      assert(await isFocused(same), 'Same game comes first in the handoff tab order');
+      if (action === 'Choose a game') {
+        await page.keyboard.press('Tab');
+        assert(await isFocused(choose), 'Choose a game comes next in the handoff tab order');
+      }
+      await page.keyboard.press('Enter');
+    }
     await lobby.waitFor();
     await status.getByText(`Playing as ${name}.`).waitFor();
+    assert(await start.isVisible(), 'handoff does not start the next run');
+    if (action === 'Same game') {
+      assert(await pick('Quicksum').isChecked());
+      assert(await isFocused(page.getByRole('heading', { name: 'Quicksum', exact: true })));
+    } else {
+      assert(await isFocused(pick('Quicksum')), 'Choose a game lands on the regular lobby picker');
+      assert.equal(await page.getByRole('button', { name: 'See all', exact: true }).getAttribute('aria-expanded'), 'false');
+      assert(await page.getByRole('heading', { name: 'Most played', exact: true }).isVisible());
+      assert.equal(await page.locator('.game-shelf-tiles label').first().getAttribute('data-game'), 'frame',
+        'the regular picker uses the incoming player history');
+    }
   };
   assert.equal(await turn('Rocket', 500), 'Arcade complete!');
+  assert((await switchPlayer.boundingBox()).height >= 44);
+  if (touch) await switchPlayer.tap();
+  else await switchPlayer.press('Enter');
+  await switchPicker.waitFor();
+  assert.equal(await switchChoice('Rocket').getAttribute('aria-pressed'), 'true');
+  assert(await isFocused(closePicker), 'the shared picker focuses Close on entry');
+  const pickerBox = await switchPicker.boundingBox();
+  const { width: viewportWidth, height: viewportHeight } = page.viewportSize();
+  assert(pickerBox && pickerBox.x >= 0 && pickerBox.y >= 0
+    && pickerBox.x + pickerBox.width <= viewportWidth && pickerBox.y + pickerBox.height <= viewportHeight);
+  await assertFits(page, 'summary player picker');
+  await page.screenshot({ path: path.join(screenshots, `players-picker-${width}.png`) });
+  if (touch) await closePicker.tap();
+  else await page.keyboard.press('Escape');
+  await switchPicker.waitFor({ state: 'hidden' });
+  assert(await isFocused(switchPlayer), 'cancelling restores focus to Switch player');
+  assert.equal(await nameOf(summaryPlayer), 'Rocket', 'cancelling keeps the original recap');
+  assert(await page.getByRole('button', { name: 'Play again', exact: true }).isVisible());
+  assert(await page.getByRole('button', { name: 'Pick another game', exact: true }).isVisible());
   await nextPlayer('Tiger');
   assert(await pick('Practice').isChecked(), "switching from an Arcade summary restores the next player's mode");
+  assert.deepEqual(await page.evaluate(() => {
+    const { players } = JSON.parse(localStorage.getItem('trainyobrain.players.v1'));
+    const tiger = players.find(({ name }) => name === 'Tiger');
+    return [
+      JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1')).recent.length,
+      localStorage.getItem(`trainyobrain.player.${tiger.id}.arcade-stats.v1`),
+    ];
+  }), [1, null], 'the finished run belongs only to Rocket');
   await press(arcade.locator('..'));
   assert.equal(await numberPicker(page, 'Rounds').inputValue(), '10', 'the next player does not inherit Arcade rounds');
   await press(settings);
@@ -2859,10 +3012,19 @@ async function playPlayers(page, touch, screenshots, width) {
   await setPickerValue(page, 'Rounds', 1);
   assert.equal(await turn('Tiger', 1000), 'Arcade complete!');
   await assertFits(page);
-  if (width === 390 || width === 1280) {
-    await page.screenshot({ path: path.join(screenshots, `players-next-${width}.png`) });
-  }
-  await nextPlayer('Rocket');
+  await page.screenshot({ path: path.join(screenshots, `players-switch-${width}.png`) });
+  await page.evaluate(() => {
+    const { players } = JSON.parse(localStorage.getItem('trainyobrain.players.v1'));
+    const rocket = players.find(({ name }) => name === 'Rocket');
+    const prefix = `trainyobrain.player.${rocket.id}.`;
+    const historyKey = `${prefix}play-history.v1`;
+    const history = JSON.parse(localStorage.getItem(historyKey));
+    localStorage.setItem(historyKey, JSON.stringify([...history,
+      ...[3, 2, 1].map((age) => ({ game: 'frame', date: Date.now() - age })),
+    ]));
+    localStorage.setItem(`${prefix}most-played-flight.v1`, 'on');
+  });
+  await nextPlayer('Rocket', 'Choose a game');
   assert.equal(await turn('Rocket', 800), 'Arcade complete!', 'Rocket did not beat Rocket\'s own best');
   await nextPlayer('Tiger');
   assert.equal(await turn('Tiger', 900), 'Arcade complete! Personal best!', 'Tiger beat Tiger\'s own best');
@@ -3446,6 +3608,7 @@ async function run() {
       await checkQuit(browser, base, screenshots);
     }
 
+    await checkGuestHandoff(browser, home);
     for (const [width, height, scale, touch] of lobbyViewports) {
       const options = {
         viewport: { width, height },
