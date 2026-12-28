@@ -11,14 +11,14 @@ import {
   petalGeometry,
   readBondProfile,
   recordBond,
-  saveBondProfile,
   selectBondTile,
+  updateBondProfile,
   validBondSettings,
   type BondRound,
   type BondSettings,
 } from './number-bonds.ts';
 import { cannotSave } from './storage-warnings.ts';
-import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
+import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, timeSince, type BestTimes } from './timing.ts';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { bestLabel } from './players.ts';
 
@@ -101,12 +101,17 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   }
 
   function persist(settings: BondSettings, solved?: BondRound, duration = 0) {
-    const saved = readBondProfile();
-    const latest = profile.warning || saved.warning ? profile : saved;
-    const next = { settings, best: solved ? recordBond(latest.best, settings, solved, duration) : latest.best };
-    const warning = saveBondProfile(next) ? '' : cannotSave;
-    setProfile({ ...next, warning });
-    return latest.best;
+    const updateBest = (best: BestTimes) => (solved ? recordBond(best, settings, solved, duration) : best);
+    // After a failed write, this tab's best times hold progress the save is missing.
+    const unsaved = profile.warning === cannotSave;
+    const result = updateBondProfile(settings, (latest) => updateBest(unsaved ? profile.best : latest));
+    if (result.status === 'unreadable') {
+      // Keep playing from memory; never replace an unreadable save with these records.
+      setProfile({ settings, best: updateBest(profile.best), warning: result.warning });
+      return profile.best;
+    }
+    setProfile({ ...result.profile, warning: result.status === 'saved' ? '' : cannotSave });
+    return unsaved ? profile.best : result.previous;
   }
 
   function pick(index: number) {

@@ -9,6 +9,7 @@ import {
   recordBond,
   saveBondProfile,
   selectBondTile,
+  updateBondProfile,
 } from '../src/number-bonds.ts';
 
 function randomSeed(seed) {
@@ -216,4 +217,24 @@ test('records are first-try only, settings-specific, persistent, and isolated fr
     ),
     false,
   );
+});
+
+test('Number Bonds updates merge the latest bests and leave unreadable saves untouched', () => {
+  const key = 'trainyobrain.number-bonds.v1';
+  const settings = { tiles: 5, maximum: 10, layout: 'rows' };
+  const disk = new Map([[key, JSON.stringify({ settings, best: { '5:10': 1800, '6:20': 2500 } })]]);
+  const storage = { getItem: (k) => disk.get(k) ?? null, setItem: (k, v) => disk.set(k, v) };
+  const petals = { ...settings, layout: 'petals' };
+  const result = updateBondProfile(petals, (latest) => ({ ...latest, '5:10': 1500 }), storage);
+  assert.equal(result.status, 'saved');
+  assert.deepEqual(result.previous, { '5:10': 1800, '6:20': 2500 });
+  assert.deepEqual(JSON.parse(disk.get(key)), { settings: petals, best: { '5:10': 1500, '6:20': 2500 } });
+
+  // A future build's record must survive a rollback.
+  for (const unreadable of ['{', '{"settings":{"tiles":5,"maximum":10},"best":{"5:10":1800,"10:200":2500}}']) {
+    disk.set(key, unreadable);
+    const skipped = updateBondProfile(settings, () => ({ '5:10': 4000 }), storage);
+    assert.deepEqual(skipped, { status: 'unreadable', warning: 'Saved progress could not be loaded.' });
+    assert.equal(disk.get(key), unreadable);
+  }
 });

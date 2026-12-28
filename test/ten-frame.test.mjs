@@ -8,6 +8,7 @@ import {
   readFrameProfile,
   recordFrameAnswer,
   saveFrameProfile,
+  updateFrameProfile,
 } from '../src/ten-frame.ts';
 
 for (const size of [5, 10]) {
@@ -92,4 +93,26 @@ test('old scattered preferences migrate to classic ten frames without losing ord
     best: { rows: 1500, scattered: 1800, '10:count': 1500 },
     warning: '',
   });
+});
+
+test('Ten Frame updates merge the latest bests and leave unreadable saves untouched', () => {
+  const key = 'trainyobrain.ten-frame.v1';
+  const disk = new Map([[key, JSON.stringify({ mode: 'count', size: 10, best: { '10:count': 1500, '5:missing': 2100 } })]]);
+  const storage = { getItem: (k) => disk.get(k) ?? null, setItem: (k, v) => disk.set(k, v) };
+  const result = updateFrameProfile({ size: 5 }, (latest) => ({ ...latest, '5:count': 1900 }), storage);
+  assert.equal(result.status, 'saved');
+  assert.deepEqual(result.previous, { '10:count': 1500, '5:missing': 2100 });
+  assert.deepEqual(JSON.parse(disk.get(key)), {
+    mode: 'count',
+    size: 5,
+    best: { '10:count': 1500, '5:missing': 2100, '5:count': 1900 },
+  });
+
+  // A future build's mode must survive a rollback.
+  for (const unreadable of ['{', '{"mode":"subitize","size":10,"best":{"10:count":1500}}']) {
+    disk.set(key, unreadable);
+    const skipped = updateFrameProfile({ mode: 'missing' }, () => ({ '10:count': 4000 }), storage);
+    assert.deepEqual(skipped, { status: 'unreadable', warning: 'Saved progress could not be loaded.' });
+    assert.equal(disk.get(key), unreadable);
+  }
 });

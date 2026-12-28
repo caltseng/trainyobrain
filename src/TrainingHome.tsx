@@ -15,10 +15,10 @@ import { MissingNumber } from './MissingNumber.tsx';
 import { missingNumberCategory } from './missing-number.ts';
 import { defaultArcadeRounds, nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant } from './arcade.ts';
 import { averageTime, gameCatalog, gameIds, saveArcadeRun, type GameId } from './arcade-stats.ts';
-import { bondSettingsError, readBondProfile, saveBondProfile } from './number-bonds.ts';
+import { bondSettingsError, readBondProfile, updateBondProfile } from './number-bonds.ts';
 import { readProfile, saveBoardProfile } from './profile.ts';
 import { defaultQuicksumSettings, largestMaximum, validQuicksumMaximum } from './quicksum.ts';
-import { readFrameProfile, saveFrameProfile } from './ten-frame.ts';
+import { readFrameProfile, updateFrameProfile } from './ten-frame.ts';
 import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, secondsLabel } from './timing.ts';
 import { NextPlayer, PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
@@ -242,11 +242,11 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
     switch (game) {
       case 'grid': {
         const { level, mode, timed } = grid;
-        // GridSum reports an unreadable save itself.
+        // Each game reports an unreadable save itself.
         return saveBoardProfile({ level, mode, timed }).status !== 'failed';
       }
-      case 'frame': return saveFrameProfile({ size: frame.size, mode: frame.mode, best: readFrameProfile().best });
-      case 'bonds': return saveBondProfile({ settings: bonds, best: readBondProfile().best });
+      case 'frame': return updateFrameProfile({ size: frame.size, mode: frame.mode }).status !== 'failed';
+      case 'bonds': return updateBondProfile(bonds).status !== 'failed';
       case 'quicksum':
       case 'missing':
       case 'wordmix': return true;
