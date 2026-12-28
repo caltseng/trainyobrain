@@ -2387,7 +2387,7 @@ async function checkQuit(browser, base, screenshots) {
       assert.equal(await runs(), 1, 'a quit arcade run is not recorded');
       assert.equal(await saved(), midRun, 'quitting keeps stats, the player and saved preferences');
 
-      const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+      await page.evaluate(() => { document.documentElement.dataset.replayCheck = 'same-document'; });
       const choose = (name) => page.getByRole('radio', { name, exact: true }).locator('..').click();
       await choose('Ten Frame');
       await choose('Practice');
@@ -2409,7 +2409,7 @@ async function checkQuit(browser, base, screenshots) {
         await choose(mode);
         await play.click();
         assert.equal(await frameBest.textContent(), recordedBest, `${mode} immediately shows the saved Ten Frame best`);
-        assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin, 'replaying does not reload the lobby');
+        assert.equal(await page.locator('html').getAttribute('data-replay-check'), 'same-document', 'replaying does not reload the lobby');
       }
     } finally {
       await page.close();
