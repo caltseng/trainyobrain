@@ -24,6 +24,12 @@ module.exports = async function checkMissingNumber(browser, base, screenshots) {
       await page.goto(new URL('?game=missing-number', home).href);
       await activate(button('Start'));
       assert.match(await blank(), /^\d+, blank, \d+$/);
+      const blankStyle = await game.locator('[data-blank=true]').evaluate((tile) => {
+        const style = getComputedStyle(tile);
+        return { border: style.borderTopStyle, color: style.borderTopColor };
+      });
+      assert.equal(blankStyle.border, 'dashed');
+      assert.notEqual(blankStyle.color, 'rgba(0, 0, 0, 0)');
       for (const choice of await buttons.all()) {
         const rect = await choice.boundingBox();
         assert(rect.width >= 44 && rect.height >= 44);
@@ -33,6 +39,9 @@ module.exports = async function checkMissingNumber(browser, base, screenshots) {
 
       await page.goto(home);
       await activate(page.locator('.game-shelf label[data-game=missing]'));
+      const artBackground = await page.locator('.game-hero[data-game=missing] .game-art span').first()
+        .evaluate((tile) => getComputedStyle(tile).backgroundColor);
+      assert.notEqual(artBackground, 'rgba(0, 0, 0, 0)');
       await fits();
       if (width === 1440) await page.screenshot({ path: path.join(screenshots, 'missing-number-picker.png') });
       await activate(page.getByRole('button', { name: "Let's play" }));

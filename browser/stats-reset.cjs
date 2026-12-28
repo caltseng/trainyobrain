@@ -115,7 +115,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       await page.reload();
       const reset = page.getByRole('button', { name: 'Reset stats', exact: true });
       const gameOptions = page.getByRole('combobox', { name: 'Game', exact: true }).locator('option');
-      const expectedGames = ['GridSum', 'Ten Frame', 'Number Bonds', 'Quicksum', 'WordMix'];
+      const expectedGames = ['GridSum', 'Ten Frame', 'Number Bonds', 'Quicksum', 'WordMix', 'Missing Number'];
       await reset.waitFor();
       assert(await reset.isEnabled());
       assert(await reset.evaluate((el) => {
