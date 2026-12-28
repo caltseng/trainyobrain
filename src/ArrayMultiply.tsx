@@ -150,9 +150,12 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
           setSettings((previous) => ({ ...previous, ...changes }));
         }} /></div>
         <button type="button" className="primary" onClick={() => {
-          const warning = store.saveGame('multiply', (latest) => mergeEditedSettings(latest, profile.value, settings));
-          const applied = warning ? settings : store.read().game('multiply').value;
-          setWarning(warning);
+          const edited = settings.maximum !== profile.value.maximum || settings.choiceCount !== profile.value.choiceCount;
+          const saveWarning = edited ? store.saveGame('multiply', (latest) => mergeEditedSettings(latest, profile.value, settings)) : '';
+          const saved = store.read();
+          const latest = saved.game('multiply');
+          const applied = saveWarning ? settings : latest.value;
+          setWarning(saveWarning || saved.warning || latest.warning);
           setSettings(applied);
           prepare();
           setPuzzle(generateArrayMultiply(applied));

@@ -23,16 +23,16 @@ export function arrayArcadeCategory({ maximum, choiceCount }: ArraySettings) {
   return choiceCount === legacyArrayChoiceCount ? `multiply:${maximum}` : `multiply:${maximum}:${choiceCount}`;
 }
 
-export function readArrayProfile(storage?: Pick<Storage, 'getItem'>): { maximum: ArrayMaximum; warning: string } {
+export function readArrayProfile(storage?: Pick<Storage, 'getItem'>): { maximum: ArrayMaximum; warning: string; saved: boolean } {
   try {
     const raw = (storage ?? playerStorage()).getItem(arrayProfileKey);
     const maximum = raw === null ? arrayMaximumPresets[0] : Number(raw);
     if (!isArrayMaximum(maximum) || (raw !== null && raw !== String(maximum))) {
       throw new Error('Invalid saved Array Multiply maximum');
     }
-    return { maximum, warning: '' };
+    return { maximum, warning: '', saved: raw !== null };
   } catch {
-    return { maximum: arrayMaximumPresets[0], warning: cannotLoad };
+    return { maximum: arrayMaximumPresets[0], warning: cannotLoad, saved: false };
   }
 }
 

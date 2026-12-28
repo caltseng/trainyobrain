@@ -142,6 +142,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   });
   const { store, mode, grid, frame, bonds, quicksum, wordmix, multiply } = settings;
   const settingsPlayer = useRef(currentPlayer()?.id);
+  const settingsGrade = useRef(currentPlayer()?.grade);
   const bondDraftBase = useRef(bonds);
   const quicksumDraftBase = useRef(quicksum);
   const [playing, setPlaying] = useState(false);
@@ -274,9 +275,17 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   function loadPlayerSettings() {
     reset();
     setFlight(loadFlight());
-    setExpanded(false);
-    const samePlayer = settingsPlayer.current === currentPlayer()?.id;
-    if (!samePlayer && currentPlayer()?.grade) setGame(firstGame());
+    const player = currentPlayer();
+    const samePlayer = settingsPlayer.current === player?.id;
+    const gradeChanged = samePlayer && settingsGrade.current !== player?.grade;
+    setExpanded(gradeChanged && !player?.grade);
+    if (!samePlayer && player?.grade) setGame(firstGame());
+    else if (gradeChanged && player?.grade) {
+      const featured = mixedRow(player.grade, lobbyGameIds);
+      if (featured.last !== game && !featured.suggested.includes(game)) {
+        setGame(featured.last ?? featured.suggested[0] ?? firstGame());
+      }
+    }
     reloadSettings(samePlayer ? mode : undefined);
     setSaveWarning('');
     setError('');
@@ -285,6 +294,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   function reloadSettings(visitMode?: PlayMode) {
     const next = loadSettings();
     settingsPlayer.current = currentPlayer()?.id;
+    settingsGrade.current = currentPlayer()?.grade;
     bondDraftBase.current = next.bonds;
     quicksumDraftBase.current = next.quicksum;
     setSettings({ ...next, mode: visitMode ?? next.mode });

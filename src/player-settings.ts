@@ -7,10 +7,10 @@ import { isKey, isObject } from './guards.ts';
 import { bondSettingsError, defaultBondSettings, isBondLayout, readBondProfile, validBondSettings, type BondSettings } from './number-bonds.ts';
 import { currentPlayer, gameSettingsKey, playerStorage } from './players.ts';
 import { initialPreferences, readProfile, type BoardSettings } from './profile.ts';
-import { addendCounts, defaultQuicksumSettings, validQuicksumMaximum } from './quicksum.ts';
+import { addendCounts, defaultQuicksumSettings, largestMaximum, validQuicksumMaximum } from './quicksum.ts';
 import { initialFrameSettings, isFrameMode, readFrameProfile } from './ten-frame.ts';
 import { cannotLoad, cannotSave } from './storage-warnings.ts';
-import { defaultWordMixMaximum, validWordMixMaximum } from './wordmix.ts';
+import { defaultWordMixMaximum, maxWordLength, validWordMixMaximum } from './wordmix.ts';
 
 export type PlayMode = 'arcade' | 'regular';
 
@@ -39,7 +39,7 @@ type Rule<T> = {
   defaults: T;
   valid: (value: unknown) => value is T;
   gradeDefault?: (value: T, grade: Grade) => T;
-  legacy?: (storage: StorageView) => Setting<T>;
+  legacy?: (storage: StorageView) => Setting<T> & { customized: boolean };
   decode?: (games: Record<string, unknown>) => unknown;
   encode?: (value: T) => Record<string, unknown>;
 };
@@ -51,29 +51,31 @@ function boardSettings({ level, mode, timed }: BoardSettings): BoardSettings {
 const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
   grid: {
     defaults: boardSettings(initialPreferences),
-    gradeDefault: (value, grade) => grade === 'Second Grade' ? { ...value, level: 'hard' }
+    gradeDefault: (value, grade) => grade === 'Adult' || grade === 'Second Grade' ? { ...value, level: 'hard' }
       : grade === 'First Grade' ? { ...value, level: 'easy' } : value,
     valid: (value): value is BoardSettings => isObject(value) && isKey(value.level, levels)
       && isKey(value.mode, modes) && typeof value.timed === 'boolean',
     legacy: (storage) => {
       const { preferences, warning } = readProfile(storage);
-      return { value: boardSettings(preferences), warning };
+      return { value: boardSettings(preferences), warning, customized: preferences.level !== initialPreferences.level };
     },
   },
   frame: {
     defaults: initialFrameSettings,
-    gradeDefault: (value, grade) => grade === 'Pre-K' || grade === 'Kindergarten' ? { ...value, size: 10 } : value,
+    gradeDefault: (value, grade) => grade === 'Adult' ? { size: 10, mode: 'missing' }
+      : grade === 'Pre-K' || grade === 'Kindergarten' ? { ...value, size: 10 } : value,
     valid: (value): value is GameSettings['frame'] => isObject(value) && isFrameMode(value.mode)
       && (value.size === 5 || value.size === 10),
     legacy: (storage) => {
       const { size, mode, warning } = readFrameProfile(storage);
-      return { value: { size, mode }, warning };
+      return { value: { size, mode }, warning, customized: size !== initialFrameSettings.size || mode !== initialFrameSettings.mode };
     },
   },
   bonds: {
     defaults: defaultBondSettings,
     gradeDefault: (value, grade) => {
       if (grade === 'Pre-K') return { ...value, tiles: 4, maximum: 5 };
+      if (grade === 'Adult') return { ...value, tiles: 8, maximum: 50 };
       const maximum = grade === 'Second Grade' ? 20 : 10;
       // A lower maximum may not fit the existing number of distinct tiles.
       const tiles = Math.min(value.tiles, Math.floor((maximum + 3) / 2));
@@ -83,19 +85,22 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
       && validBondSettings(value) && !bondSettingsError(value),
     legacy: (storage) => {
       const { settings, warning } = readBondProfile(storage);
-      return { value: settings, warning };
+      // Older saves cannot distinguish the former 5-tile/20 maximum default from a deliberate choice.
+      return { value: settings, warning, customized: settings.tiles !== defaultBondSettings.tiles || settings.maximum !== defaultBondSettings.maximum };
     },
   },
   quicksum: {
     defaults: defaultQuicksumSettings,
-    gradeDefault: (value, grade) => grade === 'Second Grade' ? { addends: 4, maximum: 9 }
+    gradeDefault: (value, grade) => grade === 'Adult' ? { addends: Math.max(...addendCounts), maximum: largestMaximum }
+      : grade === 'Second Grade' ? { addends: 4, maximum: 9 }
       : grade === 'First Grade' ? { addends: 3, maximum: 9 } : value,
     valid: (value): value is GameSettings['quicksum'] => isObject(value) && typeof value.addends === 'number'
       && addendCounts.includes(value.addends) && typeof value.maximum === 'number' && validQuicksumMaximum(value.maximum),
   },
   wordmix: {
     defaults: defaultWordMixMaximum,
-    gradeDefault: (value, grade) => grade === 'Second Grade' ? 6 : grade === 'First Grade' ? 5 : value,
+    gradeDefault: (value, grade) => grade === 'Adult' ? maxWordLength
+      : grade === 'Second Grade' ? 6 : grade === 'First Grade' ? 5 : value,
     valid: (value): value is number => typeof value === 'number' && validWordMixMaximum(value),
   },
   missing: {
@@ -108,6 +113,7 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
   },
   multiply: {
     defaults: defaultArraySettings,
+    gradeDefault: (value, grade) => grade === 'Adult' ? { ...value, maximum: 12 } : value,
     valid: (value): value is ArraySettings => isObject(value) && isArrayMaximum(value.maximum)
       && isArrayChoiceCount(value.choiceCount),
     // Keep the existing numeric field so older builds can still read all game settings.
@@ -115,8 +121,8 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
       ? undefined : { maximum: multiply, choiceCount: multiplyChoices === undefined ? defaultArraySettings.choiceCount : multiplyChoices },
     encode: ({ maximum, choiceCount }) => ({ multiply: maximum, multiplyChoices: choiceCount }),
     legacy: (storage) => {
-      const { maximum, warning } = readArrayProfile(storage);
-      return { value: { ...defaultArraySettings, maximum }, warning };
+      const { maximum, warning, saved } = readArrayProfile(storage);
+      return { value: { ...defaultArraySettings, maximum }, warning, customized: saved };
     },
   },
 };
@@ -153,8 +159,11 @@ export function playerSettings(disk?: Parameters<typeof playerStorage>[0]) {
   function game<K extends GameId>(id: K, value: unknown): Setting<GameSettings[K]> {
     const rule = rules[id];
     if (rule.valid(value)) return { value, warning: '' };
-    const fallback = rule.legacy?.(storage) ?? { value: rule.defaults, warning: '' };
-    return grade && rule.gradeDefault ? { ...fallback, value: rule.gradeDefault(fallback.value, grade) } : fallback;
+    const { value: fallback, warning, customized } = rule.legacy?.(storage)
+      ?? { value: rule.defaults, warning: '', customized: false };
+    // Combined legacy records can contain untouched defaults just from playing or changing sound.
+    if (grade === 'Adult' && customized && !warning && rule.valid(fallback)) return { value: fallback, warning };
+    return { value: grade && rule.gradeDefault ? rule.gradeDefault(fallback, grade) : fallback, warning };
   }
 
   function read() {
