@@ -87,7 +87,7 @@ export function mixedRow(grade: Grade, catalog: readonly GameId[], storage = pla
   const last = latest?.game;
   return {
     last,
-    suggested: gradeSuggestions[grade].filter((id) => id !== last && catalog.includes(id)).slice(0, last ? 3 : 4),
+    suggested: gradeSuggestions[grade].filter((id) => id !== last && catalog.includes(id)),
     warning,
   };
 }

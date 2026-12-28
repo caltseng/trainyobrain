@@ -4,6 +4,7 @@ const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const createServer = require('./server.cjs');
 const checkFirstVisit = require('./first-visit.cjs');
+const { openCustomize, closeCustomize, customize } = require('./customize.cjs');
 const { findCombination } = require('../src/board.ts');
 const { findGroup } = require('../src/game.ts');
 const { findBonds } = require('../src/number-bonds.ts');
@@ -62,20 +63,20 @@ async function checkLobbyPlayBar(browser, home) {
         return box.y;
       };
       const top = await assertPinned('Quicksum');
-      await page.getByRole('button', { name: 'See all' }).tap();
-      await page.getByRole('button', { name: 'Show less' }).waitFor();
+      assert.equal(await page.getByRole('group', { name: 'Choose a game' }).getByRole('radio').count(), 8);
       await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
-      if (width === 320) assert(await page.evaluate(() => window.scrollY > 0), 'the short expanded lobby scrolls');
+      if (width === 320) assert(await page.evaluate(() => window.scrollY > 0), 'the short lobby scrolls');
       assert.equal(await assertPinned('Quicksum'), top);
       await page.getByRole('radio', { name: 'Array Multiply', exact: true }).locator('..').tap();
       assert.equal(await assertPinned('Array Multiply'), top);
-      await page.locator('.mode-picker label').filter({ hasText: 'Practice' }).tap();
-      await page.locator('.lobby-settings summary').tap();
-      await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+      const customizeTrigger = page.getByRole('button', { name: 'Customize' });
+      await customizeTrigger.tap();
+      assert.equal(await bar.isVisible(), false, 'Customize hides the Play bar');
+      await page.getByRole('radio', { name: 'Practice', exact: true }).locator('..').tap();
       const lastSetting = page.getByRole('combobox', { name: 'Answer choices', exact: true });
-      const setting = await lastSetting.boundingBox();
-      assert(setting && setting.y >= 0 && setting.y + setting.height < top, 'the final setting clears the bar');
       await lastSetting.selectOption('4');
+      await closeCustomize(page);
+      assert(await customizeTrigger.evaluate((button) => button === document.activeElement), 'Customize restores focus');
 
       const help = page.getByRole('button', { name: 'How to play', exact: true });
       await help.tap();
@@ -84,10 +85,10 @@ async function checkLobbyPlayBar(browser, home) {
       await page.getByRole('button', { name: 'Close', exact: true }).tap();
       await assertPinned('Array Multiply');
 
-      await lastSetting.focus();
+      await customizeTrigger.focus();
       await page.keyboard.press('Tab');
       assert(await play.evaluate((button) => button === document.activeElement && button.matches(':focus-visible')),
-        'Play follows the settings in keyboard order with a visible focus indicator');
+        'Play follows Customize in keyboard order with a visible focus indicator');
       await page.keyboard.press('Enter');
       await page.getByRole('button', { name: 'Quit', exact: true }).waitFor();
       assert.equal(await bar.count(), 0, 'starting play removes the lobby bar');
@@ -225,8 +226,6 @@ async function checkGameRules(browser, base, screenshots) {
         assert(await trigger.evaluate((element) => element === document.activeElement), 'focus returns to How to play');
       };
       const play = page.getByRole('button', { name: "Let's play", exact: true });
-      if (touch) await page.getByRole('button', { name: 'See all' }).tap();
-      else await page.getByRole('button', { name: 'See all' }).click();
       const heroSize = () => hero.evaluate(({ offsetWidth, offsetHeight }) => [offsetWidth, offsetHeight]);
       const initialSize = await heroSize();
       for (const [name, slug, rule] of games) {
@@ -264,9 +263,9 @@ async function checkGameRules(browser, base, screenshots) {
         if (touch) await page.emulateMedia({ reducedMotion: 'no-preference' });
       }
       if (touch) {
-        await page.getByRole('button', { name: 'Show less' }).tap();
-        const bottom = await play.evaluate((button) => button.getBoundingClientRect().bottom + scrollY);
-        assert(bottom <= height, `Play ends at ${bottom}px in the ${width}x${height} initial viewport`);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const box = await play.boundingBox();
+        assert(box && box.y + box.height <= height, 'help keeps Play in the initial phone viewport');
         await play.tap();
         await page.getByRole('heading', { name: 'What multiplication matches?', exact: true }).waitFor();
         assert.equal(await hero.count(), 0, 'starting the selected game removes the lobby preview');
@@ -293,7 +292,7 @@ async function checkGameRules(browser, base, screenshots) {
         }
       }
       await page.goto(home);
-      await numberPicker(page, 'Rounds').selectOption('2');
+      await setLobbyRounds(page, 2);
       await play.click();
       const prompt = page.locator('.quicksum-problem strong');
       const original = await prompt.textContent();
@@ -363,7 +362,7 @@ async function checkHeaderAndQuicksum(browser, base) {
       await assertFits(page);
     };
     await verify();
-    assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked(), 'a fresh profile defaults to Arcade');
+    await page.locator('.lobby-customize-row').getByText('Arcade · 10 rounds').waitFor();
     let lastMode = 'Arcade';
     for (const [name, slug] of games) {
       await page.goto(`${home}?game=${slug}`);
@@ -375,10 +374,11 @@ async function checkHeaderAndQuicksum(browser, base) {
         await page.goto(home);
         await verify();
         const choice = page.getByRole('radio', { name, exact: true });
-        if (!await choice.count()) await page.getByRole('button', { name: 'See all' }).click();
         await choice.check({ force: true });
-        assert(await page.getByRole('radio', { name: lastMode, exact: true }).isChecked(), `${name} restores the saved play mode`);
-        await page.getByRole('radio', { name: mode, exact: true }).locator('..').click();
+        await customize(page, async (dialog) => {
+          assert(await dialog.getByRole('radio', { name: lastMode, exact: true }).isChecked(), `${name} restores the saved play mode`);
+          await dialog.getByRole('radio', { name: mode, exact: true }).locator('..').click();
+        });
         lastMode = mode;
         await page.getByRole('button', { name: "Let's play", exact: true }).click();
         await page.locator('.play-area').waitFor();
@@ -481,6 +481,21 @@ async function setPickerValue(page, label, value) {
   await numberPicker(page, label).focus();
   await numberPicker(page, label).selectOption(String(value));
   assert.equal(await pickerValue(page, label), value);
+}
+
+function setLobbyRounds(page, value) {
+  return customize(page, () => setPickerValue(page, 'Rounds', value));
+}
+
+async function lobbyRounds(page) {
+  await openCustomize(page);
+  const value = await pickerValue(page, 'Rounds');
+  await closeCustomize(page, 'Cancel');
+  return value;
+}
+
+function setLobbyMode(page, name) {
+  return customize(page, (dialog) => dialog.getByRole('radio', { name, exact: true }).locator('..').click());
 }
 
 // Number Bonds offers preset maximums; Custom reveals a picker for any other maximum.
@@ -1384,7 +1399,7 @@ async function checkLobbyHeights(page, touch, screenshots) {
           return { width, height };
         }));
       assert(tiles.every((tile) => tile.width >= 44), `shelf targets are too narrow at ${width}px`);
-      assert.equal(tiles.length, width <= 720 ? 4 : 5, `compact tile count at ${width}px`);
+      assert.equal(tiles.length, 8, `complete tile count at ${width}px`);
       const heights = tiles.map((tile) => tile.height);
       assert(
         Math.max(...heights) - Math.min(...heights) < 0.1,
@@ -1404,7 +1419,6 @@ async function playLobby(page, touch, screenshots, width) {
   const activate = (control) => (touch ? control.tap() : control.press('Enter'));
   const pick = (name) => page.getByRole('radio', { name, exact: true });
   const lobby = page.getByRole('heading', { name: 'Small games. Big play.' });
-  const settings = page.locator('.lobby-settings summary');
   const hero = page.locator('.game-hero');
   const tapGame = (name) => pick(name).locator('..').tap();
   await lobby.waitFor();
@@ -1420,21 +1434,19 @@ async function playLobby(page, touch, screenshots, width) {
   if (width === 1440) await assertBrandIcons(page);
   assert.equal(await page.getByRole('navigation', { name: 'Direct game links' }).count(), 0, 'the lobby shows only its own brand');
   assert.equal(await page.getByRole('group', { name: 'Number board' }).count(), 0);
-  assert(await pick('Arcade').isChecked());
-  assert.equal(await numberPicker(page, 'Rounds').inputValue(), '10');
+  await page.locator('.lobby-customize-row').getByText('Arcade · 10 rounds').waitFor();
   await page.getByText('Add fast, pick the total', { exact: true }).waitFor();
   await assertFits(page);
   const shelf = page.getByRole('group', { name: 'Choose a game' });
-  await activate(shelf.getByRole('button', { name: 'See all' }));
   assert.deepEqual(
     await shelf.locator('label').evaluateAll((labels) => labels.map((label) => label.dataset.game)),
     ['quicksum', 'grid', 'frame', 'bonds', 'wordmix', 'missing', 'firstletter', 'multiply'],
     'Quicksum leads the shelf and the other games keep their order',
   );
-  await activate(settings);
+  await openCustomize(page);
   assert.equal(await page.getByLabel('Numbers to add').inputValue(), '3', 'Quicksum defaults to three numbers');
   assert.equal(await pickerValue(page, 'Maximum number'), 9, 'Quicksum defaults to a maximum of 9');
-  await activate(settings);
+  await closeCustomize(page, 'Cancel');
   const boxes = [];
   for (const name of ['Quicksum', 'GridSum', 'Ten Frame', 'Number Bonds', 'WordMix', 'Missing Number', 'First Letter', 'Array Multiply']) {
     const label = shelf.getByRole('radio', { name, exact: true }).locator('..');
@@ -1442,15 +1454,9 @@ async function playLobby(page, touch, screenshots, width) {
     assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
     boxes.push(box);
   }
-  const shelfWidth = (await shelf.boundingBox()).width;
-  if (width <= 460 || shelfWidth < 373) {
-    assert(boxes.slice(0, 4).every((box) => box.y === boxes[0].y));
-    assert(boxes[4].y > boxes[0].y && boxes.slice(4).every((box) => box.y === boxes[4].y),
-      'expanded narrow shelf wraps after four games');
-  } else {
-    assert(boxes.every((box) => box.y === boxes[0].y), 'expanded shelf fits all games side by side when there is room');
-  }
-  await activate(shelf.getByRole('button', { name: 'Show less' }));
+  assert(boxes.slice(0, 4).every((box) => box.y === boxes[0].y));
+  assert(boxes[4].y > boxes[0].y && boxes.slice(4).every((box) => box.y === boxes[4].y),
+    'all eight games fit in two compact rows');
   assert.equal(await shelf.locator('.shelf-selected:visible').count(), 1);
   assert(await pick('Quicksum').locator('..').locator('.shelf-selected').isVisible());
   const viewport = page.viewportSize();
@@ -1463,9 +1469,9 @@ async function playLobby(page, touch, screenshots, width) {
   if (touch) {
     await tapGame('Number Bonds');
     await hero.getByRole('heading', { name: 'Number Bonds' }).waitFor();
-    await activate(settings);
+    await openCustomize(page);
     await page.getByRole('group', { name: 'Number Bonds settings' }).waitFor();
-    await activate(settings);
+    await closeCustomize(page, 'Cancel');
     await page.setViewportSize({ width, height: 460 });
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     const surface = await hero.boundingBox();
@@ -1499,15 +1505,15 @@ async function playLobby(page, touch, screenshots, width) {
   }
   assert(await pick('Ten Frame').isChecked());
   await hero.getByRole('heading', { name: 'Ten Frame' }).waitFor();
-  await activate(settings);
+  await openCustomize(page);
   await page.getByLabel('Frame size').selectOption('5');
   await page.getByLabel('Question').selectOption('missing');
-  await activate(settings);
   const start = page.getByRole('button', { name: "Let's play" });
   if (touch) await pick('Practice').locator('..').tap();
   else await pick('Arcade').press('ArrowLeft');
   assert(await pick('Practice').isChecked());
   assert.equal(await numberPicker(page, 'Rounds').count(), 0);
+  await closeCustomize(page);
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
   assert.equal(await page.getByRole('status').filter({ hasText: 'rounds completed' }).count(), 0);
@@ -1516,7 +1522,7 @@ async function playLobby(page, touch, screenshots, width) {
   if (touch) await page.setViewportSize(viewport);
   if (touch) await tapGame('Ten Frame');
   else await pick('GridSum').press('ArrowRight');
-  await activate(settings);
+  await openCustomize(page);
   assert.equal(await page.getByLabel('Frame size').inputValue(), '5', 'Practice frame size persists on returning home');
   assert.equal(await page.getByLabel('Question').inputValue(), 'missing', 'Practice question style persists');
   if (width === 1440) {
@@ -1526,14 +1532,14 @@ async function playLobby(page, touch, screenshots, width) {
       };
     });
     await page.getByLabel('Frame size').selectOption('10');
-    await page.getByLabel('Frame size').selectOption('5');
-    await page.getByRole('status').filter({ hasText: 'This browser cannot save your progress.' }).waitFor();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('alert').filter({ hasText: 'This browser cannot save your progress.' }).waitFor();
+    await closeCustomize(page, 'Cancel');
     await activate(start);
-    await page.getByRole('status').filter({ hasText: 'This browser cannot save your progress.' }).waitFor();
     const question = await page.getByRole('heading', { name: 'How many more make 5?' }).boundingBox();
     const settings = await page.getByText('Game settings', { exact: true }).boundingBox();
     assert(question && settings && question.x + question.width <= settings.x, 'the warning must not displace play');
-  }
+  } else await closeCustomize(page, 'Cancel');
 }
 
 async function checkArcadeRounds(browser, base, screenshots) {
@@ -1544,30 +1550,40 @@ async function checkArcadeRounds(browser, base, screenshots) {
     });
     try {
       await page.goto(new URL('/trainyobrain/?game=arcade', base).href);
-      const rounds = numberPicker(page, 'Rounds');
       const choose = (name) => {
         const radio = page.getByRole('radio', { name, exact: true });
         return touch ? radio.locator('..').tap() : radio.press('Space');
       };
-      assert.equal(await rounds.inputValue(), '10', 'the arcade deep link opens Quicksum at ten rounds');
+      assert.equal(await lobbyRounds(page), 10, 'the arcade deep link opens Quicksum at ten rounds');
       await assertFits(page);
       await page.screenshot({ path: path.join(screenshots, `arcade-rounds-after-${width}.png`), fullPage: true });
+      const dialog = await openCustomize(page);
+      await assertFits(page, 'Customize');
+      await page.screenshot({ path: path.join(screenshots, `customize-${width}.png`) });
+      await dialog.getByRole('radio', { name: 'Practice' }).locator('..').click();
+      await dialog.getByRole('combobox', { name: 'Numbers to add' }).selectOption('8');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      assert.match(await page.locator('.lobby-customize-row').innerText(), /Arcade.*10 rounds/);
+      await openCustomize(page);
+      assert.equal(await dialog.getByRole('combobox', { name: 'Numbers to add' }).inputValue(), '3');
+      await closeCustomize(page, 'Cancel');
       await choose('Ten Frame');
-      assert.equal(await rounds.inputValue(), '10');
+      assert.equal(await lobbyRounds(page), 10);
       await choose('GridSum');
-      assert.equal(await rounds.inputValue(), '5');
-      await rounds.selectOption('99');
+      assert.equal(await lobbyRounds(page), 5);
+      await setLobbyRounds(page, 99);
       await choose('Ten Frame');
-      assert.equal(await rounds.inputValue(), '10', 'GridSum changes do not affect Ten Frame');
-      await rounds.selectOption('1');
+      assert.equal(await lobbyRounds(page), 10, 'GridSum changes do not affect Ten Frame');
+      await setLobbyRounds(page, 1);
       await choose('GridSum');
-      assert.equal(await rounds.inputValue(), '99');
+      assert.equal(await lobbyRounds(page), 99);
       await choose('Ten Frame');
-      assert.equal(await rounds.inputValue(), '1');
+      assert.equal(await lobbyRounds(page), 1);
       await assertFits(page);
 
       await choose('GridSum');
-      await rounds.selectOption('1');
+      await setLobbyRounds(page, 1);
       await page.getByRole('button', { name: "Let's play" }).click();
       const tiles = page.getByRole('group', { name: 'Number board' }).locator('[data-tile]');
       await tiles.first().waitFor();
@@ -1575,6 +1591,47 @@ async function checkArcadeRounds(browser, base, screenshots) {
       await numberPicker(page, totalLabel).selectOption(String(total));
       await page.getByRole('button', { name: 'Play again' }).click();
       await page.getByRole('status').filter({ hasText: /^0 of 1 rounds completed$/ }).waitFor();
+    } finally {
+      await page.close();
+    }
+  }
+
+  await checkLobbyPresets();
+
+  async function checkLobbyPresets() {
+    const page = await browser.newPage();
+    try {
+      await page.goto(new URL('/trainyobrain/', base).href);
+      const difficulty = page.getByRole('group', { name: 'Difficulty', exact: true });
+      for (const [name, hints] of [
+        ['GridSum', [/4.*4/, /5.*5/, /6.*6/]],
+        ['Ten Frame', [/Count up to 5/, /Count up to 10/, /missing from 10/]],
+        ['Number Bonds', [/5 tiles.*10/, /6 tiles.*20/, /7 tiles.*50/]],
+        ['Quicksum', [/2 numbers up to 5/, /3 numbers up to 9/, /4 numbers up to 9/]],
+        ['WordMix', [/3 letters/, /5 letters/, /7 letters/]],
+        ['Array Multiply', [/5.*4 choices/, /9.*5 choices/, /12.*6 choices/]],
+        ['Missing Number', []],
+        ['First Letter', []],
+      ]) {
+        await page.getByRole('radio', { name, exact: true }).locator('..').click();
+        assert.equal(await difficulty.getByRole('radio').count(), hints.length);
+        for (const [index, hint] of hints.entries()) {
+          const radio = difficulty.getByRole('radio', { name: ['Easy', 'Medium', 'Hard'][index], exact: true });
+          const label = radio.locator('..');
+          assert.equal(await label.locator('img').count(), index + 1);
+          await label.click();
+          assert(await radio.isChecked());
+          assert.match(await page.locator('#difficulty-hint').textContent(), hint);
+        }
+      }
+      await page.reload();
+      await page.getByRole('radio', { name: 'Quicksum', exact: true }).locator('..').click();
+      assert(await difficulty.getByRole('radio', { name: 'Hard' }).isChecked());
+      assert.equal(await lobbyRounds(page), 10);
+      const dialog = await openCustomize(page);
+      await dialog.getByRole('combobox', { name: 'Numbers to add' }).selectOption('5');
+      await closeCustomize(page);
+      assert.equal(await page.locator('#difficulty-hint').textContent(), 'Custom difficulty');
     } finally {
       await page.close();
     }
@@ -1734,10 +1791,6 @@ async function playArcade(page, touch, screenshots, width) {
   await page.getByRole('heading', { name: 'Small games. Big play.' }).waitFor();
   const game = (name) => page.getByRole('radio', { name, exact: true });
   const selectGame = (name) => (touch ? game(name).locator('..').tap() : game(name).press('Space'));
-  const settings = page.locator('.lobby-settings summary');
-  const arcade = page.getByRole('radio', { name: 'Arcade', exact: true });
-  if (touch) await arcade.locator('..').tap();
-  else await arcade.press('Space');
   const rounds = numberPicker(page, 'Rounds');
   const start = page.getByRole('button', { name: "Let's play" });
   const complete = page.getByRole('heading', { name: 'Arcade complete!' });
@@ -1834,6 +1887,9 @@ async function playArcade(page, touch, screenshots, width) {
       'replay focuses a game control');
   };
 
+  await selectGame('Quicksum');
+  await openCustomize(page);
+  await page.getByRole('radio', { name: 'Arcade', exact: true }).locator('..').click();
   assert.equal(await pickerValue(page, 'Rounds'), 10);
   await assertFits(page);
   if (width === 390) {
@@ -1842,8 +1898,6 @@ async function playArcade(page, touch, screenshots, width) {
     await page.screenshot({ path: path.join(screenshots, 'number-picker-rounds-390.png'), fullPage: true });
     await setPickerValue(page, 'Rounds', 10);
   }
-  await selectGame('Quicksum');
-  await activate(settings);
   await page.getByLabel('Numbers to add').selectOption('2');
   if (width === 390) {
     await setPickerValue(page, 'Maximum number', 100);
@@ -1853,13 +1907,13 @@ async function playArcade(page, touch, screenshots, width) {
   }
   assert.equal(await numberPicker(page, 'Maximum number').locator('option[value="0"]').count(), 0);
   await setPickerValue(page, 'Maximum number', 1);
-  await activate(settings);
-  await page.screenshot({ path: path.join(screenshots, `arcade-setup-${width}.png`), fullPage: true });
   assert.equal(await rounds.locator('option[value="0"]').count(), 0);
   await setPickerValue(page, 'Rounds', 10);
   await setPickerValue(page, 'Rounds', 99);
   assert.equal(await pickerValue(page, 'Rounds'), 99, 'Arcade Rounds permits its 99-round maximum');
   await setPickerValue(page, 'Rounds', 10);
+  await closeCustomize(page);
+  await page.screenshot({ path: path.join(screenshots, `arcade-setup-${width}.png`), fullPage: true });
   await page.clock.runFor(8000);
   await activate(start);
   const choices = page.getByRole('group', { name: 'Answer choices', exact: true });
@@ -1928,7 +1982,7 @@ async function playArcade(page, touch, screenshots, width) {
 
   assert(await game('Quicksum').evaluate((picker) => picker.matches(':focus')));
   assert.equal(await celebration.count(), 0, 'leaving the result removes the artwork');
-  await setPickerValue(page, 'Rounds', 2);
+  await setLobbyRounds(page, 2);
   if (width === 390) {
     await activate(start);
     await progress(0, 2).waitFor();
@@ -1939,13 +1993,12 @@ async function playArcade(page, touch, screenshots, width) {
     await start.waitFor();
     await advance();
     assert.equal(await celebration.count(), 0, 'quitting a partial run never mounts the artwork');
-    await arcade.locator('..').tap();
     await selectGame('Quicksum');
-    await activate(settings);
+    await openCustomize(page);
     await page.getByLabel('Numbers to add').selectOption('2');
     await setPickerValue(page, 'Maximum number', 1);
-    await activate(settings);
     await setPickerValue(page, 'Rounds', 2);
+    await closeCustomize(page);
   }
   await page.clock.runFor(6000);
   await activate(start);
@@ -1976,7 +2029,7 @@ async function playArcade(page, touch, screenshots, width) {
   assert.equal(await complete.textContent(), 'Arcade complete!', 'a slower run is not a personal best');
 
   await restart();
-  await setPickerValue(page, 'Rounds', 1);
+  await setLobbyRounds(page, 1);
   await page.clock.runFor(6000);
   await activate(start);
   await choices.locator('button:enabled').first().waitFor();
@@ -2002,10 +2055,11 @@ async function playArcade(page, touch, screenshots, width) {
   const saved = await regularStorage();
   await restart();
   await selectGame('Ten Frame');
+  await openCustomize(page);
   await setPickerValue(page, 'Rounds', 1);
-  await activate(settings);
   await page.getByLabel('Frame size').selectOption('5');
   await page.getByLabel('Question').selectOption('missing');
+  await closeCustomize(page);
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
   const dots = await page.locator('.frame-dot:not(.missing)').count();
@@ -2033,14 +2087,15 @@ async function playArcade(page, touch, screenshots, width) {
 
   await restart();
   await selectGame('Number Bonds');
+  const bondDialog = await openCustomize(page);
   await setPickerValue(page, 'Rounds', 1);
-  await activate(settings);
   await page.getByLabel('Tiles to show').selectOption('5');
   await setBondMaximum(page, 3);
-  await activate(start);
+  await activate(bondDialog.getByRole('button', { name: 'Done' }));
   await page.getByRole('alert').filter({ hasText: 'maximum of at least 7' }).waitFor();
   await page.getByLabel('Tiles to show').selectOption('3');
   await page.getByLabel('Layout').selectOption('petals');
+  await closeCustomize(page);
   await activate(start);
   const tiles = page.getByRole('group', { name: 'Number bond tiles' }).getByRole('button');
   assert(await page.locator('.bond-board.petal-board').isVisible(), 'Arcade uses the chosen layout');
@@ -2061,10 +2116,11 @@ async function playArcade(page, touch, screenshots, width) {
 
   await restart();
   await selectGame('GridSum');
+  await openCustomize(page);
   await setPickerValue(page, 'Rounds', 1);
-  await activate(settings);
   await page.getByLabel('Difficulty').selectOption('hard');
   await page.getByLabel('Play style').selectOption('timed');
+  await closeCustomize(page);
   assert(await page.getByRole('switch', { name: 'Sound' }).isChecked());
   await page.evaluate(() => {
     const close = AudioContext.prototype.close;
@@ -2106,10 +2162,11 @@ async function playArcade(page, touch, screenshots, width) {
 
   await page.goto(new URL('?game=arcade', page.url()).href);
   await selectGame('Ten Frame');
+  await openCustomize(page);
   await setPickerValue(page, 'Rounds', 1);
-  await activate(settings);
   await page.getByLabel('Frame size').selectOption('5');
   await page.getByLabel('Question').selectOption('missing');
+  await closeCustomize(page);
   await activate(start);
   await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
   const lastAnswer = page.getByRole('group', { name: 'Number choices' })
@@ -2145,10 +2202,11 @@ async function playArcade(page, touch, screenshots, width) {
 
   await page.goto(new URL('?game=arcade', page.url()).href);
   await selectGame('Quicksum');
+  await openCustomize(page);
   await setPickerValue(page, 'Rounds', 99);
-  await activate(settings);
   await page.getByLabel('Numbers to add').selectOption('2');
   await setPickerValue(page, 'Maximum number', 1);
+  await closeCustomize(page);
   await activate(start);
   await checkTracker(0, 99, false);
   await activate(choices.getByRole('button', { name: /^(?!2$)\d+$/ }).first());
@@ -2170,7 +2228,6 @@ async function checkVictoryRotation(browser, base, screenshots) {
     await page.clock.install();
     await page.clock.pauseAt(new Date(Date.now() + 1000));
     const game = page.getByRole('radio', { name: 'Quicksum', exact: true });
-    const settings = page.locator('.lobby-settings summary');
     const summary = page.getByRole('heading', { name: /^Arcade complete!/ });
     const scene = page.locator('.arcade-celebration');
     const replay = page.getByRole('button', { name: 'Replay animation', exact: true });
@@ -2190,11 +2247,11 @@ async function checkVictoryRotation(browser, base, screenshots) {
     };
     const configure = async () => {
       await game.press('Space');
-      await settings.press('Enter');
+      await openCustomize(page);
       await page.getByLabel('Numbers to add').selectOption('2');
       await setPickerValue(page, 'Maximum number', 1);
-      await settings.press('Enter');
       await setPickerValue(page, 'Rounds', 1);
+      await closeCustomize(page);
     };
     const frame = (time) => scene.evaluate((svg, time) => {
       for (const animation of svg.getAnimations({ subtree: true })) {
@@ -2381,9 +2438,9 @@ async function checkCorrectCelebration(browser, base, screenshots) {
         for (const [board, name] of games) {
           await page.goto(new URL('/trainyobrain/', base).href);
           await page.getByRole('radio', { name, exact: true }).check({ force: true });
-          await page.getByRole('radio', { name: mode, exact: true }).check({ force: true });
+          await setLobbyMode(page, mode);
           if (board === 'quicksum' || board === 'rows') {
-            await page.locator('.lobby-settings summary').click();
+            await openCustomize(page);
             if (board === 'quicksum') {
               await page.getByLabel('Numbers to add').selectOption('8');
               await setPickerValue(page, 'Maximum number', 100);
@@ -2392,6 +2449,7 @@ async function checkCorrectCelebration(browser, base, screenshots) {
               await page.getByLabel('Layout').selectOption('rows');
               if (width === 320) await page.getByLabel('Tiles to show').selectOption('3');
             }
+            await closeCustomize(page);
           }
           await page.getByRole('button', { name: "Let's play" }).click();
           const play = page.locator('.play-area');
@@ -2555,10 +2613,11 @@ async function checkQuit(browser, base, screenshots) {
       if (width !== 1440) continue;
 
       // Arcade: time spent deciding is not counted, and a quit run is never recorded.
-      await page.locator('.lobby-settings summary').click();
+      await openCustomize(page);
       await page.getByLabel('Numbers to add').selectOption('2');
       await setPickerValue(page, 'Maximum number', 1);
       await setPickerValue(page, 'Rounds', 2);
+      await closeCustomize(page);
       const play = page.getByRole('button', { name: "Let's play" });
       const correct = page.getByRole('group', { name: 'Answer choices', exact: true }).getByRole('button', { name: '2', exact: true });
       const progress = (count) => page.locator('.arcade-progress').getByRole('status').filter({ hasText: `${count} of 2 rounds completed` });
@@ -2602,7 +2661,7 @@ async function checkQuit(browser, base, screenshots) {
       await page.evaluate(() => { document.documentElement.dataset.replayCheck = 'same-document'; });
       const choose = (name) => page.getByRole('radio', { name, exact: true }).locator('..').click();
       await choose('Ten Frame');
-      await choose('Practice');
+      await setLobbyMode(page, 'Practice');
       await play.click();
       const dots = page.locator('#dot-frame .frame-dot:not(.missing)');
       await dots.first().waitFor();
@@ -2618,7 +2677,7 @@ async function checkQuit(browser, base, screenshots) {
         await quit.click();
         await leave.click();
         await lobby.waitFor();
-        await choose(mode);
+        await setLobbyMode(page, mode);
         await play.click();
         assert.equal(await frameBest.textContent(), recordedBest, `${mode} immediately shows the saved Ten Frame best`);
         assert.equal(await page.locator('html').getAttribute('data-replay-check'), 'same-document', 'replaying does not reload the lobby');
@@ -2770,11 +2829,12 @@ async function checkGuestHandoff(browser, home) {
   try {
     const guest = await context.newPage();
     await guest.goto(home);
+    await openCustomize(guest);
     await guest.getByRole('radio', { name: 'Arcade', exact: true }).locator('..').click();
     await setPickerValue(guest, 'Rounds', 1);
-    await guest.locator('.lobby-settings summary').click();
     await guest.getByLabel('Numbers to add').selectOption('2');
     await setPickerValue(guest, 'Maximum number', 1);
+    await closeCustomize(guest);
     await guest.getByRole('button', { name: "Let's play", exact: true }).click();
     const answer = guest.getByRole('group', { name: 'Answer choices' }).getByRole('button', { name: '2', exact: true });
     await answer.click();
@@ -2831,15 +2891,15 @@ async function playPlayers(page, touch, screenshots, width) {
   const headbandFill = (badge) => badge.locator('svg.player-badge > path').nth(1).getAttribute('fill');
   const bar = page.locator('.training-intro');
   const status = page.locator('.player-status');
-  const settings = page.locator('.lobby-settings summary');
+  const modeSummary = page.locator('.lobby-customize-row');
   const pick = (name) => page.getByRole('radio', { name, exact: true });
   const selectGame = (name) => press(pick(name).locator('..'));
   const start = page.getByRole('button', { name: "Let's play" });
   const frameSize = async () => {
     await selectGame('Ten Frame');
-    await press(settings);
+    await openCustomize(page);
     const size = await page.getByLabel('Frame size').inputValue();
-    await press(settings);
+    await closeCustomize(page, 'Cancel');
     return size;
   };
   await lobby.waitFor();
@@ -2852,13 +2912,13 @@ async function playPlayers(page, touch, screenshots, width) {
 
   // Arcade settings saved before players existed, without ever starting a game.
   await selectGame('Ten Frame');
-  await press(settings);
+  await openCustomize(page);
   await page.getByLabel('Frame size').selectOption('5');
-  await press(settings);
   await setPickerValue(page, 'Rounds', 7);
+  await closeCustomize(page);
   await page.reload();
   assert.equal(await frameSize(), '5', 'Arcade edits survive a reload without playing');
-  assert.equal(await numberPicker(page, 'Rounds').inputValue(), '7');
+  assert.equal(await lobbyRounds(page), 7);
   await home();
   await lobby.waitFor();
 
@@ -2942,7 +3002,7 @@ async function playPlayers(page, touch, screenshots, width) {
   await status.getByText('Rocket added. Playing as Rocket.').waitFor();
   assert.equal(await headbandFill(toggle), '#7cf2b0', 'the choice survives the earlier-data confirmation');
   assert.equal(await frameSize(), '5', 'the first player kept the earlier settings');
-  assert.equal(await numberPicker(page, 'Rounds').inputValue(), '7', 'the first player kept the earlier round count');
+  assert.equal(await lobbyRounds(page), 7, 'the first player kept the earlier round count');
   assert(await page.evaluate(() => localStorage.getItem('trainyobrain.game-settings.v1') !== null), 'earlier data is not moved');
 
   await press(toggle);
@@ -2951,25 +3011,25 @@ async function playPlayers(page, touch, screenshots, width) {
   await press(addPlayer);
   await status.getByText('Tiger added. Playing as Tiger.').waitFor();
   assert.equal(await frameSize(), '10', 'a new player starts fresh');
-  await press(pick('Practice').locator('..'));
+  await setLobbyMode(page, 'Practice');
   await page.goto(new URL('./?game=arcade', page.url()).href);
   await lobby.waitFor();
-  assert(await pick('Arcade').isChecked(), 'the Play Arcade link overrides Practice for this visit');
+  assert.match(await modeSummary.innerText(), /Arcade/, 'the Play Arcade link overrides Practice for this visit');
   await press(start);
   await press(page.getByRole('button', { name: 'Quit', exact: true }));
   await press(page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }));
   await lobby.waitFor();
-  assert(await pick('Arcade').isChecked(), 'returning from a game retains the Arcade visit override');
+  assert.match(await modeSummary.innerText(), /Arcade/, 'returning from a game retains the Arcade visit override');
   await page.goto(new URL('./?game=ten-frame', page.url()).href);
   await press(page.getByText('Game settings', { exact: true }));
   assert.equal(await page.getByLabel('Frame size').inputValue(), '10');
   await page.getByLabel('Question').selectOption('missing');
   await home();
-  assert(await pick('Practice').isChecked(), 'lobby mode persists through direct navigation');
+  assert.match(await modeSummary.innerText(), /Practice/, 'lobby mode persists through direct navigation');
   await frameSize();
-  await press(settings);
+  await openCustomize(page);
   assert.equal(await page.getByLabel('Question').inputValue(), 'missing', 'direct edits are restored in the lobby');
-  await press(settings);
+  await closeCustomize(page, 'Cancel');
   await page.reload();
   await lobby.waitFor();
   assert.equal(await nameOf(toggle), 'Tiger', 'the chosen player is remembered');
@@ -3032,7 +3092,7 @@ async function playPlayers(page, touch, screenshots, width) {
   };
   await rename('Tiger', 'Tigger');
   assert.equal(await nameOf(toggle), 'Tigger', 'renaming keeps the current player');
-  assert(await pick('Arcade').isChecked(), 'renaming the current player preserves the Arcade visit override');
+  assert.match(await modeSummary.textContent(), /Arcade/, 'renaming the current player preserves the Arcade visit override');
   await assertFits(page);
   await rename('Tigger', 'Tiger');
   await press(choice('Rocket'));
@@ -3040,10 +3100,9 @@ async function playPlayers(page, touch, screenshots, width) {
   assert.equal(await frameSize(), '5');
 
   // Turns on one device: each player chases their own best.
-  const arcade = pick('Arcade');
-  await press(arcade.locator('..'));
+  await setLobbyMode(page, 'Arcade');
   await selectGame('Quicksum');
-  await press(settings);
+  const customizeDialog = await openCustomize(page);
   if (!touch) {
     const key = 'trainyobrain.game-settings.v1';
     await page.evaluate((key) => {
@@ -3052,6 +3111,7 @@ async function playPlayers(page, touch, screenshots, width) {
       localStorage.setItem(key, JSON.stringify(saved));
     }, key);
     await page.getByLabel('Numbers to add').selectOption('2');
+    await closeCustomize(page);
     const quicksum = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)).games.quicksum, key);
     assert.deepEqual(await quicksum(), { addends: 2, maximum: 8 }, "an edit preserves another tab's maximum");
     await page.evaluate((key) => {
@@ -3064,16 +3124,19 @@ async function playPlayers(page, touch, screenshots, width) {
         return setItem.call(this, name, value);
       };
     }, key);
+    await openCustomize(page);
     await page.getByLabel('Numbers to add').selectOption('4');
-    await page.getByText('This browser cannot save your progress. The change was not applied.').waitFor();
-    assert.equal(await page.getByLabel('Numbers to add').inputValue(), '2', 'a rejected edit does not stay visible');
-    await setPickerValue(page, 'Maximum number', 1);
-    assert.deepEqual(await quicksum(), { addends: 2, maximum: 1 }, 'a later save does not silently adopt a rejected edit');
+    await customizeDialog.getByRole('button', { name: 'Done' }).click();
+    await customizeDialog.getByRole('alert').filter({ hasText: 'The changes were not applied.' }).waitFor();
+    assert.deepEqual(await quicksum(), { addends: 2, maximum: 8 }, 'a rejected edit never reaches storage');
+    await closeCustomize(page, 'Cancel');
+    await openCustomize(page);
+    assert.equal(await page.getByLabel('Numbers to add').inputValue(), '2', 'Cancel discards the rejected draft');
   }
   await page.getByLabel('Numbers to add').selectOption('2');
   await setPickerValue(page, 'Maximum number', 1);
-  await press(settings);
   await setPickerValue(page, 'Rounds', 1);
+  await closeCustomize(page);
   const complete = page.locator('#arcade-summary');
   const summaryPlayer = page.locator('.summary-player');
   const headbands = { Rocket: '#c7a4ff', Tiger: '#59d8ff' };
@@ -3138,7 +3201,7 @@ async function playPlayers(page, touch, screenshots, width) {
       assert(await isFocused(page.getByRole('heading', { name: 'Quicksum', exact: true })));
     } else {
       assert(await isFocused(pick('Quicksum')), 'Choose a game lands on the regular lobby picker');
-      assert.equal(await page.getByRole('button', { name: 'See all', exact: true }).getAttribute('aria-expanded'), 'false');
+      assert.equal(await page.getByRole('group', { name: 'Choose a game' }).getByRole('radio').count(), 8);
       assert(await page.getByRole('heading', { name: 'Most played', exact: true }).isVisible());
       assert.equal(await page.locator('.game-shelf-tiles label').first().getAttribute('data-game'), 'frame',
         'the regular picker uses the incoming player history');
@@ -3165,7 +3228,7 @@ async function playPlayers(page, touch, screenshots, width) {
   assert(await page.getByRole('button', { name: 'Play again', exact: true }).isVisible());
   assert(await page.getByRole('button', { name: 'Pick another game', exact: true }).isVisible());
   await nextPlayer('Tiger');
-  assert(await pick('Practice').isChecked(), "switching from an Arcade summary restores the next player's mode");
+  assert.match(await modeSummary.innerText(), /Practice/, "switching from an Arcade summary restores the next player's mode");
   assert.deepEqual(await page.evaluate(() => {
     const { players } = JSON.parse(localStorage.getItem('trainyobrain.players.v1'));
     const tiger = players.find(({ name }) => name === 'Tiger');
@@ -3174,14 +3237,14 @@ async function playPlayers(page, touch, screenshots, width) {
       localStorage.getItem(`trainyobrain.player.${tiger.id}.arcade-stats.v1`),
     ];
   }), [1, null], 'the finished run belongs only to Rocket');
-  await press(arcade.locator('..'));
-  assert.equal(await numberPicker(page, 'Rounds').inputValue(), '10', 'the next player does not inherit Arcade rounds');
-  await press(settings);
+  await setLobbyMode(page, 'Arcade');
+  assert.equal(await lobbyRounds(page), 10, 'the next player does not inherit Arcade rounds');
+  await openCustomize(page);
   assert.equal(await page.getByLabel('Numbers to add').inputValue(), '3', 'the next player does not inherit Quicksum settings');
   await page.getByLabel('Numbers to add').selectOption('2');
   await setPickerValue(page, 'Maximum number', 1);
-  await press(settings);
   await setPickerValue(page, 'Rounds', 1);
+  await closeCustomize(page);
   assert.equal(await turn('Tiger', 1000), 'Arcade complete!');
   await assertFits(page);
   await page.screenshot({ path: path.join(screenshots, `players-switch-${width}.png`) });
@@ -3332,7 +3395,7 @@ async function checkGridSound(browser, base, screenshots) {
     }
     assert.equal(await notesPlayed(page), 0, 'the lobby does not play sound');
     if (width === 390) await page.screenshot({ path: path.join(screenshots, 'sound-after-lobby-390.png'), fullPage: true });
-    await setPickerValue(page, 'Rounds', 1);
+    await setLobbyRounds(page, 1);
     await page.getByRole('button', { name: "Let's play" }).click();
     await assertSound(true);
     assert.equal(await notesPlayed(page), 0, 'starting play does not play sound');
@@ -3405,7 +3468,7 @@ async function checkGridSound(browser, base, screenshots) {
     await page.getByRole('radio', { name: 'Quicksum', exact: true }).check({ force: true });
     await assertSound(false);
     await chooseGrid();
-    await page.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
+    await setLobbyMode(page, 'Practice');
     await page.getByRole('button', { name: "Let's play" }).click();
     await assertSound(false);
     await page.goto(`${home}?game=grid-sum`);
@@ -3453,7 +3516,7 @@ async function checkUnreadableFrameAndBondProfiles(browser, base) {
       const stored = () => page.evaluate((key) => localStorage.getItem(key), key);
       const warning = page.getByText('Saved progress could not be loaded.', { exact: true });
       await page.getByRole('radio', { name, exact: true }).check({ force: true });
-      await page.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
+      await setLobbyMode(page, 'Practice');
       await page.getByRole('button', { name: "Let's play" }).click();
       await warning.waitFor();
       assert.equal(await stored(), unreadable, `${name} Practice launch skips the write`);
@@ -3500,7 +3563,7 @@ async function checkUnreadableGridSoundProfile(browser, base) {
     assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable);
     await page.reload();
     await page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
-    await page.getByRole('radio', { name: 'Arcade', exact: true }).check({ force: true });
+    await setLobbyMode(page, 'Arcade');
     await page.getByRole('button', { name: "Let's play" }).click();
     await page.locator('.board').waitFor();
     assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable);
@@ -3512,7 +3575,7 @@ async function checkUnreadableGridSoundProfile(browser, base) {
     // Regular launches and in-play board changes must not replace the unreadable save with fallback records.
     await page.reload();
     await page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
-    await page.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
+    await setLobbyMode(page, 'Practice');
     await page.getByRole('button', { name: "Let's play" }).click();
     await page.locator('.board').waitFor();
     assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), unreadable, 'Regular launch skips the write');
@@ -3652,7 +3715,7 @@ async function checkTwoTabGridMute(browser, base) {
 
     const saved = () => stale.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
     const muted = { sound: false, soundChosen: true };
-    await stale.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
+    await setLobbyMode(stale, 'Practice');
     await stale.getByRole('button', { name: "Let's play" }).click();
     await stale.locator('.board').waitFor();
     assert.deepEqual(await saved(), {

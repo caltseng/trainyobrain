@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { openCustomize, closeCustomize } = require('./customize.cjs');
 const path = require('node:path');
 
 module.exports = async function checkWordMix(browser, base, screenshots, trackSound, notesPlayed, expectNotes) {
@@ -56,20 +57,19 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       };
       await page.goto(home);
       assert(await page.getByRole('radio', { name: 'Quicksum', exact: true }).isChecked());
-      assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked());
+      assert.match(await page.locator('.lobby-customize-row').innerText(), /Arcade/);
       await page.screenshot({ path: path.join(screenshots, `wordmix-after-${width}.png`), fullPage: true });
-      if (touch) await activate(page.getByRole('button', { name: 'See all' }));
       const choice = page.getByRole('radio', { name: 'WordMix', exact: true });
       await activate(choice.locator('..'));
       assert(await choice.isChecked());
       await fits();
       await page.screenshot({ path: path.join(screenshots, `wordmix-lobby-${width}.png`), fullPage: true });
-      await activate(page.locator('.lobby-settings summary'));
+      await openCustomize(page);
       const cap = page.getByRole('combobox', { name: /^Max letters\b/ });
       assert.equal(await cap.inputValue(), '5');
       await cap.selectOption('7');
-      await activate(page.locator('.lobby-settings summary'));
       await page.getByRole('combobox', { name: /^Rounds\b/ }).selectOption('2');
+      await closeCustomize(page);
       await activate(page.getByRole('button', { name: "Let's play", exact: true }));
       const clue = page.locator('#wordmix-clue');
       const hint = page.getByRole('button', { name: 'Hint', exact: true });

@@ -184,9 +184,9 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
         const multiply = page.getByRole('radio', { name: 'Array Multiply', exact: true });
         const maximum = page.getByRole('combobox', { name: 'Max number', exact: true });
         await multiply.locator('..').click();
-        await page.locator('.lobby-settings summary').click();
+        await page.getByRole('button', { name: 'Customize', exact: true }).click();
         assert.equal(await maximum.inputValue(), '12');
-        await page.getByRole('button', { name: 'See all', exact: true }).click();
+        await page.getByRole('button', { name: 'Cancel', exact: true }).click();
         assert(await page.getByRole('radio', { name: 'First Letter', exact: true }).isVisible());
         await page.goto(`${home}?game=array-multiply`);
         assert.equal(await maximum.inputValue(), '12');

@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { openCustomize, closeCustomize } = require('./customize.cjs');
 const path = require('node:path');
 
 module.exports = async function checkArrayMultiply(browser, base, screenshots) {
@@ -65,7 +66,6 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
         await page.goto(new URL('?game=array-multiply', home).href);
       } else {
         await page.goto(home);
-        await activate(page.getByRole('button', { name: 'See all' }));
         for (const label of await page.locator('.game-shelf label').all()) {
           const rect = await label.boundingBox();
           assert(rect.width >= 44 && rect.height >= 44 && rect.x + rect.width <= width);
@@ -75,9 +75,9 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
           assert(await fits());
           await page.screenshot({ path: path.join(screenshots, 'array-multiply-lobby-390.png'), fullPage: true });
         }
-        if (arcade) await page.getByRole('combobox', { name: 'Rounds' }).selectOption('2');
-        else await activate(page.getByText('Practice', { exact: true }).and(page.locator('.mode-picker span')));
-        await activate(page.locator('.lobby-settings summary'));
+        const dialog = await openCustomize(page);
+        if (arcade) await dialog.getByRole('combobox', { name: 'Rounds' }).selectOption('2');
+        else await activate(dialog.getByRole('radio', { name: 'Practice', exact: true }).locator('..'));
       }
       const setting = page.getByRole('combobox', { name: 'Max number' });
       assert.deepEqual(await setting.locator('option').allTextContents(), ['5', '9', '12']);
@@ -87,6 +87,7 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
       assert.deepEqual(await countSetting.locator('option').allTextContents(), ['4', '5', '6']);
       assert.equal(await countSetting.inputValue(), '6');
       if (count !== 6) await countSetting.selectOption(String(count));
+      if (width !== 1440) await closeCustomize(page);
       await activate(page.getByRole('button', { name: width === 1440 ? 'Start' : "Let's play", exact: true }));
       assert.deepEqual(await round(), Array(rows).fill(columns));
       assert.equal(await board.getAttribute('aria-label'), 'Rows');
