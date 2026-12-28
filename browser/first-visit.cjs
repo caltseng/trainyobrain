@@ -1,0 +1,162 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+const dismissalKey = 'trainyobrain.first-visit.v1';
+const playersKey = 'trainyobrain.players.v1';
+
+async function guestState(page) {
+  await page.locator('#training-lobby').waitFor();
+  return page.evaluate(() => ({
+    lobby: document.querySelector('.training-home').textContent,
+    game: document.querySelector('input[name="game"]:checked')?.parentElement.dataset.game,
+    local: { ...localStorage },
+    session: { ...sessionStorage },
+    url: location.href,
+  }));
+}
+
+module.exports = async function checkFirstVisit(browser, home, screenshots) {
+  const welcome = (page) => page.getByRole('heading', { name: 'Better, Faster, Smarter' });
+  const form = (page) => page.locator('.first-visit-form');
+  const name = (page) => page.getByRole('textbox', { name: 'Player name (optional)' });
+  const grade = (page) => page.getByRole('combobox', { name: 'Grade (optional)' });
+  const pick = (page, label) => form(page).getByRole('button', { name: label });
+  const skip = (page) => pick(page, 'Skip for now');
+  const play = (page) => pick(page, "Let's play");
+  const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), playersKey);
+
+  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
+    const phone = width < 500;
+    const page = await browser.newPage({
+      viewport: { width, height }, deviceScaleFactor: scale, hasTouch: phone, isMobile: phone,
+    });
+    try {
+      await page.goto(home);
+      await welcome(page).waitFor();
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+      const heading = await welcome(page).evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects().length === 1 && element.scrollWidth <= element.clientWidth;
+      });
+      assert(heading, `headline fits on one line at ${width}px`);
+      const names = await form(page).getByRole('group', { name: 'Suggested nicknames' }).getByRole('button').all();
+      const boxes = await Promise.all(names.map((button) => button.boundingBox()));
+      assert.equal(boxes.length, 3);
+      assert(boxes.every((box) => box.y === boxes[0].y && box.height >= 44), `nicknames share one touch-friendly row at ${width}px`);
+      assert.equal(await form(page).locator('button[aria-pressed=true]').count(), 0);
+      await page.screenshot({ path: path.join(screenshots, `first-visit-${width}.png`) });
+      if (phone) {
+        assert.equal(await name(page).evaluate((input) => input !== document.activeElement), true, 'do not autofocus the soft keyboard');
+        await page.keyboard.press('Tab');
+        assert(await name(page).evaluate((input) => input === document.activeElement && input.matches(':focus-visible')));
+        await page.keyboard.press('Tab');
+        assert(await names[0].evaluate((button) => button === document.activeElement));
+        await page.keyboard.press('Enter');
+        assert(await name(page).evaluate((input) => input === document.activeElement));
+        assert.equal(await name(page).inputValue(), 'Brainy');
+        await page.keyboard.press('End');
+        await page.keyboard.type(' Jr');
+        assert.equal(await name(page).inputValue(), 'Brainy Jr');
+        await page.setViewportSize({ width, height: 360 });
+        assert(await name(page).evaluate((input) => input === document.activeElement));
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+        await page.setViewportSize({ width, height });
+      }
+      await skip(page).click();
+      await page.locator('#training-lobby:focus').waitFor();
+      await page.mouse.click(1, 1);
+      await page.screenshot({ path: path.join(screenshots, `standard-lobby-${width}.png`) });
+    } finally {
+      await page.close();
+    }
+  }
+
+  const outcomes = [];
+  for (const action of ['blank', 'whitespace', 'skip']) {
+    const page = await browser.newPage();
+    try {
+      await page.goto(home);
+      if (action === 'skip') {
+        await name(page).fill('Discard me');
+        await grade(page).selectOption('First Grade');
+        await pick(page, 'blue moon').click();
+        await skip(page).click();
+      } else {
+        if (action === 'whitespace') await name(page).fill('   ');
+        await play(page).click();
+      }
+      const initial = await guestState(page);
+      assert.deepEqual(initial.local, { [dismissalKey]: 'done' });
+      assert.equal(initial.game, 'quicksum');
+      assert.equal(initial.url, home);
+      await page.reload();
+      const reloaded = await guestState(page);
+      assert.deepEqual(reloaded, initial);
+      outcomes.push(reloaded);
+    } finally {
+      await page.close();
+    }
+  }
+  assert.deepEqual(outcomes[0], outcomes[2], 'blank submission matches skip');
+  assert.deepEqual(outcomes[1], outcomes[2], 'whitespace submission matches skip');
+
+  for (const input of [
+    { nickname: 'Brainy', expectedName: 'Brainy', expectedLook: 0 },
+    { level: 'Pre-K', expectedName: 'Player', expectedLook: 0, game: 'Missing Number' },
+    { color: 'coral star', expectedName: 'Player', expectedLook: 0 },
+    { nickname: 'Sparky', level: 'First Grade', color: 'blue moon', expectedName: 'Sparky', expectedLook: 1, game: 'Number Bonds' },
+  ]) {
+    const page = await browser.newPage();
+    try {
+      await page.goto(home);
+      if (input.nickname) await pick(page, input.nickname).click();
+      if (input.level) await grade(page).selectOption(input.level);
+      if (input.color) {
+        await pick(page, input.color).click();
+        assert.equal(await pick(page, input.color).getAttribute('aria-pressed'), 'true');
+        const look = (locator) => locator.locator('svg > path').nth(1).getAttribute('fill');
+        assert.equal(await look(page.locator('.first-visit-art')), await look(pick(page, input.color)));
+      }
+      await play(page).click();
+      await page.locator('#training-lobby').waitFor();
+      const roster = await saved(page);
+      assert.equal(roster.players.length, 1);
+      const [{ id, name: playerName, look, grade: playerGrade }] = roster.players;
+      assert.equal(roster.current, id);
+      assert.equal(playerName, input.expectedName);
+      assert.equal(look, input.expectedLook);
+      assert.equal(playerGrade, input.level);
+      assert.equal(page.url(), home);
+      await page.reload();
+      await page.locator('#training-lobby').waitFor();
+      assert.deepEqual(await saved(page), roster);
+      if (input.game) assert(await page.getByRole('radio', { name: input.game, exact: true }).isChecked());
+    } finally {
+      await page.close();
+    }
+  }
+
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${home}?game=quicksum`);
+    await page.locator('.play-area').waitFor();
+    assert.equal(await welcome(page).count(), 0);
+    await page.goto(`${home}?view=stats`);
+    await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
+    assert.equal(await welcome(page).count(), 0);
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), dismissalKey), null);
+    const id = 'a'.repeat(32);
+    const roster = { players: [{ id, name: 'Returning player', look: 2, grade: 'Kindergarten', existing: false }], current: id };
+    await page.evaluate(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [playersKey, roster]);
+    await page.goto(home);
+    await page.locator('#training-lobby').waitFor();
+    assert.equal(await welcome(page).count(), 0);
+    assert.deepEqual(await saved(page), roster);
+    assert.equal(await page.getByRole('button', { name: /Returning player/ }).count(), 1);
+  } finally {
+    await page.close();
+  }
+};
+
+module.exports.dismissalKey = dismissalKey;

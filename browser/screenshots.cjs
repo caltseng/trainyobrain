@@ -4,6 +4,7 @@ const { once } = require('node:events');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const createServer = require('./server.cjs');
+const { dismissalKey } = require('./first-visit.cjs');
 
 async function main() {
   const root = path.resolve(__dirname, '..');
@@ -18,6 +19,7 @@ async function main() {
       viewport: { width: 540, height: 900 },
       deviceScaleFactor: 1.5,
       reducedMotion: 'reduce',
+      storageState: { cookies: [], origins: [{ origin: new URL(home).origin, localStorage: [{ name: dismissalKey, value: 'done' }] }] },
     });
     await page.addInitScript(() => {
       let state = 42;

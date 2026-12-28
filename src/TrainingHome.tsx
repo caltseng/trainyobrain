@@ -128,7 +128,12 @@ function ArcadeProgress({ completed, rounds }: { completed: number; rounds: numb
   );
 }
 
-export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?: string) => void; initialMode?: PlayMode }) {
+export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarning }: {
+  onActiveGame: (id?: string) => void;
+  initialMode?: PlayMode;
+  focusLobby?: boolean;
+  entryWarning?: string;
+}) {
   const { prepare, cancel, release, reset } = useGameSound();
   const [game, setGame] = useState(firstGame);
   const [settings, setSettings] = useState(() => {
@@ -157,10 +162,15 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
   const [summaryDue, setSummaryDue] = useState(false);
   const [paused, setPaused] = useState(false);
   const summary = useRef<HTMLHeadingElement>(null);
+  const lobbyHeading = useRef<HTMLHeadingElement>(null);
   const gamePicker = useRef<HTMLFieldSetElement>(null);
   const replaying = useRef(false);
   const alert = useRef<HTMLParagraphElement>(null);
   const finished = completed === rounds;
+
+  useLayoutEffect(() => {
+    if (focusLobby) lobbyHeading.current?.focus();
+  }, [focusLobby]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -399,8 +409,9 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
           <img className="training-brand-wordmark" src="./brand/trainyobrain-wordmark.svg" width="252" height="32" alt="" />
           <LobbyMenu mostPlayed={grade ? undefined : flight.enabled} onMostPlayedChange={changeFlight} />
         </div>
-        <h2 id="training-lobby">Small games. <span>Big play.</span></h2>
+        <h2 id="training-lobby" ref={lobbyHeading} tabIndex={-1}>Small games. <span>Big play.</span></h2>
         <PlayerBar onChange={loadPlayerSettings} message={playerMessage} />
+        {entryWarning && <p className="lobby-save-warning" role="status">{entryWarning}</p>}
         {flight.warning && <p className="lobby-save-warning" role="status">{flight.warning}</p>}
       </div>
       <form className="lobby-form" noValidate onChange={() => setError('')} onSubmit={(event) => {

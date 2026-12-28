@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const createServer = require('./server.cjs');
+const checkFirstVisit = require('./first-visit.cjs');
 const { findCombination } = require('../src/board.ts');
 const { findGroup } = require('../src/game.ts');
 const { findBonds } = require('../src/number-bonds.ts');
@@ -3240,12 +3241,30 @@ async function run() {
     }
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    const home = siteUrl || new URL('/trainyobrain/', base).href;
+    if (process.argv.includes('--first-visit-only')) {
+      await checkFirstVisit(browser, home, screenshots);
+      console.log('First-visit checks passed.');
+      return;
+    }
+    if (!siteUrl && process.argv.length === 2) await checkFirstVisit(browser, home, screenshots);
+    // The rest of the suite exercises returning lobby visits rather than the welcome screen.
+    const storageState = {
+      cookies: [],
+      origins: [{ origin: new URL(home).origin, localStorage: [{ name: checkFirstVisit.dismissalKey, value: 'done' }] }],
+    };
+    const actualBrowser = browser;
+    browser = {
+      close: () => actualBrowser.close(),
+      newPage: (options) => actualBrowser.newPage({ storageState, ...options }),
+      newContext: (options) => actualBrowser.newContext({ storageState, ...options }),
+    };
     if (process.argv.includes('--array-multiply-only')) {
       await require('./array-multiply.cjs')(browser, base, screenshots);
       console.log('Array Multiply checks passed.');
       return;
     }
-    const flightHome = siteUrl || new URL('/trainyobrain/', base).href;
+    const flightHome = home;
     if (process.argv.includes('--most-played-only')) {
       await require('./most-played.cjs')(browser, flightHome, screenshots);
       console.log('Most played flight checks passed.');
