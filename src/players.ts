@@ -197,8 +197,7 @@ export function resetPlayerSession(tabStore: Pick<Storage, 'getItem' | 'setItem'
   tab = tabStore;
 }
 
-// Saved data for the current player. Writes are refused if the player was removed in another tab,
-// so a removed player's data is never recreated or written into someone else's.
+// Bind saves to the current player, and don't recreate removed data or write into claimed guest data.
 export function playerStorage(storage?: WriteStorage): Pick<Storage, 'getItem' | 'setItem'> {
   const player = currentPlayer();
   return {
@@ -212,7 +211,7 @@ export function playerStorage(storage?: WriteStorage): Pick<Storage, 'getItem' |
         if (key === gameSettingsKey || profileOnlyKeys.some((candidate) => key === candidate)) throw error;
         // An unreadable roster keeps saving as before rather than stopping the game.
       }
-      if (roster && (player ? !roster.players.some(({ id }) => id === player.id) : roster.players.length > 0)) {
+      if (roster && (player ? !roster.players.some(({ id }) => id === player.id) : roster.players.some(({ existing }) => existing))) {
         throw new Error('The current player is no longer available');
       }
       disk.setItem(scopedKey(key, player), value);

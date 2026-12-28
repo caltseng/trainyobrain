@@ -2534,12 +2534,16 @@ async function checkGuestHandoff(browser, home) {
     await answer.click();
     await recap.waitFor();
     assert.equal(await guest.locator('.summary-player').count(), 0, 'a guest replay must not adopt the other tab player');
-    const otherRecords = await guest.evaluate(() => {
+    const records = await guest.evaluate(() => {
       const { current } = JSON.parse(localStorage.getItem('trainyobrain.players.v1'));
       const prefix = `trainyobrain.player.${current}.`;
-      return ['arcade-stats.v1', 'play-history.v1'].map((key) => localStorage.getItem(`${prefix}${key}`));
+      return {
+        guestRuns: JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1')).recent.length,
+        guestPlays: JSON.parse(localStorage.getItem('trainyobrain.play-history.v1')).length,
+        other: ['arcade-stats.v1', 'play-history.v1'].map((key) => localStorage.getItem(`${prefix}${key}`)),
+      };
     });
-    assert.deepEqual(otherRecords, [null, null], 'the guest replay does not write to the other profile');
+    assert.deepEqual(records, { guestRuns: 2, guestPlays: 2, other: [null, null] }, 'both runs belong only to the guest');
 
     await switchPlayer.press('Enter');
     await picker.getByRole('button', { name: 'New player', exact: true }).click();
