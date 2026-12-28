@@ -2590,9 +2590,10 @@ async function checkHosting(browser, home, expectWelcome = false) {
     await page.locator('.quicksum-problem strong').waitFor();
     await page.getByRole('button', { name: 'How to play', exact: true }).click();
     const rules = page.getByRole('dialog', { name: 'How to play Quicksum' });
-    await checkDemoImage(rules, home, 'quicksum', 'png');
+    const demoImage = rules.locator('.game-rules-demo img');
+    await checkDemoImage(demoImage, home, 'quicksum', 'png');
     await rules.getByRole('button', { name: 'Play gameplay demo' }).click();
-    await checkDemoImage(rules, home, 'quicksum', 'gif');
+    await checkDemoImage(demoImage, home, 'quicksum', 'gif');
     await rules.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('button', { name: 'Quit', exact: true }).click();
     await page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }).click();
