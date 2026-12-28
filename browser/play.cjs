@@ -83,6 +83,8 @@ async function checkGameRules(browser, base, screenshots) {
         assert(await page.getByRole('radio', { name, exact: true }).isChecked(), 'help does not switch games');
       }
       if (touch) {
+        await page.getByRole('button', { name: 'Show less' }).tap();
+        await page.evaluate(() => window.scrollTo(0, 0));
         const box = await play.boundingBox();
         assert(box && box.y + box.height <= height, 'help keeps Play in the initial phone viewport');
       }
@@ -1246,10 +1248,13 @@ async function playLobby(page, touch, screenshots, width) {
     assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
     boxes.push(box);
   }
-  assert(
-    boxes.every((box) => box.y === boxes[0].y),
-    'all six games must fit side by side',
-  );
+  if (width < 721) {
+    assert(boxes.slice(0, 4).every((box) => box.y === boxes[0].y));
+    assert(boxes[4].y > boxes[0].y && boxes[5].y === boxes[4].y, 'expanded phone shelf wraps after four games');
+  } else {
+    assert(boxes.every((box) => box.y === boxes[0].y), 'expanded desktop shelf fits all six games side by side');
+  }
+  await activate(shelf.getByRole('button', { name: 'Show less' }));
   assert.equal(await shelf.locator('.shelf-selected:visible').count(), 1);
   assert(await pick('Quicksum').locator('..').locator('.shelf-selected').isVisible());
   const viewport = page.viewportSize();
