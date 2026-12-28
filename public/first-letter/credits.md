@@ -147,14 +147,14 @@ Tabler Icons illustrations by Paweł Kuna are from [Tabler Icons 3.34.1](https:/
 | puzzle | [Delapouite](https://github.com/game-icons/icons/blob/82d948812bfe3f269ef8f731dcdb07b08160edc4/delapouite/puzzle.svg) |
 | rabbit | [Delapouite](https://github.com/game-icons/icons/blob/82d948812bfe3f269ef8f731dcdb07b08160edc4/delapouite/rabbit.svg) |
 | raccoon | [Delapouite](https://github.com/game-icons/icons/blob/82d948812bfe3f269ef8f731dcdb07b08160edc4/delapouite/raccoon-head.svg) |
-| radio | [Tabler Icons](https://github.com/tabler/tabler-icons/blob/v3.34.1/icons/outline/radio.svg) |
 | rainbow | TrainYoBrain original |
 | rake | [Delapouite](https://github.com/game-icons/icons/blob/82d948812bfe3f269ef8f731dcdb07b08160edc4/delapouite/rake.svg) |
 | refrigerator | [Caro Asercion](https://github.com/game-icons/icons/blob/82d948812bfe3f269ef8f731dcdb07b08160edc4/caro-asercion/fridge.svg) |
+| rhino | TrainYoBrain original |
 | ring | [Delapouite](https://github.com/game-icons/icons/blob/82d948812bfe3f269ef8f731dcdb07b08160edc4/delapouite/diamond-ring.svg) |
 | robot | [Tabler Icons](https://github.com/tabler/tabler-icons/blob/v3.34.1/icons/outline/robot.svg) |
 | rocket | [Tabler Icons](https://github.com/tabler/tabler-icons/blob/v3.34.1/icons/outline/rocket.svg) |
-| rock | [Lorc](https://github.com/game-icons/icons/blob/82d948812bfe3f269ef8f731dcdb07b08160edc4/lorc/rock.svg) |
+| rock | TrainYoBrain original |
 | sailboat | [Delapouite](https://github.com/game-icons/icons/blob/82d948812bfe3f269ef8f731dcdb07b08160edc4/delapouite/sailboat.svg) |
 | sandwich | [Delapouite](https://github.com/game-icons/icons/blob/82d948812bfe3f269ef8f731dcdb07b08160edc4/delapouite/sandwich.svg) |
 | scarf | TrainYoBrain original |
