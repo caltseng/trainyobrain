@@ -43,6 +43,8 @@ On your first lobby visit, you can choose a nickname, headband, or grade, or pla
 
 The picker shows up to four games on phones and five on desktop. **See all** opens the full catalog in its usual order; **Show less** returns to the compact row without changing your game.
 
+On phones, the selected game's name and **Let's play** stay at the bottom of the lobby while you browse games or adjust settings.
+
 To personalize the compact row, turn on **Most played** under **Menu → Feature flights**. It starts in catalog order and personalizes after three sessions in the past 28 days. Each finished Arcade run counts once. Practice counts once when you solve your first puzzle after entering from the lobby or a direct game link; additional puzzles before leaving don't count again. The toggle is off by default and both the setting and recent plays stay in this browser, separately for each player and the guest.
 
 ## Set up and develop

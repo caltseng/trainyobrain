@@ -26,6 +26,71 @@ async function assertFits(page, context = 'page') {
   );
 }
 
+async function checkLobbyPlayBar(browser, home) {
+  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 568, 1]]) {
+    const phone = width < 500;
+    const page = await browser.newPage({
+      viewport: { width, height }, deviceScaleFactor: scale, hasTouch: phone, isMobile: phone,
+    });
+    try {
+      await page.goto(home);
+      const play = page.getByRole('button', { name: "Let's play", exact: true });
+      const bar = page.locator('.lobby-play-actions');
+      const gameName = bar.locator('.lobby-play-game');
+      await play.waitFor();
+      assert.equal(await page.locator('.lobby-form [type=submit]').count(), 1, 'the lobby has one submit control');
+      if (!phone) {
+        assert.equal(await bar.evaluate((element) => getComputedStyle(element).position), 'static');
+        assert.equal(await gameName.isVisible(), false, 'desktop keeps the original action row');
+        await assertFits(page, 'desktop lobby');
+        continue;
+      }
+
+      const assertPinned = async (name) => {
+        assert.equal(await gameName.innerText(), name);
+        assert(await gameName.isVisible(), 'the selected game is visible beside Play');
+        const box = await bar.boundingBox();
+        assert(box && Math.abs(box.y + box.height - height) <= 1 && box.height < 80, 'the slim bar meets the viewport bottom');
+        assert((await play.boundingBox()).height >= 44, 'Play keeps its touch target');
+        await assertFits(page, 'phone lobby');
+        return box.y;
+      };
+      const top = await assertPinned('Quicksum');
+      await page.getByRole('button', { name: 'See all' }).tap();
+      await page.getByRole('button', { name: 'Show less' }).waitFor();
+      await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+      if (width === 320) assert(await page.evaluate(() => window.scrollY > 0), 'the short expanded lobby scrolls');
+      assert.equal(await assertPinned('Quicksum'), top);
+      await page.getByRole('radio', { name: 'Array Multiply', exact: true }).locator('..').tap();
+      assert.equal(await assertPinned('Array Multiply'), top);
+      await page.locator('.mode-picker label').filter({ hasText: 'Practice' }).tap();
+      await page.locator('.lobby-settings summary').tap();
+      await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+      const lastSetting = page.getByRole('combobox', { name: 'Answer choices', exact: true });
+      const setting = await lastSetting.boundingBox();
+      assert(setting && setting.y >= 0 && setting.y + setting.height < top, 'the final setting clears the bar');
+      await lastSetting.selectOption('4');
+
+      const help = page.getByRole('button', { name: 'How to play', exact: true });
+      await help.tap();
+      await page.getByRole('dialog', { name: 'How to play Array Multiply' }).waitFor();
+      assert.equal(await bar.isVisible(), false, 'a modal hides the bar');
+      await page.getByRole('button', { name: 'Close', exact: true }).tap();
+      await assertPinned('Array Multiply');
+
+      await lastSetting.focus();
+      await page.keyboard.press('Tab');
+      assert(await play.evaluate((button) => button === document.activeElement && button.matches(':focus-visible')),
+        'Play follows the settings in keyboard order with a visible focus indicator');
+      await page.keyboard.press('Enter');
+      await page.getByRole('button', { name: 'Quit', exact: true }).waitFor();
+      assert.equal(await bar.count(), 0, 'starting play removes the lobby bar');
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function checkGameRules(browser, base, screenshots) {
   const games = [
     ['Quicksum', 'quicksum', /add all the numbers/i],
@@ -3266,6 +3331,11 @@ async function run() {
       newPage: (options) => actualBrowser.newPage({ storageState, ...options }),
       newContext: (options) => actualBrowser.newContext({ storageState, ...options }),
     };
+    if (process.argv.includes('--lobby-play-bar-only')) {
+      await checkLobbyPlayBar(browser, home);
+      console.log('Lobby Play bar checks passed.');
+      return;
+    }
     if (process.argv.includes('--array-multiply-only')) {
       await require('./array-multiply.cjs')(browser, base, screenshots);
       console.log('Array Multiply checks passed.');
@@ -3346,6 +3416,7 @@ async function run() {
     if (!playersOnly) {
       await checkHeaderAndQuicksum(browser, base);
       if (headerOnly) return;
+      await checkLobbyPlayBar(browser, home);
       await checkLobbyFeedback(browser, base, screenshots);
       await checkGameRules(browser, base, screenshots);
       await require('./most-played.cjs')(browser, flightHome, screenshots);
