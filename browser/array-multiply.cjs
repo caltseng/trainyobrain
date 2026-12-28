@@ -43,6 +43,7 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
         await page.goto(new URL('?game=array-multiply', home).href);
       } else {
         await page.goto(home);
+        await activate(page.getByRole('button', { name: 'See all' }));
         for (const label of await page.locator('.game-shelf label').all()) {
           const rect = await label.boundingBox();
           assert(rect.width >= 44 && rect.height >= 44 && rect.x + rect.width <= width);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { historyWarning, mostPlayed, playSession, readMostPlayedFlight, saveMostPlayedFlight } from '../src/most-played.ts';
-import { addPlayer, choosePlayer, loadPlayers, playerStorage, playHistoryKey, removePlayer, resetPlayerSession } from '../src/players.ts';
+import { addPlayer, choosePlayer, loadPlayers, mostPlayedFlightKey, playerStorage, playHistoryKey, removePlayer, resetPlayerSession } from '../src/players.ts';
 
 const order = ['quicksum', 'grid', 'frame', 'bonds', 'wordmix'];
 const locks = { request: (_, __, run) => Promise.resolve().then(run) };
@@ -38,37 +38,45 @@ test('ranks by count, then recency and catalog order, ignoring expired and futur
   assert.deepEqual(mostPlayed(order, storage, now + 29 * day), { personalized: false, games: order });
 });
 
-test('records once per session and never mixes guest, inherited stats owner, or other players', async () => {
+test('defaults on only when unset and preserves old explicit choices', () => {
+  for (const [saved, enabled] of [[null, true], ['on', true], ['off', false]]) {
+    const disk = fresh(saved === null ? {} : { [mostPlayedFlightKey]: saved });
+    assert.equal(readMostPlayedFlight(playerStorage(disk)), enabled);
+    assert.equal(disk.getItem(mostPlayedFlightKey), saved);
+  }
+});
+
+test('records once per session and isolates history and opt-outs across profiles', async () => {
   const disk = fresh({ 'trainyobrain.arcade-stats.v1': 'existing' });
   const guest = playerStorage(disk);
-  saveMostPlayedFlight(true, guest);
+  saveMostPlayedFlight(false, guest);
   assert.equal(await playSession('quicksum', guest, locks)(), '');
   const ada = addPlayer('Ada', true, disk).player;
   assert.equal(ada.existing, true);
   const storage = playerStorage(disk);
-  assert.equal(readMostPlayedFlight(storage), false);
+  assert.equal(readMostPlayedFlight(storage), true);
   assert.equal(storage.getItem(playHistoryKey), null);
-  saveMostPlayedFlight(true, storage);
+  saveMostPlayedFlight(false, storage);
   const first = playSession('frame', storage, locks);
   assert.deepEqual(await Promise.all([first(), first(), first()]), ['', '', '']);
   assert.equal(JSON.parse(storage.getItem(playHistoryKey)).length, 1);
   assert.equal(mostPlayed(order, storage).personalized, false);
 
   const bo = addPlayer('Bo', false, disk).player;
-  assert.equal(readMostPlayedFlight(playerStorage(disk)), false);
+  assert.equal(readMostPlayedFlight(playerStorage(disk)), true);
   assert.equal(playerStorage(disk).getItem(playHistoryKey), null);
   assert.equal(await playSession('frame', storage, locks)(), '');
   resetPlayerSession();
   choosePlayer(ada.id, disk);
-  assert.equal(readMostPlayedFlight(playerStorage(disk)), true);
+  assert.equal(readMostPlayedFlight(playerStorage(disk)), false);
   assert.equal(playerStorage(disk).getItem(playHistoryKey) && JSON.parse(storage.getItem(playHistoryKey)).length, 2);
 
   const inFlight = playSession('frame', storage, locks);
   removePlayer(ada.id, disk);
   assert.equal(await inFlight(), historyWarning);
   assert.equal(storage.getItem(playHistoryKey), null);
-  assert.equal(readMostPlayedFlight(storage), false);
-  assert.equal(readMostPlayedFlight(guest), true);
+  assert.equal(storage.getItem(mostPlayedFlightKey), null);
+  assert.equal(readMostPlayedFlight(guest), false);
   assert.equal(JSON.parse(guest.getItem(playHistoryKey)).length, 1);
   assert.equal(choosePlayer(bo.id, disk).ok, true);
 });

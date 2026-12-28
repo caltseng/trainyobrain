@@ -17,6 +17,7 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       }
       const activate = (locator) => touch ? locator.tap() : locator.click();
       const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px page overflowed`);
+      await activate(page.getByRole('button', { name: 'See all' }));
       const choice = page.getByRole('radio', { name: 'First Letter', exact: true });
       await activate(choice.locator('..'));
       const shelf = page.getByRole('group', { name: 'Choose a game' });
@@ -73,6 +74,7 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       assert.equal(await stats.locator('dt:text-is("Runs") + dd').textContent(), '1');
 
       await page.goto(home);
+      if (!await choice.count()) await activate(page.getByRole('button', { name: 'See all' }));
       await activate(choice.locator('..'));
       await activate(page.getByRole('radio', { name: 'Practice' }).locator('..'));
       await activate(play);

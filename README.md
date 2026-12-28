@@ -39,7 +39,7 @@ Open [**Stats**](https://trainyobrain.com/?view=stats) from the lobby's **Menu**
 
 Sharing a browser? Add [player profiles](docs/games.md#players) to keep everyone's settings and records separate. Use **Next player** after an Arcade run to take turns.
 
-Try the **Most played** picker under **Menu → Feature flights**. It starts in catalog order and personalizes after three sessions in the past 28 days. Each finished Arcade run counts once. Practice counts once when you solve your first puzzle after entering from the lobby or a direct game link; additional puzzles before leaving don't count again. Use **See all** for the full catalog. The toggle is off by default and both the setting and recent plays stay in this browser, separately for each player and the guest.
+The lobby picker starts in catalog order under **Pick a game** and personalizes as **Most played** after three sessions in the past 28 days. Each finished Arcade run counts once. Practice counts once when you solve your first puzzle after entering from the lobby or a direct game link; additional puzzles before leaving don't count again. Use **See all** for the full catalog. **Most played** is on by default; turn it off under **Menu → Feature flights**. That choice and recent plays stay in this browser, separately for each player and the guest.
 
 ## Set up and develop
 
