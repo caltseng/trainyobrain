@@ -40,15 +40,18 @@ function markCurrentGame(id?: string) {
   nav.querySelector(`a[href="${id ? `?game=${id}` : './'}"]`)?.setAttribute('aria-current', 'page');
   if (guides) guides.hidden = Boolean(id) || exercise === 'arcade';
 }
+const gameTitleBase = document.getElementById('standalone-header') ? 'TrainYoBrain' : document.title;
 if (showStats) {
-  document.title = `Arcade Stats · ${document.title}`;
+  document.title = `Arcade Stats · ${gameTitleBase}`;
   document.querySelector('.game-nav [aria-current]')?.removeAttribute('aria-current');
 } else if (selected) {
   const { name, slug } = gameCatalog[selected];
   document.querySelector('h1')!.textContent = `TrainYoBrain · ${name}`;
-  document.title = `${name} · ${document.title}`;
+  document.title = `${name} · ${gameTitleBase}`;
   document.querySelector('meta[property="og:title"]')?.setAttribute('content', `${name} · TrainYoBrain`);
   markCurrentGame(slug);
+} else if (exercise === 'arcade') {
+  document.title = gameTitleBase;
 }
 const Game = selected && gameComponents[selected];
 createRoot(document.getElementById('play')!).render(

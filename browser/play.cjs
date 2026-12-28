@@ -2515,6 +2515,9 @@ async function checkHosting(browser, home, expectWelcome = false) {
     }
     await page.locator('.training-home').waitFor();
     assert.equal(page.url(), home, 'Quit returns to the lobby on the same host');
+    await page.locator('.training-brand-mark, .training-brand-wordmark').evaluateAll(
+      (images) => Promise.all(images.map((image) => image.decode())),
+    );
     assert.equal((await page.goto(new URL('?game=wordmix', home).href)).status(), 200);
     await page.getByRole('heading', { name: 'Make the word', exact: true }).waitFor();
     assert.equal((await page.goto(new URL('?game=missing-number', home).href)).status(), 200);
@@ -2584,12 +2587,16 @@ async function checkGameGuides(browser, home) {
       await playPage.getByRole('link', { name: `Play ${name}`, exact: true }).click();
       await playPage.locator(`#play [data-game="${id}"]`).first().waitFor();
       assert.equal(playPage.url(), new URL(`?game=${slug}`, home).href);
+      assert.equal(await playPage.title(), `${name} · TrainYoBrain`);
       assert.equal(await canonicalLink(playPage), canonical);
       assert(await playPage.locator('#game-guides').isHidden());
       await staticPage.getByRole('link', { name: 'TrainYoBrain home' }).click();
     }
     assert.equal(titles.size, 4);
     assert.equal(descriptions.size, 4);
+    await playPage.goto(new URL('?view=stats', home).href);
+    await playPage.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
+    assert.equal(await playPage.title(), 'Arcade Stats · TrainYoBrain');
     const sitemap = await staticPage.request.get(new URL('sitemap.xml', home).href);
     assert.equal(sitemap.status(), 200);
     assert.deepEqual(Array.from((await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g), ([, url]) => url), urls);
