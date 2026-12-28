@@ -6,6 +6,7 @@ import { playerStorage } from './players.ts';
 import { addendCounts, validQuicksumMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode } from './ten-frame.ts';
 import { validWordMixMaximum } from './wordmix.ts';
+import { missingNumberCategory } from './missing-number.ts';
 import { firstLetterCategory } from './first-letter.ts';
 
 export const gameCatalog = {
@@ -14,6 +15,7 @@ export const gameCatalog = {
   bonds: { slug: 'number-bonds', name: 'Number Bonds' },
   quicksum: { slug: 'quicksum', name: 'Quicksum' },
   wordmix: { slug: 'wordmix', name: 'WordMix' },
+  missing: { slug: 'missing-number', name: 'Missing Number' },
   firstletter: { slug: 'first-letter', name: 'First Letter' },
 };
 export type GameId = keyof typeof gameCatalog;
@@ -21,8 +23,16 @@ export const gameIds = Object.keys(gameCatalog) as GameId[];
 export const arcadeStatsKey = 'trainyobrain.arcade-stats.v1';
 // Older builds reject unrecognized categories in their shared history.
 const wordMixStatsKey = 'trainyobrain.wordmix-arcade.v1';
+const missingNumberStatsKey = 'trainyobrain.missing-number-arcade.v1';
 const firstLetterStatsKey = 'trainyobrain.first-letter-arcade.v1';
-const historyKeys = [arcadeStatsKey, wordMixStatsKey, firstLetterStatsKey];
+const historyKeys = [arcadeStatsKey, wordMixStatsKey, missingNumberStatsKey, firstLetterStatsKey];
+
+function historyKey(game: GameId) {
+  if (game === 'wordmix') return wordMixStatsKey;
+  if (game === 'missing') return missingNumberStatsKey;
+  if (game === 'firstletter') return firstLetterStatsKey;
+  return arcadeStatsKey;
+}
 export const recentRunLimit = 30;
 const usualRunLimit = 10;
 
@@ -49,6 +59,7 @@ type ReadStorage = Pick<Storage, 'getItem'>;
 type WriteStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 export function describeCategory(category: string): { game: GameId; label: string } | undefined {
+  if (category === missingNumberCategory) return { game: 'missing', label: 'Numbers 1 to 10' };
   if (category === firstLetterCategory) return { game: 'firstletter', label: 'Picture to letter' };
   const [game, first, second, extra] = category.split(':');
   if (game === 'wordmix' && second === undefined) {
@@ -74,11 +85,6 @@ export function describeCategory(category: string): { game: GameId; label: strin
   if (game === 'quicksum' && addendCounts.includes(a) && validQuicksumMaximum(b)) {
     return { game, label: `${a} numbers to add / maximum ${b}` };
   }
-}
-
-function historyKey(game: GameId) {
-  if (game === 'firstletter') return firstLetterStatsKey;
-  return game === 'wordmix' ? wordMixStatsKey : arcadeStatsKey;
 }
 
 function validTime(value: unknown): value is number {

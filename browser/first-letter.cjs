@@ -19,8 +19,17 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px page overflowed`);
       const choice = page.getByRole('radio', { name: 'First Letter', exact: true });
       await activate(choice.locator('..'));
-      const shelfBox = await choice.locator('..').boundingBox();
-      assert(shelfBox && shelfBox.width >= 44 && shelfBox.height >= 44, `${width}px shelf target is too small`);
+      const shelf = page.getByRole('group', { name: 'Choose a game' });
+      const tiles = await shelf.locator('label').all();
+      assert.equal(tiles.length, 7);
+      const rows = new Set();
+      for (const tile of tiles) {
+        const box = await tile.boundingBox();
+        assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width,
+          `${width}px shelf target is too small or outside the viewport`);
+        rows.add(box.y);
+      }
+      assert.equal(rows.size, width === 320 ? 2 : 1, `${width}px shelf row count`);
       await fits();
       await page.screenshot({ path: path.join(screenshots, `first-letter-lobby-${width}.png`), fullPage: true });
       await page.getByRole('combobox', { name: 'Rounds' }).selectOption('2');

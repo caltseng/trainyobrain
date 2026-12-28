@@ -1231,7 +1231,7 @@ async function playLobby(page, touch, screenshots, width) {
   const shelf = page.getByRole('group', { name: 'Choose a game' });
   assert.deepEqual(
     await shelf.locator('label').evaluateAll((labels) => labels.map((label) => label.dataset.game)),
-    ['quicksum', 'grid', 'frame', 'bonds', 'wordmix', 'firstletter'],
+    ['quicksum', 'grid', 'frame', 'bonds', 'wordmix', 'missing', 'firstletter'],
     'Quicksum leads the shelf and the other games keep their order',
   );
   await activate(settings);
@@ -1239,15 +1239,15 @@ async function playLobby(page, touch, screenshots, width) {
   assert.equal(await pickerValue(page, 'Maximum number'), 9, 'Quicksum defaults to a maximum of 9');
   await activate(settings);
   const boxes = [];
-  for (const name of ['Quicksum', 'GridSum', 'Ten Frame', 'Number Bonds', 'WordMix', 'First Letter']) {
+  for (const name of ['Quicksum', 'GridSum', 'Ten Frame', 'Number Bonds', 'WordMix', 'Missing Number', 'First Letter']) {
     const label = shelf.getByRole('radio', { name, exact: true }).locator('..');
     const box = await label.boundingBox();
     assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
     boxes.push(box);
   }
   assert(
-    boxes.every((box) => box.y === boxes[0].y),
-    'all games must fit side by side',
+    new Set(boxes.map((box) => box.y)).size === ((await shelf.boundingBox()).width < 326 ? 2 : 1),
+    'the shelf wraps on narrow phones and fits side by side elsewhere',
   );
   assert.equal(await shelf.locator('.shelf-selected:visible').count(), 1);
   assert(await pick('Quicksum').locator('..').locator('.shelf-selected').isVisible());
@@ -2408,6 +2408,8 @@ async function checkHosting(browser, home) {
     assert.equal(page.url(), home, 'Quit returns to the lobby on the same host');
     assert.equal((await page.goto(new URL('?game=wordmix', home).href)).status(), 200);
     await page.getByRole('heading', { name: 'Make the word', exact: true }).waitFor();
+    assert.equal((await page.goto(new URL('?game=missing-number', home).href)).status(), 200);
+    await page.getByRole('heading', { name: 'What number is missing?', exact: true }).waitFor();
     assert.equal((await page.goto(new URL('?game=first-letter', home).href)).status(), 200);
     await page.locator('.first-letter-picture img').evaluate((image) => image.decode());
     assert.equal((await page.goto(new URL('?view=stats', home).href)).status(), 200);
@@ -3061,6 +3063,11 @@ async function run() {
     }
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    if (process.argv.includes('--missing-number-only')) {
+      await require('./missing-number.cjs')(browser, base, screenshots);
+      console.log('Missing Number checks passed.');
+      return;
+    }
     if (process.argv.includes('--wordmix-only')) {
       await require('./wordmix.cjs')(browser, base, screenshots, trackSound, notesPlayed, expectNotes);
       console.log('WordMix checks passed.');
@@ -3130,6 +3137,7 @@ async function run() {
       await require('./wordmix.cjs')(browser, base, screenshots, trackSound, notesPlayed, expectNotes);
       await require('./first-letter.cjs')(browser, base, screenshots);
       await require('./stats-reset.cjs')(browser, base, screenshots);
+      await require('./missing-number.cjs')(browser, base, screenshots);
       await checkCorrectCelebration(browser, base, screenshots);
       await checkArcadeRounds(browser, base, screenshots);
       await checkVictoryRotation(browser, base, screenshots);
