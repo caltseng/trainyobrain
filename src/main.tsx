@@ -10,6 +10,7 @@ import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { WordMix } from './WordMix.tsx';
 import { MissingNumber } from './MissingNumber.tsx';
+import { FirstLetter } from './FirstLetter.tsx';
 import { gameCatalog, gameIds, type GameId } from './arcade-stats.ts';
 import './game.css';
 const gameComponents = {
@@ -19,6 +20,7 @@ const gameComponents = {
   quicksum: Quicksum,
   wordmix: WordMix,
   missing: MissingNumber,
+  firstletter: FirstLetter,
 } satisfies Record<GameId, ComponentType>;
 const params = new URLSearchParams(location.search);
 const exercise = params.get('game');

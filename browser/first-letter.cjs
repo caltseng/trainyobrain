@@ -1,0 +1,126 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+module.exports = async function checkFirstLetter(browser, base, screenshots) {
+  const home = new URL('/trainyobrain/', base).href;
+  for (const [width, height, deviceScaleFactor] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
+    const touch = width < 500;
+    const page = await browser.newPage({
+      viewport: { width, height }, deviceScaleFactor, hasTouch: touch, isMobile: touch,
+      reducedMotion: touch ? 'reduce' : 'no-preference',
+    });
+    try {
+      await page.addInitScript(() => { Math.random = () => 0; });
+      await page.goto(home);
+      if (width === 320) {
+        await page.addStyleTag({ content: 'html::-webkit-scrollbar { width: 17px; } body { min-height: calc(100vh + 1px); }' });
+      }
+      const activate = (locator) => touch ? locator.tap() : locator.click();
+      const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px page overflowed`);
+      await activate(page.getByRole('button', { name: 'See all' }));
+      const choice = page.getByRole('radio', { name: 'First Letter', exact: true });
+      await activate(choice.locator('..'));
+      const shelf = page.getByRole('group', { name: 'Choose a game' });
+      const tiles = await shelf.locator('label').all();
+      assert.equal(tiles.length, 7);
+      const rows = new Set();
+      for (const tile of tiles) {
+        const box = await tile.boundingBox();
+        assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width,
+          `${width}px shelf target is too small or outside the viewport`);
+        rows.add(box.y);
+      }
+      assert.equal(rows.size, touch ? 2 : 1, `${width}px expanded shelf row count`);
+      await fits();
+      await page.screenshot({ path: path.join(screenshots, `first-letter-lobby-${width}.png`), fullPage: true });
+      await page.getByRole('combobox', { name: 'Rounds' }).selectOption('2');
+      const play = page.getByRole('button', { name: "Let's play" });
+      await activate(play);
+      const group = page.getByRole('group', { name: 'Letter choices' });
+      const letters = group.getByRole('button');
+      const picture = page.locator('.first-letter-picture img');
+      const feedback = page.locator('.first-letter .frame-feedback');
+      const word = page.locator('#first-letter-word');
+      const hint = page.getByRole('button', { name: 'Show word' });
+      const checkRound = async (filename) => {
+        await picture.waitFor();
+        await page.waitForFunction((name) => {
+          const image = document.querySelector('.first-letter-picture img');
+          return image?.src.endsWith(`/${name}.svg`) && image.naturalWidth > 0;
+        }, filename);
+        assert.equal(await word.textContent(), '');
+        const choices = await letters.allTextContents();
+        assert.equal(choices.length, 3);
+        assert.equal(new Set(choices).size, 3);
+        for (const button of [...await letters.all(), hint]) {
+          const box = await button.boundingBox();
+          assert(box && box.width >= 44 && box.height >= 44);
+        }
+        await fits();
+      };
+      await checkRound('apple');
+      assert.equal(await letters.first().evaluate((el) => el === document.activeElement), true);
+      await page.screenshot({ path: path.join(screenshots, `first-letter-play-${width}.png`), fullPage: true });
+      if (touch) await activate(letters.first());
+      else await page.keyboard.press('Enter');
+      await feedback.getByText('Try another letter.').waitFor();
+      assert.equal(await group.locator('button:disabled').count(), 0);
+      await activate(hint);
+      assert.equal(await word.textContent(), 'apple');
+      await activate(group.getByRole('button', { name: 'A', exact: true }));
+      await feedback.getByText('Correct!').waitFor();
+      assert.equal(await group.locator('button[data-correct=true]').textContent(), 'A');
+      await checkRound('acorn');
+      await activate(group.getByRole('button', { name: 'A', exact: true }));
+      await page.getByRole('heading', { name: /^Arcade complete!/ }).waitFor();
+      await activate(page.getByRole('link', { name: 'Stats', exact: true }));
+      const stats = page.getByRole('region', { name: 'First Letter', exact: true });
+      await stats.getByText('Runs', { exact: true }).waitFor();
+      assert.equal(await stats.locator('dt:text-is("Runs") + dd').textContent(), '1');
+
+      await page.goto(home);
+      await activate(choice.locator('..'));
+      await activate(page.getByRole('radio', { name: 'Practice' }).locator('..'));
+      await activate(play);
+      await checkRound('apple');
+      await activate(group.getByRole('button', { name: 'A', exact: true }));
+      await checkRound('acorn');
+      await activate(page.getByRole('button', { name: /^Quit/ }));
+      await activate(page.getByRole('button', { name: 'Quit game', exact: true }));
+      await page.locator('.training-home').waitFor();
+      if (width === 1440) {
+        assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.first-letter-play-history.v1') || '[]')
+          .map(({ game }) => game)), ['firstletter', 'firstletter'], 'one play per completed Arcade run or Practice entry');
+        assert.equal(await page.evaluate(() => localStorage.getItem('trainyobrain.play-history.v1')), null);
+      }
+
+      const direct = new URL('?game=first-letter', home).href;
+      if (width === 1440) {
+        let release;
+        const heldImage = new Promise((resolve) => { release = resolve; });
+        await page.route('**/first-letter/apple.svg', async (route) => {
+          await heldImage;
+          await route.continue();
+        });
+        await page.route('**/first-letter/acorn.svg', (route) => route.abort());
+        await page.goto(direct, { waitUntil: 'domcontentloaded' });
+        try {
+          await letters.first().waitFor();
+          assert.equal(await group.locator('button:disabled').count(), 3);
+        } finally {
+          release();
+        }
+        await checkRound('apple');
+        await activate(group.getByRole('button', { name: 'A', exact: true }));
+        await page.getByRole('status').filter({ hasText: 'Picture unavailable. The word is acorn.' }).waitFor();
+        await activate(group.getByRole('button', { name: 'A', exact: true }));
+        await feedback.getByText('Correct!').waitFor();
+      } else {
+        await page.goto(direct);
+        await checkRound('apple');
+      }
+    } finally {
+      await page.close();
+    }
+  }
+};

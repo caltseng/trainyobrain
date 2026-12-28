@@ -33,6 +33,11 @@ const rules: Record<GameId, readonly string[]> = {
     'Count up by one to find the number that goes in the blank.',
     'Example: In 3, ?, 5, pick 4.',
   ],
+  firstletter: [
+    'Look at the picture and say its name.',
+    'Pick the letter the word starts with. Use Show word if you need a hint.',
+    'Example: For a picture of a cat, pick C.',
+  ],
 };
 
 const GameClock = createContext(() => performance.now());
