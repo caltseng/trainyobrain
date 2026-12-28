@@ -63,6 +63,7 @@
   animation: correct-stamp calc(var(--clear) - var(--hit) + 148ms) calc(var(--hit) - 148ms) both;
 }
 [data-board=quicksum] .correct-badge { --entry-scale: 1.18; --rebound-scale: 1.05; }
+[data-board=missing] .correct-badge { --entry-scale: 1.18; }
 .correct-star {
   position: absolute;
   top: -20px;

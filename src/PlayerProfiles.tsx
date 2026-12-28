@@ -391,10 +391,10 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
           {roster && players.length < playerLimit && (pending ? (
             <div className="player-earlier" role="group" aria-labelledby="player-earlier">
               <p id="player-earlier" tabIndex={-1}>
-                Times are already saved in this browser. Should {pending} take them, or start fresh?
+                This browser has saved settings or times. Should {pending} keep them, or start fresh?
               </p>
               <div className="player-row-actions">
-                <button type="button" onClick={() => create(pending, true)}>{pending} takes the saved times</button>
+                <button type="button" onClick={() => create(pending, true)}>{pending} keeps saved data</button>
                 <button type="button" onClick={() => create(pending, false)}>{pending} starts fresh</button>
                 <button type="button" className="icon-button" aria-label="Cancel" title="Cancel" onClick={() => {
                   setPending(null);

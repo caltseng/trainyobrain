@@ -3,18 +3,23 @@ import test from 'node:test';
 import { generateMissingNumber, missingNumberCategory } from '../src/missing-number.ts';
 import { arcadeStatsKey, loadArcadeHistory, resetArcadeHistory, saveArcadeRun } from '../src/arcade-stats.ts';
 
-test('all counting sequences have one in-range answer, a distinct distractor and either answer position', () => {
+test('all counting sequences offer two distinct in-range distractors and all three answer positions', () => {
   for (let start = 1; start <= 8; start++) {
-    for (const side of [0, 1]) {
-      for (let distractor = 0; distractor < 7; distractor++) {
-        const rolls = [(start - 0.5) / 8, (distractor + 0.5) / 7, (side + 0.5) / 2];
-        const puzzle = generateMissingNumber(undefined, () => rolls.shift());
-        assert.equal(puzzle.start, start);
-        assert.equal(puzzle.choices.length, 2);
-        assert.equal(puzzle.choices[side], start + 1);
-        const wrong = puzzle.choices[1 - side];
-        assert(wrong >= 1 && wrong <= 10);
-        assert(wrong < start || wrong > start + 2);
+    for (const position of [0, 1, 2]) {
+      for (let first = 0; first < 7; first++) {
+        for (let second = 0; second < 6; second++) {
+          const rolls = [(start - 0.5) / 8, (first + 0.5) / 7, (second + 0.5) / 6, (position + 0.5) / 3];
+          const puzzle = generateMissingNumber(undefined, () => rolls.shift());
+          assert.equal(puzzle.start, start);
+          assert.equal(puzzle.choices.length, 3);
+          assert.equal(new Set(puzzle.choices).size, 3);
+          assert.equal(puzzle.correctIndex, position);
+          assert.equal(puzzle.choices[position], start + 1);
+          for (const wrong of puzzle.choices.filter((_, index) => index !== position)) {
+            assert(wrong >= 1 && wrong <= 10);
+            assert(wrong < start || wrong > start + 2);
+          }
+        }
       }
     }
   }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { arrayMaximumPresets, generateArrayMultiply, readArrayProfile, saveArrayMaximum } from '../src/array-multiply.ts';
+import { arrayMaximumPresets, generateArrayMultiply, readArrayProfile } from '../src/array-multiply.ts';
 import { arcadeStatsKey, loadArcadeHistory, saveArcadeRun } from '../src/arcade-stats.ts';
 
 test('all supported arrays have distinct choices with both factor orders and their total', () => {
@@ -39,11 +39,11 @@ test('all supported arrays have distinct choices with both factor orders and the
   }
 });
 
-test('Array Multiply remembers a valid maximum and warns on damaged settings', () => {
+test('Array Multiply reads a legacy maximum and warns on damaged settings', () => {
   let raw = null;
-  const storage = { getItem: () => raw, setItem: (_, value) => { raw = value; } };
+  const storage = { getItem: () => raw };
   assert.deepEqual(readArrayProfile(storage), { maximum: 5, warning: '' });
-  assert(saveArrayMaximum(12, storage));
+  raw = '12';
   assert.deepEqual(readArrayProfile(storage), { maximum: 12, warning: '' });
   raw = '8';
   assert.equal(readArrayProfile(storage).maximum, 5);

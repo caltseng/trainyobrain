@@ -4,6 +4,7 @@
 import { isObject } from './guards.ts';
 
 export const playersKey = 'trainyobrain.players.v1';
+export const gameSettingsKey = 'trainyobrain.game-settings.v1';
 export const mostPlayedFlightKey = 'trainyobrain.most-played-flight.v1';
 export const playHistoryKey = 'trainyobrain.play-history.v1';
 export const firstLetterPlayHistoryKey = 'trainyobrain.first-letter-play-history.v1';
@@ -12,6 +13,7 @@ const profileOnlyKeys = [mostPlayedFlightKey, playHistoryKey, firstLetterPlayHis
 // Keys saved before profiles existed. They are never moved or rewritten: with no players they are
 // used as before, and a first player who takes the existing times simply owns them.
 const dataKeys = [
+  gameSettingsKey,
   'trainyobrain.make-10.v1',
   'trainyobrain.ten-frame.v1',
   'trainyobrain.number-bonds.v1',
@@ -191,7 +193,7 @@ export function playerStorage(storage?: WriteStorage): Pick<Storage, 'getItem' |
       try {
         roster = readRoster(disk);
       } catch (error) {
-        if (profileOnlyKeys.some((candidate) => key === candidate)) throw error;
+        if (key === gameSettingsKey || profileOnlyKeys.some((candidate) => key === candidate)) throw error;
         // An unreadable roster keeps saving as before rather than stopping the game.
       }
       if (roster && (player ? !roster.players.some(({ id }) => id === player.id) : roster.players.length > 0)) {

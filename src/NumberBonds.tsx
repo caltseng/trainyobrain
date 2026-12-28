@@ -7,6 +7,7 @@ import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import {
   bondCategory,
+  bondSettingsError,
   generateBonds,
   petalGeometry,
   readBondProfile,
@@ -18,9 +19,11 @@ import {
   type BondSettings,
 } from './number-bonds.ts';
 import { cannotSave } from './storage-warnings.ts';
+import { mergeEditedSettings } from './player-settings.ts';
 import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, timeSince, type BestTimes } from './timing.ts';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { bestLabel } from './players.ts';
+import { useGameSettings } from './use-game-settings.ts';
 
 function newRound(values: number[] | undefined): BondRound | null {
   return values ? { values, selected: [], solved: false, retried: false } : null;
@@ -32,11 +35,10 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   const paused = useGamePaused();
   const practiceComplete = usePracticeComplete();
   const settings = arcade?.settings ?? initialSettings;
-  const [profile, setProfile] = useState(() => {
-    const saved = readBondProfile();
-    return settings ? { ...saved, settings } : saved;
-  });
+  const preferences = useGameSettings('bonds');
+  const [profile, setProfile] = useState(() => ({ ...readBondProfile(), settings: settings ?? preferences.value }));
   const [draft, setDraft] = useState(profile.settings);
+  const savedDraftBase = useRef(profile.settings);
   const [round, setRound] = useState(() => settings ? newRound(generateBonds(profile.settings).values) : null);
   const [error, setError] = useState('');
   const [elapsed, setElapsed] = useState(0);
@@ -100,17 +102,17 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
     setRound(newRound(generated.values));
   }
 
-  function persist(settings: BondSettings, solved?: BondRound, duration = 0) {
-    const updateBest = (best: BestTimes) => (solved ? recordBond(best, settings, solved, duration) : best);
+  function persist(solved: BondRound, duration: number) {
+    const updateBest = (best: BestTimes) => recordBond(best, profile.settings, solved, duration);
     // After a failed write, this tab's best times hold progress the save is missing.
     const unsaved = profile.warning === cannotSave;
-    const result = updateBondProfile(settings, (latest) => updateBest(unsaved ? profile.best : latest));
+    const result = updateBondProfile(undefined, (latest) => updateBest(unsaved ? profile.best : latest));
     if (result.status === 'unreadable') {
       // Keep playing from memory; never replace an unreadable save with these records.
-      setProfile({ settings, best: updateBest(profile.best), warning: result.warning });
+      setProfile({ ...profile, best: updateBest(profile.best), warning: result.warning });
       return profile.best;
     }
-    setProfile({ ...result.profile, warning: result.status === 'saved' ? '' : cannotSave });
+    setProfile({ ...profile, best: result.profile.best, warning: result.status === 'saved' ? '' : cannotSave });
     return unsaved ? profile.best : result.previous;
   }
 
@@ -129,7 +131,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
         arcade.onComplete(duration);
         play('correct', { tile });
       } else {
-        const previous = persist(profile.settings, next, duration);
+        const previous = persist(next, duration);
         const best = !next.retried && beatsBest(previous, bondCategory(profile.settings), duration);
         setNewBest(best);
         play(best ? 'best' : 'correct', { tile });
@@ -140,8 +142,18 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   function applySettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!validBondSettings(draft)) return;
-    persist(draft);
-    start(draft);
+    let applied = draft;
+    if (!bondSettingsError(draft)) {
+      const warning = preferences.save((latest) => {
+        applied = mergeEditedSettings(latest, savedDraftBase.current, draft);
+        return applied;
+      });
+      if (warning) applied = draft;
+      else savedDraftBase.current = applied;
+    }
+    setDraft(applied);
+    setProfile({ ...profile, settings: applied });
+    start(applied);
   }
 
   return (
@@ -259,7 +271,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
             </div>
           </dl>
         </details>
-        {profile.warning && <p role="status">{profile.warning}</p>}
+        {(profile.warning || preferences.warning) && <p role="status">{profile.warning || preferences.warning}</p>}
       </aside>
     </>
   );

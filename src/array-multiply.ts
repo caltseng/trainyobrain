@@ -23,15 +23,6 @@ export function readArrayProfile(storage?: Pick<Storage, 'getItem'>): { maximum:
   }
 }
 
-export function saveArrayMaximum(maximum: ArrayMaximum, storage?: Pick<Storage, 'setItem'>) {
-  try {
-    (storage ?? playerStorage()).setItem(arrayProfileKey, String(maximum));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 type Dimensions = { rows: number; columns: number };
 
 export function generateArrayMultiply(maximum: ArrayMaximum, previous?: Dimensions, random = Math.random) {

@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { arrayMaximumPresets, isArrayMaximum, type ArrayMaximum } from './array-multiply.ts';
 import { levels, modes, type Level, type Mode } from './board.ts';
 import { bondLayouts, bondMaximumPresets, isBondLayout, type BondSettings } from './number-bonds.ts';
-import type { Preferences } from './profile.ts';
+import type { BoardSettings } from './profile.ts';
 import { addendCounts, defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode, type FrameMode, type FrameSize } from './ten-frame.ts';
 import { maxWordLength, minWordLength } from './wordmix.ts';
@@ -37,9 +37,7 @@ import { NumberOptions } from './NumberOptions.tsx';
 type FrameSettings = { mode: FrameMode; size: FrameSize };
 type QuicksumSettings = typeof defaultQuicksumSettings;
 
-type GridBoardSettings = Omit<Preferences, 'sound'>;
-
-export function GridSettings({ value, onChange }: { value: GridBoardSettings; onChange: (changes: Partial<GridBoardSettings>) => void }) {
+export function GridSettings({ value, onChange }: { value: BoardSettings; onChange: (changes: Partial<BoardSettings>) => void }) {
   return (
     <>
       <label>

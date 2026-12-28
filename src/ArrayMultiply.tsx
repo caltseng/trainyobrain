@@ -1,17 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ArcadePlay } from './arcade.ts';
-import { generateArrayMultiply, readArrayProfile, saveArrayMaximum, type ArrayMaximum } from './array-multiply.ts';
+import { generateArrayMultiply, type ArrayMaximum } from './array-multiply.ts';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { ArrayMultiplySettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
-import { cannotSave } from './storage-warnings.ts';
+import { playerSettings } from './player-settings.ts';
 import { advanceDelay, preventRepeatActivation, timeSince } from './timing.ts';
 
 export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay<ArrayMaximum>; initialSettings?: ArrayMaximum }) {
-  const [profile] = useState(() => initialSettings === undefined ? readArrayProfile() : { maximum: initialSettings, warning: '' });
-  const [maximum, setMaximum] = useState(arcade?.settings ?? profile.maximum);
+  const [store] = useState(playerSettings);
+  const [profile] = useState(() => initialSettings === undefined ? store.read().game('multiply') : { value: initialSettings, warning: '' });
+  const [maximum, setMaximum] = useState(arcade?.settings ?? profile.value);
   const [warning, setWarning] = useState(profile.warning);
   const [puzzle, setPuzzle] = useState(() => arcade || initialSettings !== undefined ? generateArrayMultiply(maximum) : null);
   const [first, setFirst] = useState<number>();
@@ -124,7 +125,7 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
       </> : <>
         <div className="settings"><ArrayMultiplySettings value={maximum} onChange={setMaximum} /></div>
         <button type="button" className="primary" onClick={() => {
-          setWarning(saveArrayMaximum(maximum) ? '' : cannotSave);
+          setWarning(store.saveGame('multiply', () => maximum));
           prepare();
           setPuzzle(generateArrayMultiply(maximum));
         }}>Start</button>

@@ -180,6 +180,8 @@ async function checkHeaderAndQuicksum(browser, base) {
       await assertFits(page);
     };
     await verify();
+    assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked(), 'a fresh profile defaults to Arcade');
+    let lastMode = 'Arcade';
     for (const [name, slug] of games) {
       await page.goto(`${home}?game=${slug}`);
       await page.locator('.play-area').waitFor();
@@ -192,8 +194,9 @@ async function checkHeaderAndQuicksum(browser, base) {
         const choice = page.getByRole('radio', { name, exact: true });
         if (!await choice.count()) await page.getByRole('button', { name: 'See all' }).click();
         await choice.check({ force: true });
-        assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked(), `${name} defaults to Arcade`);
-        if (mode === 'Practice') await page.getByRole('radio', { name: 'Practice', exact: true }).locator('..').click();
+        assert(await page.getByRole('radio', { name: lastMode, exact: true }).isChecked(), `${name} restores the saved play mode`);
+        await page.getByRole('radio', { name: mode, exact: true }).locator('..').click();
+        lastMode = mode;
         await page.getByRole('button', { name: "Let's play", exact: true }).click();
         await page.locator('.play-area').waitFor();
         assert(await page.getByRole('button', { name: 'Quit', exact: true }).isVisible(), `${name} ${mode} play offers Quit`);
@@ -1353,7 +1356,9 @@ async function playLobby(page, touch, screenshots, width) {
         throw new DOMException('Storage is full', 'QuotaExceededError');
       };
     });
-    await pick('Arcade').press('ArrowLeft');
+    await page.getByLabel('Frame size').selectOption('10');
+    await page.getByLabel('Frame size').selectOption('5');
+    await page.getByRole('status').filter({ hasText: 'This browser cannot save your progress.' }).waitFor();
     await activate(start);
     await page.getByRole('status').filter({ hasText: 'This browser cannot save your progress.' }).waitFor();
     const question = await page.getByRole('heading', { name: 'How many more make 5?' }).boundingBox();
@@ -1589,7 +1594,8 @@ async function playArcade(page, touch, screenshots, width) {
   };
   const regularStorage = () => page.evaluate(() => JSON.stringify(
     Object.entries(localStorage).filter(([key]) =>
-      key !== 'trainyobrain.arcade-stats.v1' && key !== 'trainyobrain.play-history.v1'),
+      key !== 'trainyobrain.arcade-stats.v1' && key !== 'trainyobrain.play-history.v1'
+      && key !== 'trainyobrain.game-settings.v1'),
   ));
   const reducedMotion = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const activeAnimations = () => celebration.evaluate((svg) => svg.getAnimations({ subtree: true }).length);
@@ -2404,6 +2410,31 @@ async function checkQuit(browser, base, screenshots) {
       assert(await focused(page.getByRole('radio', { name: 'Quicksum', exact: true })), 'focus returns to the chosen game');
       assert.equal(await runs(), 1, 'a quit arcade run is not recorded');
       assert.equal(await saved(), midRun, 'quitting keeps stats, the player and saved preferences');
+
+      await page.evaluate(() => { document.documentElement.dataset.replayCheck = 'same-document'; });
+      const choose = (name) => page.getByRole('radio', { name, exact: true }).locator('..').click();
+      await choose('Ten Frame');
+      await choose('Practice');
+      await play.click();
+      const dots = page.locator('#dot-frame .frame-dot:not(.missing)');
+      await dots.first().waitFor();
+      await page.clock.runFor(500);
+      await page.getByRole('group', { name: 'Number choices' })
+        .getByRole('button', { name: String(await dots.count()), exact: true }).click();
+      const frameBest = page.getByRole('region', { name: 'My best times' }).locator('dl > div')
+        .filter({ hasText: /^10-frame.*Count dots/s }).locator('dd');
+      const recordedBest = await frameBest.textContent();
+      assert.match(recordedBest, /^\d/);
+
+      for (const mode of ['Practice', 'Arcade']) {
+        await quit.click();
+        await leave.click();
+        await lobby.waitFor();
+        await choose(mode);
+        await play.click();
+        assert.equal(await frameBest.textContent(), recordedBest, `${mode} immediately shows the saved Ten Frame best`);
+        assert.equal(await page.locator('html').getAttribute('data-replay-check'), 'same-document', 'replaying does not reload the lobby');
+      }
     } finally {
       await page.close();
     }
@@ -2485,14 +2516,15 @@ async function playPlayers(page, touch, screenshots, width) {
     assert(play && play.y + play.height <= page.viewportSize().height, 'the player bar keeps Play in the first screen');
   }
 
-  // Times saved before players existed.
-  await press(pick('Practice').locator('..'));
+  // Arcade settings saved before players existed, without ever starting a game.
   await selectGame('Ten Frame');
   await press(settings);
   await page.getByLabel('Frame size').selectOption('5');
   await press(settings);
-  await press(start);
-  await page.locator('.frame-dot').first().waitFor();
+  await setPickerValue(page, 'Rounds', 7);
+  await page.reload();
+  assert.equal(await frameSize(), '5', 'Arcade edits survive a reload without playing');
+  assert.equal(await numberPicker(page, 'Rounds').inputValue(), '7');
   await home();
   await lobby.waitFor();
 
@@ -2569,14 +2601,15 @@ async function playPlayers(page, touch, screenshots, width) {
   assert(await nameInput.evaluate((input) => input.matches(':focus')));
   assert.equal(await nameInput.inputValue(), 'Rocket');
   await press(addPlayer);
-  await bar.getByText('Times are already saved in this browser. Should Rocket take them, or start fresh?').waitFor();
+  await bar.getByText('This browser has saved settings or times. Should Rocket keep them, or start fresh?').waitFor();
   assert(await bar.locator('#player-earlier').evaluate((text) => text.matches(':focus')));
   await assertFits(page);
-  await press(bar.getByRole('button', { name: 'Rocket takes the saved times', exact: true }));
+  await press(bar.getByRole('button', { name: 'Rocket keeps saved data', exact: true }));
   await status.getByText('Rocket added. Playing as Rocket.').waitFor();
   assert.equal(await headbandFill(toggle), '#7cf2b0', 'the choice survives the earlier-data confirmation');
   assert.equal(await frameSize(), '5', 'the first player kept the earlier settings');
-  assert(await page.evaluate(() => localStorage.getItem('trainyobrain.ten-frame.v1') !== null), 'earlier data is not moved');
+  assert.equal(await numberPicker(page, 'Rounds').inputValue(), '7', 'the first player kept the earlier round count');
+  assert(await page.evaluate(() => localStorage.getItem('trainyobrain.game-settings.v1') !== null), 'earlier data is not moved');
 
   await press(toggle);
   await press(nameInput);
@@ -2584,6 +2617,25 @@ async function playPlayers(page, touch, screenshots, width) {
   await press(addPlayer);
   await status.getByText('Tiger added. Playing as Tiger.').waitFor();
   assert.equal(await frameSize(), '10', 'a new player starts fresh');
+  await press(pick('Practice').locator('..'));
+  await page.goto(new URL('./?game=arcade', page.url()).href);
+  await lobby.waitFor();
+  assert(await pick('Arcade').isChecked(), 'the Play Arcade link overrides Practice for this visit');
+  await press(start);
+  await press(page.getByRole('button', { name: 'Quit', exact: true }));
+  await press(page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }));
+  await lobby.waitFor();
+  assert(await pick('Arcade').isChecked(), 'returning from a game retains the Arcade visit override');
+  await page.goto(new URL('./?game=ten-frame', page.url()).href);
+  await press(page.getByText('Game settings', { exact: true }));
+  assert.equal(await page.getByLabel('Frame size').inputValue(), '10');
+  await page.getByLabel('Question').selectOption('missing');
+  await home();
+  assert(await pick('Practice').isChecked(), 'lobby mode persists through direct navigation');
+  await frameSize();
+  await press(settings);
+  assert.equal(await page.getByLabel('Question').inputValue(), 'missing', 'direct edits are restored in the lobby');
+  await press(settings);
   await page.reload();
   await lobby.waitFor();
   assert.equal(await nameOf(toggle), 'Tiger', 'the chosen player is remembered');
@@ -2632,6 +2684,8 @@ async function playPlayers(page, touch, screenshots, width) {
   await page.reload();
   await lobby.waitFor();
   assert.equal(await headbandFill(toggle), '#59d8ff', 'the edited headband survives a reload');
+  await page.goto(new URL('./?game=arcade', page.url()).href);
+  await lobby.waitFor();
   await press(toggle);
   assert.equal(await headbandFill(choice('Rocket')), '#c7a4ff', 'the other saved headband survives a reload');
   const rename = async (from, to) => {
@@ -2644,6 +2698,7 @@ async function playPlayers(page, touch, screenshots, width) {
   };
   await rename('Tiger', 'Tigger');
   assert.equal(await nameOf(toggle), 'Tigger', 'renaming keeps the current player');
+  assert(await pick('Arcade').isChecked(), 'renaming the current player preserves the Arcade visit override');
   await assertFits(page);
   await rename('Tigger', 'Tiger');
   await press(choice('Rocket'));
@@ -2655,6 +2710,32 @@ async function playPlayers(page, touch, screenshots, width) {
   await press(arcade.locator('..'));
   await selectGame('Quicksum');
   await press(settings);
+  if (!touch) {
+    const key = 'trainyobrain.game-settings.v1';
+    await page.evaluate((key) => {
+      const saved = JSON.parse(localStorage.getItem(key));
+      saved.games.quicksum = { addends: 3, maximum: 8 };
+      localStorage.setItem(key, JSON.stringify(saved));
+    }, key);
+    await page.getByLabel('Numbers to add').selectOption('2');
+    const quicksum = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)).games.quicksum, key);
+    assert.deepEqual(await quicksum(), { addends: 2, maximum: 8 }, "an edit preserves another tab's maximum");
+    await page.evaluate((key) => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (name, value) {
+        if (name === key) {
+          Storage.prototype.setItem = setItem;
+          throw new DOMException('Storage full', 'QuotaExceededError');
+        }
+        return setItem.call(this, name, value);
+      };
+    }, key);
+    await page.getByLabel('Numbers to add').selectOption('4');
+    await page.getByText('This browser cannot save your progress. The change was not applied.').waitFor();
+    assert.equal(await page.getByLabel('Numbers to add').inputValue(), '2', 'a rejected edit does not stay visible');
+    await setPickerValue(page, 'Maximum number', 1);
+    assert.deepEqual(await quicksum(), { addends: 2, maximum: 1 }, 'a later save does not silently adopt a rejected edit');
+  }
   await page.getByLabel('Numbers to add').selectOption('2');
   await setPickerValue(page, 'Maximum number', 1);
   await press(settings);
@@ -2694,6 +2775,15 @@ async function playPlayers(page, touch, screenshots, width) {
   };
   assert.equal(await turn('Rocket', 500), 'Arcade complete!');
   await nextPlayer('Tiger');
+  assert(await pick('Practice').isChecked(), "switching from an Arcade summary restores the next player's mode");
+  await press(arcade.locator('..'));
+  assert.equal(await numberPicker(page, 'Rounds').inputValue(), '10', 'the next player does not inherit Arcade rounds');
+  await press(settings);
+  assert.equal(await page.getByLabel('Numbers to add').inputValue(), '3', 'the next player does not inherit Quicksum settings');
+  await page.getByLabel('Numbers to add').selectOption('2');
+  await setPickerValue(page, 'Maximum number', 1);
+  await press(settings);
+  await setPickerValue(page, 'Rounds', 1);
   assert.equal(await turn('Tiger', 1000), 'Arcade complete!');
   await assertFits(page);
   if (width === 390 || width === 1280) {
@@ -3096,12 +3186,29 @@ async function checkTwoTabGridMute(browser, base) {
       records,
     }, 'Regular launch keeps the other tab\'s mute');
     await stale.locator('details').filter({ has: stale.locator('summary', { hasText: 'Game settings' }) }).locator('summary').click();
+    await stale.evaluate(() => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'trainyobrain.game-settings.v1') {
+          Storage.prototype.setItem = setItem;
+          throw new DOMException('Storage full', 'QuotaExceededError');
+        }
+        return setItem.call(this, key, value);
+      };
+    });
     await stale.getByRole('combobox', { name: 'Difficulty', exact: true }).selectOption('medium');
     await stale.locator('.board [data-tile]').nth(24).waitFor();
+    await stale.getByText('This browser cannot save your progress.', { exact: true }).waitFor();
+    await stale.getByLabel('Board mode').selectOption('perfect');
+    const grid = await stale.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.game-settings.v1')).games.grid);
+    assert.deepEqual(grid, { level: 'medium', mode: 'perfect', timed: false }, 'the next edit also retries the failed in-game edit');
     assert.deepEqual(await saved(), {
-      preferences: { level: 'medium', mode: 'leftovers', timed: false, ...muted },
+      preferences: { level: 'easy', mode: 'leftovers', timed: false, ...muted },
       records,
-    }, 'in-play board save keeps the other tab\'s mute');
+    }, 'in-play settings leave the record and sound key untouched');
+    await stale.goto(`${home}?game=grid-sum`);
+    await stale.locator('.board [data-tile]').nth(24).waitFor();
+    assert.equal(await stale.getByRole('switch', { name: 'Sound', exact: true }).isChecked(), false);
   } finally {
     await context.close();
   }

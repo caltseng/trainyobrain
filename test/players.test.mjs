@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resetArcadeHistory } from '../src/arcade-stats.ts';
+import { playerSettings } from '../src/player-settings.ts';
+import { cannotLoad, cannotSave } from '../src/storage-warnings.ts';
 import {
   addPlayer,
   changePlayerLook,
   choosePlayer,
   cleanName,
   currentPlayer,
+  gameSettingsKey,
   hasEarlierData,
   loadPlayers,
   playersKey,
@@ -36,6 +39,89 @@ function fresh(entries) {
   loadPlayers(disk);
   return disk;
 }
+
+test('game settings follow the player through guest adoption, switches and reloads', () => {
+  const disk = fresh();
+  const guest = playerSettings(disk);
+  guest.saveMode('regular');
+  guest.saveRounds('quicksum', 4);
+  guest.saveGame('quicksum', () => ({ addends: 2, maximum: 12 }));
+  guest.saveGame('wordmix', () => 7);
+  assert.equal(hasEarlierData(disk), true);
+  const ada = addPlayer('Ada', true, disk).player;
+  assert.equal(guest.saveRounds('quicksum', 1), cannotSave, 'a guest editor cannot write after adoption');
+  const bo = addPlayer('Bo', false, disk).player;
+  const boSettings = playerSettings(disk);
+  assert.equal(boSettings.read().mode, 'arcade');
+  assert.equal(boSettings.read().rounds('quicksum'), 10);
+  assert.deepEqual(boSettings.read().game('quicksum').value, { addends: 3, maximum: 9 });
+  assert.equal(boSettings.read().game('wordmix').value, 5);
+  boSettings.saveRounds('quicksum', 6);
+  boSettings.saveGame('quicksum', () => ({ addends: 5, maximum: 20 }));
+  boSettings.saveGame('wordmix', () => 3);
+
+  choosePlayer(ada.id, disk);
+  assert.equal(boSettings.saveMode('regular'), cannotSave);
+  const tab = memory();
+  resetPlayerSession(tab);
+  loadPlayers(disk);
+  const savedAda = playerSettings(disk).read();
+  assert.equal(savedAda.mode, 'regular');
+  assert.equal(savedAda.rounds('quicksum'), 4);
+  assert.deepEqual(savedAda.game('quicksum').value, { addends: 2, maximum: 12 });
+  assert.equal(savedAda.game('wordmix').value, 7);
+
+  choosePlayer(bo.id, disk);
+  resetPlayerSession(tab);
+  loadPlayers(disk);
+  const savedBo = playerSettings(disk).read();
+  assert.equal(savedBo.mode, 'arcade');
+  assert.equal(savedBo.rounds('quicksum'), 6);
+  assert.deepEqual(savedBo.game('quicksum').value, { addends: 5, maximum: 20 });
+  assert.equal(savedBo.game('wordmix').value, 3);
+});
+
+test('game settings read legacy preferences without rewriting records or sound', () => {
+  const legacy = {
+    [gridKey]: JSON.stringify({
+      preferences: { level: 'hard', mode: 'perfect', timed: true, sound: false, soundChosen: true },
+      records: { boards: 2, groups: 3, best: { 'hard:perfect:board': 300 } },
+    }),
+    'trainyobrain.ten-frame.v1': JSON.stringify({ size: 5, mode: 'missing', best: { '5:missing': 400 } }),
+    'trainyobrain.number-bonds.v1': JSON.stringify({ settings: { tiles: 4, maximum: 12 }, best: { '4:12': 500 } }),
+  };
+  const disk = fresh(legacy);
+  const editor = playerSettings(disk);
+  assert.deepEqual(editor.read().game('grid').value, { level: 'hard', mode: 'perfect', timed: true });
+  assert.deepEqual(editor.read().game('frame').value, { size: 5, mode: 'missing' });
+  assert.deepEqual(editor.read().game('bonds').value, { tiles: 4, maximum: 12, layout: 'rows' });
+  assert.equal(disk.getItem(gameSettingsKey), null, 'loading a legacy profile is read-only');
+  const secondEditor = playerSettings(disk);
+  assert.equal(editor.saveGame('grid', (latest) => ({ ...latest, timed: false })), '');
+  assert.equal(secondEditor.saveGame('grid', (latest) => ({ ...latest, level: 'easy' })), '');
+  assert.deepEqual(editor.read().game('grid').value, { level: 'easy', mode: 'perfect', timed: false });
+  assert.deepEqual(editor.read().game('frame').value, { size: 5, mode: 'missing' });
+  for (const [key, value] of Object.entries(legacy)) assert.equal(disk.getItem(key), value);
+  const infeasible = { tiles: 8, maximum: 3, layout: 'rows' };
+  disk.setItem('trainyobrain.number-bonds.v1', JSON.stringify({ settings: infeasible, best: {} }));
+  assert.deepEqual(editor.read().game('bonds').value, infeasible, 'legacy choices remain visible so the player can correct them');
+});
+
+test('game settings reject invalid changes and leave unreadable data untouched', () => {
+  const disk = fresh();
+  const store = playerSettings(disk);
+  assert.equal(store.saveRounds('grid', 100), cannotSave);
+  assert.equal(store.saveGame('bonds', () => ({ tiles: 8, maximum: 3, layout: 'rows' })), cannotSave);
+  assert.equal(store.saveGame('quicksum', () => ({ addends: 1, maximum: 9 })), cannotSave);
+  assert.equal(store.saveGame('wordmix', () => 8), cannotSave);
+  assert.equal(disk.getItem(gameSettingsKey), null);
+  for (const raw of ['{', '{"rounds":{"grid":0},"games":{}}']) {
+    disk.setItem(gameSettingsKey, raw);
+    assert.equal(store.read().warning, cannotLoad);
+    assert.equal(store.saveMode('regular'), cannotSave);
+    assert.equal(disk.getItem(gameSettingsKey), raw);
+  }
+});
 
 test('without players, saved data keeps its original keys', () => {
   const disk = fresh({ [statsKey]: 'earlier' });
