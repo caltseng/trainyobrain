@@ -2196,10 +2196,10 @@ async function playArcade(page, touch, screenshots, width) {
 
   await restart();
   await selectGame('GridSum');
-  await openCustomize(page);
+  const gridSettings = await openCustomize(page);
   await setPickerValue(page, 'Rounds', 1);
-  await page.getByLabel('Difficulty').selectOption('hard');
-  await page.getByLabel('Play style').selectOption('timed');
+  await gridSettings.getByLabel('Difficulty').selectOption('hard');
+  await gridSettings.getByLabel('Play style').selectOption('timed');
   await closeCustomize(page);
   assert(await page.getByRole('switch', { name: 'Sound' }).isChecked());
   await page.evaluate(() => {
