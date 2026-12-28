@@ -3426,6 +3426,15 @@ async function checkLobbyFeedback(browser, base, screenshots) {
         .evaluate((link) => link === document.activeElement), 'Tab enters expanded About');
       await page.screenshot({ path: path.join(screenshots, `lobby-about-${width}.png`) });
 
+      if (width === 1440) {
+        await panel.locator('p').first().click();
+        assert.equal(await menu.getAttribute('aria-expanded'), 'true', 'clicking About text keeps the menu open');
+        await page.keyboard.press('Escape');
+        assert.equal(await menu.getAttribute('aria-expanded'), 'false', 'Escape also closes after clicking About text');
+        assert(await menu.evaluate((button) => button === document.activeElement), 'Escape restores focus after clicking About text');
+        await menu.press('Enter');
+      }
+
       if (width === 320) {
         await page.setViewportSize({ width, height: 360 });
         await page.waitForFunction(() => document.querySelector('#lobby-menu-list').getBoundingClientRect().bottom <= innerHeight);
