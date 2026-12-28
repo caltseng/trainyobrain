@@ -13,7 +13,7 @@ import {
   playerLimit,
   readPlayerRoster,
   removePlayer,
-  renamePlayer,
+  editPlayer,
   type Player,
 } from './players.ts';
 
@@ -150,7 +150,23 @@ function useFocusTarget() {
   return { focus: (selector: string) => { pending.current = selector; } };
 }
 
-type Row = { id: string; mode: 'rename' | 'remove' | 'color' } | null;
+function GradePicker({ value, onChange, className }: {
+  value?: Grade;
+  onChange: (grade?: Grade) => void;
+  className?: string;
+}) {
+  return (
+    <label className={className}>
+      <span>Grade</span>
+      <select value={value ?? ''} onChange={({ target }) => onChange(isGrade(target.value) ? target.value : undefined)}>
+        <option value="">General</option>
+        {grades.map((option) => <option key={option}>{option}</option>)}
+      </select>
+    </label>
+  );
+}
+
+type Row = { id: string; mode: 'edit' | 'remove' | 'color' } | null;
 
 // Player management on the home page. Choosing an existing player takes two taps: Players, then the name.
 // The players open in a modal dialog so the lobby below never moves.
@@ -164,6 +180,7 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
   const [open, setOpen] = useState(false);
   const [row, setRow] = useState<Row>(null);
   const [draft, setDraft] = useState('');
+  const [editGrade, setEditGrade] = useState<Grade>();
   const [typed, setTyped] = useState('');
   const [newLook, setNewLook] = useState<number>();
   const [grade, setGrade] = useState<Grade>();
@@ -241,15 +258,16 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
     if (canAdd) pick(typed);
   }
 
-  function submitRename(event: FormEvent, id: string) {
+  function submitEdit(event: FormEvent, entry: Player) {
     event.preventDefault();
-    const result = renamePlayer(id, draft);
+    const result = editPlayer(entry.id, { name: draft, grade: editGrade });
     refresh();
-    setNotice(result.ok ? `Renamed to ${result.player!.name}.` : result.warning);
+    const savedName = result.ok ? result.player?.name : undefined;
+    setNotice(!result.ok ? result.warning : savedName && savedName !== entry.name ? `Renamed to ${savedName}.` : 'Profile saved.');
     if (result.ok) {
       setRow(null);
       onChange();
-      focus(`[data-player="${id}"] .player-choice`);
+      focus(`[data-player="${entry.id}"] .player-choice`);
     }
   }
 
@@ -325,13 +343,14 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
             <ul className="player-list" aria-label="Players">
               {players.map((entry) => (
                 <li key={entry.id} data-player={entry.id}>
-                  {row?.id === entry.id && row.mode === 'rename' ? (
-                    <form className="player-rename" onSubmit={(event) => submitRename(event, entry.id)}>
+                  {row?.id === entry.id && row.mode === 'edit' ? (
+                    <form className="player-edit" onSubmit={(event) => submitEdit(event, entry)}>
                       <label>
                         <span className="visually-hidden">New name for {entry.name}</span>
                         <input value={draft} maxLength={nameLimit} autoComplete="off" spellCheck={false}
                           onChange={(event) => setDraft(event.target.value)} />
                       </label>
+                      <GradePicker value={editGrade} onChange={setEditGrade} />
                       <div className="player-row-actions">
                         <button type="submit" className="primary icon-button" aria-label="Save" title="Save"
                           disabled={!draft.trim()}><Icon name="save" /></button>
@@ -384,10 +403,11 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
                             setNotice('');
                             focus(`[data-player="${entry.id}"] input:checked`);
                           }}><Icon name="color" /></button>
-                        <button type="button" className="icon-button" aria-label={`Rename ${entry.name}`}
-                          title={`Rename ${entry.name}`} onClick={() => {
-                            setRow({ id: entry.id, mode: 'rename' });
+                        <button type="button" className="icon-button" aria-label={`Edit ${entry.name}`}
+                          title={`Edit ${entry.name}`} onClick={() => {
+                            setRow({ id: entry.id, mode: 'edit' });
                             setDraft(entry.name);
+                            setEditGrade(entry.grade);
                             setNotice('');
                             focus(`[data-player="${entry.id}"] input`);
                           }}><Icon name="rename" /></button>
@@ -434,13 +454,7 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
                   <Icon name="add" /><span>Add player</span>
                 </button>
                 {invalidName && <p className="player-name-error" id="player-name-error" role="alert">Enter at least one non-space character.</p>}
-                <label className="player-add-grade">
-                  <span>Grade</span>
-                  <select value={grade ?? ''} onChange={({ target: { value } }) => setGrade(isGrade(value) ? value : undefined)}>
-                    <option value="">General</option>
-                    {grades.map((option) => <option key={option}>{option}</option>)}
-                  </select>
-                </label>
+                <GradePicker className="player-add-grade" value={grade} onChange={setGrade} />
                 <details className="player-add-color">
                   <summary>Headband color</summary>
                   <HeadbandChooser label="New player headband color" value={newLook} onChange={setNewLook}

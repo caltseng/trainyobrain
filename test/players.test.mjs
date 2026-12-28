@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resetArcadeHistory } from '../src/arcade-stats.ts';
+import { defaultArcadeRounds } from '../src/arcade.ts';
 import { playerSettings } from '../src/player-settings.ts';
 import { bondSettingsError, saveBondProfile } from '../src/number-bonds.ts';
 import { defaultWordMixMaximum } from '../src/wordmix.ts';
@@ -11,6 +12,7 @@ import {
   choosePlayer,
   cleanName,
   currentPlayer,
+  editPlayer,
   gameSettingsKey,
   hasEarlierData,
   loadPlayers,
@@ -76,6 +78,45 @@ test('grade defaults use supported settings while per-player edits win after rel
   assert.equal(currentPlayer().grade, 'Second Grade');
   assert.deepEqual(playerSettings(disk).read().game('quicksum').value, { addends: 5, maximum: 12 });
   assert.equal(playerSettings(disk).read().game('grid').value.level, 'easy');
+});
+
+test('Adult starts with challenging puzzles without changing timers, rounds or fixed games', () => {
+  const disk = fresh();
+  assert.equal(addPlayer('Ada', false, disk, undefined, 'Adult').ok, true);
+  resetPlayerSession();
+  loadPlayers(disk);
+  assert.equal(currentPlayer().grade, 'Adult');
+  const { game, rounds } = playerSettings(disk).read();
+  assert.deepEqual(game('grid').value, { level: 'hard', mode: 'leftovers', timed: false });
+  assert.deepEqual(game('frame').value, { size: 10, mode: 'missing' });
+  const bonds = game('bonds').value;
+  assert.deepEqual(bonds, { tiles: 8, maximum: 50, layout: 'petals' });
+  assert.equal(bondSettingsError(bonds), '');
+  assert.deepEqual(game('quicksum').value, { addends: 8, maximum: 100 });
+  assert.equal(game('wordmix').value, 7);
+  assert.deepEqual(game('multiply').value, { maximum: 12, choiceCount: 6 });
+  assert.equal(game('missing').value, null);
+  assert.equal(game('firstletter').value, null);
+  assert.equal(rounds('grid'), defaultArcadeRounds('grid'));
+  assert.equal(playerStorage(disk).getItem(gameSettingsKey), null);
+});
+
+test('editing a profile grade reseeds untouched games but preserves manual settings', () => {
+  const disk = fresh();
+  const { player } = addPlayer('Ada', false, disk, undefined, 'First Grade');
+  assert.equal(playerSettings(disk).saveGame('multiply', () => ({ maximum: 9, choiceCount: 4 })), '');
+  assert.equal(editPlayer(player.id, { name: 'Ada', grade: 'Adult' }, disk).ok, true);
+  assert.equal(playerSettings(disk).read().game('grid').value.level, 'hard');
+  resetPlayerSession();
+  loadPlayers(disk);
+  assert.equal(currentPlayer().grade, 'Adult');
+  assert.deepEqual(playerSettings(disk).read().game('multiply').value, { maximum: 9, choiceCount: 4 });
+  assert.equal(editPlayer(player.id, { name: 'Ada', grade: undefined }, disk).ok, true);
+  resetPlayerSession();
+  loadPlayers(disk);
+  assert.equal(currentPlayer().grade, undefined);
+  assert.equal(playerSettings(disk).read().game('grid').value.level, 'easy');
+  assert.deepEqual(playerSettings(disk).read().game('multiply').value, { maximum: 9, choiceCount: 4 });
 });
 
 test('Pre-K starts with four Number Bonds tiles even when legacy settings differ', () => {

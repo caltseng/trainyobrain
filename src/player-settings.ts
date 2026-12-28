@@ -7,10 +7,10 @@ import { isKey, isObject } from './guards.ts';
 import { bondSettingsError, defaultBondSettings, isBondLayout, readBondProfile, validBondSettings, type BondSettings } from './number-bonds.ts';
 import { currentPlayer, gameSettingsKey, playerStorage } from './players.ts';
 import { initialPreferences, readProfile, type BoardSettings } from './profile.ts';
-import { addendCounts, defaultQuicksumSettings, validQuicksumMaximum } from './quicksum.ts';
+import { addendCounts, defaultQuicksumSettings, largestMaximum, validQuicksumMaximum } from './quicksum.ts';
 import { initialFrameSettings, isFrameMode, readFrameProfile } from './ten-frame.ts';
 import { cannotLoad, cannotSave } from './storage-warnings.ts';
-import { defaultWordMixMaximum, validWordMixMaximum } from './wordmix.ts';
+import { defaultWordMixMaximum, maxWordLength, validWordMixMaximum } from './wordmix.ts';
 
 export type PlayMode = 'arcade' | 'regular';
 
@@ -51,7 +51,7 @@ function boardSettings({ level, mode, timed }: BoardSettings): BoardSettings {
 const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
   grid: {
     defaults: boardSettings(initialPreferences),
-    gradeDefault: (value, grade) => grade === 'Second Grade' ? { ...value, level: 'hard' }
+    gradeDefault: (value, grade) => grade === 'Adult' || grade === 'Second Grade' ? { ...value, level: 'hard' }
       : grade === 'First Grade' ? { ...value, level: 'easy' } : value,
     valid: (value): value is BoardSettings => isObject(value) && isKey(value.level, levels)
       && isKey(value.mode, modes) && typeof value.timed === 'boolean',
@@ -62,7 +62,8 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
   },
   frame: {
     defaults: initialFrameSettings,
-    gradeDefault: (value, grade) => grade === 'Pre-K' || grade === 'Kindergarten' ? { ...value, size: 10 } : value,
+    gradeDefault: (value, grade) => grade === 'Adult' ? { size: 10, mode: 'missing' }
+      : grade === 'Pre-K' || grade === 'Kindergarten' ? { ...value, size: 10 } : value,
     valid: (value): value is GameSettings['frame'] => isObject(value) && isFrameMode(value.mode)
       && (value.size === 5 || value.size === 10),
     legacy: (storage) => {
@@ -74,6 +75,7 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
     defaults: defaultBondSettings,
     gradeDefault: (value, grade) => {
       if (grade === 'Pre-K') return { ...value, tiles: 4, maximum: 5 };
+      if (grade === 'Adult') return { ...value, tiles: 8, maximum: 50 };
       const maximum = grade === 'Second Grade' ? 20 : 10;
       // A lower maximum may not fit the existing number of distinct tiles.
       const tiles = Math.min(value.tiles, Math.floor((maximum + 3) / 2));
@@ -88,14 +90,16 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
   },
   quicksum: {
     defaults: defaultQuicksumSettings,
-    gradeDefault: (value, grade) => grade === 'Second Grade' ? { addends: 4, maximum: 9 }
+    gradeDefault: (value, grade) => grade === 'Adult' ? { addends: Math.max(...addendCounts), maximum: largestMaximum }
+      : grade === 'Second Grade' ? { addends: 4, maximum: 9 }
       : grade === 'First Grade' ? { addends: 3, maximum: 9 } : value,
     valid: (value): value is GameSettings['quicksum'] => isObject(value) && typeof value.addends === 'number'
       && addendCounts.includes(value.addends) && typeof value.maximum === 'number' && validQuicksumMaximum(value.maximum),
   },
   wordmix: {
     defaults: defaultWordMixMaximum,
-    gradeDefault: (value, grade) => grade === 'Second Grade' ? 6 : grade === 'First Grade' ? 5 : value,
+    gradeDefault: (value, grade) => grade === 'Adult' ? maxWordLength
+      : grade === 'Second Grade' ? 6 : grade === 'First Grade' ? 5 : value,
     valid: (value): value is number => typeof value === 'number' && validWordMixMaximum(value),
   },
   missing: {
@@ -108,6 +112,7 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
   },
   multiply: {
     defaults: defaultArraySettings,
+    gradeDefault: (value, grade) => grade === 'Adult' ? { ...value, maximum: 12 } : value,
     valid: (value): value is ArraySettings => isObject(value) && isArrayMaximum(value.maximum)
       && isArrayChoiceCount(value.choiceCount),
     // Keep the existing numeric field so older builds can still read all game settings.

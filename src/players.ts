@@ -261,9 +261,14 @@ export function addPlayer(rawName: string, takeEarlier: boolean, storage?: Write
 }
 
 export function renamePlayer(id: string, rawName: string, storage?: WriteStorage): Result {
-  const name = cleanName(rawName);
+  return editPlayer(id, { name: rawName }, storage);
+}
+
+export function editPlayer(id: string, profile: Pick<Player, 'name' | 'grade'>, storage?: WriteStorage): Result {
+  const name = cleanName(profile.name);
   if (!name) return { ok: false, warning: 'Type a name.' };
-  return updatePlayer(id, { name }, storage);
+  if (profile.grade !== undefined && !isGrade(profile.grade)) return { ok: false, warning: 'Choose a grade or General.' };
+  return updatePlayer(id, { ...profile, name }, storage);
 }
 
 export function changePlayerLook(id: string, look: number, storage?: WriteStorage): Result {
@@ -271,7 +276,7 @@ export function changePlayerLook(id: string, look: number, storage?: WriteStorag
   return updatePlayer(id, { look }, storage);
 }
 
-function updatePlayer(id: string, change: { name: string } | { look: number }, storage?: WriteStorage): Result {
+function updatePlayer(id: string, change: Partial<Pick<Player, 'name' | 'grade' | 'look'>>, storage?: WriteStorage): Result {
   try {
     const disk = storage ?? localStorage;
     const roster = readRoster(disk);
