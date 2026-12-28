@@ -20,6 +20,7 @@ Pick a game in the lobby, choose a mode, then select **Let's play**.
 - [**GridSum**](https://trainyobrain.com/?game=grid-sum): Add every tile and choose the sum with **Pick the answer**. Group tiles into multiples of 10 (20 on **Advanced**) to make the addition easier.
 - [**Ten Frame**](https://trainyobrain.com/?game=ten-frame): Count dots in a five- or ten-frame, or count empty spaces in **Missing from 5** or **Missing from 10**.
 - [**Missing Number**](https://trainyobrain.com/?game=missing-number): Count from 1 to 10 and choose the number that fills the blank.
+- [**Array Multiply**](https://trainyobrain.com/?game=array-multiply): Count the rows and the dots per row, pick the factors in either order, then pick the total.
 - [**Number Bonds**](https://trainyobrain.com/?game=number-bonds): Pick two numbers and their sum, in any order. Start with **Petals** or switch to **Rows**.
 - [**Quicksum**](https://trainyobrain.com/?game=quicksum): Add the numbers and choose the sum. If you miss, try again.
 - [**WordMix**](https://trainyobrain.com/?game=wordmix): Put the mixed-up letters in order. Use **Hint** to reveal the clue, or **Undo** or **Clear** to make another try. **Max letters** lets you choose a cap of 3–7 letters; shorter words can still appear. Arcade stats are tracked separately for each cap.

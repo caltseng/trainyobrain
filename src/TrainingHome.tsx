@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
-import { BondSettings, FrameSettings, GridSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
+import { ArrayMultiply } from './ArrayMultiply.tsx';
+import { ArrayMultiplySettings, BondSettings, FrameSettings, GridSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { GameRules, GameWithRules } from './GameRules.tsx';
 import { GridSum } from './GridSum.tsx';
@@ -33,6 +34,7 @@ const games = {
   wordmix: { tiles: ['X', 'M', 'I'], hint: 'Use the clue to make a word' },
   missing: { tiles: ['3', '?', '5'], hint: 'Find the missing number' },
   firstletter: { tiles: ['A', 'B', 'C'], hint: 'Match a picture to its first letter' },
+  multiply: { tiles: ['', '', '', '', '', ''], hint: 'Match the dots to a multiplication' },
 };
 const roundsError = 'Enter a whole number of rounds from 1 to 99.';
 const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
@@ -51,6 +53,7 @@ function loadSettings() {
   const grid = saved.game('grid');
   const frame = saved.game('frame');
   const bonds = saved.game('bonds');
+  const multiply = saved.game('multiply');
   return {
     store,
     mode: saved.mode,
@@ -60,7 +63,8 @@ function loadSettings() {
     bonds: bonds.value,
     quicksum: saved.game('quicksum').value,
     wordmix: saved.game('wordmix').value,
-    warning: saved.warning || grid.warning || frame.warning || bonds.warning,
+    multiply: multiply.value,
+    warning: saved.warning || grid.warning || frame.warning || bonds.warning || multiply.warning,
   };
 }
 
@@ -112,7 +116,7 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
     const saved = loadSettings();
     return initialMode ? { ...saved, mode: initialMode } : saved;
   });
-  const { store, mode, grid, frame, bonds, quicksum, wordmix } = settings;
+  const { store, mode, grid, frame, bonds, quicksum, wordmix, multiply } = settings;
   const settingsPlayer = useRef(currentPlayer()?.id);
   const bondDraftBase = useRef(bonds);
   const quicksumDraftBase = useRef(quicksum);
@@ -285,6 +289,7 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
       wordmix: `wordmix:${wordmix}`,
       missing: missingNumberCategory,
       firstletter: firstLetterCategory,
+      multiply: `multiply:${multiply}`,
     };
     run.current = { category: categories[game], times: [], record: playSession(game) };
     setCompleted(0);
@@ -340,6 +345,7 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
           {game === 'wordmix' && <WordMix initialSettings={wordmix} arcade={play && { ...play, settings: wordmix }} />}
           {game === 'missing' && <MissingNumber practice arcade={play && { ...play, settings: undefined }} />}
           {game === 'firstletter' && <FirstLetter arcade={play} focusOnStart />}
+          {game === 'multiply' && <ArrayMultiply initialSettings={multiply} arcade={play && { ...play, settings: multiply }} />}
         </GameWithRules>
       </>
     );
@@ -477,6 +483,9 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
                 }} />}
                 {game === 'wordmix' && <WordMixSettings value={wordmix} onChange={(wordmix) => {
                   saveEdit(store.saveGame('wordmix', () => wordmix), { ...settings, wordmix });
+                }} />}
+                {game === 'multiply' && <ArrayMultiplySettings value={multiply} onChange={(multiply) => {
+                  saveEdit(store.saveGame('multiply', () => multiply), { ...settings, multiply });
                 }} />}
               </fieldset>
             </details>}

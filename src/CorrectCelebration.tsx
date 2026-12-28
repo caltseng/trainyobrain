@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Brain } from './ArcadeCelebration.tsx';
 import './correct-celebration.css';
 
-type Board = 'frame' | 'quicksum' | 'grid' | 'rows' | 'petals' | 'wordmix' | 'missing' | 'firstletter';
+type Board = 'frame' | 'quicksum' | 'grid' | 'rows' | 'petals' | 'wordmix' | 'missing' | 'firstletter' | 'multiply';
 type Spot = { x: number; y: number; size: number };
 type Geometry = { width: number; height: number; spot: Spot };
 

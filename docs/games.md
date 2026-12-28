@@ -15,7 +15,7 @@ Use the game catalog in [`src/arcade-stats.ts`](../src/arcade-stats.ts) for disp
 App styles are scoped to TrainYoBrain. [`src/game.css`](../src/game.css) defines the tokens on `<html class="tyb">`; arcade and personal-best celebration styles live in [`src/arcade-celebration.css`](../src/arcade-celebration.css). The Main Branch header uses the app's dark palette and display type in every site theme. Neither the standalone site nor the Main Branch header shows a row of game links: the lobby shows the TrainYoBrain lockup, games return to it with **Quit**, and Stats with **Back to Home**. The page title stays available to screen readers.
 
 - **Tokens:** `--tyb-page`, `--tyb-surface`, `--tyb-ink`, `--tyb-muted`, `--tyb-border`, `--tyb-lime` (with `--tyb-on-lime` text), `--tyb-alert`, the `--tyb-display` and `--tyb-body` fonts, `--tyb-radius-s/m/l/pill`, `--tyb-gap`, `--tyb-bevel` and `--tyb-motion`.
-- **One accent per game:** `data-game="grid|frame|bonds|quicksum|wordmix|missing|firstletter"` on a game's play section, or on lobby art, sets `--tyb-accent`, `--tyb-accent-mid` and `--tyb-accent-deep`. Register a new game's accent there.
+- **One accent per game:** `data-game="grid|frame|bonds|quicksum|wordmix|missing|firstletter|multiply"` on a game's play section, or on lobby art, sets `--tyb-accent`, `--tyb-accent-mid` and `--tyb-accent-deep`. Register a new game's accent there.
 - **Shared patterns:** `button` (secondary), `button.primary` (lime main action), fields, `.card` panels and `details` disclosures, `.equation` prompt panels with the accent glow, speed chips (`.speed`), and `.tile` number buttons. A subtle shared bevel keeps actions pressable; a selected tile uses lime with a dark ring instead, so state never depends on color alone. Tiles share one corner radius, and unchosen tiles dim once a problem is solved. Wrong-answer feedback (`.try-again`) and invalid fields use `--tyb-alert`. Focus is a 3px lime outline.
 - **Arcade progress:** A shared track moves the brain mascot toward the finish as rounds are completed. Runs of up to 12 rounds show individual segments; longer runs show a continuous bar. The compact count and live status report progress without relying on color.
 - **Performance:** use no web fonts, raster art or runtime dependencies. Draw art with CSS or small inline SVG, animate only `transform` and `opacity`, and keep touch targets at least 44px. Reduced motion turns off all animation.
@@ -75,6 +75,12 @@ The timer starts when each frame appears. A correct answer briefly celebrates, s
 ## Missing Number
 
 Count from 1 to 10 and pick one of three answers to fill the middle tile: in **3, \_, 5**, pick **4**. A wrong answer lets you try the same puzzle again. Play in Practice, choose a round count in Arcade, or open `?game=missing-number` directly. Completed Arcade runs appear in Stats under **Numbers 1 to 10**.
+
+## Array Multiply
+
+Count the rows and the dots in each row. Fill the two factor slots in either order, then choose the total. For two rows with three dots each, both **2 × 3 = 6** and **3 × 2 = 6** work. Try again without losing a correct choice. A completed equation briefly celebrates before the next array appears.
+
+**Max number** sets the largest factor in Practice and Arcade: **5** by default, **9**, or **12**. The total can be larger than the maximum (up to 144). The setting is saved per player, and Arcade records are compared only at the same maximum. Use the lobby or open `?game=array-multiply` for Practice. Choices work with touch, clicks, or Tab and Enter.
 
 ## Number Bonds
 

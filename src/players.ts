@@ -8,7 +8,8 @@ export const gameSettingsKey = 'trainyobrain.game-settings.v1';
 export const mostPlayedFlightKey = 'trainyobrain.most-played-flight.v1';
 export const playHistoryKey = 'trainyobrain.play-history.v1';
 export const firstLetterPlayHistoryKey = 'trainyobrain.first-letter-play-history.v1';
-const profileOnlyKeys = [mostPlayedFlightKey, playHistoryKey, firstLetterPlayHistoryKey] as const;
+export const arrayMultiplyPlayHistoryKey = 'trainyobrain.array-multiply-play-history.v1';
+const profileOnlyKeys = [mostPlayedFlightKey, playHistoryKey, firstLetterPlayHistoryKey, arrayMultiplyPlayHistoryKey] as const;
 // Keys saved before profiles existed. They are never moved or rewritten: with no players they are
 // used as before, and a first player who takes the existing times simply owns them.
 const dataKeys = [
@@ -20,6 +21,8 @@ const dataKeys = [
   'trainyobrain.wordmix-arcade.v1',
   'trainyobrain.missing-number-arcade.v1',
   'trainyobrain.first-letter-arcade.v1',
+  'trainyobrain.array-multiply.v1',
+  'trainyobrain.array-multiply-arcade.v1',
 ] as const;
 export const nameLimit = 20;
 export const playerLimit = 8;
