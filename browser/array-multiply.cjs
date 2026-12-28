@@ -4,13 +4,15 @@ const path = require('node:path');
 module.exports = async function checkArrayMultiply(browser, base, screenshots) {
   const home = new URL('/trainyobrain/', base).href;
   const cases = [
-    { width: 1440, height: 900, scale: 1, rows: 2, columns: 3, maximum: 5, order: [2, 3] },
+    { width: 1440, height: 900, scale: 1, rows: 2, columns: 3, maximum: 5, order: [2, 3], screenshot: 'array-multiply-small-1440.png' },
+    { width: 1440, height: 900, scale: 1, rows: 12, columns: 12, maximum: 12, order: [12, 12] },
     { width: 1227, height: 870, scale: 1.5, rows: 2, columns: 3, maximum: 5, order: [3, 2] },
     { width: 390, height: 844, scale: 1, rows: 1, columns: 7, maximum: 9, order: [1, 7] },
-    { width: 320, height: 740, scale: 1, rows: 12, columns: 12, maximum: 12, order: [12, 12], arcade: true },
+    { width: 320, height: 740, scale: 1, rows: 2, columns: 3, maximum: 5, order: [2, 3] },
+    { width: 320, height: 740, scale: 1, rows: 12, columns: 12, maximum: 12, order: [12, 12], arcade: true, screenshot: 'array-multiply-max-320.png' },
     { width: 320, height: 740, scale: 1, rows: 12, columns: 12, maximum: 12, order: [12, 12] },
   ];
-  for (const { width, height, scale, rows, columns, maximum, order, arcade = false } of cases) {
+  for (const { width, height, scale, rows, columns, maximum, order, arcade = false, screenshot } of cases) {
     const touch = width < 500;
     const page = await browser.newPage({
       viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch,
@@ -97,8 +99,19 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
       await unchanged();
       const box = await board.boundingBox();
       assert(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height);
+      const { diameter, rowGap, columnGap } = await board.locator('.array-row').first().evaluate((row) => ({
+        diameter: row.firstElementChild.getBoundingClientRect().width,
+        rowGap: parseFloat(getComputedStyle(row.closest('.array-rows')).rowGap),
+        columnGap: parseFloat(getComputedStyle(row).columnGap),
+      }));
+      const minimumDiameter = width === 320 ? 18 : touch ? 22 : 24;
+      assert(diameter >= minimumDiameter, `dots are large enough at ${width}px: ${diameter}px`);
+      assert(rowGap >= 5 && columnGap >= 5, 'dots have clear space between rows and columns');
+      const equationBox = await equation.boundingBox();
+      const choicesBox = await buttons.first().boundingBox();
+      assert(choicesBox.y - (equationBox.y + equationBox.height) >= 20, 'choices are separated from the equation');
       assert(await option('First factor', rows).isVisible() && await option('First factor', columns).isVisible());
-      if (arcade) await page.screenshot({ path: path.join(screenshots, 'array-multiply-max-320.png'), fullPage: true });
+      if (screenshot) await page.screenshot({ path: path.join(screenshots, screenshot), fullPage: true });
       if (!touch) {
         for (let i = 0; i < originalBank.length; i++) {
           assert(await buttons.nth(i).evaluate((button) => button === document.activeElement));
