@@ -32,6 +32,7 @@ async function checkGameRules(browser, base, screenshots) {
     ['Ten Frame', 'ten-frame', /empty spaces with dashed outlines/i],
     ['Number Bonds', 'number-bonds', /Rows.*Petals/],
     ['WordMix', 'wordmix', /pick letter tiles in order/i],
+    ['First Letter', 'first-letter', /pick the letter the word starts with/i],
   ];
   const home = new URL('/trainyobrain/', base).href;
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
@@ -154,6 +155,7 @@ async function checkHeaderAndQuicksum(browser, base) {
     ['Number Bonds', 'number-bonds'],
     ['Quicksum', 'quicksum'],
     ['WordMix', 'wordmix'],
+    ['First Letter', 'first-letter'],
   ];
   for (const width of [320, 390, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 500 });
@@ -1232,7 +1234,7 @@ async function playLobby(page, touch, screenshots, width) {
   const shelf = page.getByRole('group', { name: 'Choose a game' });
   assert.deepEqual(
     await shelf.locator('label').evaluateAll((labels) => labels.map((label) => label.dataset.game)),
-    ['quicksum', 'grid', 'frame', 'bonds', 'wordmix', 'missing'],
+    ['quicksum', 'grid', 'frame', 'bonds', 'wordmix', 'missing', 'firstletter'],
     'Quicksum leads the shelf and the other games keep their order',
   );
   await activate(settings);
@@ -1240,15 +1242,15 @@ async function playLobby(page, touch, screenshots, width) {
   assert.equal(await pickerValue(page, 'Maximum number'), 9, 'Quicksum defaults to a maximum of 9');
   await activate(settings);
   const boxes = [];
-  for (const name of ['Quicksum', 'GridSum', 'Ten Frame', 'Number Bonds', 'WordMix', 'Missing Number']) {
+  for (const name of ['Quicksum', 'GridSum', 'Ten Frame', 'Number Bonds', 'WordMix', 'Missing Number', 'First Letter']) {
     const label = shelf.getByRole('radio', { name, exact: true }).locator('..');
     const box = await label.boundingBox();
     assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
     boxes.push(box);
   }
   assert(
-    boxes.every((box) => box.y === boxes[0].y),
-    'all six games must fit side by side',
+    new Set(boxes.map((box) => box.y)).size === ((await shelf.boundingBox()).width < 326 ? 2 : 1),
+    'the shelf wraps on narrow phones and fits side by side elsewhere',
   );
   assert.equal(await shelf.locator('.shelf-selected:visible').count(), 1);
   assert(await pick('Quicksum').locator('..').locator('.shelf-selected').isVisible());
@@ -2415,6 +2417,8 @@ async function checkHosting(browser, home) {
     await page.getByRole('heading', { name: 'Make the word', exact: true }).waitFor();
     assert.equal((await page.goto(new URL('?game=missing-number', home).href)).status(), 200);
     await page.getByRole('heading', { name: 'What number is missing?', exact: true }).waitFor();
+    assert.equal((await page.goto(new URL('?game=first-letter', home).href)).status(), 200);
+    await page.locator('.first-letter-picture img').evaluate((image) => image.decode());
     assert.equal((await page.goto(new URL('?view=stats', home).href)).status(), 200);
     await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
     await page.getByRole('link', { name: 'Back to lobby', exact: true }).click();
@@ -2572,6 +2576,11 @@ async function playPlayers(page, touch, screenshots, width) {
   await page.goto(new URL('./?game=arcade', page.url()).href);
   await lobby.waitFor();
   assert(await pick('Arcade').isChecked(), 'the Play Arcade link overrides Practice for this visit');
+  await press(start);
+  await press(page.getByRole('button', { name: 'Quit', exact: true }));
+  await press(page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }));
+  await lobby.waitFor();
+  assert(await pick('Arcade').isChecked(), 'returning from a game retains the Arcade visit override');
   await page.goto(new URL('./?game=ten-frame', page.url()).href);
   await press(page.getByText('Game settings', { exact: true }));
   assert.equal(await page.getByLabel('Frame size').inputValue(), '10');
@@ -2653,6 +2662,32 @@ async function playPlayers(page, touch, screenshots, width) {
   await press(arcade.locator('..'));
   await selectGame('Quicksum');
   await press(settings);
+  if (!touch) {
+    const key = 'trainyobrain.game-settings.v1';
+    await page.evaluate((key) => {
+      const saved = JSON.parse(localStorage.getItem(key));
+      saved.games.quicksum = { addends: 3, maximum: 8 };
+      localStorage.setItem(key, JSON.stringify(saved));
+    }, key);
+    await page.getByLabel('Numbers to add').selectOption('2');
+    const quicksum = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)).games.quicksum, key);
+    assert.deepEqual(await quicksum(), { addends: 2, maximum: 8 }, 'an edit preserves another tab’s maximum');
+    await page.evaluate((key) => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (name, value) {
+        if (name === key) {
+          Storage.prototype.setItem = setItem;
+          throw new DOMException('Storage full', 'QuotaExceededError');
+        }
+        return setItem.call(this, name, value);
+      };
+    }, key);
+    await page.getByLabel('Numbers to add').selectOption('4');
+    await page.getByText('This browser cannot save your progress. The change was not applied.').waitFor();
+    assert.equal(await page.getByLabel('Numbers to add').inputValue(), '2', 'a rejected edit does not stay visible');
+    await setPickerValue(page, 'Maximum number', 1);
+    assert.deepEqual(await quicksum(), { addends: 2, maximum: 1 }, 'a later save does not silently adopt a rejected edit');
+  }
   await page.getByLabel('Numbers to add').selectOption('2');
   await setPickerValue(page, 'Maximum number', 1);
   await press(settings);
@@ -2931,7 +2966,55 @@ async function checkGridSound(browser, base, screenshots) {
     await page.close();
   }
   await checkUnreadableGridSoundProfile(browser, base);
+  await checkUnreadableFrameAndBondProfiles(browser, base);
   await checkTwoTabGridMute(browser, base);
+}
+
+// Practice launches, solved rounds and settings changes must not replace an unreadable save
+// (for example one written by a newer build) with fallback records.
+async function checkUnreadableFrameAndBondProfiles(browser, base) {
+  const saves = [
+    ['Ten Frame', 'trainyobrain.ten-frame.v1', '{"mode":"subitize","size":10,"best":{"10:count":1500}}'],
+    ['Number Bonds', 'trainyobrain.number-bonds.v1', '{"settings":{"tiles":5,"maximum":10},"best":{"5:10":1800,"10:200":2500}}'],
+  ];
+  for (const [name, key, unreadable] of saves) {
+    const page = await browser.newPage();
+    try {
+      await page.addInitScript(({ key, unreadable }) => localStorage.setItem(key, unreadable), { key, unreadable });
+      await page.goto(new URL('/trainyobrain/', base).href);
+      const stored = () => page.evaluate((key) => localStorage.getItem(key), key);
+      const warning = page.getByText('Saved progress could not be loaded.', { exact: true });
+      await page.getByRole('radio', { name, exact: true }).check({ force: true });
+      await page.getByRole('radio', { name: 'Practice', exact: true }).check({ force: true });
+      await page.getByRole('button', { name: "Let's play" }).click();
+      await warning.waitFor();
+      assert.equal(await stored(), unreadable, `${name} Practice launch skips the write`);
+
+      if (name === 'Ten Frame') {
+        const count = await page.locator('.dot-frame .frame-dot:not(.missing)').count();
+        await page.getByRole('group', { name: 'Number choices' }).getByRole('button', { name: String(count), exact: true }).click();
+        await page.locator('.frame-feedback', { hasText: 'Nice!' }).waitFor();
+      } else {
+        const board = page.getByRole('group', { name: 'Number bond tiles' });
+        const values = (await board.getByRole('button').allTextContents()).map(Number);
+        for (const index of findBonds(values)[0]) await board.locator(`[data-tile="${index}"]`).click();
+        await page.locator('.frame-feedback', { hasText: 'You found it!' }).waitFor();
+      }
+      await warning.waitFor();
+      assert.equal(await stored(), unreadable, `${name} correct answer skips the write`);
+
+      await page.getByText('Game settings', { exact: true }).click();
+      if (name === 'Ten Frame') await page.getByLabel('Frame size').selectOption('5');
+      else {
+        await page.getByLabel('Layout').selectOption('rows');
+        await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
+      }
+      await warning.waitFor();
+      assert.equal(await stored(), unreadable, `${name} settings change skips the write`);
+    } finally {
+      await page.close();
+    }
+  }
 }
 
 async function checkUnreadableGridSoundProfile(browser, base) {
@@ -3110,6 +3193,11 @@ async function run() {
       console.log('WordMix checks passed.');
       return;
     }
+    if (process.argv.includes('--first-letter-only')) {
+      await require('./first-letter.cjs')(browser, base, screenshots);
+      console.log('First Letter checks passed.');
+      return;
+    }
     if (process.argv.includes('--lobby-feedback-only')) {
       await checkLobbyFeedback(browser, base, screenshots);
       console.log('Lobby feedback checks passed.');
@@ -3168,6 +3256,7 @@ async function run() {
       await checkGameRules(browser, base, screenshots);
       await require('./most-played.cjs')(browser, flightHome, screenshots);
       await require('./wordmix.cjs')(browser, base, screenshots, trackSound, notesPlayed, expectNotes);
+      await require('./first-letter.cjs')(browser, base, screenshots);
       await require('./stats-reset.cjs')(browser, base, screenshots);
       await require('./missing-number.cjs')(browser, base, screenshots);
       await checkCorrectCelebration(browser, base, screenshots);

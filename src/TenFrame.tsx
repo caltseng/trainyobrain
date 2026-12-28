@@ -13,7 +13,7 @@ import {
   frameAnswer,
   readFrameProfile,
   recordFrameAnswer,
-  saveFrameProfile,
+  updateFrameProfile,
   type CorrectAnswer,
   type Frame,
   type FrameMode,
@@ -70,12 +70,16 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   }, [paused, answer, frame, profile.mode, profile.size, arcade?.finished]);
 
   function persist(updateBest: (best: BestTimes) => BestTimes) {
-    const saved = readFrameProfile();
-    const previous = profile.warning || saved.warning ? profile.best : saved.best;
-    const best = updateBest(previous);
-    const warning = saved.warning || (saveFrameProfile({ mode: saved.mode, size: saved.size, best }) ? '' : cannotSave);
-    setProfile({ ...profile, best, warning });
-    return previous;
+    // After a failed write, this tab's best times hold progress the save is missing.
+    const unsaved = profile.warning === cannotSave;
+    const result = updateFrameProfile({}, (latest) => updateBest(unsaved ? profile.best : latest));
+    if (result.status === 'unreadable') {
+      // Keep playing from memory; never replace an unreadable save with these records.
+      setProfile({ ...profile, best: updateBest(profile.best), warning: result.warning });
+      return profile.best;
+    }
+    setProfile({ ...profile, best: result.profile.best, warning: result.status === 'saved' ? '' : cannotSave });
+    return unsaved ? profile.best : result.previous;
   }
 
   function resetAnswer() {

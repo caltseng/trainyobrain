@@ -7,6 +7,7 @@ import { defaultQuicksumSettings, generateQuicksum, validQuicksumMaximum } from 
 import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { useGameSettings } from './use-game-settings.ts';
+import { mergeEditedSettings } from './player-settings.ts';
 
 type QuicksumSettingsValue = typeof defaultQuicksumSettings;
 
@@ -18,6 +19,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
   const preferences = useGameSettings('quicksum');
   const [settings, setSettings] = useState(arcade?.settings ?? initialSettings ?? preferences.value);
   const [draft, setDraft] = useState(settings);
+  const savedDraftBase = useRef(settings);
   const [problem, setProblem] = useState(() => generateQuicksum(settings));
   const [incorrect, setIncorrect] = useState(false);
   const [elapsed, setElapsed] = useState<number | null>(null);
@@ -121,9 +123,16 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
             onSubmit={(event) => {
               event.preventDefault();
               if (!validMaximum) return;
-              preferences.save(() => draft);
-              start(draft);
-              setSettings(draft);
+              let applied = draft;
+              const warning = preferences.save((latest) => {
+                applied = mergeEditedSettings(latest, savedDraftBase.current, draft);
+                return applied;
+              });
+              if (warning) applied = draft;
+              else savedDraftBase.current = applied;
+              setDraft(applied);
+              start(applied);
+              setSettings(applied);
             }}
           >
             <QuicksumSettings value={draft} onChange={setDraft} />

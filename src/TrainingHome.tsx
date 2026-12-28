@@ -13,11 +13,14 @@ import { TenFrame } from './TenFrame.tsx';
 import { WordMix } from './WordMix.tsx';
 import { MissingNumber } from './MissingNumber.tsx';
 import { missingNumberCategory } from './missing-number.ts';
+import { FirstLetter } from './FirstLetter.tsx';
+import { firstLetterCategory } from './first-letter.ts';
 import { nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant } from './arcade.ts';
 import { averageTime, gameCatalog, gameIds, saveArcadeRun, type GameId } from './arcade-stats.ts';
 import { bondSettingsError } from './number-bonds.ts';
-import { playerSettings, type PlayMode } from './player-settings.ts';
+import { mergeEditedSettings, playerSettings, type PlayMode } from './player-settings.ts';
 import { largestMaximum, validQuicksumMaximum } from './quicksum.ts';
+import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, secondsLabel } from './timing.ts';
 import { NextPlayer, PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
 import { currentPlayer, newId } from './players.ts';
@@ -29,6 +32,7 @@ const games = {
   quicksum: { tiles: ['1', '+', '4', '?'], hint: 'Add fast, pick the total' },
   wordmix: { tiles: ['X', 'M', 'I'], hint: 'Use the clue to make a word' },
   missing: { tiles: ['3', '?', '5'], hint: 'Find the missing number' },
+  firstletter: { tiles: ['A', 'B', 'C'], hint: 'Match a picture to its first letter' },
 };
 const roundsError = 'Enter a whole number of rounds from 1 to 99.';
 const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
@@ -109,10 +113,13 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
     return initialMode ? { ...saved, mode: initialMode } : saved;
   });
   const { store, mode, grid, frame, bonds, quicksum, wordmix } = settings;
+  const bondDraftBase = useRef(bonds);
+  const quicksumDraftBase = useRef(quicksum);
   const [playing, setPlaying] = useState(false);
   const [flight, setFlight] = useState(loadFlight);
   const [expanded, setExpanded] = useState(false);
   const rounds = settings.rounds[game];
+  const hasGameSettings = game !== 'missing' && game !== 'firstletter';
   const [error, setError] = useState('');
   const [saveWarning, setSaveWarning] = useState('');
   const [playerMessage, setPlayerMessage] = useState('');
@@ -221,14 +228,21 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
     reset();
     setFlight(loadFlight());
     setExpanded(false);
-    setSettings(loadSettings());
+    reloadSettings();
     setSaveWarning('');
     setError('');
   }
 
+  function reloadSettings(visitMode?: PlayMode) {
+    const next = loadSettings();
+    bondDraftBase.current = next.bonds;
+    quicksumDraftBase.current = next.quicksum;
+    setSettings({ ...next, mode: visitMode ?? next.mode });
+  }
+
   function backToLobby(reload = true) {
     release();
-    if (reload) setSettings(loadSettings());
+    if (reload) reloadSettings(mode);
     replaying.current = true;
     run.current = null;
     setSummaryCelebration(null);
@@ -251,8 +265,12 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
   }
 
   function changeMode(mode: PlayMode) {
-    setSettings({ ...settings, mode });
-    setSaveWarning(store.saveMode(mode));
+    saveEdit(store.saveMode(mode), { ...settings, mode });
+  }
+
+  function saveEdit(warning: string, next: typeof settings, rejected = settings) {
+    setSettings(warning ? rejected : next);
+    setSaveWarning(warning ? `${cannotSave} The change was not applied.` : '');
   }
 
   function startArcade() {
@@ -264,6 +282,7 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
       quicksum: `quicksum:${quicksum.addends}:${quicksum.maximum}`,
       wordmix: `wordmix:${wordmix}`,
       missing: missingNumberCategory,
+      firstletter: firstLetterCategory,
     };
     run.current = { category: categories[game], times: [], record: playSession(game) };
     setCompleted(0);
@@ -305,7 +324,7 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
     const play = completed !== null ? { finished, onComplete } : undefined;
     return (
       <>
-        {(saveWarning || (game === 'missing' && settings.warning)) && <p className="lobby-save-warning" role="status">{saveWarning || settings.warning}</p>}
+        {(saveWarning || (!hasGameSettings && settings.warning)) && <p className="lobby-save-warning" role="status">{saveWarning || settings.warning}</p>}
         <GameSoundWarning />
         <GameWithRules game={game} arcade={completed !== null} finished={finished} onQuit={backToLobby} onPauseChange={(open) => {
           setPaused(open);
@@ -318,6 +337,7 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
           {game === 'quicksum' && <Quicksum initialSettings={quicksum} arcade={play && { ...play, settings: quicksum }} />}
           {game === 'wordmix' && <WordMix initialSettings={wordmix} arcade={play && { ...play, settings: wordmix }} />}
           {game === 'missing' && <MissingNumber practice arcade={play && { ...play, settings: undefined }} />}
+          {game === 'firstletter' && <FirstLetter arcade={play} focusOnStart />}
         </GameWithRules>
       </>
     );
@@ -411,40 +431,50 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
             <label><input type="radio" name="mode" checked={mode === 'regular'} onChange={() => changeMode('regular')} /><span>Practice</span></label>
             <label><input type="radio" name="mode" checked={mode === 'arcade'} onChange={() => changeMode('arcade')} /><span>Arcade</span></label>
           </fieldset>
-          {(mode === 'arcade' || game !== 'missing') && <div className="lobby-options card">
+          {(mode === 'arcade' || hasGameSettings) && <div className="lobby-options card">
             {mode === 'arcade' && <label className="lobby-rounds">
               <span>Rounds</span>
               <select value={rounds} onChange={(event) => {
                 const count = Number(event.target.value);
-                setSettings({ ...settings, rounds: { ...settings.rounds, [game]: count } });
-                setSaveWarning(store.saveRounds(game, count));
+                saveEdit(store.saveRounds(game, count), { ...settings, rounds: { ...settings.rounds, [game]: count } });
               }}>
                 <NumberOptions min={1} max={99} />
               </select>
             </label>}
-            {game !== 'missing' && <details className="lobby-settings">
+            {hasGameSettings && <details className="lobby-settings">
               <summary><span aria-hidden="true">&#9881;</span> Settings</summary>
               <fieldset className="settings">
                 <legend className="visually-hidden">{gameCatalog[game].name} settings</legend>
                 {game === 'grid' && <GridSettings value={grid} onChange={(changes) => {
-                  setSettings({ ...settings, grid: { ...grid, ...changes } });
-                  setSaveWarning(store.saveGame('grid', (latest) => ({ ...latest, ...changes })));
+                  const warning = store.saveGame('grid', (latest) => ({ ...latest, ...changes }));
+                  saveEdit(warning, { ...settings, grid: store.read().game('grid').value });
                 }} />}
                 {game === 'frame' && <FrameSettings value={frame} onChange={(changes) => {
-                  setSettings({ ...settings, frame: { ...frame, ...changes } });
-                  setSaveWarning(store.saveGame('frame', (latest) => ({ ...latest, ...changes })));
+                  const warning = store.saveGame('frame', (latest) => ({ ...latest, ...changes }));
+                  saveEdit(warning, { ...settings, frame: store.read().game('frame').value });
                 }} />}
                 {game === 'bonds' && <BondSettings value={bonds} onChange={(bonds) => {
-                  setSettings({ ...settings, bonds });
-                  if (!bondSettingsError(bonds)) setSaveWarning(store.saveGame('bonds', () => bonds));
+                  if (bondSettingsError(bonds)) {
+                    setSettings({ ...settings, bonds });
+                    return;
+                  }
+                  const previous = bondDraftBase.current;
+                  const warning = store.saveGame('bonds', (latest) => mergeEditedSettings(latest, previous, bonds));
+                  if (!warning) bondDraftBase.current = store.read().game('bonds').value;
+                  saveEdit(warning, { ...settings, bonds: bondDraftBase.current }, { ...settings, bonds: previous });
                 }} />}
                 {game === 'quicksum' && <QuicksumSettings value={quicksum} onChange={(quicksum) => {
-                  setSettings({ ...settings, quicksum });
-                  if (validQuicksumMaximum(quicksum.maximum)) setSaveWarning(store.saveGame('quicksum', () => quicksum));
+                  if (!validQuicksumMaximum(quicksum.maximum)) {
+                    setSettings({ ...settings, quicksum });
+                    return;
+                  }
+                  const previous = quicksumDraftBase.current;
+                  const warning = store.saveGame('quicksum', (latest) => mergeEditedSettings(latest, previous, quicksum));
+                  if (!warning) quicksumDraftBase.current = store.read().game('quicksum').value;
+                  saveEdit(warning, { ...settings, quicksum: quicksumDraftBase.current }, { ...settings, quicksum: previous });
                 }} />}
                 {game === 'wordmix' && <WordMixSettings value={wordmix} onChange={(wordmix) => {
-                  setSettings({ ...settings, wordmix });
-                  setSaveWarning(store.saveGame('wordmix', () => wordmix));
+                  saveEdit(store.saveGame('wordmix', () => wordmix), { ...settings, wordmix });
                 }} />}
               </fieldset>
             </details>}

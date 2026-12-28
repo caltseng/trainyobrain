@@ -12,14 +12,15 @@ import {
   petalGeometry,
   readBondProfile,
   recordBond,
-  saveBondProfile,
   selectBondTile,
+  updateBondProfile,
   validBondSettings,
   type BondRound,
   type BondSettings,
 } from './number-bonds.ts';
 import { cannotSave } from './storage-warnings.ts';
-import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
+import { mergeEditedSettings } from './player-settings.ts';
+import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, timeSince, type BestTimes } from './timing.ts';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { bestLabel } from './players.ts';
 import { useGameSettings } from './use-game-settings.ts';
@@ -37,6 +38,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   const preferences = useGameSettings('bonds');
   const [profile, setProfile] = useState(() => ({ ...readBondProfile(), settings: settings ?? preferences.value }));
   const [draft, setDraft] = useState(profile.settings);
+  const savedDraftBase = useRef(profile.settings);
   const [round, setRound] = useState(() => settings ? newRound(generateBonds(profile.settings).values) : null);
   const [error, setError] = useState('');
   const [elapsed, setElapsed] = useState(0);
@@ -101,12 +103,17 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   }
 
   function persist(solved: BondRound, duration: number) {
-    const saved = readBondProfile();
-    const previous = profile.warning || saved.warning ? profile.best : saved.best;
-    const best = recordBond(previous, profile.settings, solved, duration);
-    const warning = saved.warning || (saveBondProfile({ settings: saved.settings, best }) ? '' : cannotSave);
-    setProfile({ ...profile, best, warning });
-    return previous;
+    const updateBest = (best: BestTimes) => recordBond(best, profile.settings, solved, duration);
+    // After a failed write, this tab's best times hold progress the save is missing.
+    const unsaved = profile.warning === cannotSave;
+    const result = updateBondProfile(undefined, (latest) => updateBest(unsaved ? profile.best : latest));
+    if (result.status === 'unreadable') {
+      // Keep playing from memory; never replace an unreadable save with these records.
+      setProfile({ ...profile, best: updateBest(profile.best), warning: result.warning });
+      return profile.best;
+    }
+    setProfile({ ...profile, best: result.profile.best, warning: result.status === 'saved' ? '' : cannotSave });
+    return unsaved ? profile.best : result.previous;
   }
 
   function pick(index: number) {
@@ -135,9 +142,18 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   function applySettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!validBondSettings(draft)) return;
-    if (!bondSettingsError(draft)) preferences.save(() => draft);
-    setProfile({ ...profile, settings: draft });
-    start(draft);
+    let applied = draft;
+    if (!bondSettingsError(draft)) {
+      const warning = preferences.save((latest) => {
+        applied = mergeEditedSettings(latest, savedDraftBase.current, draft);
+        return applied;
+      });
+      if (warning) applied = draft;
+      else savedDraftBase.current = applied;
+    }
+    setDraft(applied);
+    setProfile({ ...profile, settings: applied });
+    start(applied);
   }
 
   return (

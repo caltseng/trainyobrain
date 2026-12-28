@@ -12,6 +12,14 @@ import { defaultWordMixMaximum, validWordMixMaximum } from './wordmix.ts';
 
 export type PlayMode = 'arcade' | 'regular';
 
+export function mergeEditedSettings<T extends object>(latest: T, previous: T, draft: T): T {
+  const merged = { ...latest };
+  for (const key in draft) {
+    if (!Object.is(previous[key], draft[key])) merged[key] = draft[key];
+  }
+  return merged;
+}
+
 interface GameSettings {
   grid: BoardSettings;
   frame: typeof initialFrameSettings;
@@ -19,6 +27,7 @@ interface GameSettings {
   quicksum: typeof defaultQuicksumSettings;
   wordmix: number;
   missing: null;
+  firstletter: null;
 }
 
 type StorageView = ReturnType<typeof playerStorage>;
@@ -71,6 +80,10 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
     valid: (value): value is number => typeof value === 'number' && validWordMixMaximum(value),
   },
   missing: {
+    defaults: null,
+    valid: (value): value is null => value === null,
+  },
+  firstletter: {
     defaults: null,
     valid: (value): value is null => value === null,
   },

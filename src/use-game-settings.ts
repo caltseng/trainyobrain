@@ -14,6 +14,10 @@ export function useGameSettings<K extends GameId>(id: K) {
   return {
     value,
     warning,
-    save: (edit: (latest: typeof value) => typeof value) => setWarning(store.saveGame(id, edit)),
+    save: (edit: (latest: typeof value) => typeof value) => {
+      const warning = store.saveGame(id, edit);
+      setWarning(warning);
+      return warning;
+    },
   };
 }

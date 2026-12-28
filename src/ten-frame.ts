@@ -110,3 +110,21 @@ export function saveFrameProfile(profile: FrameProfile, storage?: Pick<Storage, 
     return false;
   }
 }
+
+type FrameSave =
+  | { status: 'saved' | 'failed'; previous: BestTimes; profile: FrameProfile }
+  | { status: 'unreadable'; warning: string };
+
+// Settings and best times are merged into the latest save; an unreadable save is left untouched
+// rather than replaced with fallback records.
+export function updateFrameProfile(
+  changes: Partial<Pick<FrameProfile, 'mode' | 'size'>>,
+  updateBest: (latest: BestTimes) => BestTimes = (latest) => latest,
+  storage?: Pick<Storage, 'getItem' | 'setItem'>,
+): FrameSave {
+  const saved = readFrameProfile(storage);
+  if (saved.warning) return { status: 'unreadable', warning: saved.warning };
+  const { mode = saved.mode, size = saved.size } = changes;
+  const profile = { mode, size, best: updateBest(saved.best) };
+  return { status: saveFrameProfile(profile, storage) ? 'saved' : 'failed', previous: saved.best, profile };
+}
