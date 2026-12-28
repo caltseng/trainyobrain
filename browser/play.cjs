@@ -1568,7 +1568,8 @@ async function playArcade(page, touch, screenshots, width) {
     }
   };
   const regularStorage = () => page.evaluate(() => JSON.stringify(
-    Object.entries(localStorage).filter(([key]) => key !== 'trainyobrain.arcade-stats.v1'),
+    Object.entries(localStorage).filter(([key]) =>
+      key !== 'trainyobrain.arcade-stats.v1' && key !== 'trainyobrain.play-history.v1'),
   ));
   const reducedMotion = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const activeAnimations = () => celebration.evaluate((svg) => svg.getAnimations({ subtree: true }).length);
@@ -3059,6 +3060,12 @@ async function run() {
     }
     const screenshots = path.resolve(__dirname, '../.tmp/browser-check');
     fs.mkdirSync(screenshots, { recursive: true });
+    const flightHome = siteUrl || new URL('/trainyobrain/', base).href;
+    if (process.argv.includes('--most-played-only')) {
+      await require('./most-played.cjs')(browser, flightHome, screenshots);
+      console.log('Most played flight checks passed.');
+      return;
+    }
     if (process.argv.includes('--missing-number-only')) {
       await require('./missing-number.cjs')(browser, base, screenshots);
       console.log('Missing Number checks passed.');
@@ -3125,6 +3132,7 @@ async function run() {
       if (headerOnly) return;
       await checkLobbyFeedback(browser, base, screenshots);
       await checkGameRules(browser, base, screenshots);
+      await require('./most-played.cjs')(browser, flightHome, screenshots);
       await require('./wordmix.cjs')(browser, base, screenshots, trackSound, notesPlayed, expectNotes);
       await require('./stats-reset.cjs')(browser, base, screenshots);
       await require('./missing-number.cjs')(browser, base, screenshots);

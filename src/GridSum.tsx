@@ -4,7 +4,7 @@ import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { GridSettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
-import { useGameClock, useGamePaused } from './GameRules.tsx';
+import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
 import { generateBoard, levels } from './board.ts';
 import type { ArcadePlay } from './arcade.ts';
@@ -38,6 +38,7 @@ export function GridSum({ arcade, initialSettings }: {
   const { prepare, play, cancel } = useGameSound();
   const gameNow = useGameClock();
   const paused = useGamePaused();
+  const practiceComplete = usePracticeComplete();
   const [profile] = useState(readProfile);
   const [prefs, setPrefs] = useState(arcade?.settings ?? initialSettings ?? profile.preferences);
   const [records, setRecords] = useState(profile.records);
@@ -192,6 +193,7 @@ export function GridSum({ arcade, initialSettings }: {
     const quick = answerTime < 10000 ? ' ★ Quick answer!' : '';
     const duration = timeSince(started ?? now, now);
     let personalBest = '';
+    practiceComplete?.();
     if (arcade) arcade.onComplete(duration);
     else {
       const previous = persist({}, (latest) => recordBoard(recordTime(latest), prefs, next.groups.length, duration));

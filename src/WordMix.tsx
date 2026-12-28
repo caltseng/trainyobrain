@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { ArcadePlay } from './arcade.ts';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
-import { useGameClock, useGamePaused } from './GameRules.tsx';
+import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { WordMixSettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
@@ -11,6 +11,7 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
   const { play, cancel } = useGameSound();
   const now = useGameClock();
   const paused = useGamePaused();
+  const practiceComplete = usePracticeComplete();
   const [maximum, setMaximum] = useState(arcade?.settings ?? initialSettings ?? defaultWordMixMaximum);
   const [draft, setDraft] = useState(maximum);
   const [{ puzzle, used }, setRound] = useState(() => arcade
@@ -65,6 +66,7 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
       if (next.map((tile) => puzzle.letters[tile]).join('') === puzzle.word) {
         const duration = timeSince(started.current, now());
         setElapsed(duration);
+        practiceComplete?.();
         arcade?.onComplete(duration);
         play('correct', { tile });
       } else {

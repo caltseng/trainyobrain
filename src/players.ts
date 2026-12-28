@@ -4,6 +4,9 @@
 import { isObject } from './guards.ts';
 
 export const playersKey = 'trainyobrain.players.v1';
+export const mostPlayedFlightKey = 'trainyobrain.most-played-flight.v1';
+export const playHistoryKey = 'trainyobrain.play-history.v1';
+const profileOnlyKeys = [mostPlayedFlightKey, playHistoryKey] as const;
 // Keys saved before profiles existed. They are never moved or rewritten: with no players they are
 // used as before, and a first player who takes the existing times simply owns them.
 const dataKeys = [
@@ -99,7 +102,8 @@ function writeRoster(roster: Roster, storage: WriteStorage) {
 }
 
 function scopedKey(key: string, player: Player | null) {
-  return player && !player.existing ? key.replace(/^trainyobrain\./, `trainyobrain.player.${player.id}.`) : key;
+  const profileOnly = profileOnlyKeys.some((candidate) => key === candidate);
+  return player && (profileOnly || !player.existing) ? key.replace(/^trainyobrain\./, `trainyobrain.player.${player.id}.`) : key;
 }
 
 export function hasEarlierData(storage?: ReadStorage) {
@@ -181,7 +185,8 @@ export function playerStorage(storage?: WriteStorage): Pick<Storage, 'getItem' |
       let roster: Roster | null = null;
       try {
         roster = readRoster(disk);
-      } catch {
+      } catch (error) {
+        if (profileOnlyKeys.some((candidate) => key === candidate)) throw error;
         // An unreadable roster keeps saving as before rather than stopping the game.
       }
       if (roster && (player ? !roster.players.some(({ id }) => id === player.id) : roster.players.length > 0)) {
@@ -307,6 +312,13 @@ export function removePlayer(id: string, storage?: WriteStorage): Result {
       disk.removeItem(scopedKey(key, player));
     } catch {
       warning = `Some of ${player.name}'s saved times could not be erased.`;
+    }
+    for (const key of profileOnlyKeys) {
+      try {
+        disk.removeItem(scopedKey(key, player));
+      } catch {
+        warning = `Some of ${player.name}'s saved data could not be erased.`;
+      }
     }
   }
   return { ok: true, player, warning };
