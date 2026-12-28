@@ -21,9 +21,13 @@ export function saveMostPlayedFlight(enabled: boolean, storage = playerStorage()
   storage.setItem(mostPlayedFlightKey, enabled ? 'on' : 'off');
 }
 
-function isSession(value: unknown): value is Session {
-  return isObject(value) && gameIds.some((id) => value.game === id)
+function isHistoryEntry(value: unknown): value is { game: string; date: number } {
+  return isObject(value) && typeof value.game === 'string' && value.game.length > 0
     && typeof value.date === 'number' && Number.isSafeInteger(value.date) && value.date > 0;
+}
+
+function isSession(value: unknown): value is Session {
+  return isHistoryEntry(value) && gameIds.some((id) => value.game === id);
 }
 
 function historyKey(game: GameId) {
@@ -100,7 +104,13 @@ export function playSession(
       if (!locks) throw new Error('Play history locking is unavailable');
       await locks.request(playHistoryKey, { signal: AbortSignal.timeout(2000) }, () => {
         const key = historyKey(game);
-        const sessions = readHistory(storage, Date.now(), key);
+        const now = Date.now();
+        const sessions = readHistoryData(storage, key).filter((entry) => {
+          if (!isHistoryEntry(entry)) throw new Error('Invalid play history');
+          if (!isSession(entry)) return true;
+          if (historyKey(entry.game) !== key) throw new Error('Invalid play history');
+          return entry.date > now - windowMs && entry.date <= now;
+        });
         storage.setItem(key, JSON.stringify([...sessions, { game, date }]));
       });
       return '';

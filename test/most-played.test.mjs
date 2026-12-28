@@ -41,10 +41,13 @@ test('the latest qualifying play leads grade suggestions without duplicates or c
   assert.deepEqual(row('Pre-K'), { last: 'missing', suggested: ['firstletter', 'frame', 'bonds'], warning: '' });
   assert.equal(await playSession('firstletter', storage, locks)(now - 1), '');
   assert.deepEqual(row('Pre-K'), { last: 'firstletter', suggested: ['missing', 'frame', 'bonds'], warning: '' });
+  assert.equal(await playSession('frame', storage, locks)(now), '');
+  assert.deepEqual(row('Pre-K'), { last: 'frame', suggested: ['missing', 'firstletter', 'bonds'], warning: '' });
+  assert.ok(JSON.parse(storage.getItem(playHistoryKey)).some(({ game }) => game === 'obsolete'));
   addPlayer('Bo', false, disk, undefined, 'Pre-K');
   assert.equal(row('Pre-K').last, undefined);
   choosePlayer(ada.id, disk);
-  assert.equal(row('Pre-K').last, 'firstletter');
+  assert.equal(row('Pre-K').last, 'frame');
 });
 
 test('ranks by count, then recency and catalog order, ignoring expired and future sessions', () => {

@@ -73,7 +73,8 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
   bonds: {
     defaults: defaultBondSettings,
     gradeDefault: (value, grade) => {
-      const maximum = grade === 'Pre-K' ? 5 : grade === 'Second Grade' ? 20 : 10;
+      if (grade === 'Pre-K') return { ...value, tiles: 4, maximum: 5 };
+      const maximum = grade === 'Second Grade' ? 20 : 10;
       // A lower maximum may not fit the existing number of distinct tiles.
       const tiles = Math.min(value.tiles, Math.floor((maximum + 3) / 2));
       return { ...value, tiles, maximum };
