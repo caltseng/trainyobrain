@@ -9,6 +9,8 @@ import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import { playerSettings } from './player-settings.ts';
 import { advanceDelay, preventRepeatActivation, timeSince } from './timing.ts';
 
+type ChoicePress = { puzzle: ReturnType<typeof generateArrayMultiply>; step: number; value: number };
+
 export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay<ArrayMaximum>; initialSettings?: ArrayMaximum }) {
   const [store] = useState(playerSettings);
   const [profile] = useState(() => initialSettings === undefined ? store.read().game('multiply') : { value: initialSettings, warning: '' });
@@ -26,7 +28,8 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
   const practiceComplete = usePracticeComplete();
   const started = useRef(0);
   const choices = useRef<HTMLDivElement>(null);
-  const pressedSlot = useRef<{ puzzle: NonNullable<typeof puzzle>; step: number } | undefined>(undefined);
+  const presses = useRef(new Map<number, ChoicePress>());
+  const released = useRef<(ChoicePress & { pointerId: number }) | undefined>(undefined);
   const advancing = useRef(false);
 
   useLayoutEffect(() => {
@@ -46,6 +49,8 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
     const timer = window.setTimeout(() => {
       cancel();
       advancing.current = true;
+      presses.current.clear();
+      released.current = undefined;
       setFirst(undefined);
       setSecond(undefined);
       setFeedback(null);
@@ -109,17 +114,34 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
           aria-label={solved ? 'Round complete' : ['First factor', 'Second factor', 'Total'][step]}>
           {puzzle.choices.map((value, index) => (
             <button key={index} type="button" disabled={solved} data-correct={solved && value === puzzle.total}
-              onPointerDown={() => { pressedSlot.current = { puzzle, step }; }}
+              onPointerDown={({ pointerId }) => {
+                released.current = undefined;
+                presses.current.set(pointerId, { puzzle, step, value });
+              }}
+              onPointerCancel={({ pointerId }) => { presses.current.delete(pointerId); }}
+              onPointerUp={({ pointerId }) => {
+                const press = presses.current.get(pointerId);
+                presses.current.delete(pointerId);
+                released.current = press?.value === value ? { ...press, pointerId } : undefined;
+              }}
               onClick={(event) => {
-                const pressed = pressedSlot.current;
-                if (event.detail !== 0) pressedSlot.current = undefined;
-                if (event.detail === 0 || (pressed?.puzzle === puzzle && pressed.step === step)) pick(value);
+                const release = released.current;
+                released.current = undefined;
+                // Older browsers dispatch click as a MouseEvent without a pointer ID.
+                const native = event.nativeEvent;
+                const samePointer = !('pointerId' in native) || native.pointerId === release?.pointerId;
+                if (event.detail === 0 || (samePointer && release?.puzzle === puzzle && release.step === step && release.value === value)) {
+                  pick(value);
+                }
               }}>{value}</button>
           ))}
         </div>
         <div className="frame-feedback array-feedback" role="status">
           {solved ? <strong>Nice! {first} &times; {second} = {puzzle.total}</strong>
-            : feedback === 'retry' && <span className="try-again">Try again!</span>}
+            : feedback === 'retry' ? <span className="try-again">Try again!</span>
+            : step > 0 && <span className="visually-hidden">{step === 1
+              ? `${first} accepted. Choose the second factor.`
+              : `${second} accepted. Choose the total.`}</span>}
         </div>
       </> : <>
         <div className="settings"><ArrayMultiplySettings value={maximum} onChange={setMaximum} /></div>

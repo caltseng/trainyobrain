@@ -27,11 +27,19 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
       const status = game.locator('.array-feedback');
       const buttons = game.locator('.array-choices button');
       const bank = () => buttons.evaluateAll((elements) => elements.map((button) => {
-        const { x, y, width, height } = button.getBoundingClientRect();
-        return { value: button.textContent, x: x + scrollX, y: y + scrollY, width, height };
+        // Ignore the transient pressed transform; the choices must not move in the layout.
+        let x = 0, y = 0;
+        for (let element = button; element; element = element.offsetParent) {
+          x += element.offsetLeft;
+          y += element.offsetTop;
+        }
+        return { value: button.textContent, x, y, width: button.offsetWidth, height: button.offsetHeight };
       }));
       const option = (stage, value) => game.getByRole('group', { name: stage, exact: true })
         .getByRole('button', { name: String(value), exact: true });
+      const pointer = (button, type, pointerId) => button.dispatchEvent(type, {
+        pointerId, pointerType: 'touch', bubbles: true, detail: 1,
+      });
       const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
       const round = async () => {
         await board.waitFor();
@@ -100,35 +108,50 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
         const target = originalBank.findIndex(({ value }) => Number(value) === order[0]);
         for (let i = originalBank.length - 1; i > target; i--) await page.keyboard.press('Shift+Tab');
         assert(await option('First factor', order[0]).evaluate((button) => button.matches(':focus-visible') && button === document.activeElement));
-        await buttons.nth(target).dispatchEvent('pointerdown');
+        const firstFactor = option('First factor', order[0]);
+        await pointer(firstFactor, 'pointerdown', 10);
+        await pointer(firstFactor, 'pointerdown', 11);
         await page.keyboard.press('Enter');
-        await option('Second factor', order[1]).dispatchEvent('click', { detail: 1 });
-        assert.match(await equation.innerText(), /\?\s*=\s*\?$/, 'a pointer press from the previous slot cannot fill the new slot');
+        const secondFactor = option('Second factor', order[1]);
+        await pointer(secondFactor, 'pointerdown', 12);
+        await pointer(secondFactor, 'pointerup', 10);
+        await secondFactor.dispatchEvent('click', { detail: 1 });
+        assert.match(await equation.innerText(), /\?\s*=\s*\?$/, 'another pointer must not authorize a stale click');
+        await pointer(secondFactor, 'pointercancel', 12);
+        await pointer(secondFactor, 'pointerup', 12);
+        await secondFactor.dispatchEvent('click', { detail: 1 });
+        assert.match(await equation.innerText(), /\?\s*=\s*\?$/, 'a canceled pointer must not fill the slot');
       } else {
         await activate(wrong('First factor', [rows, columns]));
         await status.getByText('Try again!').waitFor();
         await unchanged();
-        await activate(option('First factor', order[0]));
+        const firstFactor = option('First factor', order[0]);
+        if (arcade) {
+          await pointer(firstFactor, 'pointerdown', 10);
+          await firstFactor.dispatchEvent('click', { detail: 0 });
+          const secondFactor = option('Second factor', order[1]);
+          await pointer(secondFactor, 'pointerdown', 12);
+          await pointer(secondFactor, 'pointerup', 10);
+          await secondFactor.dispatchEvent('click', { detail: 1 });
+          assert.match(await equation.innerText(), /\?\s*=\s*\?$/, 'a fresh press on the same number must not authorize a stale click');
+        } else {
+          await activate(firstFactor);
+        }
       }
+      await status.getByText(`${order[0]} accepted. Choose the second factor.`, { exact: true }).waitFor({ state: 'attached' });
       await unchanged();
       await activate(wrong('Second factor', [order[1]]));
       await status.getByText('Try again!').waitFor();
       await unchanged();
       assert.match(await equation.innerText(), new RegExp(`^${order[0]}\\s*×\\s*\\?\\s*=\\s*\\?$`));
       await activate(option('Second factor', order[1]));
+      await status.getByText(`${order[1]} accepted. Choose the total.`, { exact: true }).waitFor({ state: 'attached' });
       await unchanged();
       await activate(wrong('Total', [rows * columns]));
       await status.getByText('Try again!').waitFor();
       await unchanged();
       assert.match(await equation.innerText(), new RegExp(`^${order[0]}\\s*×\\s*${order[1]}\\s*=\\s*\\?$`));
-      const total = option('Total', rows * columns);
-      if (width === 1440) {
-        await total.dispatchEvent('pointerdown');
-        await total.focus();
-        await page.keyboard.press('Enter');
-      } else {
-        await activate(total);
-      }
+      await activate(option('Total', rows * columns));
       await status.getByText(`Nice! ${order[0]} × ${order[1]} = ${rows * columns}`, { exact: true }).waitFor();
       await unchanged(true);
       if (width === 390) {
@@ -141,8 +164,10 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
       await game.getByRole('group', { name: 'First factor' }).waitFor();
       assert.notDeepEqual(await round(), Array(rows).fill(columns));
       if (width === 1440) {
-        await option('First factor', (await round()).length).dispatchEvent('click', { detail: 1 });
-        assert.match(await equation.innerText(), /^\?\s*×/, 'a pointer press from the previous puzzle cannot fill a slot');
+        const nextFactor = option('First factor', (await round()).length);
+        await pointer(nextFactor, 'pointerup', 11);
+        await nextFactor.dispatchEvent('click', { detail: 1 });
+        assert.match(await equation.innerText(), /^\?\s*×/, 'a pointer press from the same slot in the previous puzzle cannot fill a slot');
       }
       if (arcade) {
         const next = await round();
