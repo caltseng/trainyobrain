@@ -8,6 +8,7 @@ const types = {
   '.html': 'text/html',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.gif': 'image/gif',
   '.json': 'application/json',
 };
 
