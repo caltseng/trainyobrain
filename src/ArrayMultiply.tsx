@@ -3,7 +3,7 @@ import type { ArcadePlay } from './arcade.ts';
 import { generateArrayMultiply, readArrayProfile, saveArrayMaximum, type ArrayMaximum } from './array-multiply.ts';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
-import { useGameClock, useGamePaused } from './GameRules.tsx';
+import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { ArrayMultiplySettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import { cannotSave } from './storage-warnings.ts';
@@ -22,6 +22,7 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
   const { prepare, play, cancel } = useGameSound();
   const now = useGameClock();
   const paused = useGamePaused();
+  const practiceComplete = usePracticeComplete();
   const started = useRef(0);
   const choices = useRef<HTMLDivElement>(null);
   const pressedChoices = useRef<number[] | undefined>(undefined);
@@ -70,7 +71,8 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
       return;
     }
     setFeedback('correct');
-    arcade?.onComplete(timeSince(started.current, now()));
+    if (arcade) arcade.onComplete(timeSince(started.current, now()));
+    else practiceComplete?.();
     play('correct');
   }
 

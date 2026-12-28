@@ -108,6 +108,12 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
       assert.match(await equation.innerText(), new RegExp(`^${order[0]}\\s*×\\s*${order[1]}\\s*=\\s*\\?$`));
       await activate(option('Total', rows * columns));
       await status.getByText(`Nice! ${order[0]} × ${order[1]} = ${rows * columns}`, { exact: true }).waitFor();
+      if (width === 390) {
+        await page.waitForFunction(() => {
+          const entries = JSON.parse(localStorage.getItem('trainyobrain.array-multiply-play-history.v1') ?? '[]');
+          return entries.length === 1 && entries[0].game === 'multiply';
+        });
+      }
       assert.equal(await game.locator('.correct-celebration').evaluate((element) => getComputedStyle(element).display === 'none'), touch);
       await game.getByRole('group', { name: 'First factor' }).waitFor();
       assert.notDeepEqual(await round(), Array(rows).fill(columns));

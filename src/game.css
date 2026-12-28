@@ -1118,6 +1118,13 @@ svg.arcade-runner { width: 28px; height: 28px; }
   .game-shelf:not(.game-shelf-compact) label { font-size: .75rem; }
 }
 
+@container (width < 373px) {
+  .game-shelf:not(.game-shelf-compact) .game-shelf-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+}
+
 @media (max-width: 340px) {
   .board { gap: 4px; }
   .lobby-form, .lobby-controls { gap: 8px; }

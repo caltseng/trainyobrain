@@ -1171,7 +1171,7 @@ async function assertBrandIcons(page) {
 
 async function checkLobbyHeights(page, touch, screenshots) {
   const viewport = page.viewportSize();
-  const widths = viewport.width === 390 ? [390, 430, 560] : viewport.width === 1440 ? [1440, 768] : [viewport.width];
+  const widths = viewport.width === 390 ? [390, 430, 560] : viewport.width === 1440 ? [1440, 790, 768] : [viewport.width];
   const hero = page.locator('.game-hero');
   const shelf = page.getByRole('group', { name: 'Choose a game' });
   const choose = async (name) => {
@@ -1189,10 +1189,15 @@ async function checkLobbyHeights(page, touch, screenshots) {
       assert.equal(height, firstHeight, `hero height changed on ${name} at ${width}px`);
       const tiles = await shelf
         .locator('.shelf-art')
-        .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
+        .evaluateAll((elements) => elements.map((element) => {
+          const { width, height } = element.getBoundingClientRect();
+          return { width, height };
+        }));
+      assert(tiles.every((tile) => tile.width >= 44), `shelf targets are too narrow at ${width}px`);
+      const heights = tiles.map((tile) => tile.height);
       assert(
-        Math.max(...tiles) - Math.min(...tiles) < 0.1,
-        `shelf tile heights differ on ${name} at ${width}px: ${tiles.join(', ')}`,
+        Math.max(...heights) - Math.min(...heights) < 0.1,
+        `shelf tile heights differ on ${name} at ${width}px: ${heights.join(', ')}`,
       );
       if (width === 390) {
         const slug = name.toLowerCase().replaceAll(' ', '-');
@@ -1245,7 +1250,9 @@ async function playLobby(page, touch, screenshots, width) {
     assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
     boxes.push(box);
   }
-  assert.equal(new Set(boxes.map((box) => box.y)).size, width > 460 ? 1 : 2, 'game shelf wraps only on narrow phones');
+  const shelfWidth = (await shelf.boundingBox()).width;
+  assert.equal(new Set(boxes.map((box) => box.y)).size, width <= 460 || shelfWidth < 373 ? 2 : 1,
+    'the full shelf wraps before its targets fall below 44px');
   assert.equal(await shelf.locator('.shelf-selected:visible').count(), 1);
   assert(await pick('Quicksum').locator('..').locator('.shelf-selected').isVisible());
   const viewport = page.viewportSize();
