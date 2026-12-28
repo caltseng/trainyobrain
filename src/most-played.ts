@@ -1,10 +1,12 @@
 import { gameIds, type GameId } from './arcade-stats.ts';
+import { gradeSuggestions, type Grade } from './grades.ts';
 import { isObject } from './guards.ts';
 import { arrayMultiplyPlayHistoryKey, firstLetterPlayHistoryKey, mostPlayedFlightKey, playerStorage, playHistoryKey } from './players.ts';
 
 type ProfileStorage = ReturnType<typeof playerStorage>;
 type Session = { game: GameId; date: number };
 const windowMs = 28 * 24 * 60 * 60 * 1000;
+const historyKeys = [playHistoryKey, firstLetterPlayHistoryKey, arrayMultiplyPlayHistoryKey] as const;
 export const historyWarning = 'Recent plays could not be loaded or saved.';
 export const flightWarning = 'Feature flights could not be loaded or saved.';
 
@@ -31,22 +33,24 @@ function historyKey(game: GameId) {
   return playHistoryKey;
 }
 
-function readHistory(storage: ProfileStorage, now: number, key: string) {
+function readHistoryData(storage: ProfileStorage, key: string): unknown[] {
   const raw = storage.getItem(key);
   if (raw === null) return [];
   const data: unknown = JSON.parse(raw);
-  if (!Array.isArray(data) || !data.every((value): value is Session => isSession(value) && historyKey(value.game) === key)) {
+  if (!Array.isArray(data)) throw new Error('Invalid play history');
+  return data;
+}
+
+function readHistory(storage: ProfileStorage, now: number, key: string) {
+  const data = readHistoryData(storage, key);
+  if (!data.every((value): value is Session => isSession(value) && historyKey(value.game) === key)) {
     throw new Error('Invalid play history');
   }
   return data.filter(({ date }) => date > now - windowMs && date <= now);
 }
 
 export function mostPlayed(catalog: readonly GameId[], storage = playerStorage(), now = Date.now()) {
-  const sessions = [
-    ...readHistory(storage, now, playHistoryKey),
-    ...readHistory(storage, now, firstLetterPlayHistoryKey),
-    ...readHistory(storage, now, arrayMultiplyPlayHistoryKey),
-  ];
+  const sessions = historyKeys.flatMap((key) => readHistory(storage, now, key));
   if (sessions.length < 3) return { personalized: false, games: catalog };
 
   const scores = new Map<GameId, { count: number; recent: number }>();
@@ -61,6 +65,27 @@ export function mostPlayed(catalog: readonly GameId[], storage = playerStorage()
     return (right?.count ?? 0) - (left?.count ?? 0) || (right?.recent ?? 0) - (left?.recent ?? 0);
   });
   return { personalized: true, games };
+}
+
+export function mixedRow(grade: Grade, catalog: readonly GameId[], storage = playerStorage(), now = Date.now()) {
+  let latest: Session | undefined;
+  let warning = '';
+  for (const key of historyKeys) {
+    try {
+      for (const entry of readHistoryData(storage, key)) {
+        if (isSession(entry) && historyKey(entry.game) === key && catalog.includes(entry.game) && entry.date <= now
+          && (!latest || entry.date >= latest.date)) latest = entry;
+      }
+    } catch {
+      warning = historyWarning;
+    }
+  }
+  const last = latest?.game;
+  return {
+    last,
+    suggested: gradeSuggestions[grade].filter((id) => id !== last && catalog.includes(id)).slice(0, last ? 3 : 4),
+    warning,
+  };
 }
 
 // One recorder per Arcade run or Practice entry, bound to the player who started it.
