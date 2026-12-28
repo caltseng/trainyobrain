@@ -47,6 +47,11 @@ function loadFlight() {
   }
 }
 
+function readFrameSettings() {
+  const { mode, size } = readFrameProfile();
+  return { mode, size };
+}
+
 function GameArt({ game }: { game: GameId }) {
   return (
     <span className="game-art" aria-hidden="true">
@@ -99,7 +104,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
   const rounds = roundsByGame[game] ?? defaultArcadeRounds(game);
   const hasGameSettings = game !== 'missing' && game !== 'firstletter';
   const [grid, setGrid] = useState(() => readProfile().preferences);
-  const [frame, setFrame] = useState(readFrameProfile);
+  const [frame, setFrame] = useState(readFrameSettings);
   const [bonds, setBonds] = useState(() => readBondProfile().settings);
   const [quicksum, setQuicksum] = useState(defaultQuicksumSettings);
   const [wordmix, setWordMix] = useState(defaultWordMixMaximum);
@@ -213,7 +218,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
     setFlight(loadFlight());
     setExpanded(false);
     setGrid(readProfile().preferences);
-    setFrame(readFrameProfile());
+    setFrame(readFrameSettings());
     setBonds(readBondProfile().settings);
     setSaveWarning('');
     setError('');
@@ -249,7 +254,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
         // Each game reports an unreadable save itself.
         return saveBoardProfile({ level, mode, timed }).status !== 'failed';
       }
-      case 'frame': return updateFrameProfile({ size: frame.size, mode: frame.mode }).status !== 'failed';
+      case 'frame': return updateFrameProfile(frame).status !== 'failed';
       case 'bonds': return updateBondProfile(bonds).status !== 'failed';
       case 'quicksum':
       case 'missing':
