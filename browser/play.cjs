@@ -1568,7 +1568,8 @@ async function playArcade(page, touch, screenshots, width) {
     }
   };
   const regularStorage = () => page.evaluate(() => JSON.stringify(
-    Object.entries(localStorage).filter(([key]) => key !== 'trainyobrain.arcade-stats.v1'),
+    Object.entries(localStorage).filter(([key]) =>
+      key !== 'trainyobrain.arcade-stats.v1' && key !== 'trainyobrain.play-history.v1'),
   ));
   const reducedMotion = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const activeAnimations = () => celebration.evaluate((svg) => svg.getAnimations({ subtree: true }).length);

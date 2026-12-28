@@ -107,9 +107,16 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
     await quit(page);
     await waitForSessions(2);
     await page.goto(`${home}?game=quicksum`);
+    const releaseHistory = await page.evaluateHandle((key) => new Promise((acquired) => {
+      void navigator.locks.request(key, () => new Promise((release) => acquired(release)));
+    }), historyKey);
     await solve(page);
-    await solve(page);
-    await quit(page);
+    const quitButton = page.getByRole('button', { name: 'Quit', exact: true });
+    await quitButton.click();
+    await page.getByRole('button', { name: 'Quit game', exact: true }).click();
+    await page.locator('button.quit-game:disabled').waitFor({ timeout: 1500 });
+    await releaseHistory.evaluate((release) => { release(); });
+    await page.locator('.training-home').waitFor();
     await waitForSessions(3);
     await page.getByRole('heading', { name: 'Most played' }).waitFor();
 
