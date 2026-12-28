@@ -16,6 +16,7 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
   const [retries, setRetries] = useState(0);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const [imageStatus, setImageStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const used = useRef(new Set<string>());
   const started = useRef(0);
   const firstChoice = useRef<HTMLButtonElement>(null);
@@ -23,13 +24,19 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
   const focusNext = useRef(focusOnStart || Boolean(arcade));
   const pressedPrompt = useRef<typeof prompt | null>(null);
   const solved = elapsed !== null;
+  const ready = imageStatus !== 'loading';
 
   useLayoutEffect(() => {
+    if (!ready) return;
     pressedPrompt.current = null;
     started.current = gameNow();
-    if (focusNext.current) firstChoice.current?.focus();
+  }, [ready, gameNow]);
+
+  useLayoutEffect(() => {
+    if (!ready || paused || !focusNext.current) return;
+    firstChoice.current?.focus();
     focusNext.current = false;
-  }, [prompt, gameNow]);
+  }, [ready, paused]);
 
   useLayoutEffect(() => {
     if (solved) feedback.current?.focus();
@@ -45,6 +52,7 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
       setRetries(0);
       setElapsed(null);
       setRevealed(false);
+      setImageStatus('loading');
     }, advanceDelay);
     return () => window.clearTimeout(timer);
   }, [paused, solved, arcade, prompt, cancel]);
@@ -57,21 +65,25 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
         <GameSoundToggle />
       </div>
       <div className="first-letter-picture correct-host">
-        <img src={`./first-letter/${prompt.word.replaceAll(' ', '-')}.svg`} width="160" height="160"
-          alt="Mystery picture. Use Show word to find out what it is." />
+        {imageStatus === 'failed'
+          ? <p className="first-letter-fallback" role="status">Picture unavailable. The word is <strong>{prompt.word}</strong>.</p>
+          : <img key={prompt.word} src={`./first-letter/${prompt.word.replaceAll(' ', '-')}.svg`} width="160" height="160"
+            alt="Mystery picture. Use Show word to find out what it is."
+            onLoad={() => setImageStatus('loaded')} onError={() => setImageStatus('failed')} />}
         {solved && <CorrectCelebration board="firstletter" />}
       </div>
       <div className="first-letter-name">
-        <button type="button" onClick={() => setRevealed(true)} aria-controls="first-letter-word">Show word</button>
+        <button type="button" disabled={imageStatus !== 'loaded'} onClick={() => setRevealed(true)}
+          aria-controls="first-letter-word">Show word</button>
         <span id="first-letter-word" role="status">{revealed ? prompt.word : ''}</span>
       </div>
       <div className="frame-choices first-letter-choices" role="group" aria-label="Letter choices">
         {prompt.choices.map((choice, index) => (
           <button key={index} type="button" ref={index === 0 ? firstChoice : undefined}
-            disabled={solved} data-correct={solved && choice === prompt.answer}
+            disabled={!ready || solved} data-correct={solved && choice === prompt.answer}
             onPointerDown={() => { pressedPrompt.current = prompt; }}
             onClick={(event) => {
-              if (solved || (event.detail !== 0 && pressedPrompt.current !== prompt)) return;
+              if (!ready || solved || (event.detail !== 0 && pressedPrompt.current !== prompt)) return;
               if (choice !== prompt.answer) {
                 setRetries((count) => count + 1);
                 play('retry');

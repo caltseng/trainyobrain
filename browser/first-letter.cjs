@@ -12,6 +12,9 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
     try {
       await page.addInitScript(() => { Math.random = () => 0; });
       await page.goto(home);
+      if (width === 320) {
+        await page.addStyleTag({ content: 'html::-webkit-scrollbar { width: 17px; } body { min-height: calc(100vh + 1px); }' });
+      }
       const activate = (locator) => touch ? locator.tap() : locator.click();
       const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px page overflowed`);
       const choice = page.getByRole('radio', { name: 'First Letter', exact: true });
@@ -76,8 +79,31 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       await activate(page.getByRole('button', { name: 'Quit game', exact: true }));
       await page.locator('.training-home').waitFor();
 
-      await page.goto(new URL('?game=first-letter', home).href);
-      await checkRound('apple');
+      const direct = new URL('?game=first-letter', home).href;
+      if (width === 1440) {
+        let release;
+        const heldImage = new Promise((resolve) => { release = resolve; });
+        await page.route('**/first-letter/apple.svg', async (route) => {
+          await heldImage;
+          await route.continue();
+        });
+        await page.route('**/first-letter/acorn.svg', (route) => route.abort());
+        await page.goto(direct, { waitUntil: 'domcontentloaded' });
+        try {
+          await letters.first().waitFor();
+          assert.equal(await group.locator('button:disabled').count(), 3);
+        } finally {
+          release();
+        }
+        await checkRound('apple');
+        await activate(group.getByRole('button', { name: 'A', exact: true }));
+        await page.getByRole('status').filter({ hasText: 'Picture unavailable. The word is acorn.' }).waitFor();
+        await activate(group.getByRole('button', { name: 'A', exact: true }));
+        await feedback.getByText('Correct!').waitFor();
+      } else {
+        await page.goto(direct);
+        await checkRound('apple');
+      }
     } finally {
       await page.close();
     }
