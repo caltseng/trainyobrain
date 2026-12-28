@@ -110,7 +110,7 @@
 }
 .game button:hover:not(:disabled) { border-color: var(--tyb-lime); }
 .game button:active:not(:disabled) { transform: translateY(1px); }
-.game button:disabled { cursor: default; opacity: .53; }
+:is(.game, .living-artwork) button:disabled { cursor: default; opacity: .53; }
 .game button.primary {
   border-color: transparent;
   background: var(--tyb-lime);
@@ -137,7 +137,7 @@
 .game .check input { width: 19px; height: 19px; accent-color: var(--tyb-lime); }
 
 /* Cards and disclosures */
-.game :is(.card, .equation) {
+:is(.game .card, :is(.game, .living-artwork) .equation) {
   box-sizing: border-box;
   border: 1px solid var(--tyb-border);
   border-radius: var(--tyb-radius-m);
@@ -183,7 +183,7 @@
 }
 
 /* Prompt panels share the lobby hero's accent glow. */
-.game .equation {
+:is(.game, .living-artwork) .equation {
   /* A 1px border plus an inset ring keeps the box size steady while the prompt changes. */
   border-color: var(--tyb-accent, var(--tyb-border));
   box-shadow: inset 0 0 0 1px var(--tyb-accent, var(--tyb-border));
@@ -204,7 +204,7 @@
 }
 
 /* Tiles: number buttons in every game. Selection swaps the bevel for a dark ring, not just color. */
-.game :is(.tile, .frame-choices button) {
+:is(.game, .living-artwork) :is(.tile, .frame-choices button) {
   box-sizing: border-box;
   display: grid;
   place-items: center;
@@ -219,7 +219,7 @@
   font-variant-numeric: tabular-nums;
   transition: background-color var(--tyb-motion), box-shadow var(--tyb-motion);
 }
-.game :is(.tile[aria-pressed=true], .frame-choices button[data-correct=true]) {
+:is(.game, .living-artwork) :is(.tile[aria-pressed=true], .frame-choices button[data-correct=true]) {
   opacity: 1;
   background: var(--tyb-lime);
   box-shadow: inset 0 0 0 3px var(--tyb-on-lime);
@@ -303,7 +303,7 @@
 }
 .grid-sum-board { position: relative; }
 .grid-sum-board .tile { scroll-margin-block: 5px; }
-.game .tile {
+:is(.game, .living-artwork) .tile {
   width: 100%;
   min-height: 44px;
   aspect-ratio: 1.24;
@@ -312,7 +312,7 @@
 }
 .game .tile[data-hinted=true]:not([aria-pressed=true]) { border: 3px dashed var(--tyb-on-lime); }
 /* Alternate hue families and give colors that look alike with color vision deficiencies different edges. */
-.game [data-group="1"] { --group-color: #f4ca53; --group-edge: solid; }
+:is(.game, .living-artwork) [data-group="1"] { --group-color: #f4ca53; --group-edge: solid; }
 .game [data-group="2"] { --group-color: #609bff; --group-edge: double; }
 .game [data-group="3"] { --group-color: #ff69aa; --group-edge: double; }
 .game [data-group="4"] { --group-color: #c3ce71; --group-edge: double; }
@@ -330,11 +330,11 @@
 .game [data-group="16"] { --group-color: #d83c79; --group-edge: dotted; }
 .game [data-group="17"] { --group-color: #d797ec; --group-edge: dashed; }
 .game [data-group="18"] { --group-color: #78ba71; --group-edge: dotted; }
-.game :is(.tile.used, .completed-group) {
+:is(.game, .living-artwork) :is(.tile.used, .completed-group) {
   background: color-mix(in srgb, var(--group-color) 50%, var(--tyb-page));
   color: var(--tyb-ink);
 }
-.game .tile.used {
+:is(.game, .living-artwork) .tile.used {
   align-content: center;
   gap: 2px;
   border: 3px var(--group-edge) var(--group-color);
@@ -445,7 +445,7 @@
   border-radius: 2px;
 }
 .missing-tiles > [data-blank=false] { background: var(--tyb-lime); }
-.game .missing-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(100%, 16rem); gap: 8px; }
+:is(.game, .living-artwork) .missing-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(100%, 16rem); gap: 8px; }
 .game .missing-choices button { min-height: 56px; font-size: 1.75rem; }
 .game .missing-feedback { min-height: 3lh; }
 .wordmix-tools, .wordmix-hint { display: flex; align-items: center; gap: 6px; }
@@ -476,7 +476,7 @@
 .wordmix-answer[data-solved=true] .wordmix-slots > span { background: var(--tyb-lime); color: var(--tyb-on-lime); }
 .wordmix-tiles { flex-wrap: wrap; align-content: center; min-height: 48px; }
 .game .wordmix-tiles .tile { width: 44px; height: 44px; font-size: 1.3rem; }
-.game .wordmix-tiles .tile[data-picked=true] {
+:is(.game, .living-artwork) .wordmix-tiles .tile[data-picked=true] {
   border: 1px dashed var(--tyb-border);
   background: var(--tyb-page);
   color: transparent;
@@ -513,7 +513,7 @@
   background: radial-gradient(circle, var(--tyb-accent) 0 1.5px, transparent 2px) 0 0 / 11px 11px, var(--tyb-accent-deep);
   box-shadow: var(--tyb-bevel);
 }
-.game .petal-board .tile {
+:is(.game, .living-artwork) .petal-board .tile {
   position: absolute;
   width: calc(var(--petal-size) * 100%);
   height: calc(var(--petal-length) * 100%);
@@ -859,13 +859,53 @@ svg.arcade-runner { width: 28px; height: 28px; }
   width: min(100%, 240px);
   height: var(--preview-height);
 }
-.game-hero-preview picture { width: 100%; height: 100%; }
 .game-hero-preview .game-art { --art-size: clamp(2rem, 10vw, 3.5rem); }
-.game-hero-preview img {
-  display: block;
+.living-artwork {
+  --tyb-radius-s: 6px;
+  --tyb-radius-m: 9px;
   width: 100%;
-  height: 100%;
-  object-fit: contain;
+  min-width: 0;
+  container-type: inline-size;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  pointer-events: none;
+  color: var(--tyb-ink);
+}
+.living-artwork .board { width: min(100%, 180px); margin-inline: auto; gap: 4px; }
+.living-artwork .petal-board { width: min(100%, 148px); }
+.living-artwork .petal-board .tile { min-height: 0; }
+.living-artwork :is(.tile, .frame-choices button) {
+  min-height: 0;
+  font-size: clamp(.75rem, 10cqi, 1.5rem);
+}
+.living-artwork .tile.used { gap: 0; }
+.living-artwork .tile small { font-size: .55rem; }
+.living-artwork .frame-choices { gap: 3px; }
+.living-artwork .frame-choices button { height: clamp(20px, 15cqi, 32px); }
+.living-artwork .frame-feedback { min-height: 1.4em; }
+.living-artwork .frame-feedback strong { font-size: clamp(.6875rem, 7.5cqi, 1rem); }
+.living-artwork :is(.quicksum-problem, .dot-frame, .first-letter-picture, .array-equation) { margin-bottom: 0; }
+.living-artwork .quicksum-problem { min-height: 0; padding: 8px 4px; }
+.living-artwork .quicksum-problem strong { font-size: clamp(1.05rem, 14cqi, 2rem); }
+.living-artwork .dot-frame { width: min(100%, 205px); }
+.living-artwork .missing-tiles { width: min(100%, 170px); margin-inline: auto; gap: 4px; }
+.living-artwork .missing-tiles > span { font-size: clamp(1rem, 16cqi, 2rem); }
+.living-artwork .first-letter-picture { width: min(70%, 96px); }
+.living-artwork :is(.wordmix-answer, .wordmix-tiles) { width: min(100%, 180px); margin: 0 auto; box-sizing: border-box; }
+.living-artwork .wordmix-answer { padding: 6px; }
+.living-artwork .wordmix-slots { --wordmix-slot-width: min(40px, (100% - 10px) / 3); }
+.living-artwork .wordmix-slots > span { height: clamp(24px, 18cqi, 42px); font-size: clamp(.875rem, 10cqi, 1.2rem); }
+.living-artwork .wordmix-tiles { min-height: 0; }
+.living-artwork .wordmix-tiles .tile { width: clamp(24px, 18cqi, 44px); }
+.living-artwork .array-board { --dot-size: clamp(10px, 9cqi, 17px); min-height: 0; }
+.living-artwork .array-equation { font-size: clamp(.75rem, 10cqi, 1.4rem); gap: 3px; }
+.living-artwork .array-equation span { min-width: 0; width: clamp(18px, 17cqi, 40px); min-height: 24px; }
+.living-artwork :is([data-preview-tap=true], .grid-sum-board [aria-pressed=true]) {
+  animation: preview-tap .24s ease-out;
+}
+@keyframes preview-tap {
+  35% { scale: .9; }
 }
 .game .rules-trigger, .game .quit-game {
   min-height: 44px;

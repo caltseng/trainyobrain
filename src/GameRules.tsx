@@ -61,17 +61,16 @@ export function useGamePaused() {
   return useContext(GamePaused);
 }
 
-export function GameplayPicture({ game, playing, decorative = false }: {
+function GameplayPicture({ game, playing }: {
   game: GameId;
   playing: boolean;
-  decorative?: boolean;
 }) {
   const { slug, name } = gameCatalog[game];
   const demo = `./gameplay/${slug}`;
   return (
     <picture>
       {playing && <source media="(prefers-reduced-motion: no-preference)" srcSet={`${demo}.gif`} />}
-      <img src={`${demo}.png`} alt={decorative ? '' : `${name} gameplay example`} />
+      <img src={`${demo}.png`} alt={`${name} gameplay example`} />
     </picture>
   );
 }

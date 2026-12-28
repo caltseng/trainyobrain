@@ -200,10 +200,10 @@ async function checkGameRules(browser, base, screenshots) {
       await page.goto(home);
       const hero = page.locator('.game-hero');
       const art = hero.locator('.game-hero-preview .game-art');
-      const preview = hero.locator('.game-hero-preview img');
+      const preview = hero.locator('.living-artwork');
       const assertStaticHero = async (tiles) => {
         await art.waitFor();
-        assert.deepEqual(await art.locator('span').allTextContents(), tiles);
+        if (tiles) assert.deepEqual(await art.locator('span').allTextContents(), tiles);
         assert.equal(await preview.count(), 0);
         await assertFits(page, 'static lobby artwork');
       };
@@ -233,10 +233,12 @@ async function checkGameRules(browser, base, screenshots) {
         await page.keyboard.press('Escape');
       };
       await togglePreviews(false);
-      await checkDemoImage(preview, home, 'quicksum', touch ? 'png' : 'gif');
-      assert.deepEqual(requestedDemos, [`quicksum.${touch ? 'png' : 'gif'}`], 'only the selected hero demo is requested');
+      if (touch) await assertStaticHero(['1', '+', '4', '?']);
+      else await preview.waitFor();
+      assert.deepEqual(requestedDemos, [], 'the animated lobby does not request gameplay recordings');
       await page.reload();
-      await checkDemoImage(preview, home, 'quicksum', touch ? 'png' : 'gif');
+      if (touch) await assertStaticHero(['1', '+', '4', '?']);
+      else await preview.waitFor();
       if (touch) await page.emulateMedia({ reducedMotion: 'no-preference' });
       const trigger = page.getByRole('button', { name: 'How to play', exact: true });
       const open = async (name, rule, keyboard = !touch) => {
@@ -261,18 +263,51 @@ async function checkGameRules(browser, base, screenshots) {
         assert(await trigger.evaluate((element) => element === document.activeElement), 'focus returns to How to play');
       };
       const play = page.getByRole('button', { name: "Let's play", exact: true });
-      const heroSize = () => hero.evaluate(({ offsetWidth, offsetHeight }) => [offsetWidth, offsetHeight]);
+      const heroSize = () => hero.evaluate((element) => [
+        element.offsetWidth / element.closest('.lobby-form').offsetWidth, element.offsetHeight,
+      ]);
       const initialSize = await heroSize();
+      const results = {
+        'quicksum': 'Correct!', 'grid-sum': 'Made 10!', 'ten-frame': '7 + 3 = 10', 'number-bonds': '2 + 3 = 5',
+        'wordmix': 'Correct!', 'missing-number': 'Nice! 3, 4, 5.', 'first-letter': 'Correct!', 'array-multiply': 'Nice!',
+      };
+      const readPreviewStep = (step, selector) => page.waitForFunction(({ step, selector }) => {
+        const scene = document.querySelector(`.living-artwork[data-preview-step="${step}"]`);
+        return scene && [...scene.querySelectorAll(selector)].map((node) => node.textContent);
+      }, { step, selector }, { timeout: 7000 }).then((handle) => handle.jsonValue());
       for (const [name, slug, rule] of games) {
         await page.getByRole('radio', { name, exact: true }).locator('..').click();
-        await checkDemoImage(preview, home, slug, 'gif');
+        await preview.scrollIntoViewIfNeeded();
+        if (name === 'GridSum') {
+          const tiles = '.tile[aria-pressed=true]';
+          assert.deepEqual(await readPreviewStep(1, tiles), ['7'], '7 is selected before 3');
+          assert.deepEqual(await readPreviewStep(2, `${tiles}, .used`), ['7', '3'], '3 gets its own tap before the lock');
+          assert.deepEqual(await readPreviewStep(3, '.used[data-group="1"]'), ['7G1', '3G1']);
+          await preview.and(page.locator('[data-preview-state=settled]')).waitFor();
+        } else if (name === 'Array Multiply' || name === 'WordMix') {
+          const entry = name === 'WordMix' ? '.wordmix-slots > span' : '.array-equation > span';
+          const expected = name === 'WordMix' ? [['M', '', ''], ['M', 'I', '']] : [['2', '?', '?'], ['2', '3', '?']];
+          for (const [i, values] of expected.entries()) {
+            assert.deepEqual(await readPreviewStep((i + 1) * 2, entry), values);
+          }
+        }
+        await preview.getByText(results[slug], { exact: true }).waitFor();
+        assert(await preview.evaluate((element) => element.inert), 'decorative controls are not interactive');
+        const fitsHero = await preview.evaluate((element) => {
+          const scene = element.getBoundingClientRect();
+          const area = element.parentElement.getBoundingClientRect();
+          return scene.top >= area.top && scene.bottom <= area.bottom && scene.width <= area.width
+            && element.scrollWidth <= element.clientWidth;
+        });
+        assert(fitsHero, `${name} artwork fits its hero area at ${width}px`);
         assert.deepEqual(await heroSize(), initialSize, `${name} keeps the lobby hero the same size`);
         await assertFits(page, 'lobby preview');
+        await hero.screenshot({ path: path.join(screenshots, `hero-${slug}-${width}.png`) });
         assert.equal(await trigger.count(), 1);
         assert.equal(await page.locator('.game-rules-demo img').count(), 0, 'closed help does not load media');
         if (touch) {
           await page.emulateMedia({ reducedMotion: 'reduce' });
-          await checkDemoImage(preview, home, slug, 'png');
+          await assertStaticHero();
           assert.deepEqual(await heroSize(), initialSize, 'switching to the still keeps the hero the same size');
         }
         const help = await open(name, rule);
@@ -299,6 +334,10 @@ async function checkGameRules(browser, base, screenshots) {
       }
       await togglePreviews(true);
       await assertStaticHero(['', '', '', '', '', '']);
+      for (const [name] of games) {
+        await page.getByRole('radio', { name, exact: true }).locator('..').click();
+        await assertStaticHero();
+      }
       requestedDemos.length = 0;
       await page.reload();
       await assertStaticHero(['1', '+', '4', '?']);
