@@ -52,7 +52,8 @@ export function GridSum({ arcade, initialSettings }: {
   const [showCollected, setShowCollected] = useState(false);
   const [answer, setAnswer] = useState('');
   const [wrongAnswer, retry, clearRetry] = useWrongAnswer<string>();
-  const [feedback, setFeedback] = useState('');
+  const [feedback, setPromptMessage] = useState('');
+  const [showRetry, setShowRetry] = useState(false);
   const [storageWarning, setStorageWarning] = useState(profile.warning);
   const [started, setStarted] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -185,6 +186,11 @@ export function GridSum({ arcade, initialSettings }: {
     if (started === null) setStarted(now);
   }
 
+  function setFeedback(message: string) {
+    setPromptMessage(message);
+    setShowRetry(false);
+  }
+
   function checkAnswer(value: string, focusFeedback: boolean) {
     pendingAnswer.current = null;
     popupRetry.current = null;
@@ -194,6 +200,7 @@ export function GridSum({ arcade, initialSettings }: {
     beginAnswer(now);
     if (next === game) {
       retry(value);
+      setShowRetry(true);
       play('retry');
       return;
     }
@@ -262,14 +269,14 @@ export function GridSum({ arcade, initialSettings }: {
               ) : (
                 <strong>Add up every tile.</strong>
               )}
-              {!wrongAnswer && (feedback ? (
+              {!(wrongAnswer && showRetry) && (feedback ? (
                 <p>{feedback}</p>
               ) : game.phase === 'grouping' && selected.length === 0 ? (
                 <p>Lock in {game.target}s to help.</p>
               ) : null)}
             </div>
             <div className="answer-status" role="status">
-              {wrongAnswer && <RetryFeedback key={wrongAnswer.revision} />}
+              {wrongAnswer && showRetry && <RetryFeedback key={wrongAnswer.revision} />}
             </div>
           </div>
           <div
