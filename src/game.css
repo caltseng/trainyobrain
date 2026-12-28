@@ -193,21 +193,18 @@
 
 /* 4. Layout */
 .side { display: grid; gap: var(--tyb-gap); }
-.board-heading {
-  display: flex;
+.grid-sum-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px;
-  color: var(--tyb-muted);
-  font-weight: 650;
-  font-size: .9rem;
-  padding: 0 4px 8px;
+  margin-bottom: 7px;
 }
 .pace { margin: -4px 4px 7px; color: var(--tyb-muted); font-size: .79rem; }
-.grid-sum-tools, .lobby-play-actions { display: flex; align-items: center; gap: 8px; }
-.grid-sum-tools { justify-content: space-between; margin-bottom: 7px; }
-.grid-sum-tools .pace { margin-block: 0; }
-.grid-sum-tools .sound-toggle { margin-inline-start: auto; }
+.grid-sum-tools .speed { grid-area: 1 / 2 / auto / -1; justify-self: end; margin-inline-end: 4px; font-size: .9rem; font-weight: 650; }
+.grid-sum-tools .pace { grid-area: 2 / 1 / auto / 3; margin-block: 0; }
+.grid-sum-tools .sound-toggle { grid-area: 2 / 3; }
+.lobby-play-actions { display: flex; align-items: center; gap: 8px; }
 .sound-toggle { flex: none; }
 .play-area h2 { margin: 0 0 10px; font-size: clamp(1.3rem, 3.2vw, 1.75rem); line-height: 1.15; }
 .game-prompt { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
@@ -1131,6 +1128,9 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 720px) {
+  .grid-sum-tools .speed { grid-column-end: 3; margin-inline-end: 0; }
+  .grid-sum-tools .pace { grid-area: 1 / 1; }
+  .grid-sum-tools .sound-toggle { grid-row: 1; }
   .game-shelf-compact .game-shelf-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .game { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
   .game:has(.training-home) { width: calc(100% - 32px); }
