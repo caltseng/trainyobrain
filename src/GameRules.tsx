@@ -28,6 +28,11 @@ const rules: Record<GameId, readonly string[]> = {
     'Use Undo to take back the last letter or Clear to start the word again.',
     'Example: For a pet that purrs, pick C, A, then T.',
   ],
+  firstletter: [
+    'Look at the picture and say its name.',
+    'Pick the letter the word starts with. Use Show word if you need a hint.',
+    'Example: For a picture of a cat, pick C.',
+  ],
 };
 
 const GameClock = createContext(() => performance.now());

@@ -22,6 +22,7 @@ Pick a game in the lobby, choose a mode, then select **Let's play**.
 - [**Number Bonds**](https://trainyobrain.com/?game=number-bonds): Pick two numbers and their sum, in any order. Start with **Petals** or switch to **Rows**.
 - [**Quicksum**](https://trainyobrain.com/?game=quicksum): Add the numbers and choose the sum. If you miss, try again.
 - [**WordMix**](https://trainyobrain.com/?game=wordmix): Put the mixed-up letters in order. Use **Hint** to reveal the clue, or **Undo** or **Clear** to make another try. **Max letters** lets you choose a cap of 3–7 letters; shorter words can still appear. Arcade stats are tracked separately for each cap.
+- [**First Letter**](https://trainyobrain.com/?game=first-letter): Look at a picture and pick the letter its name starts with. Use **Show word** for a hint. The game includes 200 pictures and never repeats one during an Arcade run.
 
 <img src="docs/screenshots/ten-frame.jpg" width="280" alt="Ten Frame puzzle with dots in a two-row grid and numbered answer buttons">
 <img src="docs/screenshots/wordmix.jpg" width="280" alt="WordMix puzzle with scrambled letter tiles, empty answer slots, and a revealed clue">

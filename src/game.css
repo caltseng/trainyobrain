@@ -31,6 +31,7 @@
 .tyb [data-game=bonds], .game:has(> [data-game=bonds]) { --tyb-accent: #e2b6ff; --tyb-accent-mid: #8450c5; --tyb-accent-deep: #50228c; }
 .tyb [data-game=quicksum], .game:has(> [data-game=quicksum]) { --tyb-accent: #ffdf85; --tyb-accent-mid: #bc7315; --tyb-accent-deep: #7c4008; }
 .tyb [data-game=wordmix], .game:has(> [data-game=wordmix]) { --tyb-accent: #7cf2b0; --tyb-accent-mid: #197455; --tyb-accent-deep: #124536; }
+.tyb [data-game=firstletter], .game:has(> [data-game=firstletter]) { --tyb-accent: #ffd98c; --tyb-accent-mid: #8a521a; --tyb-accent-deep: #48240e; }
 
 /* 2. Page */
 .tyb body { margin: 0; }
@@ -492,6 +493,22 @@
 }
 .quicksum-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .frame-choices button { min-height: 48px; font-size: 1.35rem; }
+.first-letter { min-width: 0; text-align: center; }
+.first-letter-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 12rem);
+  aspect-ratio: 1;
+  margin: 0 auto 8px;
+  background: #fff8e5;
+  border-radius: var(--tyb-radius-m);
+}
+.first-letter-picture img { display: block; width: 83%; height: auto; }
+.first-letter-name { display: grid; justify-items: center; gap: 4px; margin-bottom: 8px; }
+.first-letter-name span { min-height: 1.5em; font-weight: 750; }
+.first-letter-choices { max-width: 22rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.game .first-letter-choices button { min-height: 64px; font-size: 2rem; }
 .frame-feedback { display: grid; align-content: center; gap: 2px; min-height: 64px; }
 .frame-feedback strong { font: 900 1.25rem/1.2 var(--tyb-display); }
 .number-bonds .frame-feedback { min-height: calc(3.2em * 1.4 + 4px); }
@@ -762,7 +779,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 
 .lobby-form .game-shelf {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: clamp(5px, 2vw, 12px);
   margin-block: 6px 2px;
 }
@@ -1010,7 +1027,11 @@ svg.arcade-runner { width: 28px; height: 28px; }
 
 @media (max-width: 340px) {
   .board { gap: 4px; }
+  .game:has(.training-home) { width: calc(100% - 20px); }
   .lobby-form, .lobby-controls { gap: 8px; }
+  .lobby-form .game-shelf { gap: 4px; }
+  .game-shelf label { font-size: .625rem; }
+  .shelf-art { width: 100%; }
 }
 
 @media (max-width: 375px) {
