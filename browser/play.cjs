@@ -2456,6 +2456,12 @@ async function checkHosting(browser, home) {
     await page.locator('.quicksum-problem strong').waitFor();
     await page.getByRole('button', { name: 'Quit', exact: true }).click();
     await page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }).click();
+    await page.locator('.first-visit, .training-home').waitFor();
+    const firstVisit = page.locator('.first-visit');
+    if (await firstVisit.isVisible()) {
+      await firstVisit.locator('.training-brand-wordmark').evaluate((image) => image.decode());
+      await firstVisit.getByRole('button', { name: 'Skip for now' }).click();
+    }
     await page.locator('.training-home').waitFor();
     assert.equal(page.url(), home, 'Quit returns to the lobby on the same host');
     assert.equal((await page.goto(new URL('?game=wordmix', home).href)).status(), 200);
