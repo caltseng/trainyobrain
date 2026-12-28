@@ -70,6 +70,7 @@ async function checkGameRules(browser, base, screenshots) {
         assert(await trigger.evaluate((element) => element === document.activeElement), 'focus returns to How to play');
       };
       const play = page.getByRole('button', { name: "Let's play", exact: true });
+      if (touch) await page.getByRole('button', { name: 'See all' }).tap();
       for (const [name, , rule] of games) {
         await page.getByRole('radio', { name, exact: true }).locator('..').click();
         assert.equal(await trigger.count(), 1);
@@ -183,6 +184,7 @@ async function checkHeaderAndQuicksum(browser, base) {
       for (const mode of ['Arcade', 'Practice']) {
         await page.goto(home);
         await verify();
+        if (width < 500 && slug === 'wordmix') await page.getByRole('button', { name: 'See all' }).tap();
         await page.getByRole('radio', { name, exact: true }).check({ force: true });
         assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked(), `${name} defaults to Arcade`);
         if (mode === 'Practice') await page.getByRole('radio', { name: 'Practice', exact: true }).locator('..').click();
@@ -1227,6 +1229,7 @@ async function playLobby(page, touch, screenshots, width) {
   await page.getByText('Add fast, pick the total', { exact: true }).waitFor();
   await assertFits(page);
   const shelf = page.getByRole('group', { name: 'Choose a game' });
+  await activate(shelf.getByRole('button', { name: 'See all' }));
   assert.deepEqual(
     await shelf.locator('label').evaluateAll((labels) => labels.map((label) => label.dataset.game)),
     ['quicksum', 'grid', 'frame', 'bonds', 'wordmix', 'missing'],
