@@ -812,11 +812,14 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .game-shelf-tiles {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: clamp(3px, (100% - 308px) / 6, 12px);
+  gap: clamp(3px, (100% - 308px) / 6, 6px);
 }
 .game-shelf-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .game-shelf-header h3 { margin: 0; font-size: 1rem; }
-.game-shelf-compact .game-shelf-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.game-shelf-compact .game-shelf-tiles {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(1px, (100% - 264px) / 5, 12px);
+}
 .game-shelf-compact .game-shelf-tiles label:nth-of-type(n+6) { display: none; }
 .game-shelf label {
   position: relative;
@@ -832,6 +835,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
+.game-shelf:not(.game-shelf-compact) label { font-size: clamp(.625rem, 2.8cqi, .75rem); }
 .shelf-art {
   position: relative;
   display: grid;
@@ -1065,6 +1069,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 /* Seven 44px targets and six 3px gaps require 326px. */
 @container (width < 326px) {
   .game-shelf-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .game-shelf:not(.game-shelf-compact) label { font-size: .75rem; }
 }
 
 @media (max-width: 340px) {
