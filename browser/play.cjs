@@ -72,6 +72,7 @@ async function checkGameRules(browser, base, screenshots) {
       };
       const play = page.getByRole('button', { name: "Let's play", exact: true });
       for (const [name, , rule] of games) {
+        if (name === 'WordMix') await page.getByRole('button', { name: 'See all', exact: true }).click();
         await page.getByRole('radio', { name, exact: true }).locator('..').click();
         assert.equal(await trigger.count(), 1);
         const help = await open(name, rule);
@@ -83,6 +84,7 @@ async function checkGameRules(browser, base, screenshots) {
         assert(await page.getByRole('radio', { name, exact: true }).isChecked(), 'help does not switch games');
       }
       if (touch) {
+        await page.getByRole('button', { name: 'Show less', exact: true }).click();
         const box = await play.boundingBox();
         assert(box && box.y + box.height <= height, 'help keeps Play in the initial phone viewport');
       }
@@ -185,6 +187,9 @@ async function checkHeaderAndQuicksum(browser, base) {
       for (const mode of ['Arcade', 'Practice']) {
         await page.goto(home);
         await verify();
+        if (name === 'First Letter' || (name === 'WordMix' && width <= 720)) {
+          await page.getByRole('button', { name: 'See all', exact: true }).click();
+        }
         await page.getByRole('radio', { name, exact: true }).check({ force: true });
         assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked(), `${name} defaults to Arcade`);
         if (mode === 'Practice') await page.getByRole('radio', { name: 'Practice', exact: true }).locator('..').click();
@@ -1231,24 +1236,20 @@ async function playLobby(page, touch, screenshots, width) {
   const shelf = page.getByRole('group', { name: 'Choose a game' });
   assert.deepEqual(
     await shelf.locator('label').evaluateAll((labels) => labels.map((label) => label.dataset.game)),
-    ['quicksum', 'grid', 'frame', 'bonds', 'wordmix', 'missing', 'firstletter'],
-    'Quicksum leads the shelf and the other games keep their order',
+    ['quicksum', 'grid', 'frame', 'bonds', 'wordmix'].slice(0, width <= 720 ? 4 : 5),
+    'the compact shelf uses the default game order',
   );
   await activate(settings);
   assert.equal(await page.getByLabel('Numbers to add').inputValue(), '3', 'Quicksum defaults to three numbers');
   assert.equal(await pickerValue(page, 'Maximum number'), 9, 'Quicksum defaults to a maximum of 9');
   await activate(settings);
   const boxes = [];
-  for (const name of ['Quicksum', 'GridSum', 'Ten Frame', 'Number Bonds', 'WordMix', 'Missing Number', 'First Letter']) {
-    const label = shelf.getByRole('radio', { name, exact: true }).locator('..');
+  for (const label of await shelf.locator('label').all()) {
     const box = await label.boundingBox();
     assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
     boxes.push(box);
   }
-  assert(
-    new Set(boxes.map((box) => box.y)).size === ((await shelf.boundingBox()).width < 326 ? 2 : 1),
-    'the shelf wraps on narrow phones and fits side by side elsewhere',
-  );
+  assert.equal(new Set(boxes.map((box) => box.y)).size, 1, 'compact games fit on one row');
   assert.equal(await shelf.locator('.shelf-selected:visible').count(), 1);
   assert(await pick('Quicksum').locator('..').locator('.shelf-selected').isVisible());
   const viewport = page.viewportSize();
@@ -1281,8 +1282,7 @@ async function playLobby(page, touch, screenshots, width) {
     try {
       const y = Math.round(surface.y + surface.height / 2);
       await drag(surface.x + surface.width * 0.1, y, surface.width * 0.8, 0);
-      await hero.getByRole('heading', { name: 'Ten Frame' }).waitFor();
-      assert(await pick('Ten Frame').isChecked());
+      assert(await pick('Number Bonds').isChecked(), 'the hero is not a carousel');
       const scrollY = await page.evaluate(() => window.scrollY);
       await page.evaluate(() => {
         document.documentElement.dataset.lobbyScrollEnded = 'false';
@@ -1300,10 +1300,11 @@ async function playLobby(page, touch, screenshots, width) {
         (await page.evaluate(() => window.scrollY)) > scrollY,
         'swiping vertically over the hero must scroll the page',
       );
-      assert(await pick('Ten Frame').isChecked(), 'vertical gestures must not select a different game');
+      assert(await pick('Number Bonds').isChecked(), 'vertical gestures must not select a different game');
     } finally {
       await protocol.detach();
     }
+    await tapGame('Ten Frame');
   } else {
     await pick('GridSum').press('ArrowRight');
   }

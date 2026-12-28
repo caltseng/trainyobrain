@@ -50,8 +50,21 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       const shelf = page.getByRole('group', { name: 'Choose a game' });
       const names = () => shelf.getByRole('radio').evaluateAll((radios) => radios.map((radio) => radio.parentElement.dataset.game));
       await shelf.getByRole('radio', { name: 'Quicksum' }).waitFor();
-      assert.deepEqual(await names(), order);
-      assert.equal(await shelf.getByRole('button').count(), 0);
+      const count = phone ? 4 : 5;
+      const defaults = order.slice(0, count);
+      const expansion = shelf.getByRole('button', { name: 'See all' });
+      const collapse = shelf.getByRole('button', { name: 'Show less' });
+      const fits = async () => {
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+        for (const tile of await shelf.locator('label').all()) {
+          const box = await tile.boundingBox();
+          assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
+        }
+      };
+      assert.deepEqual(await names(), defaults);
+      assert.equal(await expansion.getAttribute('aria-expanded'), 'false');
+      await fits();
+      await page.locator('.training-home').screenshot({ path: path.join(screenshots, `picker-after-${width}.png`) });
       assert.equal(await (await flightToggle(page)).isChecked(), false);
       await page.getByRole('checkbox', { name: 'Most played' }).check();
       if (width === 390) {
@@ -60,23 +73,40 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       await page.keyboard.press('Escape');
       assert(await menu(page).evaluate((button) => button === document.activeElement));
       await shelf.getByRole('heading', { name: 'Pick a game' }).waitFor();
-      assert.deepEqual(await names(), order.slice(0, phone ? 4 : 5));
+      assert.deepEqual(await names(), defaults);
 
-      const expansion = shelf.getByRole('button', { name: 'See all' });
+      const selected = order.at(-1);
+      const personalized = [selected, ...order.filter((id) => id !== selected)].slice(0, count);
+      await page.evaluate(({ key, game }) => {
+        localStorage.setItem(key, JSON.stringify(Array.from({ length: 3 }, (_, index) => ({ game, date: Date.now() - index }))));
+      }, { key: 'trainyobrain.first-letter-play-history.v1', game: selected });
       await expansion.focus();
       await page.keyboard.press('Enter');
+      assert.equal(await collapse.getAttribute('aria-expanded'), 'true');
       assert.deepEqual(await names(), order);
-      const selected = order.at(-1);
-      await shelf.locator(`label[data-game="${selected}"]`).click();
-      await shelf.getByRole('button', { name: 'Show less' }).click();
+      await fits();
+      const label = shelf.locator(`label[data-game="${selected}"]`);
+      await (phone ? label.tap() : label.click());
+      const rounds = page.getByRole('combobox', { name: 'Rounds' });
+      await rounds.selectOption('2');
+      await collapse.click();
       assert(await expansion.evaluate((button) => button === document.activeElement));
       assert.equal(await page.locator('.game-hero').getAttribute('data-game'), selected);
-      assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      await shelf.getByRole('heading', { name: 'Most played' }).waitFor();
+      assert.deepEqual(await names(), personalized);
       await page.locator('.training-home').screenshot({ path: path.join(screenshots, `most-played-${width}.png`) });
 
+      await expansion.click();
       await (await flightToggle(page)).uncheck();
+      await page.keyboard.press('Escape');
       assert.deepEqual(await names(), order);
-      assert.equal(await shelf.getByRole('button').count(), 0);
+      assert(await shelf.getByRole('radio', { name: gameCatalog[selected].name }).isChecked());
+      await collapse.click();
+      assert.deepEqual(await names(), defaults);
+      assert.equal(await page.locator('.game-hero').getAttribute('data-game'), selected);
+      assert.equal(await rounds.inputValue(), '2');
+      await expansion.press('Space');
+      assert.deepEqual(await names(), order);
       assert(await shelf.getByRole('radio', { name: gameCatalog[selected].name }).isChecked());
       await page.reload();
       assert.equal(await (await flightToggle(page)).isChecked(), false);

@@ -18,6 +18,8 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       const activate = (locator) => touch ? locator.tap() : locator.click();
       const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px page overflowed`);
       const choice = page.getByRole('radio', { name: 'First Letter', exact: true });
+      const seeAll = page.getByRole('button', { name: 'See all', exact: true });
+      await activate(seeAll);
       await activate(choice.locator('..'));
       const shelf = page.getByRole('group', { name: 'Choose a game' });
       const tiles = await shelf.locator('label').all();
@@ -29,7 +31,7 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
           `${width}px shelf target is too small or outside the viewport`);
         rows.add(box.y);
       }
-      assert.equal(rows.size, width === 320 ? 2 : 1, `${width}px shelf row count`);
+      assert.equal(rows.size, touch ? 2 : 1, `${width}px shelf row count`);
       await fits();
       await page.screenshot({ path: path.join(screenshots, `first-letter-lobby-${width}.png`), fullPage: true });
       await page.getByRole('combobox', { name: 'Rounds' }).selectOption('2');
@@ -78,6 +80,7 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       assert.equal(await stats.locator('dt:text-is("Runs") + dd').textContent(), '1');
 
       await page.goto(home);
+      await activate(seeAll);
       await activate(choice.locator('..'));
       await activate(page.getByRole('radio', { name: 'Practice' }).locator('..'));
       await activate(play);
