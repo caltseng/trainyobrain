@@ -4,7 +4,7 @@ import { cannotLoad } from './storage-warnings.ts';
 
 export const arrayMaximumPresets = [5, 9, 12] as const;
 export type ArrayMaximum = (typeof arrayMaximumPresets)[number];
-export const arrayChoicePresets = [4, 5, 6] as const;
+export const arrayChoicePresets = [5, 6, 8] as const;
 export type ArrayChoiceCount = (typeof arrayChoicePresets)[number];
 export type ArraySettings = { maximum: ArrayMaximum; choiceCount: ArrayChoiceCount };
 export const defaultArraySettings: ArraySettings = { maximum: 5, choiceCount: 6 };
@@ -16,10 +16,22 @@ export function isArrayMaximum(value: unknown): value is ArrayMaximum {
 }
 
 export function isArrayChoiceCount(value: unknown): value is ArrayChoiceCount {
-  return value === 4 || value === 5 || value === 6;
+  return value === 5 || value === 6 || value === 8;
 }
 
-export function arrayArcadeCategory({ maximum, choiceCount }: ArraySettings) {
+// Earlier builds offered 4 choices. Saved settings move up to 5, but their Arcade records stay separate.
+export const retiredArrayChoiceCount = 4;
+export type RecordedArrayChoiceCount = ArrayChoiceCount | typeof retiredArrayChoiceCount;
+
+export function isRecordedArrayChoiceCount(value: unknown): value is RecordedArrayChoiceCount {
+  return value === retiredArrayChoiceCount || isArrayChoiceCount(value);
+}
+
+export function upgradeArrayChoiceCount(value: unknown) {
+  return value === retiredArrayChoiceCount ? arrayChoicePresets[0] : value;
+}
+
+export function arrayArcadeCategory({ maximum, choiceCount }: { maximum: ArrayMaximum; choiceCount: RecordedArrayChoiceCount }) {
   return choiceCount === legacyArrayChoiceCount ? `multiply:${maximum}` : `multiply:${maximum}:${choiceCount}`;
 }
 

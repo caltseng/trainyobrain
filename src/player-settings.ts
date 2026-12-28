@@ -1,6 +1,6 @@
 import { defaultArcadeRounds, validArcadeRounds } from './arcade.ts';
 import { gameIds, type GameId } from './arcade-stats.ts';
-import { defaultArraySettings, isArrayChoiceCount, isArrayMaximum, readArrayProfile, type ArraySettings } from './array-multiply.ts';
+import { defaultArraySettings, isArrayChoiceCount, isArrayMaximum, readArrayProfile, upgradeArrayChoiceCount, type ArraySettings } from './array-multiply.ts';
 import { levels, modes } from './board.ts';
 import type { Grade } from './grades.ts';
 import { isKey, isObject } from './guards.ts';
@@ -116,10 +116,17 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
     gradeDefault: (value, grade) => grade === 'Adult' ? { ...value, maximum: 12 } : value,
     valid: (value): value is ArraySettings => isObject(value) && isArrayMaximum(value.maximum)
       && isArrayChoiceCount(value.choiceCount),
-    // Keep the existing numeric field so older builds can still read all game settings.
-    decode: ({ multiply, multiplyChoices }) => multiply === undefined && multiplyChoices === undefined
-      ? undefined : { maximum: multiply, choiceCount: multiplyChoices === undefined ? defaultArraySettings.choiceCount : multiplyChoices },
-    encode: ({ maximum, choiceCount }) => ({ multiply: maximum, multiplyChoices: choiceCount }),
+    // Keep the existing numeric fields so older builds can still read all game settings. They do not know
+    // 8 choices, so they see 6 while multiplyChoiceCount keeps 8. A 4-choice setting now plays with 5.
+    decode: ({ multiply, multiplyChoices, multiplyChoiceCount }) => multiply === undefined && multiplyChoices === undefined
+      ? undefined : {
+        maximum: multiply,
+        choiceCount: multiplyChoices === undefined ? defaultArraySettings.choiceCount
+          : multiplyChoiceCount === 8 && multiplyChoices === 6 ? 8 : upgradeArrayChoiceCount(multiplyChoices),
+      },
+    encode: ({ maximum, choiceCount }) => ({
+      multiply: maximum, multiplyChoices: choiceCount === 8 ? 6 : choiceCount, multiplyChoiceCount: choiceCount,
+    }),
     legacy: (storage) => {
       const { maximum, warning, saved } = readArrayProfile(storage);
       return { value: { ...defaultArraySettings, maximum }, warning, customized: saved };

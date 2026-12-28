@@ -88,7 +88,7 @@ Count the rows and the dots in each row. Fill the two factor slots in either ord
 
 With sound on, the first and second accepted factors play rising notes, regardless of the order you pick them.
 
-**Max number** sets the largest factor in Practice and Arcade: **5** by default, **9**, or **12**. The total can be larger than the maximum (up to 144). **Answer choices** sets the bank size to **4**, **5**, or **6** (the default). Both settings are saved per player. Arcade compares records with the same maximum and bank size, and existing records count as five-choice runs. Use the lobby or open `?game=array-multiply` for Practice. Choices work with touch, clicks, or Tab and Enter.
+**Max number** sets the largest factor in Practice and Arcade: **5** by default, **9**, or **12**. The total can be larger than the maximum (up to 144). **Answer choices** sets the bank size to **5**, **6** (the default), or **8**; a saved 4-choice setting now plays with 5. Both settings are saved per player. Arcade compares records with the same maximum and bank size, existing records count as five-choice runs, and earlier 4-choice records stay separate. Use the lobby or open `?game=array-multiply` for Practice. Choices work with touch, clicks, or Tab and Enter.
 
 ## Number Bonds
 

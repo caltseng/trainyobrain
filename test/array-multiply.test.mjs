@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { arrayArcadeCategory, arrayChoicePresets, arrayMaximumPresets, generateArrayMultiply, readArrayProfile } from '../src/array-multiply.ts';
-import { arcadeStatsKey, loadArcadeHistory, saveArcadeRun } from '../src/arcade-stats.ts';
+import { arcadeStatsKey, describeCategory, loadArcadeHistory, saveArcadeRun } from '../src/arcade-stats.ts';
 
 test('all supported arrays have one compact bank including both factors and their total', () => {
   for (const maximum of arrayMaximumPresets) {
@@ -57,12 +57,19 @@ test('Arcade separates presets and keeps the existing five-choice history readab
   assert.equal((await saveArcadeRun(run(4, 12, 6, 800), storage, lock)).best, false);
   assert.equal((await saveArcadeRun(run(5, 5, 5, 1500), storage, lock)).best, true);
   assert((await saveArcadeRun(run(6, 5, 7, 1000), storage, lock)).warning);
+  const choicesKey = 'trainyobrain.array-multiply-choices-arcade.v1';
+  const beforeEight = disk.get(choicesKey);
+  assert.equal((await saveArcadeRun(run(7, 5, 8, 700), storage, lock)).best, false);
+  assert.equal(disk.get(choicesKey), beforeEight, 'older builds that know 4 and 6 choices can still read their history');
   assert.equal(disk.has(arcadeStatsKey), false);
   const { history } = loadArcadeHistory(storage);
   assert.equal(history.categories['multiply:5'].bestAverage, 1500);
   assert.equal(history.categories['multiply:5'].count, 2);
   assert.equal(history.categories['multiply:5:4'].bestAverage, 900);
   assert.equal(history.categories['multiply:5:6'].bestAverage, 1000);
+  assert.equal(history.categories['multiply:5:8'].bestAverage, 700);
   assert.equal(history.categories['multiply:12:6'].bestAverage, 800);
-  assert.equal(history.recent.length, 5);
+  assert.equal(describeCategory('multiply:5:4').label, 'Max number: 5 / 4 choices');
+  assert.equal(describeCategory('multiply:5:8').label, 'Max number: 5 / 8 choices');
+  assert.equal(history.recent.length, 6);
 });
