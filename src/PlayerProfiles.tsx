@@ -11,6 +11,7 @@ import {
   nameLimit,
   nextPlayerLook,
   playerLimit,
+  readPlayerRoster,
   removePlayer,
   renamePlayer,
   type Player,
@@ -158,7 +159,8 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
   message?: string;
   switchPlayer?: boolean;
 }) {
-  const [{ roster, warning: loadWarning }, setLoaded] = useState(() => loadPlayers());
+  const readRoster = switchPlayer ? readPlayerRoster : loadPlayers;
+  const [{ roster, warning: loadWarning }, setLoaded] = useState(() => readRoster());
   const [open, setOpen] = useState(false);
   const [row, setRow] = useState<Row>(null);
   const [draft, setDraft] = useState('');
@@ -186,7 +188,7 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
   const invalidName = typed.length > 0 && !canAdd;
 
   function refresh() {
-    setLoaded(loadPlayers());
+    setLoaded(readRoster());
   }
 
   function close(message = '', shown = false) {

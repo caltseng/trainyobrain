@@ -2497,6 +2497,59 @@ async function checkLocalHosting(browser, dist, base) {
   }
 }
 
+async function checkGuestHandoff(browser, home) {
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  try {
+    const guest = await context.newPage();
+    await guest.goto(home);
+    await guest.getByRole('radio', { name: 'Arcade', exact: true }).locator('..').click();
+    await setPickerValue(guest, 'Rounds', 1);
+    await guest.locator('.lobby-settings summary').click();
+    await guest.getByLabel('Numbers to add').selectOption('2');
+    await setPickerValue(guest, 'Maximum number', 1);
+    await guest.getByRole('button', { name: "Let's play", exact: true }).click();
+    const answer = guest.getByRole('group', { name: 'Answer choices' }).getByRole('button', { name: '2', exact: true });
+    await answer.click();
+    const recap = guest.locator('#arcade-summary');
+    await recap.waitFor();
+
+    const otherTab = await context.newPage();
+    await otherTab.goto(home);
+    await otherTab.locator('#player-toggle').click();
+    const otherPicker = otherTab.getByRole('dialog', { name: 'Players', exact: true });
+    await otherPicker.getByLabel('Player name').fill('New player');
+    await otherPicker.getByRole('button', { name: 'Add player', exact: true }).click();
+    await otherPicker.getByRole('button', { name: 'New player starts fresh', exact: true }).click();
+    await otherPicker.waitFor({ state: 'hidden' });
+    await otherTab.close();
+
+    const switchPlayer = guest.getByRole('button', { name: 'Switch player', exact: true });
+    await switchPlayer.press('Enter');
+    const picker = guest.getByRole('dialog', { name: 'Players', exact: true });
+    assert.equal(await picker.getByRole('button', { name: 'New player', exact: true }).getAttribute('aria-pressed'), 'false');
+    await guest.keyboard.press('Escape');
+    await picker.waitFor({ state: 'hidden' });
+    await recap.waitFor();
+    await guest.getByRole('button', { name: 'Play again', exact: true }).click();
+    await answer.click();
+    await recap.waitFor();
+    assert.equal(await guest.locator('.summary-player').count(), 0, 'a guest replay must not adopt the other tab player');
+    const otherRecords = await guest.evaluate(() => {
+      const { current } = JSON.parse(localStorage.getItem('trainyobrain.players.v1'));
+      const prefix = `trainyobrain.player.${current}.`;
+      return ['arcade-stats.v1', 'play-history.v1'].map((key) => localStorage.getItem(`${prefix}${key}`));
+    });
+    assert.deepEqual(otherRecords, [null, null], 'the guest replay does not write to the other profile');
+
+    await switchPlayer.press('Enter');
+    await picker.getByRole('button', { name: 'New player', exact: true }).click();
+    await guest.getByRole('button', { name: 'Same game', exact: true }).waitFor();
+    await guest.getByRole('button', { name: 'Choose a game', exact: true }).waitFor();
+  } finally {
+    await context.close();
+  }
+}
+
 async function playPlayers(page, touch, screenshots, width) {
   const press = (control) => (touch ? control.tap() : control.click());
   const nameOf = async (tag) => (await tag.textContent()).replace(/^Player: /, '');
@@ -3436,6 +3489,7 @@ async function run() {
       await checkQuit(browser, base, screenshots);
     }
 
+    await checkGuestHandoff(browser, home);
     for (const [width, height, scale, touch] of lobbyViewports) {
       const options = {
         viewport: { width, height },

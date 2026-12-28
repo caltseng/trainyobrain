@@ -165,18 +165,25 @@ function rememberTab(player: Player | null) {
   }
 }
 
-export function loadPlayers(storage?: ReadStorage) {
+export function readPlayerRoster(storage?: ReadStorage) {
   try {
-    const roster = readRoster(storage ?? localStorage);
+    return { roster: readRoster(storage ?? localStorage), warning: '' };
+  } catch {
+    return { roster: null, warning: unreadable };
+  }
+}
+
+export function loadPlayers(storage?: ReadStorage) {
+  const loaded = readPlayerRoster(storage);
+  const { roster } = loaded;
+  if (!roster) session ??= { player: null, warning: loaded.warning };
+  else {
     const find = (id: string | null | undefined) => (id ? roster.players.find((player) => player.id === id) : undefined);
     const player = (session ? find(session.player?.id) : find(tabPlayerId())) ?? find(roster.current) ?? null;
     session = { player, warning: '' };
     rememberTab(player);
-    return { roster, warning: '' };
-  } catch {
-    session ??= { player: null, warning: unreadable };
-    return { roster: null, warning: unreadable };
   }
+  return loaded;
 }
 
 export function currentPlayer() {
