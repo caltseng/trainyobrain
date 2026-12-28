@@ -45,6 +45,8 @@ On your first lobby visit, you can choose a nickname, headband, or grade, or pla
 
 The picker shows up to four games on phones and five on desktop. **See all** opens the full catalog in its usual order; **Show less** returns to the compact row without changing your game.
 
+On phones, the selected game's name and **Let's play** stay at the bottom of the lobby while you browse games or adjust settings.
+
 **Most played** is on by default and can be turned off under **Menu → Feature flights**. The compact row starts in catalog order and personalizes after three sessions in the past 28 days. Each finished Arcade run counts once. Practice counts once when you solve your first puzzle after entering from the lobby or a direct game link; additional puzzles before leaving don't count again. The setting and recent plays stay in this browser, separately for each player and the guest.
 
 ## Set up and develop
@@ -75,7 +77,7 @@ To refresh the screenshots, run `npm run build` followed by `node browser/screen
 
 ## Build and deploy
 
-`npm run build` writes a portable static site to `dist/`; `npm run preview` serves it locally. All build URLs are relative, and the app needs no API, accounts, or external runtime dependencies.
+`npm run build` writes a portable static site to `dist/`; `npm run preview` serves it locally. App URLs are relative, and the app needs no API, accounts, or external runtime dependencies. Social preview metadata uses absolute URLs on the standalone domain so crawlers can fetch the homepage and its share image.
 
 The Stats chart bundles Graphiti from the checked-in tarball. It is pinned to [the upstream build](https://github.com/caltseng/graphiti/actions/runs/51501133875) by commit and lockfile integrity. To update it, verify the new build artifact against its `provenance.json` and update the tarball, manifest, and lockfile together.
 
@@ -84,6 +86,8 @@ Each passing `main` commit publishes an immutable [`build-<commit>` release](htt
 The [Pages workflow](.github/workflows/pages.yml) deploys the tested build from `main` to GitHub Pages. If deployment fails, rerun the failed Pages jobs while that commit is still the tip of `main` and its artifacts are available. If the artifacts have expired, rerun CI for the current `main` commit to regenerate them.
 
 GitHub Pages serves the standalone site at [trainyobrain.com](https://trainyobrain.com/) over HTTPS. Main Branch remains a separate deployment.
+
+The searchable game guides live under `public/games/`. When adding a guide, link it from the homepage and list its absolute standalone URL in `public/sitemap.xml`. Guide navigation and Play links stay relative so the same release works under `/trainyobrain/`. The existing `?game=` URLs still play directly and share the homepage canonical.
 
 [Churchtree's site workflow](https://github.com/caltseng/churchtree/actions/workflows/site.yml) continues to consume the published releases. It verifies the archive and tests it with the Main Branch header before deploying to `/trainyobrain/`. If the newest build fails the TrainYoBrain site checks, the workflow tries the currently deployed build instead.
 

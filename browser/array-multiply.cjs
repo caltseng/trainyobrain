@@ -177,11 +177,13 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
       await unchanged();
       await activate(wrong('Second factor', [order[1]]));
       await status.getByText('Try again!').waitFor();
+      assert.equal(await wrong('Second factor', [order[1]]).getAttribute('data-retry'), 'true');
       await expectNotes(392, 330);
       await unchanged();
       assert.match(await equation.innerText(), new RegExp(`^${order[0]}\\s*×\\s*\\?\\s*=\\s*\\?$`));
       await activate(option('Second factor', order[1]));
       await status.getByText(`${order[1]} accepted. Choose the total.`, { exact: true }).waitFor({ state: 'attached' });
+      assert.equal(await game.locator('[data-retry]').count(), 0, 'a valid factor clears the retry cue');
       await expectNotes(659);
       await unchanged();
       await activate(wrong('Total', [rows * columns]));

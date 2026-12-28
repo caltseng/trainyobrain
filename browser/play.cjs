@@ -10,13 +10,19 @@ const { findBonds } = require('../src/number-bonds.ts');
 
 const lockInCopy = 'Lock in 10s to help.';
 
-// Every game shows wrong answers in the shared alert color.
-async function assertTryAgain(status) {
+async function assertTryAgain(status, attempted, outline = false) {
+  await status.getByText('Try again!', { exact: true }).waitFor();
+  assert.equal(await status.locator('.retry-icon[aria-hidden=true]').count(), 1);
   assert.equal(
     await status.locator('.try-again').evaluate((element) => getComputedStyle(element).color),
     'rgb(255, 207, 222)',
     'wrong-answer feedback uses the shared alert color',
   );
+  assert.equal(await attempted.getAttribute('data-retry'), 'true');
+  assert.equal(await attempted.evaluate((element, outline) => {
+    const style = getComputedStyle(element);
+    return outline ? style.outlineStyle : style.borderTopStyle;
+  }, outline), 'dashed');
 }
 
 async function assertFits(page, context = 'page') {
@@ -24,6 +30,130 @@ async function assertFits(page, context = 'page') {
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
     `${context} overflows horizontally`,
   );
+}
+
+async function checkLobbyPlayBar(browser, home) {
+  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 568, 1]]) {
+    const phone = width < 500;
+    const page = await browser.newPage({
+      viewport: { width, height }, deviceScaleFactor: scale, hasTouch: phone, isMobile: phone,
+    });
+    try {
+      await page.goto(home);
+      const play = page.getByRole('button', { name: "Let's play", exact: true });
+      const bar = page.locator('.lobby-play-actions');
+      const gameName = bar.locator('.lobby-play-game');
+      await play.waitFor();
+      assert.equal(await page.locator('.lobby-form [type=submit]').count(), 1, 'the lobby has one submit control');
+      if (!phone) {
+        assert.equal(await bar.evaluate((element) => getComputedStyle(element).position), 'static');
+        assert.equal(await gameName.isVisible(), false, 'desktop keeps the original action row');
+        await assertFits(page, 'desktop lobby');
+        continue;
+      }
+
+      const assertPinned = async (name) => {
+        assert.equal(await gameName.innerText(), name);
+        assert(await gameName.isVisible(), 'the selected game is visible beside Play');
+        const box = await bar.boundingBox();
+        assert(box && Math.abs(box.y + box.height - height) <= 1 && box.height < 80, 'the slim bar meets the viewport bottom');
+        assert((await play.boundingBox()).height >= 44, 'Play keeps its touch target');
+        await assertFits(page, 'phone lobby');
+        return box.y;
+      };
+      const top = await assertPinned('Quicksum');
+      await page.getByRole('button', { name: 'See all' }).tap();
+      await page.getByRole('button', { name: 'Show less' }).waitFor();
+      await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+      if (width === 320) assert(await page.evaluate(() => window.scrollY > 0), 'the short expanded lobby scrolls');
+      assert.equal(await assertPinned('Quicksum'), top);
+      await page.getByRole('radio', { name: 'Array Multiply', exact: true }).locator('..').tap();
+      assert.equal(await assertPinned('Array Multiply'), top);
+      await page.locator('.mode-picker label').filter({ hasText: 'Practice' }).tap();
+      await page.locator('.lobby-settings summary').tap();
+      await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+      const lastSetting = page.getByRole('combobox', { name: 'Answer choices', exact: true });
+      const setting = await lastSetting.boundingBox();
+      assert(setting && setting.y >= 0 && setting.y + setting.height < top, 'the final setting clears the bar');
+      await lastSetting.selectOption('4');
+
+      const help = page.getByRole('button', { name: 'How to play', exact: true });
+      await help.tap();
+      await page.getByRole('dialog', { name: 'How to play Array Multiply' }).waitFor();
+      assert.equal(await bar.isVisible(), false, 'a modal hides the bar');
+      await page.getByRole('button', { name: 'Close', exact: true }).tap();
+      await assertPinned('Array Multiply');
+
+      await lastSetting.focus();
+      await page.keyboard.press('Tab');
+      assert(await play.evaluate((button) => button === document.activeElement && button.matches(':focus-visible')),
+        'Play follows the settings in keyboard order with a visible focus indicator');
+      await page.keyboard.press('Enter');
+      await page.getByRole('button', { name: 'Quit', exact: true }).waitFor();
+      assert.equal(await bar.count(), 0, 'starting play removes the lobby bar');
+    } finally {
+      await page.close();
+    }
+  }
+}
+
+async function checkRetryCue(browser, home) {
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const touch = reducedMotion === 'reduce';
+    const page = await browser.newPage({
+      viewport: touch ? { width: 320, height: 740 } : { width: 1440, height: 900 },
+      hasTouch: touch,
+      reducedMotion,
+      forcedColors: touch ? 'active' : 'none',
+    });
+    try {
+      await trackSound(page);
+      await page.goto(`${home}?game=quicksum`);
+      const group = page.getByRole('group', { name: 'Answer choices' });
+      const status = page.locator('.quicksum .frame-feedback');
+      const total = (await page.locator('#quicksum-numbers').innerText()).split('+').reduce((sum, n) => sum + Number(n), 0);
+      const value = (await group.getByRole('button').allTextContents()).map(Number).find((n) => n !== total);
+      const wrong = group.getByRole('button', { name: String(value), exact: true });
+      const activate = () => touch ? wrong.tap() : wrong.press('Enter');
+      const icon = status.locator('.retry-icon');
+      const check = async () => {
+        await status.getByText('Try again!', { exact: true }).waitFor();
+        assert.equal(await icon.getAttribute('aria-hidden'), 'true');
+        assert.equal(await wrong.getAttribute('data-retry'), 'true');
+        assert.deepEqual(await page.locator('.quicksum').evaluate((section) => {
+          const animated = [...section.querySelectorAll('*')].filter((el) =>
+            getComputedStyle(el).animationName.split(',').some((name) => name.trim() === 'retry-wiggle'));
+          return animated.map((el) => ({ icon: el.matches('.retry-icon'), duration: getComputedStyle(el).animationDuration }));
+        }), touch ? [] : [{ icon: true, duration: '0.2s' }]);
+        if (touch) {
+          assert(await wrong.evaluate((el) => {
+            const style = getComputedStyle(el);
+            return style.borderTopStyle === 'dashed' && style.borderTopColor !== style.backgroundColor;
+          }), 'the attempted control is still marked in forced colors');
+        } else {
+          assert(await wrong.evaluate((el) => el.matches(':focus-visible')), 'retry preserves keyboard focus');
+        }
+      };
+      await activate();
+      await check();
+      let offset = await expectNotes(page, 0, [392, 330]);
+      await icon.evaluate((el) => { el.setAttribute('data-previous-icon', 'true'); });
+      await activate();
+      await check();
+      assert.equal(await icon.getAttribute('data-previous-icon'), null, 'repeating the same pick restarts the cue');
+      offset = await expectNotes(page, offset, [392, 330]);
+
+      const sound = page.getByRole('switch', { name: 'Sound', exact: true });
+      await sound.click();
+      assert.equal(await sound.isChecked(), false);
+      await activate();
+      await check();
+      assert.equal(await notesPlayed(page), offset, 'muted attempts add no audio notes');
+      await assertFits(page);
+    } finally {
+      await page.close();
+    }
+  }
 }
 
 async function checkDemoImage(dialog, home, slug, extension) {
@@ -602,7 +732,7 @@ async function play(page, screenshots) {
   assert.equal(await board.locator('.tile').count(), initial.length, 'all original numbers remain visible');
   await page.screenshot({ path: path.join(screenshots, 'grid-total-after-1440.png') });
   await setPickerValue(page, totalLabel, groups * 10 + leftover + 1);
-  await page.getByText('Try adding again.').waitFor();
+  await assertTryAgain(page.locator('.answer-status'), numberPicker(page, totalLabel));
   await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
   await page.screenshot({ path: path.join(screenshots, 'after-total-1440.png'), fullPage: true });
   await numberPicker(page, totalLabel).selectOption(String(groups * 10 + leftover));
@@ -716,8 +846,7 @@ async function playTenFrame(page, touch, screenshots, width) {
       }
       if (touch) await choice(wrong).tap();
       else await page.keyboard.press(key(wrong));
-      assert.match(await status.textContent(), /Not quite/);
-      await assertTryAgain(status);
+      await assertTryAgain(status, choice(wrong));
       assert.deepEqual(await playPosition(page, '.frame-choices'), position, 'wrong answer moved the choices');
       assert.equal(await count(), initial, 'wrong answers keep the same frame');
       assert.equal(await frame.locator('.frame-dot.missing').count(), mode === 'missing' ? size - initial : 0);
@@ -939,8 +1068,8 @@ async function playNumberBonds(page, touch, screenshots, width) {
   const solution = findBonds(values)[0];
   const wrong = [0, 1, 2, 3, 4].filter((i) => i !== solution[0]).slice(0, 3);
   for (const index of wrong) await pick(index);
-  assert.match(await status.textContent(), /Not quite/);
-  await assertTryAgain(status);
+  await assertTryAgain(status, board, true);
+  assert.equal(await board.locator('button[data-retry]').count(), 0, 'mark the trio, not its individual tiles');
   assert.equal(await board.locator('button:disabled').count(), 0);
   for (const index of wrong) await pick(index);
   for (const index of solution) await pick(index);
@@ -1125,8 +1254,7 @@ async function playQuicksum(page, touch, screenshots, width) {
   const wrong = group.getByRole('button', { name: String(options.find((option) => option !== total)), exact: true });
   if (touch) await wrong.tap();
   else await wrong.press('Space');
-  assert.match(await status.textContent(), /Not quite/);
-  await assertTryAgain(status);
+  await assertTryAgain(status, wrong);
   assert.deepEqual(await addends(), numbers, 'a wrong answer must not advance the problem');
   const correct = group.getByRole('button', { name: String(total), exact: true });
   await page.clock.runFor(300);
@@ -1556,7 +1684,8 @@ async function checkGridControls(browser, base, screenshots) {
         assert.equal(selection.length, 7, 'fixture must allow a long unfinished selection');
         const hint = page.getByRole('button', { name: 'Hint', exact: true });
         await total.selectOption('0');
-        await prompt.getByRole('status').getByText('Try adding again.').waitFor();
+        await assertTryAgain(prompt.getByRole('status'), total);
+        await checkLayout();
         let longestHint = 0;
         while (await hint.isEnabled()) {
           await activate(hint);
@@ -2515,6 +2644,9 @@ async function checkHosting(browser, home, expectWelcome = false) {
     }
     await page.locator('.training-home').waitFor();
     assert.equal(page.url(), home, 'Quit returns to the lobby on the same host');
+    await page.locator('.training-brand-mark, .training-brand-wordmark').evaluateAll(
+      (images) => Promise.all(images.map((image) => image.decode())),
+    );
     assert.equal((await page.goto(new URL('?game=wordmix', home).href)).status(), 200);
     await page.getByRole('heading', { name: 'Make the word', exact: true }).waitFor();
     assert.equal((await page.goto(new URL('?game=missing-number', home).href)).status(), 200);
@@ -2536,12 +2668,84 @@ async function checkHosting(browser, home, expectWelcome = false) {
   }
 }
 
+async function checkGameGuides(browser, home) {
+  const canonical = 'https://trainyobrain.com/';
+  const games = [
+    ['First Letter', 'first-letter', 'firstletter', /sun starts with S/],
+    ['Ten Frame', 'ten-frame', 'frame', /six spaces have dots/],
+    ['Array Multiply', 'array-multiply', 'multiply', /three rows with four dots/],
+  ];
+  const staticPage = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 740 } });
+  const playPage = await browser.newPage();
+  try {
+    const canonicalLink = (page) => page.locator('link[rel="canonical"]').getAttribute('href');
+    const description = (page) => page.locator('meta[name="description"]').getAttribute('content');
+    assert.equal((await staticPage.goto(home)).status(), 200);
+    assert.match(await staticPage.title(), /Free Math & Word Games for Kids/);
+    assert.equal(await canonicalLink(staticPage), canonical);
+    const titles = new Set([await staticPage.title()]);
+    const homeDescription = await description(staticPage);
+    assert.match(homeDescription, /home or school/);
+    const descriptions = new Set([homeDescription]);
+    const urls = [canonical];
+    for (const [name, slug, id, example] of games) {
+      const path = `games/${slug}/`;
+      const url = new URL(path, home).href;
+      urls.push(new URL(path, canonical).href);
+      const link = staticPage.getByRole('navigation', { name: 'Game guides' }).getByRole('link', { name, exact: true });
+      assert(await link.isVisible(), `${name} is discoverable without JavaScript`);
+      assert((await link.boundingBox()).height >= 44);
+      const [guideResponse] = await Promise.all([
+        staticPage.waitForResponse((response) => response.url() === url && response.request().isNavigationRequest()),
+        link.click(),
+      ]);
+      assert.equal(guideResponse.status(), 200);
+      assert.equal(await canonicalLink(staticPage), urls.at(-1));
+      assert.match(await staticPage.title(), new RegExp(name));
+      assert((await description(staticPage))?.trim());
+      titles.add(await staticPage.title());
+      descriptions.add(await description(staticPage));
+      assert.match(await staticPage.getByRole('heading', { level: 1 }).innerText(), new RegExp(name));
+      assert.match(await staticPage.locator('main').innerText(), example);
+      const play = staticPage.getByRole('link', { name: `Play ${name}`, exact: true });
+      assert((await play.boundingBox()).height >= 44);
+      assert.equal(await play.evaluate((link) => link.href), new URL(`?game=${slug}`, home).href);
+      await assertFits(staticPage, name);
+
+      await playPage.goto(url);
+      await playPage.getByRole('link', { name: `Play ${name}`, exact: true }).click();
+      await playPage.locator(`#play [data-game="${id}"]`).first().waitFor();
+      assert.equal(playPage.url(), new URL(`?game=${slug}`, home).href);
+      assert.equal(await playPage.title(), `${name} · TrainYoBrain`);
+      assert.equal(await canonicalLink(playPage), canonical);
+      assert(await playPage.locator('#game-guides').isHidden());
+      await staticPage.getByRole('link', { name: 'TrainYoBrain home' }).click();
+    }
+    assert.equal(titles.size, 4);
+    assert.equal(descriptions.size, 4);
+    await playPage.goto(new URL('?view=stats', home).href);
+    await playPage.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
+    assert.equal(await playPage.title(), 'Arcade Stats · TrainYoBrain');
+    const sitemap = await staticPage.request.get(new URL('sitemap.xml', home).href);
+    assert.equal(sitemap.status(), 200);
+    assert.deepEqual(Array.from((await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g), ([, url]) => url), urls);
+    const robots = await staticPage.request.get(new URL('robots.txt', home).href);
+    assert.equal(robots.status(), 200);
+    assert.match(await robots.text(), /^Sitemap: https:\/\/trainyobrain\.com\/sitemap\.xml$/m);
+  } finally {
+    await staticPage.close();
+    await playPage.close();
+  }
+}
+
 async function checkLocalHosting(browser, dist, base) {
   const rootSite = createServer(dist, '/');
   await new Promise((resolve) => rootSite.listen(0, '127.0.0.1', resolve));
   try {
-    await checkHosting(browser, `http://127.0.0.1:${rootSite.address().port}/`, true);
-    await checkHosting(browser, new URL('/trainyobrain/', base).href, true);
+    for (const home of [`http://127.0.0.1:${rootSite.address().port}/`, new URL('/trainyobrain/', base).href]) {
+      await checkHosting(browser, home, true);
+      await checkGameGuides(browser, home);
+    }
   } finally {
     rootSite.close();
   }
@@ -3139,12 +3343,26 @@ async function checkGridSound(browser, base, screenshots) {
     assert.equal(pitches[0], 523, 'a fresh GridSum selection starts at the first pitch');
     assert(pitches.every((pitch, i) => i === 0 || pitch > pitches[i - 1]), 'GridSum picks climb through the banking click');
     let noteCount = await expectNotes(page, offset + group.length, [523, 659]);
+    const total = page.getByRole('combobox', { name: 'Total', exact: true });
     if (width === 1440) {
       const groupOutput = await page.evaluate(() => window.audioOutputs.length - 1);
       await activate(page.locator('[data-tile]:not([disabled])').first());
       noteCount = await expectNotes(page, noteCount, [523]);
       assert.equal(await page.evaluate((index) => window.audioOutputs[index].disconnected, groupOutput), false,
         'starting the next group does not cut off the previous confirmation');
+      await total.focus();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      noteCount = await expectNotes(page, noteCount, [392, 330]);
+      const firstCue = await page.locator('.answer-status .retry-icon').elementHandle();
+      await page.keyboard.press('Space');
+      await page.keyboard.press('Escape');
+      assert(await firstCue.evaluate((icon) => icon.isConnected), 'cancelling keeps the previous retry cue');
+      assert.equal(await notesPlayed(page), noteCount, 'opening and cancelling do not play a cue');
+      await page.keyboard.press('Space');
+      await page.keyboard.press('Enter');
+      noteCount = await expectNotes(page, noteCount, [392, 330]);
+      assert.equal(await firstCue.evaluate((icon) => icon.isConnected), false, 'same total confirmation restarts the cue');
     }
     const boardTop = () => page.locator('.board').evaluate((el) => el.getBoundingClientRect().top + scrollY);
     const beforeMute = await boardTop();
@@ -3164,7 +3382,6 @@ async function checkGridSound(browser, base, screenshots) {
     if (width === 1440 || width === 390) {
       await page.screenshot({ path: path.join(screenshots, `sound-after-arcade-${width}.png`), fullPage: true });
     }
-    const total = page.getByRole('combobox', { name: 'Total', exact: true });
     await total.selectOption(String(values.reduce((sum, tile) => sum + tile, 0)));
     await page.getByRole('button', { name: 'Replay animation' }).click();
     await assertSound(false);
@@ -3446,6 +3663,16 @@ async function run() {
       newPage: (options) => actualBrowser.newPage({ storageState, ...options }),
       newContext: (options) => actualBrowser.newContext({ storageState, ...options }),
     };
+    if (process.argv.includes('--lobby-play-bar-only')) {
+      await checkLobbyPlayBar(browser, home);
+      console.log('Lobby Play bar checks passed.');
+      return;
+    }
+    if (process.argv.includes('--retry-only')) {
+      await checkRetryCue(browser, home);
+      console.log('Wrong-answer cue checks passed.');
+      return;
+    }
     if (process.argv.includes('--array-multiply-only')) {
       await require('./array-multiply.cjs')(browser, base, screenshots);
       console.log('Array Multiply checks passed.');
@@ -3526,6 +3753,8 @@ async function run() {
     if (!playersOnly) {
       await checkHeaderAndQuicksum(browser, base);
       if (headerOnly) return;
+      await checkLobbyPlayBar(browser, home);
+      await checkRetryCue(browser, home);
       await checkLobbyFeedback(browser, base, screenshots);
       await checkGameRules(browser, base, screenshots);
       await require('./most-played.cjs')(browser, flightHome, screenshots);
@@ -3724,13 +3953,13 @@ async function run() {
         assert.equal(await pickerValue(page, totalLabel), 1);
         assert.equal(await totalStatus.textContent(), '', 'closed-menu arrows must not check');
         await page.keyboard.press('Enter');
-        assert.equal(await totalStatus.textContent(), 'Try adding again.');
+        assert.equal((await totalStatus.textContent()).trim(), 'Try again!');
         assert(await total.evaluate((select) => select === document.activeElement), 'wrong answer keeps focus');
         await page.keyboard.press('2');
         assert.equal(await pickerValue(page, totalLabel), 2);
         assert.equal(await totalStatus.textContent(), '', 'closed-menu typing must not check');
         await page.keyboard.press('Tab');
-        assert.equal(await totalStatus.textContent(), 'Try adding again.');
+        assert.equal((await totalStatus.textContent()).trim(), 'Try again!');
         await total.selectOption('');
         assert.equal(await totalStatus.textContent(), '', 'the empty option must not check');
         await total.focus();
@@ -3740,7 +3969,7 @@ async function run() {
         assert.equal(await totalStatus.textContent(), '', 'cancelling the open menu must not check');
         await page.keyboard.press('Space');
         await page.keyboard.press('Enter');
-        assert.equal(await totalStatus.textContent(), 'Try adding again.', 'confirming the same pending number in the menu checks it');
+        assert.equal((await totalStatus.textContent()).trim(), 'Try again!', 'confirming the same pending number in the menu checks it');
         await total.selectOption('');
       }
 
@@ -3841,7 +4070,7 @@ async function run() {
         assert.equal(await page.getByRole('timer').textContent(), '0:01', 'first picker use starts the board clock');
         const beforeIncorrect = await playPosition(page, '.actions');
         await total.selectOption(String(answer + 1));
-        await page.getByText('Try adding again.', { exact: true }).waitFor();
+        await page.getByText('Try again!', { exact: true }).waitFor();
         assert.equal(await pickerValue(page, totalLabel), answer + 1, 'wrong total remains selected');
         assert.deepEqual(await playPosition(page, '.actions'), beforeIncorrect, 'incorrect answer moved the actions');
         await total.selectOption(String(answer));
