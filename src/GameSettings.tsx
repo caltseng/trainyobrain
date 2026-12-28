@@ -1,10 +1,26 @@
 import { useId, useState } from 'react';
+import { arrayMaximumPresets, isArrayMaximum, type ArrayMaximum } from './array-multiply.ts';
 import { levels, modes, type Level, type Mode } from './board.ts';
 import { bondLayouts, bondMaximumPresets, isBondLayout, type BondSettings } from './number-bonds.ts';
 import type { Preferences } from './profile.ts';
 import { addendCounts, defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode, type FrameMode, type FrameSize } from './ten-frame.ts';
 import { maxWordLength, minWordLength } from './wordmix.ts';
+
+export function ArrayMultiplySettings({ value, onChange }: { value: ArrayMaximum; onChange: (value: ArrayMaximum) => void }) {
+  return (
+    <label>
+      Max number
+      <select value={value} onChange={(event) => {
+        const maximum = Number(event.target.value);
+        if (!isArrayMaximum(maximum)) throw new Error(`Unknown Array Multiply maximum: ${maximum}`);
+        onChange(maximum);
+      }}>
+        {arrayMaximumPresets.map((maximum) => <option key={maximum}>{maximum}</option>)}
+      </select>
+    </label>
+  );
+}
 
 export function WordMixSettings({ value, onChange }: { value: number; onChange: (value: number) => void }) {
   return (

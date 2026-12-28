@@ -74,6 +74,12 @@ The timer starts when each frame appears. A correct answer briefly celebrates, s
 
 Count from 1 to 10 and choose the number that fills the middle blank: in **3, ?, 5**, pick **4**. A wrong answer lets you try the same puzzle again. Play in Practice, choose a round count in Arcade, or open `?game=missing-number` directly. Completed Arcade runs appear in Stats under **Numbers 1 to 10**.
 
+## Array Multiply
+
+Count the rows and the dots in each row. Fill the two factor slots in either order, then choose the total. For two rows with three dots each, both **2 × 3 = 6** and **3 × 2 = 6** work. Try again without losing a correct choice. A completed equation briefly celebrates before the next array appears.
+
+**Max number** sets the largest factor in Practice and Arcade: **5** by default, **9**, or **12**. The total can be larger than the maximum (up to 144). The setting is saved per player, and Arcade records are compared only at the same maximum. Use the lobby or open `?game=array-multiply` for Practice. Choices work with touch, clicks, or Tab and Enter.
+
 ## Number Bonds
 
 At the direct link, press **Start** to reveal the board. Play launched from the home page begins immediately. The default is five tiles with a maximum value of 10. Select the three tiles in any order whose values satisfy `a + b = c`. All tiles start neutral; only the child's selections are highlighted. There is exactly one unordered triple of distinct positions that forms a bond.

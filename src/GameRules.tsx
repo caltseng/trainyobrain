@@ -32,6 +32,11 @@ const rules: Record<GameId, readonly string[]> = {
     'Count up by one to find the number that goes in the blank.',
     'Example: In 3, ?, 5, pick 4.',
   ],
+  multiply: [
+    'Count the rows and the dots in each row. Pick either count first, then the other.',
+    'Pick the total number of dots to finish the equation.',
+    'Example: For two rows with four dots each, pick 2, 4, and 8, or 4, 2, and 8.',
+  ],
 };
 
 const GameClock = createContext(() => performance.now());

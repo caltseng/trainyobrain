@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
-import { BondSettings, FrameSettings, GridSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
+import { ArrayMultiply } from './ArrayMultiply.tsx';
+import { readArrayProfile, saveArrayMaximum } from './array-multiply.ts';
+import { ArrayMultiplySettings, BondSettings, FrameSettings, GridSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { GameRules, GameWithRules } from './GameRules.tsx';
 import { GridSum } from './GridSum.tsx';
@@ -31,6 +33,7 @@ const games = {
   quicksum: { tiles: ['1', '+', '4', '?'], hint: 'Add fast, pick the total' },
   wordmix: { tiles: ['X', 'M', 'I'], hint: 'Use the clue to make a word' },
   missing: { tiles: ['3', '?', '5'], hint: 'Find the missing number' },
+  multiply: { tiles: ['', '', '', '', '', ''], hint: 'Match the dots to a multiplication' },
 };
 const roundsError = 'Enter a whole number of rounds from 1 to 99.';
 const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
@@ -88,6 +91,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
   const [bonds, setBonds] = useState(() => readBondProfile().settings);
   const [quicksum, setQuicksum] = useState(defaultQuicksumSettings);
   const [wordmix, setWordMix] = useState(defaultWordMixMaximum);
+  const [multiply, setMultiply] = useState(readArrayProfile);
   const [error, setError] = useState('');
   const [saveWarning, setSaveWarning] = useState('');
   const [playerMessage, setPlayerMessage] = useState('');
@@ -173,6 +177,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
     setGrid(readProfile().preferences);
     setFrame(readFrameProfile());
     setBonds(readBondProfile().settings);
+    setMultiply(readArrayProfile());
     setSaveWarning('');
     setError('');
   }
@@ -211,6 +216,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
       case 'bonds': return saveBondProfile({ settings: bonds, best: readBondProfile().best });
       case 'quicksum':
       case 'missing':
+      case 'multiply':
       case 'wordmix': return true;
     }
   }
@@ -224,6 +230,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
       quicksum: `quicksum:${quicksum.addends}:${quicksum.maximum}`,
       wordmix: `wordmix:${wordmix}`,
       missing: missingNumberCategory,
+      multiply: `multiply:${multiply.maximum}`,
     };
     run.current = { category: categories[game], times: [] };
     setCompleted(0);
@@ -278,6 +285,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
           {game === 'quicksum' && <Quicksum initialSettings={quicksum} arcade={play && { ...play, settings: quicksum }} />}
           {game === 'wordmix' && <WordMix initialSettings={wordmix} arcade={play && { ...play, settings: wordmix }} />}
           {game === 'missing' && <MissingNumber practice arcade={play && { ...play, settings: undefined }} />}
+          {game === 'multiply' && <ArrayMultiply initialSettings={multiply.maximum} arcade={play && { ...play, settings: multiply.maximum }} />}
         </GameWithRules>
       </>
     );
@@ -304,9 +312,13 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
           if (problem === error) alert.current?.focus();
           return;
         }
-        if (mode === 'arcade') {
-          startArcade();
-        } else if (!saveRegularSettings()) setSaveWarning(cannotSave);
+        if (game === 'multiply') {
+          const saved = saveArrayMaximum(multiply.maximum);
+          if (saved && multiply.warning) setMultiply({ ...multiply, warning: '' });
+          setSaveWarning(saved ? '' : cannotSave);
+        }
+        if (mode === 'arcade') startArcade();
+        else if (!saveRegularSettings()) setSaveWarning(cannotSave);
         prepare();
         setPlayerMessage('');
         setPlaying(true);
@@ -373,6 +385,8 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
                 {game === 'bonds' && <BondSettings value={bonds} onChange={setBonds} />}
                 {game === 'quicksum' && <QuicksumSettings value={quicksum} onChange={setQuicksum} />}
                 {game === 'wordmix' && <WordMixSettings value={wordmix} onChange={setWordMix} />}
+                {game === 'multiply' && <ArrayMultiplySettings value={multiply.maximum}
+                  onChange={(maximum) => setMultiply({ ...multiply, maximum })} />}
               </fieldset>
             </details>}
           </div>}
@@ -382,6 +396,7 @@ export function TrainingHome({ onActiveGame }: { onActiveGame: (id?: string) => 
             <GameSoundToggle />
           </div>
           <GameSoundWarning />
+          {game === 'multiply' && multiply.warning && <p className="lobby-save-warning" role="status">{multiply.warning}</p>}
           {saveWarning && <p className="lobby-save-warning" role="status">{saveWarning}</p>}
         </div>
       </form>
