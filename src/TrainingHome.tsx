@@ -24,7 +24,7 @@ import { playerSettings, type PlayMode } from './player-settings.ts';
 import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, secondsLabel } from './timing.ts';
 import { PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
-import { currentPlayer, newId, playerStorage } from './players.ts';
+import { animatedPreviewsFlightKey, currentPlayer, newId, playerStorage } from './players.ts';
 
 const games = {
   grid: { tiles: ['7', '2', '5', '3', '8', '1', '9', '4', '6'], hint: 'Find 10s to lock in' },
@@ -45,11 +45,24 @@ function firstGame() {
 
 function loadFlight() {
   if (currentPlayer()?.grade) return { enabled: false, warning: '' };
+  return loadFlightPreference(readMostPlayedFlight);
+}
+
+function loadFlightPreference(read: () => boolean) {
   try {
-    return { enabled: readMostPlayedFlight(), warning: '' };
+    return { enabled: read(), warning: '' };
   } catch {
     return { enabled: false, warning: flightWarning };
   }
+}
+
+function loadAnimatedPreviews() {
+  return loadFlightPreference(() => {
+    const saved = playerStorage().getItem(animatedPreviewsFlightKey);
+    if (saved === null || saved === 'off') return false;
+    if (saved === 'on') return true;
+    throw new Error('Invalid Animated game previews setting');
+  });
 }
 
 function loadSettings(): LobbySettings & { store: ReturnType<typeof playerSettings>; warning: string } {
@@ -131,6 +144,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   const settingsGrade = useRef(currentPlayer()?.grade);
   const [playing, setPlaying] = useState(false);
   const [flight, setFlight] = useState(loadFlight);
+  const [animatedPreviews, setAnimatedPreviews] = useState(loadAnimatedPreviews);
   const rounds = settings.rounds[game];
   const hasGameSettings = game !== 'missing' && game !== 'firstletter';
   const [customizing, setCustomizing] = useState(false);
@@ -178,6 +192,15 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
       setFlight({ enabled, warning: '' });
     } catch {
       setFlight((previous) => ({ ...previous, warning: flightWarning }));
+    }
+  }
+
+  function changeAnimatedPreviews(enabled: boolean) {
+    try {
+      playerStorage().setItem(animatedPreviewsFlightKey, enabled ? 'on' : 'off');
+      setAnimatedPreviews({ enabled, warning: '' });
+    } catch {
+      setAnimatedPreviews((previous) => ({ ...previous, warning: flightWarning }));
     }
   }
 
@@ -256,6 +279,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   function loadPlayerSettings() {
     reset();
     setFlight(loadFlight());
+    setAnimatedPreviews(loadAnimatedPreviews());
     const player = currentPlayer();
     const samePlayer = settingsPlayer.current === player?.id;
     const gradeChanged = samePlayer && settingsGrade.current !== player?.grade;
@@ -411,6 +435,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   const visibleGames = mixed ? [...featured, ...lobbyGameIds.filter((id) => !featured.includes(id))] : shelf.games;
   const difficulty = lobbyDifficulty(game, settings, store);
   const selectedDifficulty = difficulty.find((preset) => preset.selected);
+  const preferenceWarning = flight.warning || animatedPreviews.warning;
 
   return (
     <section className="training-home" aria-labelledby="training-lobby">
@@ -418,12 +443,13 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
         <div className="training-brand">
           <img className="training-brand-mark" src="./brand/trainyobrain-mark.svg" width="52" height="52" alt="" />
           <img className="training-brand-wordmark" src="./brand/trainyobrain-wordmark.svg" width="252" height="32" alt="" />
-          <LobbyMenu mostPlayed={grade ? undefined : flight.enabled} onMostPlayedChange={changeFlight} />
+          <LobbyMenu mostPlayed={grade ? undefined : flight.enabled} onMostPlayedChange={changeFlight}
+            animatedPreviews={animatedPreviews.enabled} onAnimatedPreviewsChange={changeAnimatedPreviews} />
         </div>
         <h2 id="training-lobby" ref={lobbyHeading} tabIndex={-1}>Small games. <span>Big play.</span></h2>
         <PlayerBar onChange={loadPlayerSettings} message={playerMessage} />
         {entryWarning && <p className="lobby-save-warning" role="status">{entryWarning}</p>}
-        {flight.warning && <p className="lobby-save-warning" role="status">{flight.warning}</p>}
+        {preferenceWarning && <p className="lobby-save-warning" role="status">{preferenceWarning}</p>}
       </div>
       <form className="lobby-form" noValidate onChange={() => setError('')} onSubmit={(event) => {
         event.preventDefault();
@@ -440,7 +466,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
       }}>
         <div className="game-hero" data-game={game}>
           <div className="game-hero-preview" aria-hidden="true">
-            <GameplayPicture key={game} game={game} playing decorative />
+            {animatedPreviews.enabled ? <GameplayPicture key={game} game={game} playing decorative /> : <GameArt game={game} />}
           </div>
           <div className="game-hero-copy" aria-live="polite" aria-atomic="true">
             <h3 ref={setupHeading} tabIndex={-1}>{gameCatalog[game].name}</h3>

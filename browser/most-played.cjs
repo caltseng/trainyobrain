@@ -116,7 +116,9 @@ async function checkMixedRow(browser, home, screenshots) {
         await last.waitFor();
         assert.deepEqual(await ids(mixed), first('missing', 'quicksum', 'grid', 'wordmix', 'bonds'));
         await menu(page).click();
-        assert.equal(await page.getByText('Display options', { exact: true }).count(), 0);
+        await page.getByText('Display options', { exact: true }).click();
+        assert(await page.getByRole('checkbox', { name: 'Animated game previews' }).isVisible());
+        assert.equal(await page.getByRole('checkbox', { name: 'Most played' }).count(), 0);
         await page.keyboard.press('Escape');
         assert.deepEqual(await ids(mixed), first('missing', 'quicksum', 'grid', 'wordmix', 'bonds'));
         await mixed.locator('label[data-game=grid]').click();

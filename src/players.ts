@@ -7,10 +7,11 @@ import { isGrade, type Grade } from './grades.ts';
 export const playersKey = 'trainyobrain.players.v1';
 export const gameSettingsKey = 'trainyobrain.game-settings.v1';
 export const mostPlayedFlightKey = 'trainyobrain.most-played-flight.v1';
+export const animatedPreviewsFlightKey = 'trainyobrain.animated-previews-flight.v1';
 export const playHistoryKey = 'trainyobrain.play-history.v1';
 export const firstLetterPlayHistoryKey = 'trainyobrain.first-letter-play-history.v1';
 export const arrayMultiplyPlayHistoryKey = 'trainyobrain.array-multiply-play-history.v1';
-const profileOnlyKeys = [mostPlayedFlightKey, playHistoryKey, firstLetterPlayHistoryKey, arrayMultiplyPlayHistoryKey] as const;
+const profileOnlyKeys = [mostPlayedFlightKey, animatedPreviewsFlightKey, playHistoryKey, firstLetterPlayHistoryKey, arrayMultiplyPlayHistoryKey] as const;
 // Keys saved before profiles existed. They are never moved or rewritten: with no players they are
 // used as before, and a first player who takes the existing times simply owns them.
 const dataKeys = [

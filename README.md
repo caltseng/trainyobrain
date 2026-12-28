@@ -98,6 +98,8 @@ When you keep earlier guest data, some older saves include difficulty settings e
 
 **Most played** is on by default for guests and General profiles. After three play sessions in the past 28 days, it reorders the full game picker for that player. A finished Arcade run counts once; in Practice, only the first solved puzzle per visit counts. Turn it off under **Menu → Display options**. It doesn't replace grade suggestions.
 
+The lobby shows still game artwork by default. Turn on **Animated game previews** under **Menu → Display options** to see gameplay in the lobby preview. The choice is saved in this browser for the current player and does not affect **How to play**.
+
 ## Replay and track progress
 
 After an Arcade run, **Play again** starts a fresh run with the same settings, and **Pick another game** returns to the lobby. Use **Switch player** to hand off the same game with the next player's settings or let them choose a different game.
