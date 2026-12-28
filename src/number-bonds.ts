@@ -37,6 +37,22 @@ export function petalGeometry(count: number) {
   return { width, length, radius: inner + length / 2, inner };
 }
 
+export function petalStyles(count: number) {
+  const { width, length, radius, inner } = petalGeometry(count);
+  return {
+    board: { '--petal-size': width, '--petal-length': length, '--flower-center': inner * 1.7 },
+    tile(index: number) {
+      const angle = index * 360 / count;
+      const radians = angle * Math.PI / 180;
+      return {
+        '--angle': `${angle}deg`,
+        left: `${(0.5 + radius * Math.sin(radians)) * 100}%`,
+        top: `${(0.5 - radius * Math.cos(radians)) * 100}%`,
+      };
+    },
+  };
+}
+
 // Layout is read separately: profiles saved before it existed have none and load as Rows.
 export function validBondSettings(value: unknown): value is BondPuzzle {
   return (

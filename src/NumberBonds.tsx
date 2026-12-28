@@ -10,7 +10,7 @@ import {
   bondCategory,
   bondSettingsError,
   generateBonds,
-  petalGeometry,
+  petalStyles,
   readBondProfile,
   recordBond,
   selectBondTile,
@@ -55,20 +55,8 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   const tileCount = profile.settings.tiles;
   const petals = profile.settings.layout === 'petals';
   const columns = tileCount <= 4 ? tileCount : Math.ceil(tileCount / 2);
-  const flower = petalGeometry(tileCount);
-  const percent = (fraction: number) => `${fraction * 100}%`;
-  const boardStyle = petals
-    ? { '--petal-size': flower.width, '--petal-length': flower.length, '--flower-center': flower.inner * 1.7 }
-    : { '--columns': columns };
-  const petalStyle = (index: number) => {
-    const angle = (index * 360) / tileCount;
-    const radians = (angle * Math.PI) / 180;
-    return {
-      '--angle': `${angle}deg`,
-      left: percent(0.5 + flower.radius * Math.sin(radians)),
-      top: percent(0.5 - flower.radius * Math.cos(radians)),
-    } as CSSProperties;
-  };
+  const flower = petalStyles(tileCount);
+  const boardStyle = petals ? flower.board : { '--columns': columns };
 
   useLayoutEffect(() => {
     currentRound.current = round;
@@ -189,7 +177,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
                 className="tile"
                 key={index}
                 data-tile={index}
-                style={petals ? petalStyle(index) : undefined}
+                style={petals ? flower.tile(index) : undefined}
                 aria-label={`${value}, tile ${index + 1}`}
                 aria-pressed={round.selected.includes(index)}
                 disabled={round.solved}

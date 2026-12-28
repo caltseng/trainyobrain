@@ -1,13 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
 import { ArrayMultiply } from './ArrayMultiply.tsx';
 import { arrayArcadeCategory } from './array-multiply.ts';
 import { LobbyCustomize, type LobbySettings } from './LobbyCustomize.tsx';
 import { lobbyDifficulty } from './lobby-difficulty.ts';
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
-import { GameplayPicture, GameRules, GameWithRules } from './GameRules.tsx';
+import { GameRules, GameWithRules } from './GameRules.tsx';
 import { gradeSuggestions } from './grades.ts';
 import { GridSum } from './GridSum.tsx';
+import { LivingArtwork } from './LivingArtwork.tsx';
 import { LobbyMenu } from './LobbyMenu.tsx';
 import { flightWarning, historyWarning, mixedRow, mostPlayed, playSession, readMostPlayedFlight, saveMostPlayedFlight } from './most-played.ts';
 import { NumberBonds } from './NumberBonds.tsx';
@@ -96,6 +97,23 @@ function GameArt({ game }: { game: GameId }) {
       ))}
     </span>
   );
+}
+
+const motionQuery = '(prefers-reduced-motion: no-preference)';
+
+function subscribeToMotion(onChange: () => void) {
+  const media = window.matchMedia(motionQuery);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
+function allowsMotion() {
+  return window.matchMedia(motionQuery).matches;
+}
+
+function HeroArtwork({ game, enabled }: { game: GameId; enabled: boolean }) {
+  const canAnimate = useSyncExternalStore(subscribeToMotion, allowsMotion);
+  return enabled && canAnimate ? <LivingArtwork key={game} game={game} /> : <GameArt game={game} />;
 }
 
 function ArcadeProgress({ completed, rounds }: { completed: number; rounds: number }) {
@@ -466,7 +484,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
       }}>
         <div className="game-hero" data-game={game}>
           <div className="game-hero-preview" aria-hidden="true">
-            {animatedPreviews.enabled ? <GameplayPicture key={game} game={game} playing decorative /> : <GameArt game={game} />}
+            <HeroArtwork game={game} enabled={animatedPreviews.enabled} />
           </div>
           <div className="game-hero-copy" aria-live="polite" aria-atomic="true">
             <h3 ref={setupHeading} tabIndex={-1}>{gameCatalog[game].name}</h3>
