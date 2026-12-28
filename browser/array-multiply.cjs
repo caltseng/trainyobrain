@@ -15,6 +15,7 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
   ];
   for (const { width, height, scale, rows, columns, maximum, order, count = 6, arcade = false, screenshot } of cases) {
     const touch = width < 500;
+    const muted = width === 390;
     const page = await browser.newPage({
       viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch,
       reducedMotion: touch ? 'reduce' : 'no-preference',
@@ -24,6 +25,17 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
       const activate = (locator) => touch ? locator.tap() : locator.click();
       await page.addInitScript((sample) => { Math.random = () => sample; },
         ((rows - 1) * maximum + columns - 0.5) / (maximum * maximum));
+      await page.addInitScript(() => {
+        const start = OscillatorNode.prototype.start;
+        window.arrayMultiplyNotes = [];
+        OscillatorNode.prototype.start = function (...args) {
+          start.apply(this, args);
+          window.arrayMultiplyNotes.push(this.frequency.value);
+        };
+      });
+      const expectNotes = async (...notes) => {
+        assert.deepEqual(await page.evaluate(() => window.arrayMultiplyNotes.splice(0)), muted ? [] : notes);
+      };
       const game = page.getByRole('region', { name: 'What multiplication matches?' });
       const board = game.getByRole('list', { name: 'Rows', exact: true });
       const equation = game.getByRole('group', { name: 'Equation' });
@@ -89,7 +101,10 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
         assert(visibleOutline, 'dots have a contrasting outline in forced colors');
         await page.emulateMedia({ forcedColors: 'none' });
       }
-      assert(await game.getByRole('switch', { name: 'Sound' }).isVisible());
+      const sound = game.getByRole('switch', { name: 'Sound' });
+      assert(await sound.isVisible());
+      if (muted) await activate(sound);
+      assert.equal(await sound.isChecked(), !muted);
       assert.match(await equation.innerText(), /\?\s*×\s*\?\s*=\s*\?/);
       assert(await fits());
       const originalBank = await bank();
@@ -142,6 +157,7 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
       } else {
         await activate(wrong('First factor', [rows, columns]));
         await status.getByText('Try again!').waitFor();
+        await expectNotes(392, 330);
         await unchanged();
         const firstFactor = option('First factor', order[0]);
         if (arcade) {
@@ -157,20 +173,25 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
         }
       }
       await status.getByText(`${order[0]} accepted. Choose the second factor.`, { exact: true }).waitFor({ state: 'attached' });
+      await expectNotes(523);
       await unchanged();
       await activate(wrong('Second factor', [order[1]]));
       await status.getByText('Try again!').waitFor();
+      await expectNotes(392, 330);
       await unchanged();
       assert.match(await equation.innerText(), new RegExp(`^${order[0]}\\s*×\\s*\\?\\s*=\\s*\\?$`));
       await activate(option('Second factor', order[1]));
       await status.getByText(`${order[1]} accepted. Choose the total.`, { exact: true }).waitFor({ state: 'attached' });
+      await expectNotes(659);
       await unchanged();
       await activate(wrong('Total', [rows * columns]));
       await status.getByText('Try again!').waitFor();
+      await expectNotes(392, 330);
       await unchanged();
       assert.match(await equation.innerText(), new RegExp(`^${order[0]}\\s*×\\s*${order[1]}\\s*=\\s*\\?$`));
       await activate(option('Total', rows * columns));
       await status.getByText(`Nice! ${order[0]} × ${order[1]} = ${rows * columns}`, { exact: true }).waitFor();
+      await expectNotes(523, 659, 784);
       await unchanged(true);
       if (width === 390) {
         await page.waitForFunction(() => {
