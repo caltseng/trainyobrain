@@ -58,7 +58,7 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       assert(await page.getByRole('radio', { name: 'Quicksum', exact: true }).isChecked());
       assert(await page.getByRole('radio', { name: 'Arcade', exact: true }).isChecked());
       await page.screenshot({ path: path.join(screenshots, `wordmix-after-${width}.png`), fullPage: true });
-      if (touch) await activate(page.getByRole('button', { name: 'See all', exact: true }));
+      if (touch) await activate(page.getByRole('button', { name: 'See all' }));
       const choice = page.getByRole('radio', { name: 'WordMix', exact: true });
       await activate(choice.locator('..'));
       assert(await choice.isChecked());

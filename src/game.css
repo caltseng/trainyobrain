@@ -1024,7 +1024,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 720px) {
-  .game-shelf .game-shelf-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .game-shelf-compact .game-shelf-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .game { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
   .game:has(.training-home) { width: calc(100% - 32px); }
   .board { gap: 6px; }

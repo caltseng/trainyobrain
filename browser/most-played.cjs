@@ -81,6 +81,7 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
         localStorage.setItem(key, JSON.stringify(Array.from({ length: 3 }, (_, index) => ({ game, date: Date.now() - index }))));
       }, { key: 'trainyobrain.first-letter-play-history.v1', game: selected });
       await expansion.focus();
+      assert(await expansion.evaluate((button) => button.matches(':focus-visible')));
       await page.keyboard.press('Enter');
       assert.equal(await collapse.getAttribute('aria-expanded'), 'true');
       assert.deepEqual(await names(), order);
