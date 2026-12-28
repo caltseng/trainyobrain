@@ -621,7 +621,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 .lobby-menu-list[hidden] { display: none; }
 .lobby-menu-list:has(.lobby-about[open]) { width: min(20rem, calc(100vw - 32px)); box-sizing: border-box; }
-.game .lobby-about summary { padding-inline: 12px; color: var(--tyb-lime); }
+.game .lobby-about summary, .game .lobby-flights summary { padding-inline: 12px; color: var(--tyb-lime); }
+.lobby-flights label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px; }
 .lobby-about p { margin: 0 12px 4px; color: var(--tyb-muted); }
 .lobby-about ul { margin: 0; padding: 0; list-style: none; }
 .lobby-menu-list a { display: flex; align-items: center; min-height: 44px; padding-inline: 12px; color: var(--tyb-lime); font-weight: 750; overflow-wrap: anywhere; }
@@ -806,11 +807,17 @@ svg.arcade-runner { width: 28px; height: 28px; }
 [data-game=wordmix] .game-art span:nth-child(2) { background: #ffdf85; transform: rotate(-9deg); }
 
 .lobby-form .game-shelf {
+  margin-block: 6px 2px;
+}
+.game-shelf-tiles {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: clamp(3px, (100% - 308px) / 6, 12px);
-  margin-block: 6px 2px;
 }
+.game-shelf-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.game-shelf-header h3 { margin: 0; font-size: 1rem; }
+.game-shelf-compact .game-shelf-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.game-shelf-compact .game-shelf-tiles label:nth-of-type(n+6) { display: none; }
 .game-shelf label {
   position: relative;
   display: grid;
@@ -1015,6 +1022,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 720px) {
+  .game-shelf-flight .game-shelf-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .game-shelf-compact .game-shelf-tiles label:nth-of-type(n+5) { display: none; }
   .game { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
   .game:has(.training-home) { width: calc(100% - 32px); }
   .board { gap: 6px; }
@@ -1055,7 +1064,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 
 /* Seven 44px targets and six 3px gaps require 326px. */
 @container (width < 326px) {
-  .lobby-form .game-shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .game-shelf-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 }
 
 @media (max-width: 340px) {

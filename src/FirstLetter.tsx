@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ArcadePlay } from './arcade.ts';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
-import { useGameClock, useGamePaused } from './GameRules.tsx';
+import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import { drawFirstLetter } from './first-letter.ts';
 import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
@@ -12,6 +12,7 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
   const { play, cancel } = useGameSound();
   const gameNow = useGameClock();
   const paused = useGamePaused();
+  const practiceComplete = usePracticeComplete();
   const [prompt, setPrompt] = useState(() => drawFirstLetter(new Set()));
   const [retries, setRetries] = useState(0);
   const [elapsed, setElapsed] = useState<number | null>(null);
@@ -83,7 +84,7 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
             disabled={!ready || solved} data-correct={solved && choice === prompt.answer}
             onPointerDown={() => { pressedPrompt.current = prompt; }}
             onClick={(event) => {
-              if (!ready || solved || (event.detail !== 0 && pressedPrompt.current !== prompt)) return;
+              if (!ready || solved || paused || (event.detail !== 0 && pressedPrompt.current !== prompt)) return;
               if (choice !== prompt.answer) {
                 setRetries((count) => count + 1);
                 play('retry');
@@ -91,7 +92,8 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
               }
               const duration = timeSince(started.current, gameNow());
               setElapsed(duration);
-              arcade?.onComplete(duration);
+              if (arcade) arcade.onComplete(duration);
+              else practiceComplete?.();
               play('correct');
             }}>
             {choice}

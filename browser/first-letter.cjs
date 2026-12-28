@@ -87,6 +87,11 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       await activate(page.getByRole('button', { name: /^Quit/ }));
       await activate(page.getByRole('button', { name: 'Quit game', exact: true }));
       await page.locator('.training-home').waitFor();
+      if (width === 1440) {
+        assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.first-letter-play-history.v1') || '[]')
+          .map(({ game }) => game)), ['firstletter', 'firstletter'], 'one play per completed Arcade run or Practice entry');
+        assert.equal(await page.evaluate(() => localStorage.getItem('trainyobrain.play-history.v1')), null);
+      }
 
       const direct = new URL('?game=first-letter', home).href;
       if (width === 1440) {

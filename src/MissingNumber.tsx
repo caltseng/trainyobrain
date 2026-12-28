@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
-import { useGameClock, useGamePaused } from './GameRules.tsx';
+import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
@@ -14,6 +14,7 @@ export function MissingNumber({ arcade, practice = false }: { arcade?: ArcadePla
   const { play, cancel } = useGameSound();
   const gameNow = useGameClock();
   const paused = useGamePaused();
+  const practiceComplete = usePracticeComplete();
   const started = useRef(0);
   const firstChoice = useRef<HTMLButtonElement>(null);
   const choices = useRef<HTMLDivElement>(null);
@@ -52,7 +53,8 @@ export function MissingNumber({ arcade, practice = false }: { arcade?: ArcadePla
       return;
     }
     setFeedback('correct');
-    arcade?.onComplete(timeSince(started.current, gameNow()));
+    if (arcade) arcade.onComplete(timeSince(started.current, gameNow()));
+    else practiceComplete?.();
     play('correct');
   }
 

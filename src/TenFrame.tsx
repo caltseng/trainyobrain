@@ -3,7 +3,7 @@ import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { FrameSettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
-import { useGameClock, useGamePaused } from './GameRules.tsx';
+import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 import {
@@ -29,6 +29,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   const { play, cancel } = useGameSound();
   const gameNow = useGameClock();
   const paused = useGamePaused();
+  const practiceComplete = usePracticeComplete();
   const settings = arcade?.settings ?? initialSettings;
   const [profile, setProfile] = useState(() => ({ ...readFrameProfile(), ...settings }));
   const [frame, setFrame] = useState<Frame | null>(() => settings ? generateFrame(profile.mode, profile.size) : null);
@@ -93,6 +94,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
       return;
     }
     setAnswer(result);
+    practiceComplete?.();
     let best = false;
     if (arcade) arcade.onComplete(result.elapsed);
     else if (result.firstTry) {
