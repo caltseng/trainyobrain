@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const { customize } = require('./customize.cjs');
 
 module.exports = async function checkMissingNumber(browser, base, screenshots) {
   const home = new URL('/trainyobrain/', base).href;
@@ -72,7 +73,7 @@ module.exports = async function checkMissingNumber(browser, base, screenshots) {
       assert.notEqual(artBackground, 'rgba(0, 0, 0, 0)');
       await fits();
       if (width === 1440) await page.screenshot({ path: path.join(screenshots, 'missing-number-picker.png') });
-      await activate(page.getByText('Practice', { exact: true }).and(page.locator('.mode-picker span')));
+      await customize(page, (dialog) => activate(dialog.getByRole('radio', { name: 'Practice' }).locator('..')));
       await activate(page.getByRole('button', { name: "Let's play" }));
       await sequence.waitFor();
       const first = await blank();
@@ -122,10 +123,12 @@ module.exports = async function checkMissingNumber(browser, base, screenshots) {
       await activate(page.getByRole('button', { name: 'Quit', exact: true }));
       await activate(page.getByRole('button', { name: 'Quit game', exact: true }));
       if (width !== 320) continue;
-      await activate(page.getByText('Arcade', { exact: true }).and(page.locator('.mode-picker span')));
-      const rounds = page.locator('.lobby-rounds select');
-      assert.equal(await rounds.locator('option').last().getAttribute('value'), '99');
-      await rounds.selectOption('2');
+      await customize(page, async (dialog) => {
+        await activate(dialog.getByRole('radio', { name: 'Arcade' }).locator('..'));
+        const rounds = dialog.getByRole('combobox', { name: 'Rounds' });
+        assert.equal(await rounds.locator('option').last().getAttribute('value'), '99');
+        await rounds.selectOption('2');
+      });
       await activate(page.getByRole('button', { name: "Let's play" }));
       await sequence.waitFor();
       const arcadeFirst = await blank();
