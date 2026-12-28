@@ -218,9 +218,44 @@ async function checkGameRules(browser, base, screenshots) {
       });
       await page.goto(home);
       const hero = page.locator('.game-hero');
-      const preview = hero.locator('img');
+      const art = hero.locator('.game-hero-preview .game-art');
+      const preview = hero.locator('.game-hero-preview img');
+      const assertStaticHero = async (tiles) => {
+        await art.waitFor();
+        assert.deepEqual(await art.locator('span').allTextContents(), tiles);
+        assert.equal(await preview.count(), 0);
+        await assertFits(page, 'static lobby artwork');
+      };
+      await assertStaticHero(['1', '+', '4', '?']);
+      assert.deepEqual(requestedDemos, [], 'default lobby does not request gameplay media');
+      await page.screenshot({ path: path.join(screenshots, `hero-static-${width}.png`) });
+      const menu = page.getByRole('button', { name: 'Menu', exact: true });
+      const options = page.getByText('Display options', { exact: true });
+      const preference = page.getByRole('checkbox', { name: 'Animated game previews' });
+      const togglePreviews = async (wasEnabled) => {
+        if (touch) {
+          await menu.tap();
+          if (!await preference.isVisible()) await options.tap();
+          assert.equal(await preference.isChecked(), wasEnabled);
+          await preference.locator('..').tap();
+        } else {
+          await menu.press('Enter');
+          if (!await preference.isVisible()) await options.press('Enter');
+          await options.focus();
+          await page.keyboard.press('Tab'); // Most played
+          await page.keyboard.press('Tab');
+          assert(await preference.evaluate((element) => element === document.activeElement && element.matches(':focus-visible')));
+          assert.equal(await preference.isChecked(), wasEnabled);
+          await page.keyboard.press('Space');
+        }
+        assert.equal(await preference.isChecked(), !wasEnabled);
+        await page.keyboard.press('Escape');
+      };
+      await togglePreviews(false);
       await checkDemoImage(preview, home, 'quicksum', touch ? 'png' : 'gif');
       assert.deepEqual(requestedDemos, [`quicksum.${touch ? 'png' : 'gif'}`], 'only the selected hero demo is requested');
+      await page.reload();
+      await checkDemoImage(preview, home, 'quicksum', touch ? 'png' : 'gif');
       if (touch) await page.emulateMedia({ reducedMotion: 'no-preference' });
       const trigger = page.getByRole('button', { name: 'How to play', exact: true });
       const open = async (name, rule, keyboard = !touch) => {
@@ -281,7 +316,28 @@ async function checkGameRules(browser, base, screenshots) {
         assert(await page.getByRole('radio', { name, exact: true }).isChecked(), 'help does not switch games');
         if (touch) await page.emulateMedia({ reducedMotion: 'no-preference' });
       }
+      await togglePreviews(true);
+      await assertStaticHero(['', '', '', '', '', '']);
+      requestedDemos.length = 0;
+      await page.reload();
+      await assertStaticHero(['1', '+', '4', '?']);
+      assert.deepEqual(requestedDemos, [], 'opting out persists without requesting the hero GIF');
+      const [firstName, firstSlug, firstRule] = games[0];
+      const help = await open(firstName, firstRule);
+      await checkDemoImage(help.dialog.locator('.game-rules-demo img'), home, firstSlug, 'png');
+      await help.dialog.getByRole('button', { name: 'Play gameplay demo' }).click();
+      await checkDemoImage(help.dialog.locator('.game-rules-demo img'), home, firstSlug, 'gif');
+      await dismiss(help);
+      if (width === 1440) {
+        await page.evaluate(() => localStorage.setItem('trainyobrain.animated-previews-flight.v1', 'invalid'));
+        requestedDemos.length = 0;
+        await page.reload();
+        await assertStaticHero(['1', '+', '4', '?']);
+        assert.deepEqual(requestedDemos, [], 'invalid preference does not request the hero GIF');
+        assert(await page.getByText('Feature flights could not be loaded or saved.').isVisible());
+      }
       if (touch) {
+        await page.getByRole('radio', { name: 'Array Multiply', exact: true }).locator('..').click();
         await page.evaluate(() => window.scrollTo(0, 0));
         const box = await play.boundingBox();
         assert(box && box.y + box.height <= height, 'help keeps Play in the initial phone viewport');
