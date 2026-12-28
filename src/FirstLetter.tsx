@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ArcadePlay } from './arcade.ts';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
+import { RetryFeedback, useWrongAnswer } from './RetryFeedback.tsx';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import { drawFirstLetter } from './first-letter.ts';
@@ -14,7 +15,7 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
   const paused = useGamePaused();
   const practiceComplete = usePracticeComplete();
   const [prompt, setPrompt] = useState(() => drawFirstLetter(new Set()));
-  const [retries, setRetries] = useState(0);
+  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<string>();
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [imageStatus, setImageStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
@@ -50,7 +51,6 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
       if (arcade) used.current.add(prompt.word);
       focusNext.current = true;
       setPrompt(drawFirstLetter(arcade ? used.current : new Set([prompt.word])));
-      setRetries(0);
       setElapsed(null);
       setRevealed(false);
       setImageStatus('loading');
@@ -82,14 +82,16 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
         {prompt.choices.map((choice, index) => (
           <button key={index} type="button" ref={index === 0 ? firstChoice : undefined}
             disabled={!ready || solved} data-correct={solved && choice === prompt.answer}
+            data-retry={wrongAnswer?.value === choice || undefined}
             onPointerDown={() => { pressedPrompt.current = prompt; }}
             onClick={(event) => {
               if (!ready || solved || paused || (event.detail !== 0 && pressedPrompt.current !== prompt)) return;
               if (choice !== prompt.answer) {
-                setRetries((count) => count + 1);
+                retry(choice);
                 play('retry');
                 return;
               }
+              clearRetry();
               const duration = timeSince(started.current, gameNow());
               setElapsed(duration);
               if (arcade) arcade.onComplete(duration);
@@ -102,7 +104,7 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
       </div>
       <div className="frame-feedback" role="status" tabIndex={-1} ref={feedback}>
         {solved ? <><strong>Correct!</strong><span>{secondsLabel(elapsed)}</span></>
-          : retries > 0 ? <span key={retries} className="try-again">Try another letter.</span> : null}
+          : wrongAnswer && <RetryFeedback key={wrongAnswer.revision} />}
       </div>
     </section>
   );

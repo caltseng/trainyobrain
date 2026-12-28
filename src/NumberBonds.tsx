@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
+import { RetryFeedback } from './RetryFeedback.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { BondSettings as BondSettingsFields } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
@@ -40,6 +41,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   const [draft, setDraft] = useState(profile.settings);
   const savedDraftBase = useRef(profile.settings);
   const [round, setRound] = useState(() => settings ? newRound(generateBonds(profile.settings).values) : null);
+  const incorrect = !!round && !round.solved && round.selected.length === 3;
   const [error, setError] = useState('');
   const [elapsed, setElapsed] = useState(0);
   const [newBest, setNewBest] = useState(false);
@@ -175,6 +177,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
             className={`board bond-board correct-host${petals ? ' petal-board' : ''}`}
             role="group"
             aria-label="Number bond tiles"
+            data-retry={incorrect || undefined}
             ref={board}
             tabIndex={-1}
             style={boardStyle as CSSProperties}
@@ -237,8 +240,8 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
                 {newBest ? ` ★ ${bestLabel()}` : ''}
               </span>
             </>
-          ) : round?.selected.length === 3 ? (
-            <span className="try-again">Not quite. Tap a selected tile to change it, or pick three again.</span>
+          ) : incorrect ? (
+            <RetryFeedback />
           ) : round ? (
             `${round.selected.length} of 3 selected`
           ) : (

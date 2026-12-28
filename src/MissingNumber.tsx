@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
+import { RetryFeedback, useWrongAnswer } from './RetryFeedback.tsx';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import type { ArcadePlay } from './arcade.ts';
@@ -9,8 +10,8 @@ import { advanceDelay, preventRepeatActivation, timeSince } from './timing.ts';
 
 export function MissingNumber({ arcade, practice = false }: { arcade?: ArcadePlay<undefined>; practice?: boolean }) {
   const [puzzle, setPuzzle] = useState(() => arcade || practice ? generateMissingNumber() : null);
-  const [feedback, setFeedback] = useState<'retry' | 'correct' | null>(null);
-  const solved = feedback === 'correct';
+  const [solved, setSolved] = useState(false);
+  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<number>();
   const { play, cancel } = useGameSound();
   const gameNow = useGameClock();
   const paused = useGamePaused();
@@ -39,7 +40,7 @@ export function MissingNumber({ arcade, practice = false }: { arcade?: ArcadePla
     const timer = window.setTimeout(() => {
       advancing.current = true;
       cancel();
-      setFeedback(null);
+      setSolved(false);
       setPuzzle(generateMissingNumber(puzzle));
     }, advanceDelay);
     return () => window.clearTimeout(timer);
@@ -48,11 +49,12 @@ export function MissingNumber({ arcade, practice = false }: { arcade?: ArcadePla
   function pick(value: number) {
     if (!puzzle || solved || paused) return;
     if (value !== puzzle.answer) {
-      setFeedback('retry');
+      retry(value);
       play('retry');
       return;
     }
-    setFeedback('correct');
+    clearRetry();
+    setSolved(true);
     if (arcade) arcade.onComplete(timeSince(started.current, gameNow()));
     else practiceComplete?.();
     play('correct');
@@ -78,6 +80,7 @@ export function MissingNumber({ arcade, practice = false }: { arcade?: ArcadePla
           {puzzle.choices.map((value, index) => (
             <button key={index} type="button" ref={index === 0 ? firstChoice : undefined}
               aria-describedby="missing-sequence" disabled={solved} data-correct={solved && value === puzzle.answer}
+              data-retry={wrongAnswer?.value === value || undefined}
               onPointerDown={() => { pressedPuzzle.current = puzzle; }}
               onClick={(event) => {
                 if (event.detail === 0 || pressedPuzzle.current === puzzle) pick(value);
@@ -85,9 +88,8 @@ export function MissingNumber({ arcade, practice = false }: { arcade?: ArcadePla
           ))}
         </div>
         <div className="frame-feedback missing-feedback" role="status">
-          {feedback && <span className={solved ? undefined : 'try-again'}>
-            {solved ? `Nice! ${puzzle.start}, ${puzzle.answer}, ${puzzle.start + 2}.` : 'Try again!'}
-          </span>}
+          {solved ? <span>Nice! {puzzle.start}, {puzzle.answer}, {puzzle.start + 2}.</span>
+            : wrongAnswer && <RetryFeedback key={wrongAnswer.revision} />}
         </div>
       </> : <button type="button" className="primary" onClick={() => setPuzzle(generateMissingNumber())}>Start</button>}
     </section>

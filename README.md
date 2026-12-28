@@ -73,7 +73,7 @@ To refresh the screenshots, run `npm run build` followed by `node browser/screen
 
 ## Build and deploy
 
-`npm run build` writes a portable static site to `dist/`; `npm run preview` serves it locally. All build URLs are relative, and the app needs no API, accounts, or external runtime dependencies.
+`npm run build` writes a portable static site to `dist/`; `npm run preview` serves it locally. App URLs are relative, and the app needs no API, accounts, or external runtime dependencies. Social preview metadata uses absolute URLs on the standalone domain so crawlers can fetch the homepage and its share image.
 
 The Stats chart bundles Graphiti from the checked-in tarball. It is pinned to [the upstream build](https://github.com/caltseng/graphiti/actions/runs/51501133875) by commit and lockfile integrity. To update it, verify the new build artifact against its `provenance.json` and update the tarball, manifest, and lockfile together.
 
