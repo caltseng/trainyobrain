@@ -121,7 +121,9 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       const beforeWrong = await notesPlayed(page);
       await answer('ETACHER');
       const status = page.locator('.wordmix .frame-feedback');
-      await status.getByText('Not quite. Try another order.').waitFor();
+      await status.getByText('Try again!', { exact: true }).waitFor();
+      assert.equal(await page.getByRole('list', { name: 'Word slots' }).getAttribute('data-retry'), 'true');
+      assert.equal(await page.locator('.wordmix [data-retry]').count(), 1, 'do not mark individual letters');
       assert.equal((await slots.allTextContents()).join(''), 'ETACHER');
       await page.waitForFunction((count) => window.audioNotes.length >= count, beforeWrong + 7);
       const picks = await page.evaluate((offset) =>
@@ -131,6 +133,7 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       assert(picks.every((pitch, i) => i === 0 || pitch > picks[i - 1]), 'letter picks climb through the final tile');
       let offset = await expectNotes(page, beforeWrong + 7, [392, 330]);
       await activate(page.getByRole('button', { name: 'Undo', exact: true }));
+      assert.equal(await page.locator('.wordmix [data-retry]').count(), 0);
       offset = await expectNotes(page, offset, [392]);
       assert.equal(await slots.last().textContent(), '');
       assert.equal(await getTile('R').count(), 1);

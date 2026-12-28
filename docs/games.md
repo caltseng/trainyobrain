@@ -6,6 +6,8 @@
 
 Keep the play area steady when selections, answer entry, feedback, and the next problem change. Reserve room for changing controls and feedback. Keep feedback focus in the play area and move it to a visible control if one is available on automatic advance. Reveal an off-screen control only during explicit navigation, such as starting a new game.
 
+Show **Try again!** with a small circled exclamation mark after a wrong answer. Mark the last attempted choice, picker, or submitted group without identifying individual parts of a wrong group. Only the icon wiggles, and it stays still with reduced motion. The existing retry sound plays once per attempt when sound is on. Clear the cue when the answer is edited or the puzzle advances.
+
 Games share the 900 ms advance delay with the final Arcade summary, and suppress repeated Enter and Space keydowns in the play area. Both behaviors are defined in [`src/timing.ts`](../src/timing.ts).
 
 Use the game catalog in [`src/arcade-stats.ts`](../src/arcade-stats.ts) for display names and `?game=` slugs in application code. Keep the static links in [`index.html`](../index.html) in sync for Main Branch's release step.

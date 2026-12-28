@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
+import { RetryFeedback, useWrongAnswer } from './RetryFeedback.tsx';
 import { QuicksumSettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import type { ArcadePlay } from './arcade.ts';
@@ -21,7 +22,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
   const [draft, setDraft] = useState(settings);
   const savedDraftBase = useRef(settings);
   const [problem, setProblem] = useState(() => generateQuicksum(settings));
-  const [incorrect, setIncorrect] = useState(false);
+  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<number>();
   const [elapsed, setElapsed] = useState<number | null>(null);
   const started = useRef(0);
   const firstChoice = useRef<HTMLButtonElement>(null);
@@ -46,7 +47,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
     cancel();
     focusNext.current = true;
     setProblem(generateQuicksum(nextSettings));
-    setIncorrect(false);
+    clearRetry();
     setElapsed(null);
   }
 
@@ -81,19 +82,21 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
               aria-describedby={index === 0 ? 'quicksum-numbers' : undefined}
               disabled={solved}
               data-correct={solved && choice === problem.total}
+              data-retry={wrongAnswer?.value === choice || undefined}
               onPointerDown={() => {
                 pressedProblem.current = problem;
               }}
               onClick={(event) => {
                 if (solved || (event.detail !== 0 && pressedProblem.current !== problem)) return;
                 if (choice === problem.total) {
+                  clearRetry();
                   const duration = timeSince(started.current, gameNow());
                   setElapsed(duration);
                   practiceComplete?.();
                   arcade?.onComplete(duration);
                   play('correct');
                 } else {
-                  setIncorrect(true);
+                  retry(choice);
                   play('retry');
                 }
               }}
@@ -108,11 +111,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
               <strong>Correct!</strong>
               <span>{secondsLabel(elapsed)}</span>
             </>
-          ) : incorrect ? (
-            <span className="try-again">Not quite. Try another answer.</span>
-          ) : (
-            ''
-          )}
+          ) : wrongAnswer && <RetryFeedback key={wrongAnswer.revision} />}
         </div>
       </section>
       {!arcade && <aside className="side">
