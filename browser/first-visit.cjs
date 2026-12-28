@@ -124,6 +124,8 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
     { level: 'Pre-K', expectedName: 'Player', expectedLook: 0, game: 'Missing Number' },
     { color: 'coral star', expectedName: 'Player', expectedLook: 0 },
     { nickname: 'Sparky', level: 'First Grade', color: 'blue moon', expectedName: 'Sparky', expectedLook: 1, game: 'Number Bonds' },
+    { level: 'Kindergarten', expectedName: 'Player', expectedLook: 0, game: 'First Letter' },
+    { level: 'Adult', expectedName: 'Player', expectedLook: 0, game: 'GridSum' },
   ]) {
     const page = await browser.newPage();
     try {
@@ -150,6 +152,49 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
       await page.locator('#training-lobby').waitFor();
       assert.deepEqual(await saved(page), roster);
       if (input.game) assert(await page.getByRole('radio', { name: input.game, exact: true }).isChecked());
+      if (input.level === 'Kindergarten') {
+        const maximum = page.getByRole('combobox', { name: 'Max number', exact: true });
+        const direct = `${home}?game=array-multiply`;
+        await page.goto(direct);
+        assert.equal(await maximum.inputValue(), '5');
+        await page.getByRole('button', { name: 'Start', exact: true }).click();
+        await page.getByRole('group', { name: 'First factor' }).waitFor();
+        await page.goto(home);
+        await page.locator('.player-toggle').click();
+        const panel = page.locator('.player-panel');
+        await panel.getByRole('button', { name: 'Edit Player', exact: true }).click();
+        const edit = panel.locator('.player-edit');
+        await edit.getByRole('combobox', { name: 'Grade', exact: true }).selectOption('Adult');
+        await edit.getByRole('button', { name: 'Save', exact: true }).click();
+        await page.keyboard.press('Escape');
+        assert(await page.getByRole('radio', { name: 'GridSum', exact: true }).isChecked());
+        await page.goto(direct);
+        assert.equal(await maximum.inputValue(), '12');
+        await page.goto(home);
+        const multiply = page.getByRole('radio', { name: 'Array Multiply', exact: true });
+        await multiply.locator('..').click();
+        await page.locator('.player-toggle').click();
+        await panel.getByRole('button', { name: 'Edit Player', exact: true }).click();
+        await edit.getByRole('combobox', { name: 'Grade', exact: true }).selectOption('');
+        await edit.getByRole('button', { name: 'Save', exact: true }).click();
+        await page.keyboard.press('Escape');
+        assert(await multiply.isChecked());
+      }
+      if (input.level === 'Adult') {
+        const multiply = page.getByRole('radio', { name: 'Array Multiply', exact: true });
+        const maximum = page.getByRole('combobox', { name: 'Max number', exact: true });
+        await multiply.locator('..').click();
+        await page.locator('.lobby-settings summary').click();
+        assert.equal(await maximum.inputValue(), '12');
+        await page.getByRole('button', { name: 'See all', exact: true }).click();
+        assert(await page.getByRole('radio', { name: 'First Letter', exact: true }).isVisible());
+        await page.goto(`${home}?game=array-multiply`);
+        assert.equal(await maximum.inputValue(), '12');
+        await maximum.selectOption('9');
+        await page.getByRole('button', { name: 'Start', exact: true }).click();
+        await page.reload();
+        assert.equal(await maximum.inputValue(), '9');
+      }
     } finally {
       await page.close();
     }

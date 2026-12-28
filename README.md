@@ -92,7 +92,9 @@ On phones, the selected game's name and **Let's play** stay at the bottom while 
 
 On your first lobby visit, you can choose a nickname, a headband, and a grade, or skip setup and play as a guest. Guest data and [player profiles](docs/games.md#players) stay in this browser; there are no accounts or cross-device sync. Profiles keep players' settings and records separate.
 
-A grade gives you suggested games and starting settings, with your last-played game shown when available. Any settings you change are saved for that player and override the starting suggestions. Choose **General** to play without grade suggestions. **See all** shows every game in catalog order.
+When adding or editing a player, choose a grade for suggested games and starting settings, **Adult** for more challenging puzzles, or **General** to play without grade suggestions. The game picker shows your last-played game when available, and **See all** shows every game in catalog order. Settings you change are saved for that player and override grade defaults.
+
+When you keep earlier guest data, some older saves include difficulty settings even if you never changed them. To use the Adult Number Bonds challenge instead of an older saved difficulty, select **8 tiles** and a maximum of **50** in the game's **Settings**. This keeps your earlier scores.
 
 **Most played** is on by default for guests and General profiles. After three play sessions in the past 28 days, it personalizes the compact game picker for that player. A finished Arcade run counts once; in Practice, only the first solved puzzle per visit counts. Turn it off under **Menu → Display options**. It doesn't reorder **See all** or replace grade suggestions.
 
