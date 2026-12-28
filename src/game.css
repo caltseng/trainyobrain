@@ -251,7 +251,7 @@
 .grid-sum-prompt { flex: 1 1 8rem; min-width: 0; display: grid; align-content: center; align-self: stretch; padding-inline: 4px; }
 .grid-sum-prompt strong { display: block; font: 850 1rem/1.125 var(--tyb-display); }
 .grid-sum-prompt :is(p, .answer-status) { margin: 0; font-size: .8125rem; line-height: 1.15; }
-.grid-sum-prompt .answer-status { display: flex; min-block-size: 1.2em; }
+.grid-sum-prompt .answer-status { display: flex; }
 .grid-sum-prompt p { color: var(--tyb-muted); }
 /* The answer picker is a native select dressed as a raised lime button; the chevron ignores the pointer. */
 .answer { position: relative; flex: 0 0 auto; align-self: stretch; display: grid; align-content: center; border-radius: var(--tyb-radius-m); }
@@ -1180,7 +1180,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   /* Wide system fonts can't fit the instruction beside the picker here, so the picker wraps below it.
      The prompt reserves its tallest common height so the board stays put. */
   .grid-sum-controls { flex-wrap: wrap; }
-  .grid-sum-prompt { flex-basis: 100%; min-height: 4rem; }
+  .grid-sum-prompt { flex-basis: 100%; min-height: 3.5rem; }
 }
 
 /* Seven 44px targets and six 3px gaps require 326px. */

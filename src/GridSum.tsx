@@ -262,11 +262,11 @@ export function GridSum({ arcade, initialSettings }: {
               ) : (
                 <strong>Add up every tile.</strong>
               )}
-              {feedback ? (
+              {!wrongAnswer && (feedback ? (
                 <p>{feedback}</p>
               ) : game.phase === 'grouping' && selected.length === 0 ? (
                 <p>Lock in {game.target}s to help.</p>
-              ) : null}
+              ) : null)}
             </div>
             <div className="answer-status" role="status">
               {wrongAnswer && <RetryFeedback key={wrongAnswer.revision} />}
