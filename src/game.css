@@ -1180,7 +1180,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   /* Wide system fonts can't fit the instruction beside the picker here, so the picker wraps below it.
      The prompt reserves its tallest common height so the board stays put. */
   .grid-sum-controls { flex-wrap: wrap; }
-  .grid-sum-prompt { flex-basis: 100%; min-height: 3.5rem; }
+  .grid-sum-prompt { flex-basis: 100%; min-height: 4rem; }
 }
 
 /* Seven 44px targets and six 3px gaps require 326px. */

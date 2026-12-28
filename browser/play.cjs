@@ -3023,12 +3023,26 @@ async function checkGridSound(browser, base, screenshots) {
     assert.equal(pitches[0], 523, 'a fresh GridSum selection starts at the first pitch');
     assert(pitches.every((pitch, i) => i === 0 || pitch > pitches[i - 1]), 'GridSum picks climb through the banking click');
     let noteCount = await expectNotes(page, offset + group.length, [523, 659]);
+    const total = page.getByRole('combobox', { name: 'Total', exact: true });
     if (width === 1440) {
       const groupOutput = await page.evaluate(() => window.audioOutputs.length - 1);
       await activate(page.locator('[data-tile]:not([disabled])').first());
       noteCount = await expectNotes(page, noteCount, [523]);
       assert.equal(await page.evaluate((index) => window.audioOutputs[index].disconnected, groupOutput), false,
         'starting the next group does not cut off the previous confirmation');
+      await total.focus();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      noteCount = await expectNotes(page, noteCount, [392, 330]);
+      const firstCue = await page.locator('.answer-status .retry-icon').elementHandle();
+      await page.keyboard.press('Space');
+      await page.keyboard.press('Escape');
+      assert(await firstCue.evaluate((icon) => icon.isConnected), 'cancelling keeps the previous retry cue');
+      assert.equal(await notesPlayed(page), noteCount, 'opening and cancelling do not play a cue');
+      await page.keyboard.press('Space');
+      await page.keyboard.press('Enter');
+      noteCount = await expectNotes(page, noteCount, [392, 330]);
+      assert.equal(await firstCue.evaluate((icon) => icon.isConnected), false, 'same total confirmation restarts the cue');
     }
     const boardTop = () => page.locator('.board').evaluate((el) => el.getBoundingClientRect().top + scrollY);
     const beforeMute = await boardTop();
@@ -3048,7 +3062,6 @@ async function checkGridSound(browser, base, screenshots) {
     if (width === 1440 || width === 390) {
       await page.screenshot({ path: path.join(screenshots, `sound-after-arcade-${width}.png`), fullPage: true });
     }
-    const total = page.getByRole('combobox', { name: 'Total', exact: true });
     await total.selectOption(String(values.reduce((sum, tile) => sum + tile, 0)));
     await page.getByRole('button', { name: 'Replay animation' }).click();
     await assertSound(false);

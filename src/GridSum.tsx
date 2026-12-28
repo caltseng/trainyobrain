@@ -60,6 +60,7 @@ export function GridSum({ arcade, initialSettings }: {
   const answerStart = useRef<number | null>(null);
   const keyboardStep = useRef(false);
   const pendingAnswer = useRef<string | null>(null);
+  const popupRetry = useRef<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const answerPanelRef = useRef<HTMLDivElement>(null);
   const revealAnswer = useRef(false);
@@ -142,6 +143,7 @@ export function GridSum({ arcade, initialSettings }: {
     answerStart.current = null;
     keyboardStep.current = false;
     pendingAnswer.current = null;
+    popupRetry.current = null;
     setStarted(null);
     setElapsed(0);
     setNewBest(null);
@@ -185,6 +187,7 @@ export function GridSum({ arcade, initialSettings }: {
 
   function checkAnswer(value: string, focusFeedback: boolean) {
     pendingAnswer.current = null;
+    popupRetry.current = null;
     if (complete || value === '') return;
     const next = submitAnswer(game, value);
     const now = gameNow();
@@ -286,6 +289,7 @@ export function GridSum({ arcade, initialSettings }: {
               onFocus={() => beginAnswer()}
               onPointerDown={(event) => {
                 keyboardStep.current = false;
+                if (!isNumberMenuOpen(event.currentTarget)) popupRetry.current = wrongAnswer?.value ?? null;
                 if (event.pointerType === 'mouse') prepare();
               }}
               onPointerUp={prepare}
@@ -300,16 +304,24 @@ export function GridSum({ arcade, initialSettings }: {
                   // Closed native selects change value as the player moves through options.
                   keyboardStep.current = /^(Arrow(Up|Down|Left|Right)|Home|End|Page(Up|Down)|[0-9])$/.test(event.key);
                 }
+                if (!event.defaultPrevented && !event.repeat) {
+                  const opensMenu = /^( |Enter|F4)$/.test(event.key) ||
+                    (event.altKey && /^(ArrowUp|ArrowDown)$/.test(event.key));
+                  popupRetry.current = opensMenu ? (wrongAnswer?.value ?? null) : null;
+                }
               }}
               onKeyUp={() => { keyboardStep.current = false; }}
               onClick={(event) => {
                 // Native popup confirmation can click the select without changing its value.
-                if (pendingAnswer.current !== null && CSS.supports('selector(:open)') && !isNumberMenuOpen(event.currentTarget)) {
-                  checkAnswer(pendingAnswer.current, true);
+                if (CSS.supports('selector(:open)') && !isNumberMenuOpen(event.currentTarget)) {
+                  const value = event.currentTarget.value;
+                  if (value === pendingAnswer.current || value === popupRetry.current) checkAnswer(value, true);
+                  popupRetry.current = null;
                 }
               }}
               onChange={(event) => {
                 const { value } = event.currentTarget;
+                popupRetry.current = null;
                 setAnswer(value);
                 if (keyboardStep.current || value === '') clearRetry();
                 if (keyboardStep.current) pendingAnswer.current = value || null;
@@ -317,6 +329,7 @@ export function GridSum({ arcade, initialSettings }: {
               }}
               onBlur={(event) => {
                 keyboardStep.current = false;
+                popupRetry.current = null;
                 if (pendingAnswer.current !== null) {
                   const destination = event.relatedTarget;
                   if (destination?.matches('.rules-trigger, .quit-game')) return;
