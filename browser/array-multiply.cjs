@@ -5,14 +5,15 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
   const home = new URL('/trainyobrain/', base).href;
   const cases = [
     { width: 1440, height: 900, scale: 1, rows: 2, columns: 3, maximum: 5, order: [2, 3], screenshot: 'array-multiply-small-1440.png' },
-    { width: 1440, height: 900, scale: 1, rows: 12, columns: 12, maximum: 12, order: [12, 12] },
-    { width: 1227, height: 870, scale: 1.5, rows: 2, columns: 3, maximum: 5, order: [3, 2] },
-    { width: 390, height: 844, scale: 1, rows: 1, columns: 7, maximum: 9, order: [1, 7] },
-    { width: 320, height: 740, scale: 1, rows: 2, columns: 3, maximum: 5, order: [2, 3] },
-    { width: 320, height: 740, scale: 1, rows: 12, columns: 12, maximum: 12, order: [12, 12], arcade: true, screenshot: 'array-multiply-max-320.png' },
-    { width: 320, height: 740, scale: 1, rows: 12, columns: 12, maximum: 12, order: [12, 12] },
+    { width: 1440, height: 900, scale: 1, rows: 12, columns: 12, maximum: 12, order: [12, 12], count: 6 },
+    { width: 1227, height: 870, scale: 1.5, rows: 2, columns: 3, maximum: 5, order: [3, 2], count: 4 },
+    { width: 390, height: 844, scale: 1, rows: 1, columns: 7, maximum: 9, order: [1, 7], count: 4 },
+    { width: 320, height: 740, scale: 1, rows: 1, columns: 5, maximum: 5, order: [1, 5], count: 6 },
+    { width: 320, height: 740, scale: 1, rows: 12, columns: 12, maximum: 12, order: [12, 12], count: 6,
+      arcade: true, screenshot: 'array-multiply-max-320.png' },
+    { width: 320, height: 740, scale: 1, rows: 12, columns: 12, maximum: 12, order: [12, 12], count: 5 },
   ];
-  for (const { width, height, scale, rows, columns, maximum, order, arcade = false, screenshot } of cases) {
+  for (const { width, height, scale, rows, columns, maximum, order, count = 6, arcade = false, screenshot } of cases) {
     const touch = width < 500;
     const page = await browser.newPage({
       viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch,
@@ -70,6 +71,10 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
       assert.deepEqual(await setting.locator('option').allTextContents(), ['5', '9', '12']);
       assert.equal(await setting.inputValue(), '5');
       await setting.selectOption(String(maximum));
+      const countSetting = page.getByRole('combobox', { name: 'Answer choices' });
+      assert.deepEqual(await countSetting.locator('option').allTextContents(), ['4', '5', '6']);
+      assert.equal(await countSetting.inputValue(), '6');
+      if (count !== 6) await countSetting.selectOption(String(count));
       await activate(page.getByRole('button', { name: width === 1440 ? 'Start' : "Let's play", exact: true }));
       assert.deepEqual(await round(), Array(rows).fill(columns));
       assert.equal(await board.getAttribute('aria-label'), 'Rows');
@@ -88,8 +93,8 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
       assert.match(await equation.innerText(), /\?\s*×\s*\?\s*=\s*\?/);
       assert(await fits());
       const originalBank = await bank();
-      assert.equal(originalBank.length, 5);
-      assert.equal(new Set(originalBank.map(({ value }) => value)).size, originalBank.length);
+      assert.equal(originalBank.length, count);
+      assert(originalBank.every(({ value }, i) => i === 0 || Number(value) > Number(originalBank[i - 1].value)));
       assert(originalBank.every((rect) => rect.width >= 44 && rect.height >= 44 && rect.x >= 0 && rect.x + rect.width <= width));
       const unchanged = async (solved = false) => {
         assert.deepEqual(await bank(), originalBank);
@@ -176,6 +181,7 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
       assert.equal(await game.locator('.correct-celebration').evaluate((element) => getComputedStyle(element).display === 'none'), touch);
       await game.getByRole('group', { name: 'First factor' }).waitFor();
       assert.notDeepEqual(await round(), Array(rows).fill(columns));
+      assert.equal(await buttons.count(), count);
       if (width === 1440) {
         const nextFactor = option('First factor', (await round()).length);
         await pointer(nextFactor, 'pointerup', 11);
@@ -189,10 +195,15 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
         await activate(option('Total', next.length * next[0]));
         await page.getByText('Array Multiply: 2 rounds completed').waitFor();
         await page.getByRole('link', { name: 'Stats', exact: true }).last().click();
-        await page.getByText('Max number: 12', { exact: true }).first().waitFor({ state: 'attached' });
+        await page.getByText('Max number: 12 / 6 choices', { exact: true }).first().waitFor({ state: 'attached' });
         await page.goto(new URL('?game=array-multiply', home).href);
         assert.equal(await setting.inputValue(), '12', 'the Arcade maximum is saved for direct Practice');
+        assert.equal(await countSetting.inputValue(), '6', 'the Arcade choice count is saved for direct Practice');
       } else {
+        if (width === 1440) {
+          const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.game-settings.v1')).games);
+          assert.equal(saved.multiplyChoices, count, 'direct Practice saves the choice count');
+        }
         await activate(page.getByRole('button', { name: 'Quit', exact: true }));
         await activate(page.getByRole('button', { name: 'Quit game', exact: true }));
       }

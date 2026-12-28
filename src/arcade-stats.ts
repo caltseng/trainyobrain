@@ -8,7 +8,7 @@ import { frameModes, isFrameMode } from './ten-frame.ts';
 import { validWordMixMaximum } from './wordmix.ts';
 import { missingNumberCategory } from './missing-number.ts';
 import { firstLetterCategory } from './first-letter.ts';
-import { isArrayMaximum } from './array-multiply.ts';
+import { arrayArcadeCategory, isArrayChoiceCount, isArrayMaximum, legacyArrayChoiceCount } from './array-multiply.ts';
 
 export const gameCatalog = {
   grid: { slug: 'grid-sum', name: 'GridSum' },
@@ -28,13 +28,15 @@ const wordMixStatsKey = 'trainyobrain.wordmix-arcade.v1';
 const missingNumberStatsKey = 'trainyobrain.missing-number-arcade.v1';
 const firstLetterStatsKey = 'trainyobrain.first-letter-arcade.v1';
 const arrayMultiplyStatsKey = 'trainyobrain.array-multiply-arcade.v1';
-const historyKeys = [arcadeStatsKey, wordMixStatsKey, missingNumberStatsKey, firstLetterStatsKey, arrayMultiplyStatsKey];
+const arrayMultiplyExtraChoicesStatsKey = 'trainyobrain.array-multiply-choices-arcade.v1';
+const historyKeys = [arcadeStatsKey, wordMixStatsKey, missingNumberStatsKey, firstLetterStatsKey,
+  arrayMultiplyStatsKey, arrayMultiplyExtraChoicesStatsKey];
 
-function historyKey(game: GameId) {
+function historyKey(game: GameId, category: string) {
   if (game === 'wordmix') return wordMixStatsKey;
   if (game === 'missing') return missingNumberStatsKey;
   if (game === 'firstletter') return firstLetterStatsKey;
-  if (game === 'multiply') return arrayMultiplyStatsKey;
+  if (game === 'multiply') return category.split(':').length === 2 ? arrayMultiplyStatsKey : arrayMultiplyExtraChoicesStatsKey;
   return arcadeStatsKey;
 }
 export const recentRunLimit = 30;
@@ -66,9 +68,13 @@ export function describeCategory(category: string): { game: GameId; label: strin
   if (category === missingNumberCategory) return { game: 'missing', label: 'Numbers 1 to 10' };
   if (category === firstLetterCategory) return { game: 'firstletter', label: 'Picture to letter' };
   const [game, first, second, extra] = category.split(':');
-  if (game === 'multiply' && second === undefined) {
+  if (game === 'multiply') {
     const maximum = Number(first);
-    return String(maximum) === first && isArrayMaximum(maximum) ? { game, label: `Max number: ${maximum}` } : undefined;
+    const choiceCount = second === undefined ? legacyArrayChoiceCount : Number(second);
+    if (isArrayMaximum(maximum) && isArrayChoiceCount(choiceCount) && category === arrayArcadeCategory({ maximum, choiceCount })) {
+      return { game, label: `Max number: ${maximum} / ${choiceCount} choices` };
+    }
+    return;
   }
   if (game === 'wordmix' && second === undefined) {
     const maximum = Number(first);
@@ -123,7 +129,7 @@ function readHistory(storage: ReadStorage, key: string): ArcadeHistory {
     const categories: ArcadeHistory['categories'] = {};
     for (const [category, stats] of Object.entries(value.categories)) {
       const description = describeCategory(category);
-      if (!description || historyKey(description.game) !== key || !validStats(stats)) {
+      if (!description || historyKey(description.game, category) !== key || !validStats(stats)) {
         throw new Error('Invalid arcade category');
       }
       categories[category] = stats;
@@ -191,7 +197,7 @@ export async function saveArcadeRun(
     if (!validRun(run)) throw new Error('Invalid arcade run');
     const description = describeCategory(run.category);
     if (!description) throw new Error('Invalid arcade category');
-    const key = historyKey(description.game);
+    const key = historyKey(description.game, run.category);
     if (!locks) throw new Error('Arcade storage locking is unavailable');
     const target = storage ?? playerStorage();
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {

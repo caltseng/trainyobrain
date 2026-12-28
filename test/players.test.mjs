@@ -81,6 +81,22 @@ test('game settings follow the player through guest adoption, switches and reloa
   assert.equal(savedBo.game('wordmix').value, 3);
 });
 
+test('Array Multiply keeps the saved numeric maximum and scopes choice counts to each player', () => {
+  const disk = fresh({ [gameSettingsKey]: JSON.stringify({ rounds: {}, games: { multiply: 12 } }) });
+  const guest = playerSettings(disk);
+  assert.deepEqual(guest.read().game('multiply').value, { maximum: 12, choiceCount: 6 });
+  assert.equal(guest.saveGame('multiply', (latest) => ({ ...latest, choiceCount: 5 })), '');
+  assert.deepEqual(JSON.parse(disk.getItem(gameSettingsKey)).games, { multiply: 12, multiplyChoices: 5 });
+  assert.equal(guest.saveGame('multiply', (latest) => ({ ...latest, choiceCount: 7 })), cannotSave);
+  const ada = addPlayer('Ada', true, disk).player;
+  addPlayer('Bo', false, disk);
+  assert.deepEqual(playerSettings(disk).read().game('multiply').value, { maximum: 5, choiceCount: 6 });
+  const bo = playerSettings(disk);
+  assert.equal(bo.saveGame('multiply', () => ({ maximum: 9, choiceCount: 4 })), '');
+  choosePlayer(ada.id, disk);
+  assert.deepEqual(playerSettings(disk).read().game('multiply').value, { maximum: 12, choiceCount: 5 });
+});
+
 test('game settings read legacy preferences without rewriting records or sound', () => {
   const legacy = {
     [gridKey]: JSON.stringify({
@@ -89,12 +105,14 @@ test('game settings read legacy preferences without rewriting records or sound',
     }),
     'trainyobrain.ten-frame.v1': JSON.stringify({ size: 5, mode: 'missing', best: { '5:missing': 400 } }),
     'trainyobrain.number-bonds.v1': JSON.stringify({ settings: { tiles: 4, maximum: 12 }, best: { '4:12': 500 } }),
+    'trainyobrain.array-multiply.v1': '9',
   };
   const disk = fresh(legacy);
   const editor = playerSettings(disk);
   assert.deepEqual(editor.read().game('grid').value, { level: 'hard', mode: 'perfect', timed: true });
   assert.deepEqual(editor.read().game('frame').value, { size: 5, mode: 'missing' });
   assert.deepEqual(editor.read().game('bonds').value, { tiles: 4, maximum: 12, layout: 'rows' });
+  assert.deepEqual(editor.read().game('multiply').value, { maximum: 9, choiceCount: 6 });
   assert.equal(disk.getItem(gameSettingsKey), null, 'loading a legacy profile is read-only');
   const secondEditor = playerSettings(disk);
   assert.equal(editor.saveGame('grid', (latest) => ({ ...latest, timed: false })), '');

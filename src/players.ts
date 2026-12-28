@@ -23,6 +23,7 @@ const dataKeys = [
   'trainyobrain.first-letter-arcade.v1',
   'trainyobrain.array-multiply.v1',
   'trainyobrain.array-multiply-arcade.v1',
+  'trainyobrain.array-multiply-choices-arcade.v1',
 ] as const;
 export const nameLimit = 20;
 export const playerLimit = 8;
