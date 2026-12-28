@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
+import { RetryFeedback, useWrongAnswer } from './RetryFeedback.tsx';
 import { PersonalBest } from './ArcadeCelebration.tsx';
 import { FrameSettings } from './GameSettings.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
@@ -38,7 +39,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   const [frame, setFrame] = useState<Frame | null>(() => settings ? generateFrame(profile.mode, profile.size) : null);
   const [answer, setAnswer] = useState<CorrectAnswer | null>(null);
   const [feedback, setFeedback] = useState('');
-  const [retried, setRetried] = useState(false);
+  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<number>();
   const [newBest, setNewBest] = useState<number | null>(null);
   const started = useRef(0);
   const firstChoice = useRef<HTMLButtonElement>(null);
@@ -87,19 +88,19 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
     cancel();
     setAnswer(null);
     setFeedback('');
-    setRetried(false);
+    clearRetry();
     setNewBest(null);
   }
 
   function pick(count: number) {
     if (!frame || answer) return;
-    const result = checkFrameAnswer(frame, count, started.current, !retried, gameNow());
+    const result = checkFrameAnswer(frame, count, started.current, !wrongAnswer, gameNow());
     if (!result.correct) {
-      setFeedback('Not quite. Try another number!');
-      setRetried(true);
+      retry(count);
       play('retry');
       return;
     }
+    clearRetry();
     setAnswer(result);
     practiceComplete?.();
     let best = false;
@@ -181,6 +182,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
               aria-describedby={count === 1 ? 'dot-frame' : undefined}
               disabled={!frame || answer !== null}
               data-correct={answer !== null && frame !== null && count === frameAnswer(frame)}
+              data-retry={wrongAnswer?.value === count || undefined}
               onPointerDown={() => {
                 pressedFrame.current = frame;
               }}
@@ -198,7 +200,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
               {frame?.count} + {answer.missing} = {profile.size}
             </strong>
           )}
-          {feedback && <span className={answer ? undefined : 'try-again'}>{feedback}</span>}
+          {wrongAnswer ? <RetryFeedback key={wrongAnswer.revision} /> : feedback && <span>{feedback}</span>}
         </div>
         {!frame && (
           <button
