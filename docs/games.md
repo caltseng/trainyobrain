@@ -102,6 +102,8 @@ Three or four tiles fit in one row. Larger boards use two rows that differ by at
 
 Add the numbers shown and choose their sum from four distinct answers. The default is **three numbers**, each between **1 and 9**; repeats are allowed. **Game settings** lets you choose 2–8 numbers and a maximum from 1–100. Apply settings to start a new problem with both changes.
 
+In both Arcade and Practice, the **Hard** preset gives you four numbers, each from 1 to 20. The limit applies to each number, not the sum.
+
 Use clicks, taps, or Tab and Enter to answer. A wrong answer lets you try again without a time limit. A correct answer shows your time, celebrates briefly, and starts the next problem automatically. Quicksum does not keep personal bests.
 
 ## WordMix

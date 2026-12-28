@@ -37,7 +37,7 @@ export function lobbyDifficulty(game: GameId, settings: Pick<GameSettings, 'grid
         ([tiles, maximum]) => store.saveGame(game, (latest) => ({ ...latest, tiles, maximum })));
     }
     case 'quicksum':
-      return choices(settings.quicksum, [{ addends: 2, maximum: 5 }, defaultQuicksumSettings, { addends: 4, maximum: 9 }],
+      return choices(settings.quicksum, [{ addends: 2, maximum: 5 }, defaultQuicksumSettings, { addends: 4, maximum: 20 }],
         ({ addends, maximum }) => `${addends} numbers up to ${maximum}`,
         (value) => store.saveGame(game, () => value));
     case 'wordmix':
