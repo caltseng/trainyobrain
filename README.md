@@ -96,7 +96,7 @@ When adding or editing a player, choose a grade for suggested games and starting
 
 When you keep earlier guest data, some older saves include difficulty settings even if you never changed them. To use the Adult Number Bonds challenge instead of an older saved difficulty, select **8 tiles** and a maximum of **50** in the game's **Settings**. This keeps your earlier scores.
 
-**Most played** is on by default for guests and General profiles. After three play sessions in the past 28 days, it personalizes the compact game picker for that player. A finished Arcade run counts once; in Practice, only the first solved puzzle per visit counts. Turn it off under **Menu → Feature flights**. It doesn't reorder **See all** or replace grade suggestions.
+**Most played** is on by default for guests and General profiles. After three play sessions in the past 28 days, it personalizes the compact game picker for that player. A finished Arcade run counts once; in Practice, only the first solved puzzle per visit counts. Turn it off under **Menu → Display options**. It doesn't reorder **See all** or replace grade suggestions.
 
 ## Replay and track progress
 
