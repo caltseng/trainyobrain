@@ -12,6 +12,8 @@ Pick a game in the lobby, choose a mode, then select **Let's play**.
 
 When adding or editing a player, choose a grade for suggested games and starting settings, choose **Adult** for more challenging puzzles, or leave it on **General**. The game picker shows the last game played alongside suggestions, and **See all** opens the full catalog. Settings you change are saved for that player and take precedence over grade defaults.
 
+When you keep earlier guest data, some older saves include difficulty settings even if you never changed them. To use the Adult Number Bonds challenge instead of an older saved difficulty, select **8 tiles** and a maximum of **50** in the game's **Settings**. This keeps your earlier scores.
+
 - **Practice**: Play at your own pace without a fixed round count. Direct game links such as `?game=quicksum` open Practice directly.
 - **Arcade**: Choose a round count, then finish the run to see your average time per question. Beat your best average at the same settings to earn a crown.
 

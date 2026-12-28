@@ -275,14 +275,15 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   function loadPlayerSettings() {
     reset();
     setFlight(loadFlight());
-    setExpanded(false);
     const player = currentPlayer();
     const samePlayer = settingsPlayer.current === player?.id;
+    const gradeChanged = samePlayer && settingsGrade.current !== player?.grade;
+    setExpanded(gradeChanged && !player?.grade);
     if (!samePlayer && player?.grade) setGame(firstGame());
-    else if (samePlayer && settingsGrade.current !== player?.grade) {
-      const featured = player?.grade ? mixedRow(player.grade, lobbyGameIds) : undefined;
-      if (!featured || (featured.last !== game && !featured.suggested.includes(game))) {
-        setGame(featured?.last ?? featured?.suggested[0] ?? firstGame());
+    else if (gradeChanged && player?.grade) {
+      const featured = mixedRow(player.grade, lobbyGameIds);
+      if (featured.last !== game && !featured.suggested.includes(game)) {
+        setGame(featured.last ?? featured.suggested[0] ?? firstGame());
       }
     }
     reloadSettings(samePlayer ? mode : undefined);

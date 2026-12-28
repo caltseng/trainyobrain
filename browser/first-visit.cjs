@@ -170,6 +170,15 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
         assert(await page.getByRole('radio', { name: 'GridSum', exact: true }).isChecked());
         await page.goto(direct);
         assert.equal(await maximum.inputValue(), '12');
+        await page.goto(home);
+        const multiply = page.getByRole('radio', { name: 'Array Multiply', exact: true });
+        await multiply.locator('..').click();
+        await page.locator('.player-toggle').click();
+        await panel.getByRole('button', { name: 'Edit Player', exact: true }).click();
+        await edit.getByRole('combobox', { name: 'Grade', exact: true }).selectOption('');
+        await edit.getByRole('button', { name: 'Save', exact: true }).click();
+        await page.keyboard.press('Escape');
+        assert(await multiply.isChecked());
       }
       if (input.level === 'Adult') {
         const multiply = page.getByRole('radio', { name: 'Array Multiply', exact: true });

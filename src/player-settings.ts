@@ -85,6 +85,7 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
       && validBondSettings(value) && !bondSettingsError(value),
     legacy: (storage) => {
       const { settings, warning } = readBondProfile(storage);
+      // Older saves cannot distinguish the former 5-tile/20 maximum default from a deliberate choice.
       return { value: settings, warning, customized: settings.tiles !== defaultBondSettings.tiles || settings.maximum !== defaultBondSettings.maximum };
     },
   },

@@ -4,7 +4,7 @@ import { resetArcadeHistory } from '../src/arcade-stats.ts';
 import { defaultArcadeRounds } from '../src/arcade.ts';
 import { arrayProfileKey } from '../src/array-multiply.ts';
 import { playerSettings } from '../src/player-settings.ts';
-import { bondSettingsError, saveBondProfile } from '../src/number-bonds.ts';
+import { bondSettingsError, readBondProfile, saveBondProfile } from '../src/number-bonds.ts';
 import { defaultWordMixMaximum } from '../src/wordmix.ts';
 import { cannotLoad, cannotSave } from '../src/storage-warnings.ts';
 import {
@@ -128,6 +128,19 @@ test('claiming earlier data as Adult preserves legacy settings without freezing 
   const { game } = playerSettings(disk).read();
   assert.equal(game('multiply').value.maximum, 9);
   assert.equal(game('bonds').value.maximum, 50);
+});
+
+test('an ambiguous older Number Bonds save can use the Adult challenge without losing best times', () => {
+  const disk = fresh();
+  const best = { '5:20': 125 };
+  const legacy = { tiles: 5, maximum: 20, layout: 'rows' };
+  assert.equal(saveBondProfile({ settings: legacy, best }, playerStorage(disk)), true);
+  assert.equal(addPlayer('Ada', true, disk, undefined, 'Adult').ok, true);
+  const store = playerSettings(disk);
+  assert.deepEqual(store.read().game('bonds').value, legacy);
+  assert.equal(store.saveGame('bonds', (latest) => ({ ...latest, tiles: 8, maximum: 50 })), '');
+  assert.deepEqual(store.read().game('bonds').value, { ...legacy, tiles: 8, maximum: 50 });
+  assert.deepEqual(readBondProfile(playerStorage(disk)).best, best);
 });
 
 test('Pre-K starts with four Number Bonds tiles even when legacy settings differ', () => {
