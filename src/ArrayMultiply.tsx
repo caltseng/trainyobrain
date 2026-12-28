@@ -26,7 +26,7 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
   const practiceComplete = usePracticeComplete();
   const started = useRef(0);
   const choices = useRef<HTMLDivElement>(null);
-  const pressedChoices = useRef<number[] | undefined>(undefined);
+  const pressedSlot = useRef<{ puzzle: NonNullable<typeof puzzle>; step: number } | undefined>(undefined);
   const advancing = useRef(false);
 
   useLayoutEffect(() => {
@@ -77,9 +77,6 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
     play('correct');
   }
 
-  const values = !puzzle ? undefined : step === 0 ? puzzle.firstChoices : step === 2 ? puzzle.totalChoices
-    : first === puzzle.rows ? puzzle.forColumns ?? puzzle.forRows : puzzle.forRows;
-
   return (
     <section className="play-area array-multiply" data-game="multiply" aria-labelledby="array-multiply-prompt"
       onKeyDown={preventRepeatActivation}>
@@ -88,7 +85,7 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
         <GameSoundToggle />
       </div>
       {warning && <p role="status">{warning}</p>}
-      {puzzle && values ? <>
+      {puzzle ? <>
         <div className="correct-host array-board">
           <ul className="array-rows" role="list" aria-label="Rows">
             {Array.from({ length: puzzle.rows }, (_, row) => (
@@ -110,11 +107,13 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
         </div>
         <div className="frame-choices array-choices" role="group" ref={choices} tabIndex={-1}
           aria-label={solved ? 'Round complete' : ['First factor', 'Second factor', 'Total'][step]}>
-          {values.map((value, index) => (
+          {puzzle.choices.map((value, index) => (
             <button key={index} type="button" disabled={solved} data-correct={solved && value === puzzle.total}
-              onPointerDown={() => { pressedChoices.current = values; }}
+              onPointerDown={() => { pressedSlot.current = { puzzle, step }; }}
               onClick={(event) => {
-                if (event.detail === 0 || pressedChoices.current === values) pick(value);
+                const pressed = pressedSlot.current;
+                if (event.detail !== 0) pressedSlot.current = undefined;
+                if (event.detail === 0 || (pressed?.puzzle === puzzle && pressed.step === step)) pick(value);
               }}>{value}</button>
           ))}
         </div>
