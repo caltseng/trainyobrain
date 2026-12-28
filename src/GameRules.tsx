@@ -61,19 +61,29 @@ export function useGamePaused() {
   return useContext(GamePaused);
 }
 
-function GameplayDemo({ game }: { game: GameId }) {
-  const [playing, setPlaying] = useState(false);
+export function GameplayPicture({ game, playing, decorative = false }: {
+  game: GameId;
+  playing: boolean;
+  decorative?: boolean;
+}) {
   const { slug, name } = gameCatalog[game];
   const demo = `./gameplay/${slug}`;
+  return (
+    <picture>
+      {playing && <source media="(prefers-reduced-motion: no-preference)" srcSet={`${demo}.gif`} />}
+      <img src={`${demo}.png`} alt={decorative ? '' : `${name} gameplay example`} />
+    </picture>
+  );
+}
+
+function GameplayDemo({ game }: { game: GameId }) {
+  const [playing, setPlaying] = useState(false);
   return (
     <div className="game-rules-demo">
       <button type="button" className="rules-trigger" onClick={() => setPlaying(!playing)}>
         {playing ? 'Show still image' : 'Play gameplay demo'}
       </button>
-      <picture>
-        {playing && <source media="(prefers-reduced-motion: no-preference)" srcSet={`${demo}.gif`} />}
-        <img src={`${demo}.png`} alt={`${name} gameplay example`} />
-      </picture>
+      <GameplayPicture game={game} playing={playing} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { ArrayMultiply } from './ArrayMultiply.tsx';
 import { arrayArcadeCategory } from './array-multiply.ts';
 import { ArrayMultiplySettings, BondSettings, FrameSettings, GridSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
-import { GameRules, GameWithRules } from './GameRules.tsx';
+import { GameplayPicture, GameRules, GameWithRules } from './GameRules.tsx';
 import { gradeSuggestions } from './grades.ts';
 import { GridSum } from './GridSum.tsx';
 import { LobbyMenu } from './LobbyMenu.tsx';
@@ -483,7 +483,9 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
         setPlaying(true);
       }}>
         <div className="game-hero" data-game={game}>
-          <GameArt game={game} />
+          <div className="game-hero-preview" aria-hidden="true">
+            <GameplayPicture key={game} game={game} playing decorative />
+          </div>
           <div className="game-hero-copy" aria-live="polite" aria-atomic="true">
             <h3 ref={setupHeading} tabIndex={-1}>{gameCatalog[game].name}</h3>
             <p>{games[game].hint}</p>
