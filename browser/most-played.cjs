@@ -158,8 +158,8 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       assert.equal(await expansion.getAttribute('aria-expanded'), 'false');
       await fits();
       await page.locator('.training-home').screenshot({ path: path.join(screenshots, `picker-after-${width}.png`) });
-      assert.equal(await (await flightToggle(page)).isChecked(), false);
-      await page.getByRole('checkbox', { name: 'Most played' }).check();
+      assert.equal(await (await flightToggle(page)).isChecked(), true);
+      assert.equal(await page.evaluate((key) => localStorage.getItem(key), mostPlayedFlightKey), null);
       if (width === 390) {
         await page.locator('.training-home').screenshot({ path: path.join(screenshots, 'feature-flights-390.png') });
       }
@@ -204,6 +204,7 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       assert(await shelf.getByRole('radio', { name: gameCatalog[selected].name }).isChecked());
       await page.reload();
       assert.equal(await (await flightToggle(page)).isChecked(), false);
+      assert.deepEqual(await names(), defaults);
     } finally {
       await page.close();
     }
@@ -263,21 +264,22 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       ],
     })), rosterKey);
     await page.reload();
-    assert.equal(await (await flightToggle(page)).isChecked(), false, 'Ada does not inherit guest flight or history');
-    await page.getByRole('checkbox', { name: 'Most played' }).check();
+    const adaToggle = await flightToggle(page);
+    assert.equal(await adaToggle.isChecked(), true);
     await page.getByRole('heading', { name: 'Pick a game' }).waitFor();
+    await adaToggle.uncheck();
     await page.keyboard.press('Escape');
     async function switchTo(name) {
       await page.locator('#player-toggle').click();
       await page.getByRole('list', { name: 'Players' }).getByRole('button', { name, exact: true }).click();
     }
     await switchTo('Bo');
-    assert.equal(await (await flightToggle(page)).isChecked(), false);
+    assert.equal(await (await flightToggle(page)).isChecked(), true);
     await page.keyboard.press('Escape');
     await switchTo('Ada');
-    assert.equal(await (await flightToggle(page)).isChecked(), true);
+    assert.equal(await (await flightToggle(page)).isChecked(), false);
     await page.reload();
-    assert.equal(await (await flightToggle(page)).isChecked(), true);
+    assert.equal(await (await flightToggle(page)).isChecked(), false);
   } finally {
     await page.close();
   }

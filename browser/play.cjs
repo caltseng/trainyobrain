@@ -1533,6 +1533,24 @@ async function checkGridControls(browser, base, screenshots) {
           await activate(page.getByRole('button', { name: "Let's play", exact: true }));
         }
 
+        if (touch) {
+          const sound = page.getByRole('switch', { name: 'Sound', exact: true });
+          const timer = page.getByRole('timer', { name: 'Elapsed time' });
+          const [toggle, clock, tools] = await Promise.all([
+            sound.boundingBox(), timer.boundingBox(), page.locator('.grid-sum-tools').boundingBox(),
+          ]);
+          assert(toggle && clock && tools, 'the sound switch and timer are visible');
+          assert(toggle.width >= 44 && toggle.height >= 44, 'sound retains its touch target');
+          assert(clock.y >= toggle.y && clock.y + clock.height <= toggle.y + toggle.height,
+            `the clock and sound switch share one row at ${width}px`);
+          assert(clock.x >= tools.x && clock.x + clock.width <= toggle.x
+            && toggle.x + toggle.width <= tools.x + tools.width, 'the controls fit without overlap');
+          if (arcade) {
+            const progress = await page.locator('.arcade-progress').boundingBox();
+            assert(progress && progress.y + progress.height <= tools.y, 'Arcade progress stays visible above the controls');
+          }
+        }
+
         const board = page.getByRole('group', { name: 'Number board' });
         const tiles = board.locator('[data-tile]');
         const prompt = page.locator('.grid-sum-prompt');
@@ -2594,6 +2612,63 @@ async function checkLocalHosting(browser, dist, base) {
   }
 }
 
+async function checkGuestHandoff(browser, home) {
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  try {
+    const guest = await context.newPage();
+    await guest.goto(home);
+    await guest.getByRole('radio', { name: 'Arcade', exact: true }).locator('..').click();
+    await setPickerValue(guest, 'Rounds', 1);
+    await guest.locator('.lobby-settings summary').click();
+    await guest.getByLabel('Numbers to add').selectOption('2');
+    await setPickerValue(guest, 'Maximum number', 1);
+    await guest.getByRole('button', { name: "Let's play", exact: true }).click();
+    const answer = guest.getByRole('group', { name: 'Answer choices' }).getByRole('button', { name: '2', exact: true });
+    await answer.click();
+    const recap = guest.locator('#arcade-summary');
+    await recap.waitFor();
+
+    const otherTab = await context.newPage();
+    await otherTab.goto(home);
+    await otherTab.locator('#player-toggle').click();
+    const otherPicker = otherTab.getByRole('dialog', { name: 'Players', exact: true });
+    await otherPicker.getByLabel('Player name').fill('New player');
+    await otherPicker.getByRole('button', { name: 'Add player', exact: true }).click();
+    await otherPicker.getByRole('button', { name: 'New player starts fresh', exact: true }).click();
+    await otherPicker.waitFor({ state: 'hidden' });
+    await otherTab.close();
+
+    const switchPlayer = guest.getByRole('button', { name: 'Switch player', exact: true });
+    await switchPlayer.press('Enter');
+    const picker = guest.getByRole('dialog', { name: 'Players', exact: true });
+    assert.equal(await picker.getByRole('button', { name: 'New player', exact: true }).getAttribute('aria-pressed'), 'false');
+    await guest.keyboard.press('Escape');
+    await picker.waitFor({ state: 'hidden' });
+    await recap.waitFor();
+    await guest.getByRole('button', { name: 'Play again', exact: true }).click();
+    await answer.click();
+    await recap.waitFor();
+    assert.equal(await guest.locator('.summary-player').count(), 0, 'a guest replay must not adopt the other tab player');
+    const records = await guest.evaluate(() => {
+      const { current } = JSON.parse(localStorage.getItem('trainyobrain.players.v1'));
+      const prefix = `trainyobrain.player.${current}.`;
+      return {
+        guestRuns: JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1')).recent.length,
+        guestPlays: JSON.parse(localStorage.getItem('trainyobrain.play-history.v1')).length,
+        other: ['arcade-stats.v1', 'play-history.v1'].map((key) => localStorage.getItem(`${prefix}${key}`)),
+      };
+    });
+    assert.deepEqual(records, { guestRuns: 2, guestPlays: 2, other: [null, null] }, 'both runs belong only to the guest');
+
+    await switchPlayer.press('Enter');
+    await picker.getByRole('button', { name: 'New player', exact: true }).click();
+    await guest.getByRole('button', { name: 'Same game', exact: true }).waitFor();
+    await guest.getByRole('button', { name: 'Choose a game', exact: true }).waitFor();
+  } finally {
+    await context.close();
+  }
+}
+
 async function playPlayers(page, touch, screenshots, width) {
   const press = (control) => (touch ? control.tap() : control.click());
   const nameOf = async (tag) => (await tag.textContent()).replace(/^Player: /, '');
@@ -2873,15 +2948,79 @@ async function playPlayers(page, touch, screenshots, width) {
     );
     return complete.textContent();
   };
-  const nextPlayer = async (name) => {
-    await press(page.getByRole('button', { name: 'Next player', exact: true }));
-    await press(page.getByRole('list', { name: 'Next player' }).getByRole('button', { name, exact: true }));
+  const switchPlayer = page.getByRole('button', { name: 'Switch player', exact: true });
+  const switchPicker = page.getByRole('dialog', { name: 'Players', exact: true });
+  const closePicker = switchPicker.getByRole('button', { name: 'Close', exact: true });
+  const switchChoice = (name) => switchPicker.getByRole('list', { name: 'Players' }).getByRole('button', { name, exact: true });
+  const isFocused = (locator) => locator.evaluate((element) => element === document.activeElement);
+  const nextPlayer = async (name, action = 'Same game') => {
+    if (touch) await switchPlayer.tap();
+    else await switchPlayer.press('Enter');
+    if (touch) await switchChoice(name).tap();
+    else await switchChoice(name).press('Enter');
+    const heading = page.getByRole('heading', { name: `${name}'s turn`, exact: true });
+    await heading.waitFor();
+    assert(await isFocused(heading), 'focus moves to the incoming player heading');
+    assert.equal(await complete.count(), 0, 'the previous recap is gone after switching');
+    const same = page.getByRole('button', { name: 'Same game', exact: true });
+    const choose = page.getByRole('button', { name: 'Choose a game', exact: true });
+    for (const button of [same, choose]) assert((await button.boundingBox()).height >= 44);
+    await assertFits(page, 'Arcade handoff');
+    if (action === 'Choose a game') await page.screenshot({ path: path.join(screenshots, `players-handoff-${width}.png`) });
+    if (touch) await (action === 'Same game' ? same : choose).tap();
+    else {
+      await page.keyboard.press('Tab');
+      assert(await isFocused(same), 'Same game comes first in the handoff tab order');
+      if (action === 'Choose a game') {
+        await page.keyboard.press('Tab');
+        assert(await isFocused(choose), 'Choose a game comes next in the handoff tab order');
+      }
+      await page.keyboard.press('Enter');
+    }
     await lobby.waitFor();
     await status.getByText(`Playing as ${name}.`).waitFor();
+    assert(await start.isVisible(), 'handoff does not start the next run');
+    if (action === 'Same game') {
+      assert(await pick('Quicksum').isChecked());
+      assert(await isFocused(page.getByRole('heading', { name: 'Quicksum', exact: true })));
+    } else {
+      assert(await isFocused(pick('Quicksum')), 'Choose a game lands on the regular lobby picker');
+      assert.equal(await page.getByRole('button', { name: 'See all', exact: true }).getAttribute('aria-expanded'), 'false');
+      assert(await page.getByRole('heading', { name: 'Most played', exact: true }).isVisible());
+      assert.equal(await page.locator('.game-shelf-tiles label').first().getAttribute('data-game'), 'frame',
+        'the regular picker uses the incoming player history');
+    }
   };
   assert.equal(await turn('Rocket', 500), 'Arcade complete!');
+  assert((await switchPlayer.boundingBox()).height >= 44);
+  if (touch) await switchPlayer.tap();
+  else await switchPlayer.press('Enter');
+  await switchPicker.waitFor();
+  assert.equal(await switchChoice('Rocket').getAttribute('aria-pressed'), 'true');
+  assert(await isFocused(closePicker), 'the shared picker focuses Close on entry');
+  const pickerBox = await switchPicker.boundingBox();
+  const { width: viewportWidth, height: viewportHeight } = page.viewportSize();
+  assert(pickerBox && pickerBox.x >= 0 && pickerBox.y >= 0
+    && pickerBox.x + pickerBox.width <= viewportWidth && pickerBox.y + pickerBox.height <= viewportHeight);
+  await assertFits(page, 'summary player picker');
+  await page.screenshot({ path: path.join(screenshots, `players-picker-${width}.png`) });
+  if (touch) await closePicker.tap();
+  else await page.keyboard.press('Escape');
+  await switchPicker.waitFor({ state: 'hidden' });
+  assert(await isFocused(switchPlayer), 'cancelling restores focus to Switch player');
+  assert.equal(await nameOf(summaryPlayer), 'Rocket', 'cancelling keeps the original recap');
+  assert(await page.getByRole('button', { name: 'Play again', exact: true }).isVisible());
+  assert(await page.getByRole('button', { name: 'Pick another game', exact: true }).isVisible());
   await nextPlayer('Tiger');
   assert(await pick('Practice').isChecked(), "switching from an Arcade summary restores the next player's mode");
+  assert.deepEqual(await page.evaluate(() => {
+    const { players } = JSON.parse(localStorage.getItem('trainyobrain.players.v1'));
+    const tiger = players.find(({ name }) => name === 'Tiger');
+    return [
+      JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1')).recent.length,
+      localStorage.getItem(`trainyobrain.player.${tiger.id}.arcade-stats.v1`),
+    ];
+  }), [1, null], 'the finished run belongs only to Rocket');
   await press(arcade.locator('..'));
   assert.equal(await numberPicker(page, 'Rounds').inputValue(), '10', 'the next player does not inherit Arcade rounds');
   await press(settings);
@@ -2892,10 +3031,19 @@ async function playPlayers(page, touch, screenshots, width) {
   await setPickerValue(page, 'Rounds', 1);
   assert.equal(await turn('Tiger', 1000), 'Arcade complete!');
   await assertFits(page);
-  if (width === 390 || width === 1280) {
-    await page.screenshot({ path: path.join(screenshots, `players-next-${width}.png`) });
-  }
-  await nextPlayer('Rocket');
+  await page.screenshot({ path: path.join(screenshots, `players-switch-${width}.png`) });
+  await page.evaluate(() => {
+    const { players } = JSON.parse(localStorage.getItem('trainyobrain.players.v1'));
+    const rocket = players.find(({ name }) => name === 'Rocket');
+    const prefix = `trainyobrain.player.${rocket.id}.`;
+    const historyKey = `${prefix}play-history.v1`;
+    const history = JSON.parse(localStorage.getItem(historyKey));
+    localStorage.setItem(historyKey, JSON.stringify([...history,
+      ...[3, 2, 1].map((age) => ({ game: 'frame', date: Date.now() - age })),
+    ]));
+    localStorage.setItem(`${prefix}most-played-flight.v1`, 'on');
+  });
+  await nextPlayer('Rocket', 'Choose a game');
   assert.equal(await turn('Rocket', 800), 'Arcade complete!', 'Rocket did not beat Rocket\'s own best');
   await nextPlayer('Tiger');
   assert.equal(await turn('Tiger', 900), 'Arcade complete! Personal best!', 'Tiger beat Tiger\'s own best');
@@ -3466,6 +3614,7 @@ async function run() {
       await checkQuit(browser, base, screenshots);
     }
 
+    await checkGuestHandoff(browser, home);
     for (const [width, height, scale, touch] of lobbyViewports) {
       const options = {
         viewport: { width, height },

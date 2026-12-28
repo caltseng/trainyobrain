@@ -12,8 +12,8 @@ export const flightWarning = 'Feature flights could not be loaded or saved.';
 
 export function readMostPlayedFlight(storage = playerStorage()) {
   const saved = storage.getItem(mostPlayedFlightKey);
-  if (saved === 'on') return true;
-  if (saved === null || saved === 'off') return false;
+  if (saved === null || saved === 'on') return true;
+  if (saved === 'off') return false;
   throw new Error('Invalid Most played setting');
 }
 
