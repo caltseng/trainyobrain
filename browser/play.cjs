@@ -1252,12 +1252,12 @@ async function playLobby(page, touch, screenshots, width) {
     assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
     boxes.push(box);
   }
-  if (width < 721) {
+  if ((await shelf.boundingBox()).width < 326) {
     assert(boxes.slice(0, 4).every((box) => box.y === boxes[0].y));
     assert(boxes[4].y > boxes[0].y && boxes.slice(4).every((box) => box.y === boxes[4].y),
-      'expanded phone shelf wraps after four games');
+      'expanded narrow shelf wraps after four games');
   } else {
-    assert(boxes.every((box) => box.y === boxes[0].y), 'expanded desktop shelf fits all games side by side');
+    assert(boxes.every((box) => box.y === boxes[0].y), 'expanded shelf fits all games side by side when there is room');
   }
   await activate(shelf.getByRole('button', { name: 'Show less' }));
   assert.equal(await shelf.locator('.shelf-selected:visible').count(), 1);
