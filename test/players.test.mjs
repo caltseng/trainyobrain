@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resetArcadeHistory } from '../src/arcade-stats.ts';
 import { defaultArcadeRounds } from '../src/arcade.ts';
+import { arrayProfileKey } from '../src/array-multiply.ts';
 import { playerSettings } from '../src/player-settings.ts';
 import { bondSettingsError, saveBondProfile } from '../src/number-bonds.ts';
 import { defaultWordMixMaximum } from '../src/wordmix.ts';
@@ -117,6 +118,16 @@ test('editing a profile grade reseeds untouched games but preserves manual setti
   assert.equal(currentPlayer().grade, undefined);
   assert.equal(playerSettings(disk).read().game('grid').value.level, 'easy');
   assert.deepEqual(playerSettings(disk).read().game('multiply').value, { maximum: 9, choiceCount: 4 });
+});
+
+test('claiming earlier data as Adult preserves legacy settings without freezing record-only defaults', () => {
+  const disk = fresh({ [arrayProfileKey]: '9' });
+  const guest = playerStorage(disk);
+  assert.equal(saveBondProfile({ settings: { tiles: 5, maximum: 10, layout: 'petals' }, best: { '5:10': 125 } }, guest), true);
+  assert.equal(addPlayer('Ada', true, disk, undefined, 'Adult').ok, true);
+  const { game } = playerSettings(disk).read();
+  assert.equal(game('multiply').value.maximum, 9);
+  assert.equal(game('bonds').value.maximum, 50);
 });
 
 test('Pre-K starts with four Number Bonds tiles even when legacy settings differ', () => {

@@ -39,7 +39,7 @@ type Rule<T> = {
   defaults: T;
   valid: (value: unknown) => value is T;
   gradeDefault?: (value: T, grade: Grade) => T;
-  legacy?: (storage: StorageView) => Setting<T>;
+  legacy?: (storage: StorageView) => Setting<T> & { customized: boolean };
   decode?: (games: Record<string, unknown>) => unknown;
   encode?: (value: T) => Record<string, unknown>;
 };
@@ -57,7 +57,7 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
       && isKey(value.mode, modes) && typeof value.timed === 'boolean',
     legacy: (storage) => {
       const { preferences, warning } = readProfile(storage);
-      return { value: boardSettings(preferences), warning };
+      return { value: boardSettings(preferences), warning, customized: preferences.level !== initialPreferences.level };
     },
   },
   frame: {
@@ -68,7 +68,7 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
       && (value.size === 5 || value.size === 10),
     legacy: (storage) => {
       const { size, mode, warning } = readFrameProfile(storage);
-      return { value: { size, mode }, warning };
+      return { value: { size, mode }, warning, customized: size !== initialFrameSettings.size || mode !== initialFrameSettings.mode };
     },
   },
   bonds: {
@@ -85,7 +85,7 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
       && validBondSettings(value) && !bondSettingsError(value),
     legacy: (storage) => {
       const { settings, warning } = readBondProfile(storage);
-      return { value: settings, warning };
+      return { value: settings, warning, customized: settings.tiles !== defaultBondSettings.tiles || settings.maximum !== defaultBondSettings.maximum };
     },
   },
   quicksum: {
@@ -120,8 +120,8 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
       ? undefined : { maximum: multiply, choiceCount: multiplyChoices === undefined ? defaultArraySettings.choiceCount : multiplyChoices },
     encode: ({ maximum, choiceCount }) => ({ multiply: maximum, multiplyChoices: choiceCount }),
     legacy: (storage) => {
-      const { maximum, warning } = readArrayProfile(storage);
-      return { value: { ...defaultArraySettings, maximum }, warning };
+      const { maximum, warning, saved } = readArrayProfile(storage);
+      return { value: { ...defaultArraySettings, maximum }, warning, customized: saved };
     },
   },
 };
@@ -158,8 +158,11 @@ export function playerSettings(disk?: Parameters<typeof playerStorage>[0]) {
   function game<K extends GameId>(id: K, value: unknown): Setting<GameSettings[K]> {
     const rule = rules[id];
     if (rule.valid(value)) return { value, warning: '' };
-    const fallback = rule.legacy?.(storage) ?? { value: rule.defaults, warning: '' };
-    return grade && rule.gradeDefault ? { ...fallback, value: rule.gradeDefault(fallback.value, grade) } : fallback;
+    const { value: fallback, warning, customized } = rule.legacy?.(storage)
+      ?? { value: rule.defaults, warning: '', customized: false };
+    // Combined legacy records can contain untouched defaults just from playing or changing sound.
+    if (grade === 'Adult' && customized && !warning && rule.valid(fallback)) return { value: fallback, warning };
+    return { value: grade && rule.gradeDefault ? rule.gradeDefault(fallback, grade) : fallback, warning };
   }
 
   function read() {
