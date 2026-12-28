@@ -10,6 +10,8 @@ You can also [play on Main Branch](https://main-branch.com/trainyobrain/). Playe
 
 Pick a game in the lobby, choose a mode, then select **Let's play**.
 
+When adding a player, choose a grade for suggested games and starting settings, or leave it on **General**. The grade picker shows the last game played alongside suggestions, and **See all** opens the full catalog. Settings you change are saved for that player.
+
 - **Practice**: Play at your own pace without a fixed round count. Direct game links such as `?game=quicksum` open Practice directly.
 - **Arcade**: Choose a round count, then finish the run to see your average time per question. Beat your best average at the same settings to earn a crown.
 

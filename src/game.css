@@ -872,8 +872,38 @@ svg.arcade-runner { width: 28px; height: 28px; }
   grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: clamp(3px, (100% - 352px) / 7, 6px);
 }
+.game-shelf-tiles[hidden] { display: none; }
 .game-shelf-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .game-shelf-header h3 { margin: 0; font-size: 1rem; }
+.game-shelf-mixed {
+  --mixed-gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: var(--mixed-gap);
+  row-gap: 4px;
+}
+.game-shelf-mixed h3 {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--tyb-muted);
+  font-size: .75rem;
+}
+.game-shelf-mixed label { grid-row: 2; }
+.game-shelf-mixed[data-has-last=true] {
+  position: relative;
+}
+.game-shelf-mixed[data-has-last=true]::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 calc((100% - var(--mixed-gap)) / 4);
+  border-inline-start: 1px solid var(--tyb-border);
+  pointer-events: none;
+}
+.game-shelf-mixed[data-has-last=true] .game-shelf-last { grid-column: 1; }
+.game-shelf-mixed[data-has-last=true] .game-shelf-suggested { grid-column: 2 / -1; }
+.game-shelf-mixed + .game-shelf-header { margin: 2px 0 0; }
+.game-shelf-mixed + .game-shelf-header button { margin-inline-start: auto; }
 .game-shelf-compact .game-shelf-tiles {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: clamp(1px, (100% - 264px) / 5, 12px);
@@ -898,7 +928,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
-.game-shelf:not(.game-shelf-compact) label { font-size: clamp(.625rem, 2.8cqi, .75rem); }
+.game-shelf:not(.game-shelf-compact) .game-shelf-tiles label { font-size: clamp(.625rem, 2.8cqi, .75rem); }
 .shelf-art {
   position: relative;
   display: grid;
@@ -986,6 +1016,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 .player-toggle > .icon { margin-inline: 4px 0; }
 .player-toggle-name { min-width: 0; overflow-wrap: anywhere; }
+.player-grade { display: block; color: var(--tyb-muted); font-size: .75rem; line-height: 1.2; }
 .player-toggle::after {
   content: '';
   flex: none;
@@ -1037,6 +1068,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .player-panel label { display: grid; flex: 1 1 10rem; gap: 4px; min-width: 0; font-weight: 750; }
 .player-panel input { width: 100%; padding-inline: 10px; }
 .player-type label { font-size: .9rem; }
+.player-add-grade { grid-column: 1 / -1; }
 .player-type button { padding-inline: 18px; }
 .game .player-type button:disabled {
   opacity: 1;
@@ -1131,7 +1163,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 /* Seven 44px targets and six 3px gaps require 326px. */
 @container (width < 326px) {
   .game-shelf-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .game-shelf:not(.game-shelf-compact) label { font-size: .75rem; }
+  .game-shelf:not(.game-shelf-compact) .game-shelf-tiles label { font-size: .75rem; }
 }
 
 @container (width < 373px) {

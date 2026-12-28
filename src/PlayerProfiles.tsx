@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { grades, isGrade, type Grade } from './grades.ts';
 import {
   addPlayer,
   changePlayerLook,
@@ -123,12 +124,16 @@ function HeadbandChooser({ label, value, onChange, automatic }: {
   );
 }
 
+function PlayerName({ player }: { player: Player }) {
+  return <>{player.name}{player.grade && <> <span className="player-grade">{player.grade}</span></>}</>;
+}
+
 export function PlayerTag({ player = currentPlayer(), className = '' }: { player?: Player | null; className?: string }) {
   if (!player) return null;
   return (
     <p className={`player-tag ${className}`.trim()}>
       <PlayerBadge player={player} />
-      <span><span className="visually-hidden">Player: </span>{player.name}</span>
+      <span><span className="visually-hidden">Player: </span><PlayerName player={player} /></span>
     </p>
   );
 }
@@ -155,6 +160,7 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
   const [draft, setDraft] = useState('');
   const [typed, setTyped] = useState('');
   const [newLook, setNewLook] = useState<number>();
+  const [grade, setGrade] = useState<Grade>();
   const [editLook, setEditLook] = useState(0);
   const [pending, setPending] = useState<string | null>(null);
   // Lobby confirmations are announced without taking space; warnings stay visible.
@@ -185,6 +191,7 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
     setPending(null);
     setTyped('');
     setNewLook(undefined);
+    setGrade(undefined);
     setNotice('');
     setStatus({ text: message, shown });
     focus('#player-toggle');
@@ -199,7 +206,7 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
   }
 
   function create(name: string, takeEarlier: boolean) {
-    const result = addPlayer(name, takeEarlier, undefined, newLook);
+    const result = addPlayer(name, takeEarlier, undefined, newLook, grade);
     refresh();
     if (!result.ok) {
       setPending(null);
@@ -283,7 +290,7 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
         {player ? (
           <>
             <PlayerBadge player={player} />
-            <span className="player-toggle-name"><span className="visually-hidden">Player: </span>{player.name}</span>
+            <span className="player-toggle-name"><span className="visually-hidden">Player: </span><PlayerName player={player} /></span>
           </>
         ) : (
           <>
@@ -357,7 +364,7 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
                       <button type="button" className="player-choice" aria-pressed={entry.id === player?.id}
                         onClick={() => choose(entry.id)}>
                         <PlayerBadge player={entry} />
-                        <span>{entry.name}</span>
+                        <span><PlayerName player={entry} /></span>
                       </button>
                       <div className="player-row-actions">
                         <button type="button" className="icon-button player-color-trigger" aria-label={`Change headband color for ${entry.name}`}
@@ -417,6 +424,13 @@ export function PlayerBar({ onChange, message = '' }: { onChange: () => void; me
                   <Icon name="add" /><span>Add player</span>
                 </button>
                 {invalidName && <p className="player-name-error" id="player-name-error" role="alert">Enter at least one non-space character.</p>}
+                <label className="player-add-grade">
+                  <span>Grade</span>
+                  <select value={grade ?? ''} onChange={({ target: { value } }) => setGrade(isGrade(value) ? value : undefined)}>
+                    <option value="">General</option>
+                    {grades.map((option) => <option key={option}>{option}</option>)}
+                  </select>
+                </label>
                 <details className="player-add-color">
                   <summary>Headband color</summary>
                   <HeadbandChooser label="New player headband color" value={newLook} onChange={setNewLook}

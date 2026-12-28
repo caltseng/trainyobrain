@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { historyWarning, mostPlayed, playSession, readMostPlayedFlight, saveMostPlayedFlight } from '../src/most-played.ts';
+import { gameIds } from '../src/arcade-stats.ts';
+import { historyWarning, mixedRow, mostPlayed, playSession, readMostPlayedFlight, saveMostPlayedFlight } from '../src/most-played.ts';
 import { addPlayer, choosePlayer, loadPlayers, mostPlayedFlightKey, playerStorage, playHistoryKey, removePlayer, resetPlayerSession } from '../src/players.ts';
 
 const order = ['quicksum', 'grid', 'frame', 'bonds', 'wordmix'];
@@ -18,6 +19,36 @@ function fresh(entries = {}) {
   loadPlayers(storage);
   return storage;
 }
+
+test('the latest qualifying play leads grade suggestions without duplicates or cross-player history', async () => {
+  const disk = fresh();
+  const catalog = gameIds.filter((id) => id !== 'multiply');
+  const now = Date.now();
+  const ada = addPlayer('Ada', false, disk, undefined, 'Pre-K').player;
+  const storage = playerStorage(disk);
+  const row = (grade, target = playerStorage(disk)) => mixedRow(grade, catalog, target, now);
+  for (const [grade, suggested] of [
+    ['Pre-K', ['missing', 'firstletter', 'frame', 'bonds']],
+    ['Kindergarten', ['firstletter', 'missing', 'frame', 'bonds']],
+    ['First Grade', ['bonds', 'quicksum', 'wordmix', 'grid']],
+    ['Second Grade', ['quicksum', 'grid', 'wordmix', 'bonds']],
+  ]) assert.deepEqual(row(grade), { last: undefined, suggested, warning: '' });
+  storage.setItem(playHistoryKey, JSON.stringify([
+    { game: 'obsolete', date: now },
+    { game: 'missing', date: now - 45 * day },
+  ]));
+  assert.equal(await playSession('multiply', storage, locks)(now), '');
+  assert.deepEqual(row('Pre-K'), { last: 'missing', suggested: ['firstletter', 'frame', 'bonds'], warning: '' });
+  assert.equal(await playSession('firstletter', storage, locks)(now - 1), '');
+  assert.deepEqual(row('Pre-K'), { last: 'firstletter', suggested: ['missing', 'frame', 'bonds'], warning: '' });
+  assert.equal(await playSession('frame', storage, locks)(now), '');
+  assert.deepEqual(row('Pre-K'), { last: 'frame', suggested: ['missing', 'firstletter', 'bonds'], warning: '' });
+  assert.ok(JSON.parse(storage.getItem(playHistoryKey)).some(({ game }) => game === 'obsolete'));
+  addPlayer('Bo', false, disk, undefined, 'Pre-K');
+  assert.equal(row('Pre-K').last, undefined);
+  choosePlayer(ada.id, disk);
+  assert.equal(row('Pre-K').last, 'frame');
+});
 
 test('ranks by count, then recency and catalog order, ignoring expired and future sessions', () => {
   const now = Date.now();

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 // Overflow menu in the lobby header: a disclosure button and a list of links that floats over the page.
 export function LobbyMenu({ mostPlayed, onMostPlayedChange }: {
-  mostPlayed: boolean;
+  mostPlayed?: boolean;
   onMostPlayedChange: (enabled: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -49,13 +49,13 @@ export function LobbyMenu({ mostPlayed, onMostPlayedChange }: {
           </details>
         </li>
         <li><a href="https://github.com/caltseng/trainyobrain/issues/new">Feedback and requests</a></li>
-        <li>
+        {mostPlayed !== undefined && <li>
           <details className="lobby-flights">
             <summary>Feature flights</summary>
             <label><input type="checkbox" checked={mostPlayed}
               onChange={(event) => onMostPlayedChange(event.target.checked)} /> Most played</label>
           </details>
-        </li>
+        </li>}
       </ul>
     </div>
   );

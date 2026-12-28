@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resetArcadeHistory } from '../src/arcade-stats.ts';
 import { playerSettings } from '../src/player-settings.ts';
+import { bondSettingsError, saveBondProfile } from '../src/number-bonds.ts';
+import { defaultWordMixMaximum } from '../src/wordmix.ts';
 import { cannotLoad, cannotSave } from '../src/storage-warnings.ts';
 import {
   addPlayer,
@@ -39,6 +41,52 @@ function fresh(entries) {
   loadPlayers(disk);
   return disk;
 }
+
+test('grade defaults use supported settings while per-player edits win after reload and switching', () => {
+  const disk = fresh();
+  const expected = [
+    ['Pre-K', 5, 3, defaultWordMixMaximum, 'easy'],
+    ['Kindergarten', 10, 3, defaultWordMixMaximum, 'easy'],
+    ['First Grade', 10, 3, 5, 'easy'],
+    ['Second Grade', 20, 4, 6, 'hard'],
+  ];
+  const players = expected.map(([grade, maximum, addends, letters, level]) => {
+    const result = addPlayer(grade, false, disk, undefined, grade);
+    assert.equal(result.ok, true);
+    const { game } = playerSettings(disk).read();
+    assert.deepEqual(game('quicksum').value, { addends, maximum: 9 });
+    assert.equal(game('wordmix').value, letters);
+    assert.equal(game('grid').value.level, level);
+    assert.equal(game('frame').value.size, 10);
+    assert.equal(game('bonds').value.maximum, maximum);
+    assert.equal(bondSettingsError(game('bonds').value), '');
+    assert.equal(playerStorage(disk).getItem(gameSettingsKey), null, 'reading defaults does not write settings');
+    return result.player;
+  });
+  const store = playerSettings(disk);
+  assert.equal(store.saveGame('grid', (value) => ({ ...value, level: 'easy' })), '');
+  assert.equal(store.saveGame('quicksum', () => ({ addends: 5, maximum: 12 })), '');
+  assert.equal(choosePlayer(players[0].id, disk).ok, true);
+  assert.equal(playerSettings(disk).read().game('bonds').value.maximum, 5);
+  resetPlayerSession();
+  loadPlayers(disk);
+  assert.equal(currentPlayer().grade, 'Pre-K');
+  assert.equal(choosePlayer(players[3].id, disk).ok, true);
+  assert.equal(currentPlayer().grade, 'Second Grade');
+  assert.deepEqual(playerSettings(disk).read().game('quicksum').value, { addends: 5, maximum: 12 });
+  assert.equal(playerSettings(disk).read().game('grid').value.level, 'easy');
+});
+
+test('Pre-K starts with four Number Bonds tiles even when legacy settings differ', () => {
+  const disk = fresh();
+  addPlayer('Ada', false, disk, undefined, 'Pre-K');
+  const legacy = { tiles: 3, maximum: 10, layout: 'petals' };
+  assert.equal(saveBondProfile({ settings: legacy, best: {} }, playerStorage(disk)), true);
+  const settings = playerSettings(disk);
+  assert.deepEqual(settings.read().game('bonds').value, { ...legacy, tiles: 4, maximum: 5 });
+  assert.equal(settings.saveGame('bonds', () => legacy), '');
+  assert.deepEqual(settings.read().game('bonds').value, legacy);
+});
 
 test('game settings follow the player through guest adoption, switches and reloads', () => {
   const disk = fresh();

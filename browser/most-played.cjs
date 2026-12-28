@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { gameCatalog, gameIds } = require('../src/arcade-stats.ts');
-const { arrayMultiplyPlayHistoryKey } = require('../src/players.ts');
+const { arrayMultiplyPlayHistoryKey, mostPlayedFlightKey } = require('../src/players.ts');
 
 const order = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
 const historyKey = 'trainyobrain.play-history.v1';
@@ -41,8 +41,100 @@ async function flightToggle(page) {
   return toggle;
 }
 
+async function checkMixedRow(browser, home, screenshots) {
+  for (const [width, height, deviceScaleFactor] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 720, 1]]) {
+    const phone = width < 721;
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch: phone, reducedMotion: 'reduce' });
+    try {
+      await page.goto(home);
+      const player = page.locator('#player-toggle');
+      async function add(name, grade) {
+        await player.click();
+        const panel = page.getByRole('dialog', { name: 'Players' });
+        await panel.getByRole('textbox', { name: 'Player name' }).fill(name);
+        await panel.getByRole('combobox', { name: 'Grade' }).selectOption(grade);
+        await panel.getByRole('button', { name: 'Add player', exact: true }).click();
+        await panel.waitFor({ state: 'hidden' });
+      }
+      await add('Ada', 'Second Grade');
+      assert.match(await player.innerText(), /Ada\s+Second Grade/);
+      const mixed = page.locator('.game-shelf-mixed');
+      const ids = (section) => section.locator('label').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.game));
+      const defaults = ['quicksum', 'grid', 'wordmix', 'bonds'];
+      assert.deepEqual(await ids(mixed), defaults);
+      assert.equal(await mixed.getByRole('heading', { name: 'Last played' }).count(), 0);
+      const expansion = page.getByRole('button', { name: 'See all' });
+      await mixed.getByRole('radio', { name: 'Quicksum' }).focus();
+      await page.keyboard.press('Tab');
+      assert(await expansion.evaluate((button) => button.matches(':focus-visible')));
+      await expansion.press('Enter');
+      assert.deepEqual(await ids(page.locator('#game-shelf-tiles')), order);
+      assert.deepEqual(await ids(mixed), defaults);
+      await page.getByRole('button', { name: 'Show less' }).click();
+      await mixed.locator('label[data-game=grid]').click();
+      assert.equal(await mixed.getByRole('heading', { name: 'Last played' }).count(), 0);
+      const settings = page.locator('.lobby-settings');
+      await settings.locator('summary').click();
+      const level = settings.getByRole('combobox', { name: 'Difficulty' });
+      assert.equal(await level.inputValue(), 'hard');
+      await level.selectOption('easy');
+      const start = () => page.getByRole('button', { name: "Let's play" }).click();
+      await mixed.locator('label[data-game=quicksum]').click();
+      await page.getByText('Practice', { exact: true }).click();
+      await start();
+      await solve(page);
+      await quit(page);
+      await mixed.getByRole('heading', { name: 'Last played' }).waitFor();
+      assert.deepEqual(await ids(mixed), defaults);
+      const tiles = await mixed.locator('label').all();
+      const boxes = await Promise.all(tiles.map((tile) => tile.boundingBox()));
+      assert(boxes.every((box) => box && box.width >= 44 && box.height >= 44 && box.y === boxes[0].y && box.x >= 0 && box.x + box.width <= width));
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      await page.locator('.training-home').screenshot({ path: path.join(screenshots, `grade-after-${width}.png`) });
+      if (width === 320) {
+        await page.getByText('Arcade', { exact: true }).click();
+        await expansion.click();
+        await page.locator('#game-shelf-tiles label[data-game=missing]').click();
+        await page.getByRole('combobox', { name: 'Rounds' }).selectOption('1');
+        await start();
+        await solveMissingNumber(page);
+        await page.getByRole('button', { name: 'Pick another game' }).click();
+        assert.deepEqual(await ids(mixed), ['missing', 'quicksum', 'grid', 'wordmix']);
+        await add('Bo', 'Pre-K');
+        assert.deepEqual(await ids(mixed), ['missing', 'firstletter', 'frame', 'bonds']);
+        assert.equal(await mixed.getByRole('heading', { name: 'Last played' }).count(), 0);
+        await player.click();
+        await page.getByRole('button', { name: 'Ada Second Grade', exact: true }).click();
+        await page.evaluate(({ rosterKey, mostPlayedFlightKey, historyKey }) => {
+          const { current } = JSON.parse(localStorage.getItem(rosterKey));
+          const key = (name) => name.replace('trainyobrain.', `trainyobrain.player.${current}.`);
+          localStorage.setItem(key(mostPlayedFlightKey), 'on');
+          const history = JSON.parse(localStorage.getItem(key(historyKey)));
+          localStorage.setItem(key(historyKey), JSON.stringify([...history,
+            { game: 'frame', date: history[0].date - 1 },
+            { game: 'frame', date: history[0].date - 2 },
+          ]));
+        }, { rosterKey, mostPlayedFlightKey, historyKey });
+        await page.reload();
+        await mixed.getByRole('heading', { name: 'Last played' }).waitFor();
+        assert.deepEqual(await ids(mixed), ['missing', 'quicksum', 'grid', 'wordmix']);
+        await menu(page).click();
+        assert.equal(await page.getByText('Feature flights', { exact: true }).count(), 0);
+        await page.keyboard.press('Escape');
+        assert.deepEqual(await ids(mixed), ['missing', 'quicksum', 'grid', 'wordmix']);
+        await mixed.locator('label[data-game=grid]').click();
+        await settings.locator('summary').click();
+        assert.equal(await level.inputValue(), 'easy');
+      }
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 module.exports = async function checkMostPlayed(browser, base, screenshots) {
   const home = new URL('./', `${base.replace(/\/$/, '')}/`).href;
+  await checkMixedRow(browser, home, screenshots);
   for (const [width, height, deviceScaleFactor] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 720, 1]]) {
     const phone = width < 721;
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch: phone, reducedMotion: 'reduce' });

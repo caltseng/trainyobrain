@@ -5,9 +5,10 @@ import { arrayArcadeCategory } from './array-multiply.ts';
 import { ArrayMultiplySettings, BondSettings, FrameSettings, GridSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { GameRules, GameWithRules } from './GameRules.tsx';
+import { gradeSuggestions } from './grades.ts';
 import { GridSum } from './GridSum.tsx';
 import { LobbyMenu } from './LobbyMenu.tsx';
-import { flightWarning, historyWarning, mostPlayed, playSession, readMostPlayedFlight, saveMostPlayedFlight } from './most-played.ts';
+import { flightWarning, historyWarning, mixedRow, mostPlayed, playSession, readMostPlayedFlight, saveMostPlayedFlight } from './most-played.ts';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
@@ -41,6 +42,11 @@ const roundsError = 'Enter a whole number of rounds from 1 to 99.';
 const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
 const phoneQuery = '(max-width: 720px)';
 
+function firstGame() {
+  const grade = currentPlayer()?.grade;
+  return grade ? gradeSuggestions[grade].find((id) => lobbyGameIds.includes(id)) ?? lobbyGameIds[0] : lobbyGameIds[0];
+}
+
 function subscribeToPickerWidth(onChange: () => void) {
   const media = window.matchMedia(phoneQuery);
   media.addEventListener('change', onChange);
@@ -52,6 +58,7 @@ function compactLimit() {
 }
 
 function loadFlight() {
+  if (currentPlayer()?.grade) return { enabled: false, warning: '' };
   try {
     return { enabled: readMostPlayedFlight(), warning: '' };
   } catch {
@@ -123,7 +130,7 @@ function ArcadeProgress({ completed, rounds }: { completed: number; rounds: numb
 
 export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?: string) => void; initialMode?: PlayMode }) {
   const { prepare, cancel, release, reset } = useGameSound();
-  const [game, setGame] = useState<GameId>('quicksum');
+  const [game, setGame] = useState(firstGame);
   const [settings, setSettings] = useState(() => {
     const saved = loadSettings();
     return initialMode ? { ...saved, mode: initialMode } : saved;
@@ -158,7 +165,7 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get('flight') !== 'most-played') return;
-    changeFlight(true);
+    if (!currentPlayer()?.grade) changeFlight(true);
     url.searchParams.delete('flight');
     window.history.replaceState(window.history.state, '', url);
   }, []);
@@ -245,7 +252,9 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
     reset();
     setFlight(loadFlight());
     setExpanded(false);
-    reloadSettings(settingsPlayer.current === currentPlayer()?.id ? mode : undefined);
+    const samePlayer = settingsPlayer.current === currentPlayer()?.id;
+    if (!samePlayer && currentPlayer()?.grade) setGame(firstGame());
+    reloadSettings(samePlayer ? mode : undefined);
     setSaveWarning('');
     setError('');
   }
@@ -359,9 +368,11 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
     );
   }
 
+  const grade = currentPlayer()?.grade;
+  const mixed = grade ? mixedRow(grade, lobbyGameIds) : undefined;
   let shelf: ReturnType<typeof mostPlayed> = { personalized: false, games: lobbyGameIds };
-  let shelfWarning = '';
-  if (flight.enabled) {
+  let shelfWarning = mixed?.warning ?? '';
+  if (!mixed && flight.enabled) {
     try {
       shelf = mostPlayed(lobbyGameIds);
     } catch {
@@ -369,6 +380,16 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
     }
   }
   const visibleGames = showAll ? lobbyGameIds : shelf.games.slice(0, limit);
+  const tile = (id: GameId, name = 'game') => (
+    <label key={id} data-game={id}>
+      <input type="radio" name={name} checked={game === id} onChange={() => chooseGame(id)} />
+      <span className="shelf-art">
+        <GameArt game={id} />
+        <span className="shelf-selected" aria-hidden="true">&#10003;</span>
+      </span>
+      {gameCatalog[id].name}
+    </label>
+  );
 
   return (
     <section className="training-home" aria-labelledby="training-lobby">
@@ -376,7 +397,7 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
         <div className="training-brand">
           <img className="training-brand-mark" src="./brand/trainyobrain-mark.svg" width="52" height="52" alt="" />
           <img className="training-brand-wordmark" src="./brand/trainyobrain-wordmark.svg" width="252" height="32" alt="" />
-          <LobbyMenu mostPlayed={flight.enabled} onMostPlayedChange={changeFlight} />
+          <LobbyMenu mostPlayed={grade ? undefined : flight.enabled} onMostPlayedChange={changeFlight} />
         </div>
         <h2 id="training-lobby">Small games. <span>Big play.</span></h2>
         <PlayerBar onChange={loadPlayerSettings} message={playerMessage} />
@@ -408,22 +429,21 @@ export function TrainingHome({ onActiveGame, initialMode }: { onActiveGame: (id?
         <div className="lobby-controls">
           <fieldset className={`game-shelf${showAll ? '' : ' game-shelf-compact'}`} ref={gamePicker}>
             <legend className="visually-hidden">Choose a game</legend>
+            {mixed && <div className="game-shelf-mixed" data-has-last={Boolean(mixed.last)}>
+              {mixed.last && <>
+                <h3 className="game-shelf-last">Last played</h3>
+                {tile(mixed.last, 'featured-game')}
+              </>}
+              <h3 className="game-shelf-suggested">Suggested</h3>
+              {mixed.suggested.map((id) => tile(id, 'featured-game'))}
+            </div>}
             <div className="game-shelf-header">
-              <h3>{showAll ? 'All games' : shelf.personalized ? 'Most played' : 'Pick a game'}</h3>
+              {(!mixed || showAll) && <h3>{showAll ? 'All games' : shelf.personalized ? 'Most played' : 'Pick a game'}</h3>}
               {canExpand && <button type="button" aria-expanded={showAll} aria-controls="game-shelf-tiles"
                 onClick={() => setExpanded(!showAll)}>{showAll ? 'Show less' : 'See all'}</button>}
             </div>
-            <div className="game-shelf-tiles" id="game-shelf-tiles">
-              {visibleGames.map((id) => (
-                <label key={id} data-game={id}>
-                  <input type="radio" name="game" checked={game === id} onChange={() => chooseGame(id)} />
-                  <span className="shelf-art">
-                    <GameArt game={id} />
-                    <span className="shelf-selected" aria-hidden="true">&#10003;</span>
-                  </span>
-                  {gameCatalog[id].name}
-                </label>
-              ))}
+            <div className="game-shelf-tiles" id="game-shelf-tiles" hidden={Boolean(mixed && !showAll)}>
+              {(!mixed || showAll) && visibleGames.map((id) => tile(id))}
             </div>
           </fieldset>
           {shelfWarning && <p className="lobby-save-warning" role="status">{shelfWarning}</p>}

@@ -2,6 +2,7 @@ import { defaultArcadeRounds, validArcadeRounds } from './arcade.ts';
 import { gameIds, type GameId } from './arcade-stats.ts';
 import { defaultArraySettings, isArrayChoiceCount, isArrayMaximum, readArrayProfile, type ArraySettings } from './array-multiply.ts';
 import { levels, modes } from './board.ts';
+import type { Grade } from './grades.ts';
 import { isKey, isObject } from './guards.ts';
 import { bondSettingsError, defaultBondSettings, isBondLayout, readBondProfile, validBondSettings, type BondSettings } from './number-bonds.ts';
 import { currentPlayer, gameSettingsKey, playerStorage } from './players.ts';
@@ -37,6 +38,7 @@ type Setting<T> = { value: T; warning: string };
 type Rule<T> = {
   defaults: T;
   valid: (value: unknown) => value is T;
+  gradeDefault?: (value: T, grade: Grade) => T;
   legacy?: (storage: StorageView) => Setting<T>;
   decode?: (games: Record<string, unknown>) => unknown;
   encode?: (value: T) => Record<string, unknown>;
@@ -49,6 +51,8 @@ function boardSettings({ level, mode, timed }: BoardSettings): BoardSettings {
 const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
   grid: {
     defaults: boardSettings(initialPreferences),
+    gradeDefault: (value, grade) => grade === 'Second Grade' ? { ...value, level: 'hard' }
+      : grade === 'First Grade' ? { ...value, level: 'easy' } : value,
     valid: (value): value is BoardSettings => isObject(value) && isKey(value.level, levels)
       && isKey(value.mode, modes) && typeof value.timed === 'boolean',
     legacy: (storage) => {
@@ -58,6 +62,7 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
   },
   frame: {
     defaults: initialFrameSettings,
+    gradeDefault: (value, grade) => grade === 'Pre-K' || grade === 'Kindergarten' ? { ...value, size: 10 } : value,
     valid: (value): value is GameSettings['frame'] => isObject(value) && isFrameMode(value.mode)
       && (value.size === 5 || value.size === 10),
     legacy: (storage) => {
@@ -67,6 +72,13 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
   },
   bonds: {
     defaults: defaultBondSettings,
+    gradeDefault: (value, grade) => {
+      if (grade === 'Pre-K') return { ...value, tiles: 4, maximum: 5 };
+      const maximum = grade === 'Second Grade' ? 20 : 10;
+      // A lower maximum may not fit the existing number of distinct tiles.
+      const tiles = Math.min(value.tiles, Math.floor((maximum + 3) / 2));
+      return { ...value, tiles, maximum };
+    },
     valid: (value): value is BondSettings => isObject(value) && isBondLayout(value.layout)
       && validBondSettings(value) && !bondSettingsError(value),
     legacy: (storage) => {
@@ -76,11 +88,14 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
   },
   quicksum: {
     defaults: defaultQuicksumSettings,
+    gradeDefault: (value, grade) => grade === 'Second Grade' ? { addends: 4, maximum: 9 }
+      : grade === 'First Grade' ? { addends: 3, maximum: 9 } : value,
     valid: (value): value is GameSettings['quicksum'] => isObject(value) && typeof value.addends === 'number'
       && addendCounts.includes(value.addends) && typeof value.maximum === 'number' && validQuicksumMaximum(value.maximum),
   },
   wordmix: {
     defaults: defaultWordMixMaximum,
+    gradeDefault: (value, grade) => grade === 'Second Grade' ? 6 : grade === 'First Grade' ? 5 : value,
     valid: (value): value is number => typeof value === 'number' && validWordMixMaximum(value),
   },
   missing: {
@@ -132,12 +147,14 @@ function readSaved(storage: StorageView) {
 }
 
 export function playerSettings(disk?: Parameters<typeof playerStorage>[0]) {
-  const playerId = currentPlayer()?.id;
+  const { id: playerId, grade } = currentPlayer() ?? {};
   const storage = playerStorage(disk);
 
   function game<K extends GameId>(id: K, value: unknown): Setting<GameSettings[K]> {
     const rule = rules[id];
-    return rule.valid(value) ? { value, warning: '' } : rule.legacy?.(storage) ?? { value: rule.defaults, warning: '' };
+    if (rule.valid(value)) return { value, warning: '' };
+    const fallback = rule.legacy?.(storage) ?? { value: rule.defaults, warning: '' };
+    return grade && rule.gradeDefault ? { ...fallback, value: rule.gradeDefault(fallback.value, grade) } : fallback;
   }
 
   function read() {

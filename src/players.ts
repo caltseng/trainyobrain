@@ -2,6 +2,7 @@
 // generated id rather than the name, so renaming keeps data and two players may share a name.
 
 import { isObject } from './guards.ts';
+import { isGrade, type Grade } from './grades.ts';
 
 export const playersKey = 'trainyobrain.players.v1';
 export const gameSettingsKey = 'trainyobrain.game-settings.v1';
@@ -42,6 +43,7 @@ export interface Player {
   id: string;
   name: string;
   look: number;
+  grade?: Grade;
   // This player owns the data saved before profiles existed.
   existing: boolean;
 }
@@ -84,7 +86,8 @@ function readPlayer(value: unknown, index: number): Player | undefined {
   if (!isObject(value) || typeof value.id !== 'string' || !/^[\da-f]{32}$/.test(value.id)) return;
   const name = typeof value.name === 'string' ? cleanName(value.name) : '';
   const look = isLook(value.look) ? value.look : index % looks.length;
-  return { id: value.id, name: name || `Player ${index + 1}`, look, existing: value.existing === true };
+  return { id: value.id, name: name || `Player ${index + 1}`, look, existing: value.existing === true,
+    ...(isGrade(value.grade) ? { grade: value.grade } : {}) };
 }
 
 // Throws when the roster cannot be read; callers then leave it untouched.
@@ -215,10 +218,11 @@ export function nextPlayerLook(players: readonly Player[]) {
   return look >= 0 ? look : players.length % looks.length;
 }
 
-export function addPlayer(rawName: string, takeEarlier: boolean, storage?: WriteStorage, selectedLook?: number): Result {
+export function addPlayer(rawName: string, takeEarlier: boolean, storage?: WriteStorage, selectedLook?: number, grade?: Grade): Result {
   const name = cleanName(rawName);
   if (!name) return { ok: false, warning: 'Choose or type a name.' };
   if (selectedLook !== undefined && !isLook(selectedLook)) return { ok: false, warning: 'Choose a headband color.' };
+  if (grade !== undefined && !isGrade(grade)) return { ok: false, warning: 'Choose a grade or General.' };
   let roster: Roster;
   let disk: WriteStorage;
   try {
@@ -232,6 +236,7 @@ export function addPlayer(rawName: string, takeEarlier: boolean, storage?: Write
     id: newId(),
     name,
     look: selectedLook ?? nextPlayerLook(roster.players),
+    ...(grade === undefined ? {} : { grade }),
     existing: takeEarlier && roster.players.length === 0 && hasEarlierData(disk),
   };
   try {
