@@ -1,12 +1,12 @@
 import { gameIds, type GameId } from './arcade-stats.ts';
 import { gradeSuggestions, type Grade } from './grades.ts';
 import { isObject } from './guards.ts';
-import { arrayMultiplyPlayHistoryKey, firstLetterPlayHistoryKey, mostPlayedFlightKey, playerStorage, playHistoryKey } from './players.ts';
+import { arrayMultiplyPlayHistoryKey, firstLetterPlayHistoryKey, fractionPlayHistoryKey, mostPlayedFlightKey, playerStorage, playHistoryKey } from './players.ts';
 
 type ProfileStorage = ReturnType<typeof playerStorage>;
 type Session = { game: GameId; date: number };
 const windowMs = 28 * 24 * 60 * 60 * 1000;
-const historyKeys = [playHistoryKey, firstLetterPlayHistoryKey, arrayMultiplyPlayHistoryKey] as const;
+const historyKeys = [playHistoryKey, firstLetterPlayHistoryKey, arrayMultiplyPlayHistoryKey, fractionPlayHistoryKey] as const;
 export const historyWarning = 'Recent plays could not be loaded or saved.';
 export const flightWarning = 'Feature flights could not be loaded or saved.';
 
@@ -34,6 +34,7 @@ function historyKey(game: GameId) {
   // Older builds reject unfamiliar game IDs in the shared play history.
   if (game === 'firstletter') return firstLetterPlayHistoryKey;
   if (game === 'multiply') return arrayMultiplyPlayHistoryKey;
+  if (game === 'fraction') return fractionPlayHistoryKey;
   return playHistoryKey;
 }
 

@@ -2,6 +2,7 @@ import { defaultArcadeRounds, validArcadeRounds } from './arcade.ts';
 import { gameIds, type GameId } from './arcade-stats.ts';
 import { defaultArraySettings, isArrayChoiceCount, isArrayMaximum, readArrayProfile, upgradeArrayChoiceCount, type ArraySettings } from './array-multiply.ts';
 import { levels, modes } from './board.ts';
+import { defaultFractionLevel, isFractionLevel, type FractionLevel } from './fraction-sprint.ts';
 import type { Grade } from './grades.ts';
 import { isKey, isObject } from './guards.ts';
 import { bondSettingsError, defaultBondSettings, isBondLayout, readBondProfile, validBondSettings, type BondSettings } from './number-bonds.ts';
@@ -31,6 +32,7 @@ export interface GameSettings {
   missing: null;
   firstletter: null;
   multiply: ArraySettings;
+  fraction: FractionLevel;
 }
 
 type StorageView = ReturnType<typeof playerStorage>;
@@ -111,6 +113,7 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
     defaults: null,
     valid: (value): value is null => value === null,
   },
+  fraction: { defaults: defaultFractionLevel, valid: isFractionLevel },
   multiply: {
     defaults: defaultArraySettings,
     gradeDefault: (value, grade) => grade === 'Adult' ? { ...value, maximum: 12 } : value,

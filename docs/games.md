@@ -34,7 +34,7 @@ The lobby hero plays a short, silent gameplay GIF once for the selected game. Th
 
 **Quit** sits beside **How to play** while playing, in Arcade, Practice and direct game links. It asks for confirmation first, with **Keep playing** focused. **Keep playing** or Escape returns to the same problem with focus back on **Quit**. **Quit game** returns to the lobby on the same host without changing the player, settings or records, and a quit Arcade run is never recorded. Quit is disabled once an Arcade run's last round is answered. Both dialogs pause the same game clock in `GameWithRules` ([`src/GameRules.tsx`](../src/GameRules.tsx)), so time spent in either never counts.
 
-On the [TrainYoBrain home page](https://main-branch.com/trainyobrain/), choose from all eight games. **Quicksum** comes first in the default order and is selected by default. With a keyboard, tab to the picker and use the arrow keys to select a game. Adjustable games offer **Easy**, **Medium**, and **Hard**; settings between presets show **Custom difficulty**. The lobby summarizes the selected preset and the number of rounds in **Arcade** (the default mode). Open **Customize** for individual game settings, unlimited **Practice**, or to change the Arcade round count. The lobby sound toggle is beside **Menu**.
+On the [TrainYoBrain home page](https://main-branch.com/trainyobrain/), choose from all nine games. **Quicksum** comes first in the default order and is selected by default. With a keyboard, tab to the picker and use the arrow keys to select a game. Adjustable games offer **Easy**, **Medium**, and **Hard**; settings between presets show **Custom difficulty**. The lobby summarizes the selected preset and the number of rounds in **Arcade** (the default mode). Open **Customize** for individual game settings, unlimited **Practice**, or to change the Arcade round count. The lobby sound toggle is beside **Menu**.
 
 Difficulty presets save only the selected game's difficulty fields. In **Customize**, **Done** saves changes for the current player; **Cancel** and Escape discard them. Select **Let's play** to start with the displayed configuration. Direct game links use the same game settings. Add `?game=grid-sum`, `?game=ten-frame`, `?game=number-bonds`, `?game=quicksum`, `?game=wordmix`, `?game=missing-number` or `?game=first-letter` to the address to open a game directly. The **Menu** button (three lines) beside the TrainYoBrain lockup holds **Stats**, **About & contact** (a short description and GitHub links), and **Feedback and requests** (opens a new issue on GitHub). Escape, Tab past the last link, or a click elsewhere closes the menu.
 
@@ -89,6 +89,12 @@ Count the rows and the dots in each row. Fill the two factor slots in either ord
 With sound on, the first and second accepted factors play rising notes, regardless of the order you pick them.
 
 **Max number** sets the largest factor in Practice and Arcade: **5** by default, **9**, or **12**. The total can be larger than the maximum (up to 144). **Answer choices** sets the bank size to **5**, **6** (the default), or **8**; a saved 4-choice setting now plays with 5. Both settings are saved per player. Arcade compares records with the same maximum and bank size, existing records count as five-choice runs, and earlier 4-choice records stay separate. Use the lobby or open `?game=array-multiply` for Practice. Choices work with touch, clicks, or Tab and Enter.
+
+## Fraction Sprint
+
+Add or subtract the fractions and pick one of four answers using touch, clicks, or Tab and Enter. For example, **1/4 + 2/4 = 3/4**. Answers are in simplest form, with mixed numbers for results above one that have a fractional part. Subtraction never gives a negative result. A wrong answer lets you retry; a correct answer briefly celebrates before the next problem.
+
+**Easy** uses like denominators, **Medium** uses unlike denominators, and **Hard** mixes unlike-denominator problems with mixed-number problems. Difficulty is saved per player. Launch from the lobby for untimed **Practice** or a set of **Arcade** rounds; neither mode has a per-question countdown. Arcade records your average time and personal bests separately for each difficulty. Open `?game=fraction-sprint` to jump straight to Practice setup.
 
 ## Number Bonds
 

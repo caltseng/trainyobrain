@@ -1,6 +1,7 @@
 import { arrayChoicePresets, arrayMaximumPresets } from './array-multiply.ts';
 import type { GameId } from './arcade-stats.ts';
 import { levels } from './board.ts';
+import { fractionLevels } from './fraction-sprint.ts';
 import { bondMaximumPresets } from './number-bonds.ts';
 import type { GameSettings, playerSettings } from './player-settings.ts';
 import { defaultQuicksumSettings } from './quicksum.ts';
@@ -21,7 +22,7 @@ function choices<T>(current: T, presets: readonly T[], hint: (value: T) => strin
   }));
 }
 
-export function lobbyDifficulty(game: GameId, settings: Pick<GameSettings, 'grid' | 'frame' | 'bonds' | 'quicksum' | 'wordmix' | 'multiply'>, store: Store) {
+export function lobbyDifficulty(game: GameId, settings: Omit<GameSettings, 'missing' | 'firstletter'>, store: Store) {
   switch (game) {
     case 'grid':
       return choices(settings.grid.level, ['easy', 'medium', 'hard'] as const, (level) => `${levels[level].size} × ${levels[level].size} board`,
@@ -43,6 +44,9 @@ export function lobbyDifficulty(game: GameId, settings: Pick<GameSettings, 'grid
     case 'wordmix':
       return choices(settings.wordmix, [minWordLength, defaultWordMixMaximum, maxWordLength],
         (value) => `Up to ${value} letters`, (value) => store.saveGame(game, () => value));
+    case 'fraction':
+      return choices(settings.fraction, ['easy', 'medium', 'hard'] as const,
+        (level) => fractionLevels[level].hint, (level) => store.saveGame(game, () => level));
     case 'multiply':
       return choices<GameSettings['multiply']>(settings.multiply, [
         { maximum: arrayMaximumPresets[0], choiceCount: arrayChoicePresets[0] },

@@ -66,6 +66,10 @@ Use rows and dots per row to find two factors and their product. [Play Array Mul
 <img src="public/gameplay/array-multiply.gif" width="280" alt="Array Multiply: count the rows and dots per row, then pick both factors and the total.">
 </details>
 
+### Fraction Sprint
+
+Add or subtract fractions and tap the matching result. Work up from like denominators to mixed numbers. [Play Fraction Sprint](https://trainyobrain.com/?game=fraction-sprint).
+
 ### WordMix
 
 Unscramble letters to spell a word. Use **Hint** to reveal a clue. [Play WordMix](https://trainyobrain.com/?game=wordmix).
@@ -86,7 +90,7 @@ Look at a picture and choose the letter its name starts with. [Play First Letter
 
 ## Choose how to play
 
-In the lobby, pick any of the eight games. Games with adjustable difficulty offer **Easy**, **Medium**, and **Hard**. Open **Customize** to adjust individual settings, switch to unlimited **Practice**, or choose the number of **Arcade** rounds. Select **Done** to save, then **Let's play**. Arcade shows your average time per question at the end.
+In the lobby, pick any of the nine games. Games with adjustable difficulty offer **Easy**, **Medium**, and **Hard**. Open **Customize** to adjust individual settings, switch to unlimited **Practice**, or choose the number of **Arcade** rounds. Select **Done** to save, then **Let's play**. Arcade shows your average time per question at the end.
 
 On phones, the selected game's name and **Let's play** stay at the bottom while you browse games or adjust settings.
 

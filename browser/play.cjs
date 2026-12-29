@@ -78,7 +78,7 @@ async function checkLobbyPlayBar(browser, home) {
         return box.y;
       };
       const top = await assertPinned('Quicksum');
-      assert.equal(await page.getByRole('group', { name: 'Choose a game' }).getByRole('radio').count(), 8);
+      assert.equal(await page.getByRole('group', { name: 'Choose a game' }).getByRole('radio').count(), 9);
       await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
       if (width === 320) assert(await page.evaluate(() => window.scrollY > 0), 'the short lobby scrolls');
       assert.equal(await assertPinned('Quicksum'), top);
@@ -1513,7 +1513,7 @@ async function checkLobbyHeights(page, touch, screenshots) {
           return { width, height };
         }));
       assert(tiles.every((tile) => tile.width >= 44), `shelf targets are too narrow at ${width}px`);
-      assert.equal(tiles.length, 8, `complete tile count at ${width}px`);
+      assert.equal(tiles.length, 9, `complete tile count at ${width}px`);
       const heights = tiles.map((tile) => tile.height);
       assert(
         Math.max(...heights) - Math.min(...heights) < 0.1,
@@ -1554,7 +1554,7 @@ async function playLobby(page, touch, screenshots, width) {
   const shelf = page.getByRole('group', { name: 'Choose a game' });
   assert.deepEqual(
     await shelf.locator('label').evaluateAll((labels) => labels.map((label) => label.dataset.game)),
-    ['quicksum', 'grid', 'frame', 'bonds', 'wordmix', 'missing', 'firstletter', 'multiply'],
+    ['quicksum', 'grid', 'frame', 'bonds', 'wordmix', 'missing', 'firstletter', 'multiply', 'fraction'],
     'Quicksum leads the shelf and the other games keep their order',
   );
   await openCustomize(page);
@@ -1562,15 +1562,15 @@ async function playLobby(page, touch, screenshots, width) {
   assert.equal(await pickerValue(page, 'Maximum number'), 9, 'Quicksum defaults to a maximum of 9');
   await closeCustomize(page, 'Cancel');
   const boxes = [];
-  for (const name of ['Quicksum', 'GridSum', 'Ten Frame', 'Number Bonds', 'WordMix', 'Missing Number', 'First Letter', 'Array Multiply']) {
+  for (const name of ['Quicksum', 'GridSum', 'Ten Frame', 'Number Bonds', 'WordMix', 'Missing Number', 'First Letter', 'Array Multiply', 'Fraction Sprint']) {
     const label = shelf.getByRole('radio', { name, exact: true }).locator('..');
     const box = await label.boundingBox();
     assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
     boxes.push(box);
   }
-  assert(boxes.slice(0, 4).every((box) => box.y === boxes[0].y));
-  assert(boxes[4].y > boxes[0].y && boxes.slice(4).every((box) => box.y === boxes[4].y),
-    'all eight games fit in two compact rows');
+  assert(boxes.slice(0, 5).every((box) => box.y === boxes[0].y));
+  assert(boxes[5].y > boxes[0].y && boxes.slice(5).every((box) => box.y === boxes[5].y),
+    'all nine games fit in two compact rows');
   assert.equal(await shelf.locator('.shelf-selected:visible').count(), 1);
   assert(await pick('Quicksum').locator('..').locator('.shelf-selected').isVisible());
   const viewport = page.viewportSize();
@@ -3336,7 +3336,7 @@ async function playPlayers(page, touch, screenshots, width) {
       assert(await isFocused(page.getByRole('heading', { name: 'Quicksum', exact: true })));
     } else {
       assert(await isFocused(pick('Quicksum')), 'Choose a game lands on the regular lobby picker');
-      assert.equal(await page.getByRole('group', { name: 'Choose a game' }).getByRole('radio').count(), 8);
+      assert.equal(await page.getByRole('group', { name: 'Choose a game' }).getByRole('radio').count(), 9);
       assert(await page.getByRole('heading', { name: 'Most played', exact: true }).isVisible());
       assert.equal(await page.locator('.game-shelf-tiles label').first().getAttribute('data-game'), 'frame',
         'the regular picker uses the incoming player history');
@@ -3943,6 +3943,11 @@ async function run() {
       console.log('Array Multiply checks passed.');
       return;
     }
+    if (process.argv.includes('--fraction-sprint-only')) {
+      await require('./fraction-sprint.cjs')(browser, home, screenshots);
+      console.log('Fraction Sprint checks passed.');
+      return;
+    }
     const flightHome = home;
     if (process.argv.includes('--most-played-only')) {
       await require('./most-played.cjs')(browser, flightHome, screenshots);
@@ -4028,6 +4033,7 @@ async function run() {
       await require('./stats-reset.cjs')(browser, base, screenshots);
       await require('./missing-number.cjs')(browser, base, screenshots);
       await require('./array-multiply.cjs')(browser, base, screenshots);
+      await require('./fraction-sprint.cjs')(browser, home, screenshots);
       await checkCorrectCelebration(browser, base, screenshots);
       await checkArcadeRounds(browser, base, screenshots);
       await checkVictoryRotation(browser, base, screenshots);

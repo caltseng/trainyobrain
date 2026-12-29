@@ -2,13 +2,14 @@ import { validArcadeRounds } from './arcade.ts';
 import { levels, modes } from './board.ts';
 import { isKey, isObject } from './guards.ts';
 import { validBondSettings } from './number-bonds.ts';
-import { playerStorage } from './players.ts';
+import { fractionStatsKey, playerStorage } from './players.ts';
 import { addendCounts, validQuicksumMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode } from './ten-frame.ts';
 import { validWordMixMaximum } from './wordmix.ts';
 import { missingNumberCategory } from './missing-number.ts';
 import { firstLetterCategory } from './first-letter.ts';
 import { arrayArcadeCategory, isArrayMaximum, isRecordedArrayChoiceCount, legacyArrayChoiceCount } from './array-multiply.ts';
+import { fractionLevels, isFractionLevel } from './fraction-sprint.ts';
 
 export const gameCatalog = {
   grid: { slug: 'grid-sum', name: 'GridSum' },
@@ -19,6 +20,7 @@ export const gameCatalog = {
   missing: { slug: 'missing-number', name: 'Missing Number' },
   firstletter: { slug: 'first-letter', name: 'First Letter' },
   multiply: { slug: 'array-multiply', name: 'Array Multiply' },
+  fraction: { slug: 'fraction-sprint', name: 'Fraction Sprint' },
 };
 export type GameId = keyof typeof gameCatalog;
 export const gameIds = Object.keys(gameCatalog) as GameId[];
@@ -31,12 +33,13 @@ const arrayMultiplyStatsKey = 'trainyobrain.array-multiply-arcade.v1';
 const arrayMultiplyExtraChoicesStatsKey = 'trainyobrain.array-multiply-choices-arcade.v1';
 const arrayMultiplyEightChoicesStatsKey = 'trainyobrain.array-multiply-eight-choices-arcade.v1';
 const historyKeys = [arcadeStatsKey, wordMixStatsKey, missingNumberStatsKey, firstLetterStatsKey,
-  arrayMultiplyStatsKey, arrayMultiplyExtraChoicesStatsKey, arrayMultiplyEightChoicesStatsKey];
+  arrayMultiplyStatsKey, arrayMultiplyExtraChoicesStatsKey, arrayMultiplyEightChoicesStatsKey, fractionStatsKey];
 
 function historyKey(game: GameId, category: string) {
   if (game === 'wordmix') return wordMixStatsKey;
   if (game === 'missing') return missingNumberStatsKey;
   if (game === 'firstletter') return firstLetterStatsKey;
+  if (game === 'fraction') return fractionStatsKey;
   if (game === 'multiply') {
     const choices = category.split(':')[2];
     return choices === undefined ? arrayMultiplyStatsKey
@@ -73,6 +76,10 @@ export function describeCategory(category: string): { game: GameId; label: strin
   if (category === missingNumberCategory) return { game: 'missing', label: 'Numbers 1 to 10' };
   if (category === firstLetterCategory) return { game: 'firstletter', label: 'Picture to letter' };
   const [game, first, second, extra] = category.split(':');
+  if (game === 'fraction' && second === undefined && isFractionLevel(first)) {
+    const { label, hint } = fractionLevels[first];
+    return { game, label: `${label} / ${hint}` };
+  }
   if (game === 'multiply') {
     const maximum = Number(first);
     const choiceCount = second === undefined ? legacyArrayChoiceCount : Number(second);
