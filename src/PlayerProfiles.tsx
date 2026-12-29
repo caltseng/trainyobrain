@@ -306,7 +306,6 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
     }
   };
 
-  // The toggle shares the tagline row so Play stays in a phone's first screen; the status spans below.
   return (
     <>
       <button type="button" id="player-toggle" className={switchPlayer ? undefined : 'player-toggle'} aria-haspopup="dialog" aria-expanded={open}
