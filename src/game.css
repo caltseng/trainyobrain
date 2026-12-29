@@ -775,7 +775,6 @@ svg.arcade-runner { width: 28px; height: 28px; }
 :is(.stats-page, .settings-page) { grid-column: 1 / -1; min-width: 0; display: grid; gap: 16px; }
 .stats-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
 .stats-header h2 { margin: 0; font-size: clamp(1.5rem, 5vw, 2rem); }
-.stats-header .stats-player { margin-block: 0; }
 :is(.stats-page, .settings-page) .stats-link { padding-inline: 0; }
 .game:has(.stats-page) { max-width: 72rem; }
 .stats-page[hidden] { display: none; }
@@ -807,6 +806,23 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .stats-times dt { color: var(--tyb-muted); font-size: .85rem; }
 .stats-times dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stats-times dd { color: var(--tyb-accent); font: 850 clamp(1.1rem, 3vw, 1.65rem)/1.2 var(--tyb-display); }
+.stats-mix { margin-top: 16px; }
+.stats-mix h4 { margin: 0; }
+.stats-mix-content {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 8px;
+}
+.stats-pie { flex: 0 1 10rem; min-width: 0; margin-inline: auto; }
+.stats-mix-content[data-chart="unavailable"] .stats-pie { display: none; }
+.stats-pie .graphiti-pie { --gp-paper: var(--tyb-surface); padding: 0; border: 0; background: transparent; }
+.stats-pie .graphiti-pie > :not(.gp-plot),
+.stats-pie .gp-plot > :not(.gp-chart), .stats-pie .gp-names { display: none; }
+.stats-pie .graphiti-pie .gp-plot { display: block; margin: 0; }
+.stats-legend { flex: 1 1 9rem; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.game .stats-legend button {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; text-align: start;
+}
+.stats-legend button[aria-pressed="true"] { border-color: var(--tyb-accent); }
+.stats-legend button span { flex: none; width: .85em; height: .85em; border-radius: 50%; }
 .stats-history { display: grid; gap: 16px; }
 .stats-run-date { margin: 0; color: var(--tyb-muted); font-size: .85rem; }
 .stats-score { color: var(--tyb-lime); font-weight: 750; }
@@ -820,9 +836,14 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .stats-practice .stats-times { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
 .stats-round-times { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .stats-round-times li {
-  display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between;
   padding: 8px; background: var(--tyb-page); border-radius: var(--tyb-radius-s);
 }
+.stats-round-times summary { cursor: pointer; min-height: 44px; align-content: center; }
+.stats-question { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.stats-answer { margin: 8px 0 0; padding: 8px; border-top: 1px solid var(--tyb-border); overflow-wrap: anywhere; }
+.stats-answer div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+.stats-answer dt { color: var(--tyb-muted); }
+.stats-answer dd { margin: 0; }
 .stats-chart {
   min-width: 0;
   padding: clamp(.5rem, 2vw, 1.5rem);

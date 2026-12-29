@@ -4,6 +4,7 @@ export interface ArcadePlay<Settings> {
   settings: Settings;
   finished: boolean;
   onWrongAnswer: () => void;
+  onAnswer: (prompt: string, submitted: string, correct?: string, step?: number) => void;
   onComplete: (milliseconds: number) => void;
 }
 

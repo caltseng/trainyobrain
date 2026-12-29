@@ -113,6 +113,10 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
     currentRound.current = next;
     setRound(next);
     const tile = round.selected.includes(index) ? 'deselect' : next.selected.length;
+    if (arcade && next.selected.length === 3) {
+      const submitted = next.selected.map((i) => next.values[i]).join(', ');
+      arcade.onAnswer(`Find a three-number bond: ${next.values.join(', ')}`, submitted, next.solved ? submitted : undefined);
+    }
     if (next.solved) {
       const duration = timeSince(started.current, gameNow());
       setElapsed(duration);

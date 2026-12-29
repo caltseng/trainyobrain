@@ -10,7 +10,7 @@ import { NumberOptions } from './NumberOptions.tsx';
 import { generateBoard, levels } from './board.ts';
 import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, isInGameViewport } from './focus.ts';
-import { clearSelection, createGame, findGroup, groupTotal, selectTile, submitAnswer, undoGroup } from './game.ts';
+import { clearSelection, createGame, findGroup, groupedTotal, groupTotal, selectTile, submitAnswer, sum, undoGroup } from './game.ts';
 import {
   readProfile,
   recordAnswer,
@@ -198,6 +198,11 @@ export function GridSum({ arcade, initialSettings }: {
     const next = submitAnswer(game, value);
     const now = gameNow();
     beginAnswer(now);
+    if (arcade) {
+      const grouped = game.groups.map(groupTotal);
+      const parts = [...grouped, ...game.tiles.filter((tile) => tile !== null)];
+      arcade.onAnswer(`What is the board total? ${parts.join(' + ')}`, value, String(sum(game.tiles) + groupedTotal(game)));
+    }
     if (next === game) {
       retry(value);
       setShowRetry(true);

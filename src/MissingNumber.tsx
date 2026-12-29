@@ -48,6 +48,7 @@ export function MissingNumber({ arcade, practice = false }: { arcade?: ArcadePla
 
   function pick(value: number) {
     if (!puzzle || solved || paused) return;
+    arcade?.onAnswer(`Fill the blank: ${puzzle.start}, __, ${puzzle.start + 2}`, String(value), String(puzzle.answer));
     if (value !== puzzle.answer) {
       retry(value);
       play('retry');

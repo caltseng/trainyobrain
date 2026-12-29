@@ -54,6 +54,7 @@ export function FractionSprint({ arcade, initialLevel }: { arcade?: ArcadePlay<F
 
   function pick(value: Fraction) {
     if (!puzzle || solved || paused) return;
+    arcade?.onAnswer(expressionLabel(puzzle), fractionLabel(value), fractionLabel(puzzle.answer));
     if (value !== puzzle.answer) {
       retry(value);
       play('retry');

@@ -64,7 +64,9 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
     setPicked(next);
     const tile = next.length;
     if (next.length === puzzle.letters.length) {
-      if (next.map((tile) => puzzle.letters[tile]).join('') === puzzle.word) {
+      const submitted = next.map((tile) => puzzle.letters[tile]).join('');
+      arcade?.onAnswer(`Make a word from ${puzzle.letters.join(', ')}. Clue: ${puzzle.clue}`, submitted, puzzle.word);
+      if (submitted === puzzle.word) {
         const duration = timeSince(started.current, now());
         setElapsed(duration);
         practiceComplete?.();

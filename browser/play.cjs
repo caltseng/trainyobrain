@@ -1726,9 +1726,17 @@ async function checkArcadeRounds(browser, base, screenshots) {
         await page.getByText('Try again!', { exact: true }).waitFor();
         await button(first).click();
         await choices.locator('button:enabled').first().waitFor();
-        await button(await answer()).click();
+        const second = await answer();
+        await button(second).click();
         await page.getByRole('button', { name: 'Pick another game' }).waitFor();
         assert.deepEqual(await latestScore(), [false, true], 'the retry flag resets between questions');
+        await page.getByRole('link', { name: 'Show stats', exact: true }).click();
+        await page.getByRole('button', { name: 'More Stats for run #1' }).click();
+        const questions = page.locator('.stats-round-times summary');
+        await questions.first().click();
+        await questions.last().click();
+        assert.deepEqual(await page.locator('.stats-answer dd').allTextContents().then((values) =>
+          values.filter((_, index) => index % 3 !== 0)), [wrong, first, second, second].map(String));
       }
     } finally {
       await page.close();

@@ -195,6 +195,28 @@ export function currentPlayer() {
   return session!.player;
 }
 
+export const guestStatsId = 'guest';
+
+export function statsPlayers() {
+  const active = currentPlayer();
+  try {
+    const { players } = readRoster();
+    return {
+      active,
+      players,
+      guest: !players.some(({ existing }) => existing) && (!active || hasGuestData()),
+      warning: '',
+    };
+  } catch {
+    return { active, players: active ? [active] : [], guest: !active, warning: unreadable };
+  }
+}
+
+export function statsPlayer(id: string | null, roster = statsPlayers()) {
+  if (id === null) return roster.active;
+  return id === guestStatsId && roster.guest ? null : roster.players.find((player) => player.id === id);
+}
+
 // For tests: forget this tab's player, as a fresh page load would, with an optional sessionStorage.
 export function resetPlayerSession(tabStore: Pick<Storage, 'getItem' | 'setItem'> | null = null) {
   session = undefined;
@@ -202,8 +224,7 @@ export function resetPlayerSession(tabStore: Pick<Storage, 'getItem' | 'setItem'
 }
 
 // Bind saves to the current player, and don't recreate removed data or write into claimed guest data.
-export function playerStorage(storage?: WriteStorage): Pick<Storage, 'getItem' | 'setItem'> {
-  const player = currentPlayer();
+export function playerStorage(storage?: WriteStorage, player = currentPlayer()): Pick<Storage, 'getItem' | 'setItem'> {
   return {
     getItem: (key) => (storage ?? localStorage).getItem(scopedKey(key, player)),
     setItem: (key, value) => {
