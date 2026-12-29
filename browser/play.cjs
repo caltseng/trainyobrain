@@ -3766,6 +3766,8 @@ async function checkLobbyFeedback(browser, base, screenshots) {
 
       const panel = page.locator('#lobby-menu-list');
       const about = page.locator('.lobby-about summary');
+      const email = page.locator('.lobby-about').getByRole('link', { name: 'calebt.dev@gmail.com', exact: true });
+      assert.equal(await email.count(), 0, 'contact email waits in the collapsed About section');
       const closedBox = await panel.boundingBox();
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Enter');
@@ -3773,8 +3775,16 @@ async function checkLobbyFeedback(browser, base, screenshots) {
       assert.equal(expandedBox.width, closedBox.width, 'expanding About does not resize the panel horizontally');
       assert.equal(expandedBox.x, closedBox.x, 'expanding About does not move the panel horizontally');
       await page.keyboard.press('Tab');
+      assert.equal(await email.getAttribute('href'), 'mailto:calebt.dev@gmail.com');
+      assert(await email.evaluate((link) => link === document.activeElement && link.matches(':focus-visible')),
+        'Tab visibly focuses the contact email first');
+      const emailBox = await email.boundingBox();
+      assert(emailBox && emailBox.height >= 44 && emailBox.x >= 0 && emailBox.x + emailBox.width <= width
+        && emailBox.y >= 0 && emailBox.y + emailBox.height <= height, 'the contact email fits as a full-height touch target');
+      await assertFits(page, 'expanded About & contact');
+      await page.keyboard.press('Tab');
       assert(await page.getByRole('link', { name: "Creator's GitHub profile" })
-        .evaluate((link) => link === document.activeElement), 'Tab enters expanded About');
+        .evaluate((link) => link === document.activeElement), 'Tab continues to the creator profile');
       await page.screenshot({ path: path.join(screenshots, `lobby-about-${width}.png`) });
 
       if (width === 1440) {
