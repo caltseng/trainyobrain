@@ -120,10 +120,9 @@ function RecentRuns({ rows, categories, finishId, search, showGames, chooseRun, 
   openRun: (run: ArcadeRun, opener: HTMLButtonElement) => void;
   openDay: (date: number, opener: HTMLButtonElement) => void;
 }) {
-  const [selectedId, setSelectedId] = useState(finishId);
   const finishRow = useRef<HTMLLIElement>(null);
   const bars = useMemo(() => runBars(rows.map(({ run }) => run)), [rows]);
-  const selectedRow = rows.find(({ run }) => run.id === selectedId) ?? rows[rows.length - 1];
+  const selectedRow = rows.find(({ run }) => run.id === finishId) ?? rows[rows.length - 1];
   const selected = selectedRow.run;
   const settings = categories[selected.category];
   const earlier = summarizeArcadeRuns(rows.map(({ run }) => run)
@@ -176,10 +175,7 @@ function RecentRuns({ rows, categories, finishId, search, showGames, chooseRun, 
                     {firstTries && <div className="stats-score">First try: {scoreLabel(countFirstTries(firstTries), firstTries.length)}</div>}
                   </div>
                   <button type="button" className="stats-bar" aria-current={id === selected.id || undefined}
-                    aria-label={`Select run #${number}, ${description}, ${display} per question`} onClick={() => {
-                      setSelectedId(id);
-                      chooseRun(id);
-                    }}>
+                    aria-label={`Select run #${number}, ${description}, ${display} per question`} onClick={() => chooseRun(id)}>
                     <span className="stats-bar-track" aria-hidden="true">
                       {bar?.fraction != null && <span className="stats-bar-fill" style={{ width: `${bar.fraction * 100}%` }} />}
                     </span>
@@ -187,7 +183,6 @@ function RecentRuns({ rows, categories, finishId, search, showGames, chooseRun, 
                   </button>
                   <button type="button" className="stats-more" aria-label={`More Stats for run #${number}${showGames ? `, ${gameName}` : ''}`}
                     onClick={(event) => {
-                      setSelectedId(id);
                       chooseRun(id);
                       openRun(run, event.currentTarget);
                     }}>More Stats</button>
@@ -208,10 +203,7 @@ function RecentRuns({ rows, categories, finishId, search, showGames, chooseRun, 
           <p>Run averages are per question. Typical is the median of up to 10 recent run averages with the same settings.</p>
         </details>
       </section>
-      <FirstTryChart runs={rows.map(({ run }) => run)} selected={selected} chooseRun={(id) => {
-        setSelectedId(id);
-        chooseRun(id);
-      }} openDay={openDay} />
+      <FirstTryChart runs={rows.map(({ run }) => run)} selected={selected} chooseRun={chooseRun} openDay={openDay} />
     </div>
   );
 }
@@ -461,6 +453,7 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     returnTo.current = null;
   }
   function chooseGame(id: GameFilter) {
+    if (id === game) return;
     setGameChoice(id);
     setFinishId(null);
     setDay(null);
@@ -553,7 +546,7 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
             <section className="card stats-game" data-game={game === 'all' ? undefined : game} aria-label={gameName}>
               {rows.length ? (
                 <RecentRuns key={`${selectedPlayerId}:${game}`} rows={rows} categories={history.categories}
-                  finishId={detailId ?? finishId} search={search} showGames={game === 'all'} chooseRun={setFinishId} openRun={openRun} openDay={openDay} />
+                  finishId={finishId} search={search} showGames={game === 'all'} chooseRun={setFinishId} openRun={openRun} openDay={openDay} />
               ) : (
                 <p className="stats-note">{pastSettings.length ? 'No retained runs' : 'No runs yet'}{game !== 'all' && ` for ${gameName}`}. <a className="stats-link" href="./?game=arcade">Play Arcade</a></p>
               )}

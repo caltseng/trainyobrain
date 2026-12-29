@@ -108,6 +108,13 @@ async function checkProgress(page, snapshots, width) {
     [1500 / 2200 * 100, 100, 100, 2000 / 2200 * 100].map((width) => Math.round(width * 100) / 100));
   assert.equal(await page.getByText(/Scroll to see more/).count(), 0, 'short histories need no scroll hint');
   assert(await page.locator('.stats-chart-viewport').evaluate((el) => el.scrollHeight === el.clientHeight));
+  const other = chart.getByRole('button', { name: /Select run #3.*5\.0 s/ });
+  await other.press('Enter');
+  await legend.getByRole('button', { name: 'Quicksum: 4 runs' }).press('Enter');
+  assert.equal(await other.getAttribute('aria-current'), 'true', 'reselecting the active game preserves the run');
+  const best = page.getByRole('region', { name: 'Saved progress' }).locator('div')
+    .filter({ has: page.getByText('Best saved score', { exact: true }) }).locator('dt + dd');
+  assert.equal(await best.textContent(), 'Not recorded', 'the best score uses the selected run settings, not the newest run settings');
   const oldest = chart.getByRole('button', { name: /Select run #1.*1\.5 s/ });
   await targetSize(oldest);
   if (width < 500) await oldest.tap();
