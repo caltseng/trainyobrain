@@ -35,6 +35,7 @@
 .tyb [data-game=firstletter], .game:has(> [data-game=firstletter]) { --tyb-accent: #ffd98c; --tyb-accent-mid: #8a521a; --tyb-accent-deep: #48240e; }
 .tyb [data-game=multiply], .game:has(> [data-game=multiply]) { --tyb-accent: #ace9fc; --tyb-accent-mid: #3c7cab; --tyb-accent-deep: #254d7f; }
 .tyb [data-game=fraction], .game:has(> [data-game=fraction]) { --tyb-accent: #dac7ff; --tyb-accent-mid: #6857a7; --tyb-accent-deep: #392966; }
+.tyb [data-game=picturepick], .game:has(> [data-game=picturepick]) { --tyb-accent: #c8edab; --tyb-accent-mid: #517d37; --tyb-accent-deep: #2e4822; }
 
 /* 2. Page */
 .tyb body { margin: 0; }
@@ -593,6 +594,11 @@
 .first-letter-name span { min-height: 1.5em; font-weight: 750; }
 .first-letter-choices { max-width: 22rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .game .first-letter-choices button { min-height: 64px; font-size: 2rem; }
+.picture-pick { min-width: 0; text-align: center; }
+.picture-pick-progress { margin: 0 0 8px; }
+.picture-pick .picture-pick-image { width: min(100%, clamp(144px, 30vh, 240px)); }
+.picture-pick-choices { max-width: 28rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.picture-pick .picture-pick-choices button { min-height: 48px; font-size: 1.125rem; }
 .frame-feedback { display: grid; align-content: center; gap: 2px; min-height: 64px; }
 .frame-feedback strong { font: 900 1.25rem/1.2 var(--tyb-display); }
 .array-multiply { container-type: inline-size; text-align: center; }
@@ -1090,6 +1096,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 [data-game=multiply] .game-art span { border-radius: 50%; }
 [data-game=fraction] .game-art { grid-template-columns: repeat(2, 1.15em); }
 [data-game=fraction] .game-art .fraction-notation { font-size: .55em; }
+[data-game=picturepick] .game-art img { width: 85%; height: auto; }
 
 .lobby-form .game-shelf {
   margin-block: 6px 2px;

@@ -2,7 +2,8 @@ import { validArcadeRounds } from './arcade.ts';
 import { levels, modes } from './board.ts';
 import { isKey, isObject } from './guards.ts';
 import { validBondSettings } from './number-bonds.ts';
-import { fractionStatsKey, playerStorage } from './players.ts';
+import { fractionStatsKey, picturePickStatsKey, playerStorage } from './players.ts';
+import { picturePickCategory } from './picture-pick.ts';
 import { addendCounts, validQuicksumMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode } from './ten-frame.ts';
 import { validWordMixMaximum } from './wordmix.ts';
@@ -21,6 +22,7 @@ export const gameCatalog = {
   firstletter: { slug: 'first-letter', name: 'First Letter' },
   multiply: { slug: 'array-multiply', name: 'Array Multiply' },
   fraction: { slug: 'fraction-sprint', name: 'Fraction Sprint' },
+  picturepick: { slug: 'picture-pick', name: 'Picture Pick' },
 };
 export type GameId = keyof typeof gameCatalog;
 export const gameIds = Object.keys(gameCatalog) as GameId[];
@@ -33,13 +35,14 @@ const arrayMultiplyStatsKey = 'trainyobrain.array-multiply-arcade.v1';
 const arrayMultiplyExtraChoicesStatsKey = 'trainyobrain.array-multiply-choices-arcade.v1';
 const arrayMultiplyEightChoicesStatsKey = 'trainyobrain.array-multiply-eight-choices-arcade.v1';
 const historyKeys = [arcadeStatsKey, wordMixStatsKey, missingNumberStatsKey, firstLetterStatsKey,
-  arrayMultiplyStatsKey, arrayMultiplyExtraChoicesStatsKey, arrayMultiplyEightChoicesStatsKey, fractionStatsKey];
+  arrayMultiplyStatsKey, arrayMultiplyExtraChoicesStatsKey, arrayMultiplyEightChoicesStatsKey, fractionStatsKey, picturePickStatsKey];
 
 function historyKey(game: GameId, category: string) {
   if (game === 'wordmix') return wordMixStatsKey;
   if (game === 'missing') return missingNumberStatsKey;
   if (game === 'firstletter') return firstLetterStatsKey;
   if (game === 'fraction') return fractionStatsKey;
+  if (game === 'picturepick') return picturePickStatsKey;
   if (game === 'multiply') {
     const choices = category.split(':')[2];
     return choices === undefined ? arrayMultiplyStatsKey
@@ -94,6 +97,7 @@ type WriteStorage = Pick<Storage, 'getItem' | 'setItem'>;
 export function describeCategory(category: string): { game: GameId; label: string } | undefined {
   if (category === missingNumberCategory) return { game: 'missing', label: 'Numbers 1 to 10' };
   if (category === firstLetterCategory) return { game: 'firstletter', label: 'Picture to letter' };
+  if (category === picturePickCategory) return { game: 'picturepick', label: 'Picture to word' };
   const [game, first, second, extra] = category.split(':');
   if (game === 'fraction' && second === undefined && isFractionLevel(first)) {
     const { label, hint } = fractionLevels[first];

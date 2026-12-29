@@ -48,7 +48,7 @@ async function checkProgress(page, snapshots, width) {
   await targetSize(page.getByLabel('Player'));
   assert.equal(await page.getByLabel('Player').inputValue(), rocket.id);
   assert.equal(await page.getByLabel('Player').locator('option').count(), 2, 'claimed legacy data is not also listed as Guest');
-  const totalValues = ['2 of 9', '5', '8', '0 min 26 sec', '5.1 s', '3.2 s', '1.0 s', '1/2', '50%'];
+  const totalValues = ['2 of 10', '5', '8', '0 min 26 sec', '5.1 s', '3.2 s', '1.0 s', '1/2', '50%'];
   assert.deepEqual(await overview.locator('.stats-times dd').allTextContents(), totalValues);
   await page.getByText(/First-try coverage: 2 of 8 questions across 1 of 5 runs/).waitFor();
   assert.equal(await metric('Fastest average').textContent(), '1.5 s');
@@ -292,7 +292,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       await page.reload();
       const reset = page.getByRole('button', { name: 'Reset stats', exact: true });
       const gameOptions = page.getByRole('combobox', { name: gameLabel }).locator('option');
-      const expectedGames = ['GridSum', 'Ten Frame', 'Number Bonds', 'Quicksum', 'WordMix', 'Missing Number', 'First Letter', 'Array Multiply', 'Fraction Sprint']
+      const expectedGames = ['GridSum', 'Ten Frame', 'Number Bonds', 'Quicksum', 'WordMix', 'Missing Number', 'First Letter', 'Array Multiply', 'Fraction Sprint', 'Picture Pick']
         .map((name) => `${name} — No runs yet`);
       await reset.waitFor();
       assert(await reset.isEnabled());
@@ -336,7 +336,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();
       await page.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
       assert.deepEqual(await gameOptions.allTextContents(), expectedGames);
-      assert.deepEqual(await page.locator('.stats-overview dd').allTextContents(), ['0 of 9', '0', '0', '0 min 0 sec']);
+      assert.deepEqual(await page.locator('.stats-overview dd').allTextContents(), ['0 of 10', '0', '0', '0 min 0 sec']);
       assert(await reset.isDisabled());
       assert.equal(await selected.count(), 0);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'reset page fits');
@@ -360,7 +360,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       await checkProgress(page, screenshots, width);
       const player = page.getByLabel('Player');
       await player.selectOption(tiger.id);
-      assert.deepEqual(await page.locator('.stats-overview dd').allTextContents(), ['1 of 9', '1', '1', '1 min 0 sec', '59.1 s', '59.1 s', '59.1 s']);
+      assert.deepEqual(await page.locator('.stats-overview dd').allTextContents(), ['1 of 10', '1', '1', '1 min 0 sec', '59.1 s', '59.1 s', '59.1 s']);
       assert.deepEqual(await page.getByRole('list', { name: 'Games and saved run counts' }).getByRole('button').allTextContents(),
         ['Quicksum: 1 run']);
       assert.match(await gameOptions.filter({ hasText: 'Quicksum' }).textContent(), /1 run · 1 round/);

@@ -8,7 +8,7 @@ import { bondSettingsError } from './number-bonds.ts';
 import type { GameSettings } from './player-settings.ts';
 import { isFrameMode } from './ten-frame.ts';
 
-type Settings = Partial<Omit<GameSettings, 'firstletter' | 'missing' | 'bonds'>> & {
+type Settings = Partial<Omit<GameSettings, 'firstletter' | 'missing' | 'picturepick' | 'bonds'>> & {
   bonds?: Pick<GameSettings['bonds'], 'tiles' | 'maximum'>;
 };
 

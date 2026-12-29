@@ -13,6 +13,7 @@ import { Quicksum } from './Quicksum.tsx';
 import { WordMix } from './WordMix.tsx';
 import { MissingNumber } from './MissingNumber.tsx';
 import { FirstLetter } from './FirstLetter.tsx';
+import { PicturePick } from './PicturePick.tsx';
 import { ArrayMultiply } from './ArrayMultiply.tsx';
 import { FractionSprint } from './FractionSprint.tsx';
 import { gameCatalog, gameIds, loadArcadeHistory, type GameId } from './arcade-stats.ts';
@@ -27,6 +28,7 @@ const gameComponents = {
   wordmix: WordMix,
   missing: MissingNumber,
   firstletter: FirstLetter,
+  picturepick: PicturePick,
   multiply: ArrayMultiply,
   fraction: FractionSprint,
 } satisfies Record<GameId, ComponentType>;
