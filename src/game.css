@@ -1302,7 +1302,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 780px) {
-  .game:has(.grid-sum-board) { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .game:has(> .play-area[data-game=grid]) { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
 
 @media (max-width: 420px) {
@@ -1339,7 +1339,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 375px) {
-  .game:has(.grid-sum-board) {
+  .game:has(> .play-area[data-game=grid]) {
     width: calc(100% - 16px);
     max-width: calc(100% - 4px);
   }
