@@ -1941,8 +1941,8 @@ async function playArcade(page, touch, screenshots, width) {
   const runCount = (region) => region.locator('.stats-times > div').filter({
     has: page.getByText('Runs', { exact: true }),
   }).locator('dd');
-  const checkSavedStats = async () => {
-    await statsLink().click();
+  const checkSavedStats = async (entryLink) => {
+    await entryLink.click();
     await statsHeading.waitFor();
     await page.reload();
     await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).selectOption('quicksum');
@@ -2179,7 +2179,7 @@ async function playArcade(page, touch, screenshots, width) {
   await page.screenshot({ path: path.join(screenshots, `arcade-personal-best-${width}.png`) });
 
   if (width !== 1440) {
-    await checkSavedStats();
+    await checkSavedStats(page.getByRole('link', { name: 'Show stats', exact: true }));
     return;
   }
   const saved = await regularStorage();
@@ -2284,7 +2284,7 @@ async function playArcade(page, touch, screenshots, width) {
   await page.locator('html[data-grid-audio-closed="closed"]').waitFor();
   assert.equal(await regularStorage(), saved);
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await checkSavedStats();
+  await checkSavedStats(statsLink());
   for (const [game, name] of [['grid', 'GridSum'], ['frame', 'Ten Frame'], ['bonds', 'Number Bonds']]) {
     await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).selectOption(game);
     assert.equal(await runCount(page.getByRole('region', { name })).textContent(), '2');
