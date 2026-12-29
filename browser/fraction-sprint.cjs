@@ -65,13 +65,9 @@ module.exports = async function checkFractionSprint(browser, home, screenshots) 
       await page.screenshot({ path: path.join(screenshots, `fraction-practice-${width}.png`), fullPage: true });
       await activate(button('How to play'));
       const rules = page.getByRole('dialog', { name: 'How to play Fraction Sprint' });
-      await rules.getByRole('img', { name: /gameplay example/ }).waitFor();
-      const demo = rules.getByRole('button', { name: 'Play gameplay demo' });
-      assert.equal(await demo.isVisible(), !touch);
-      if (width === 1440) {
-        await demo.click();
-        await rules.locator('.living-artwork [data-correct=true]').waitFor();
-      }
+      await rules.getByText(/common denominator/).waitFor();
+      assert.equal(await rules.locator('img, [role=img], .living-artwork').count(), 0, 'help shows text only');
+      assert.equal(await rules.getByRole('button').count(), 1, 'Close is the only help control');
       await activate(rules.getByRole('button', { name: 'Close', exact: true }));
       const names = await answers.evaluateAll((buttons) => buttons.map((element) => element.getAttribute('aria-label')));
       await activate(answer(names.find((name) => name !== sum)));

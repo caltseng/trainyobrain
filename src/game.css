@@ -588,8 +588,6 @@
 .fraction-choices button { min-height: 56px; padding-inline: 2px; }
 .fraction-sprint { text-align: center; }
 .living-artwork .fraction-expression { font-size: clamp(12px, 14cqi, 24px); }
-.fraction-demo { width: min(100%, 16rem); margin: .5rem auto 0; }
-.fraction-demo .living-artwork { width: 100%; }
 .first-letter { min-width: 0; text-align: center; }
 .first-letter-picture {
   position: relative;
@@ -987,17 +985,6 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .game-rules h2 { margin: 0; }
 .game-rules ol { padding-inline-start: 1.5em; }
 .game-rules li + li { margin-top: .5em; }
-.game-rules-demo { margin-top: .75rem; }
-.game-rules-demo img {
-  display: block;
-  width: 100%;
-  max-width: 320px;
-  height: auto;
-  margin: .5rem auto 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .game-rules-demo .rules-trigger { display: none; }
-}
 .game-art {
   display: grid;
   grid-template-columns: repeat(3, 1em);
