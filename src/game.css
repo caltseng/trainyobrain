@@ -58,7 +58,6 @@
   color: var(--tyb-muted);
   font: var(--tyb-body);
 }
-.game-guides p { margin: 0; }
 .game-guides nav { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .game-guides a { display: inline-flex; align-items: center; min-height: 44px; color: var(--tyb-ink); }
 .game-guides a:focus-visible { outline: 3px solid var(--tyb-lime); outline-offset: 2px; }
@@ -1097,7 +1096,6 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .lobby-options .settings { gap: 10px; padding: 8px 0; }
 .lobby-options :is(.settings, .max-picker) > label { font-size: .95rem; }
 .lobby-options .max-picker legend { margin-bottom: 8px; font-size: .95rem; }
-.lobby-play-game { display: none; }
 .lobby-form button.lobby-play {
   flex: 1;
   min-height: 58px;
@@ -1247,6 +1245,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   .game { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
   .game:has(.training-home) { width: calc(100% - 32px); }
   .training-home { padding-block-end: var(--lobby-bar-clearance); }
+  .tyb:has(.training-home) .game-guides { margin-block-end: var(--lobby-bar-clearance); }
   .lobby-play-actions {
     position: fixed;
     z-index: 10;
@@ -1254,13 +1253,6 @@ svg.arcade-runner { width: 28px; height: 28px; }
     padding: 8px max(16px, env(safe-area-inset-right)) calc(8px + var(--lobby-bar-inset)) max(16px, env(safe-area-inset-left));
     border-top: 1px solid var(--tyb-border);
     background: var(--tyb-page);
-  }
-  .lobby-play-game {
-    display: block;
-    flex: 0 1 max-content;
-    min-width: 0;
-    overflow-wrap: anywhere;
-    font: 850 .95rem/1.2 var(--tyb-display);
   }
   .lobby-form button.lobby-play {
     min-height: var(--lobby-bar-row);
