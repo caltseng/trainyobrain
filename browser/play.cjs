@@ -191,17 +191,6 @@ async function checkRetryCue(browser, home) {
   }
 }
 
-async function checkDemoImage(image, home, slug, extension) {
-  const expected = new URL(`gameplay/${slug}.${extension}`, home).href;
-  const element = await image.elementHandle();
-  try {
-    await image.page().waitForFunction(([img, url]) => img.currentSrc === url, [element, expected], { timeout: 5000 });
-    await element.evaluate((img) => img.decode());
-  } finally {
-    await element.dispose();
-  }
-}
-
 async function checkGameRules(browser, base, screenshots) {
   const games = [
     ['Quicksum', 'quicksum', /add all the numbers/i],
@@ -336,26 +325,15 @@ async function checkGameRules(browser, base, screenshots) {
         await assertFits(page, 'lobby preview');
         await hero.screenshot({ path: path.join(screenshots, `hero-${slug}-${width}.png`) });
         assert.equal(await trigger.count(), 1);
-        assert.equal(await page.locator('.game-rules-demo img').count(), 0, 'closed help does not load media');
         if (touch) {
           await page.emulateMedia({ reducedMotion: 'reduce' });
           await assertStaticHero();
           assert.deepEqual(await heroSize(), initialSize, 'switching to the still keeps the hero the same size');
         }
         const help = await open(name, rule);
-        const helpImage = help.dialog.locator('.game-rules-demo img');
-        await checkDemoImage(helpImage, home, slug, 'png');
-        const demo = help.dialog.getByRole('button', { name: 'Play gameplay demo' });
-        if (touch) {
-          assert.equal(await demo.count(), 0, 'reduced motion only shows the still');
-          assert.equal(await help.dialog.locator('picture source').count(), 0);
-        } else {
-          assert((await demo.boundingBox()).height >= 44);
-          await demo.press('Enter');
-          await checkDemoImage(helpImage, home, slug, 'gif');
-          await help.dialog.getByRole('button', { name: 'Show still image' }).press('Enter');
-          await checkDemoImage(helpImage, home, slug, 'png');
-        }
+        assert.equal(await help.dialog.locator('img, picture, .living-artwork').count(), 0, 'help shows text only');
+        assert.equal(await help.dialog.getByRole('button').count(), 1, 'Close is the only help control');
+        assert.deepEqual(requestedDemos, [], 'help does not request gameplay media');
         if (name === 'Quicksum') {
           await page.screenshot({ path: path.join(screenshots, `rules-open-${width}.png`) });
         }
@@ -375,12 +353,6 @@ async function checkGameRules(browser, base, screenshots) {
       await page.reload();
       await assertStaticHero(['1', '+', '4', '?']);
       assert.deepEqual(requestedDemos, [], 'opting out persists without requesting the hero GIF');
-      const [firstName, firstSlug, firstRule] = games[0];
-      const help = await open(firstName, firstRule);
-      await checkDemoImage(help.dialog.locator('.game-rules-demo img'), home, firstSlug, 'png');
-      await help.dialog.getByRole('button', { name: 'Play gameplay demo' }).click();
-      await checkDemoImage(help.dialog.locator('.game-rules-demo img'), home, firstSlug, 'gif');
-      await dismiss(help);
       if (width === 1440) {
         await page.evaluate(() => localStorage.setItem('trainyobrain.animated-previews-flight.v1', 'invalid'));
         requestedDemos.length = 0;
@@ -410,7 +382,6 @@ async function checkGameRules(browser, base, screenshots) {
           assert.equal(await gridAnswer.inputValue(), '0');
         }
         const help = await open(name, rule);
-        await checkDemoImage(help.dialog.locator('.game-rules-demo img'), home, slug, 'png');
         await dismiss(help, false);
         if (slug === 'grid-sum') {
           assert.equal(await gridAnswer.inputValue(), '0', 'help keeps the pending selection');
@@ -2850,10 +2821,7 @@ async function checkHosting(browser, home, expectWelcome = false) {
     await page.locator('.quicksum-problem strong').waitFor();
     await page.getByRole('button', { name: 'How to play', exact: true }).click();
     const rules = page.getByRole('dialog', { name: 'How to play Quicksum' });
-    const demoImage = rules.locator('.game-rules-demo img');
-    await checkDemoImage(demoImage, home, 'quicksum', 'png');
-    await rules.getByRole('button', { name: 'Play gameplay demo' }).click();
-    await checkDemoImage(demoImage, home, 'quicksum', 'gif');
+    await rules.getByText(/add all the numbers/i).waitFor();
     await rules.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('button', { name: 'Quit', exact: true }).click();
     await page.getByRole('dialog', { name: 'Quit this game?' }).getByRole('button', { name: 'Quit game' }).click();
