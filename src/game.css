@@ -849,6 +849,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   border-radius: var(--tyb-radius-s); background: var(--tyb-surface); color: inherit; font: inherit;
 }
 .game .stats-day-nav button { flex: 1 1 8rem; min-height: 44px; }
+.game .stats-day-nav .stats-day-show { flex: 0 1 auto; }
 .stats-day-nav button:disabled { opacity: .55; cursor: not-allowed; }
 .stats-day-empty { margin: 0; padding: 12px; border: 1px dashed var(--tyb-border); border-radius: var(--tyb-radius-s); }
 .game .stats-days-button { min-height: 44px; align-self: end; }

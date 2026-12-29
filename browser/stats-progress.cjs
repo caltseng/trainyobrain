@@ -174,7 +174,17 @@ async function checkStatsProgress(browser, base, screenshots) {
       await day.waitFor();
       await page.goForward();
       await later.waitFor();
+      const picker = later.getByLabel('Pick a date');
+      await picker.focus();
+      await page.keyboard.press('ArrowDown');
+      assert.equal(new URL(page.url()).searchParams.get('day'), '2026-12-25', 'editing the date does not navigate yet');
+      assert.equal(await picker.evaluate((el) => el === document.activeElement), true, 'editing the date keeps focus');
+      await picker.press('Enter');
+      await page.waitForFunction(() => new URLSearchParams(location.search).get('day') !== '2026-12-25');
+      await page.goBack();
+      await later.waitFor();
       await later.getByLabel('Pick a date').fill('2026-12-20');
+      await later.getByRole('button', { name: 'Show day', exact: true }).click();
       const empty = page.getByRole('region', { name: 'Games on December 20, 2026', exact: true });
       await empty.getByText('No saved games for Guest on December 20, 2026.', { exact: true }).waitFor();
       assert.equal(await empty.locator('.stats-times').count(), 0, 'an empty day shows no invented totals');

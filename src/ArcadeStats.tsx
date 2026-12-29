@@ -220,6 +220,13 @@ function DayStats({ day, allRuns, days, numbers, playerName, grownups, incomplet
   const runs = allRuns.filter((run) => localDay(run.date) === day).reverse();
   const totals = summarizeArcadeRuns(runs);
   const { previous, next } = neighborDays(days, day);
+  // Typing changes a date input's value after nearly every keystroke, so the picked date only opens on Enter or Show day.
+  const [draft, setDraft] = useState({ day, value: dayParam(day) });
+  const picked = draft.day === day ? draft.value : dayParam(day);
+  function showPicked() {
+    const target = parseDayParam(picked);
+    if (target !== null && target !== day) goToDay(target);
+  }
 
   function summary(games: ArcadeRun[]) {
     const stats = summarizeArcadeRuns(games);
@@ -248,11 +255,14 @@ function DayStats({ day, allRuns, days, numbers, playerName, grownups, incomplet
         <span aria-hidden="true">←</span> Earlier day
       </button>
       <label>Pick a date
-        <input type="date" value={dayParam(day)} required onChange={(event) => {
-          const picked = parseDayParam(event.target.value);
-          if (picked !== null && picked !== day) goToDay(picked);
-        }} />
+        <input type="date" value={picked} required onChange={(event) => setDraft({ day, value: event.target.value })}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            showPicked();
+          }} />
       </label>
+      <button type="button" className="stats-day-show" onClick={showPicked}>Show day</button>
       <button type="button" disabled={next === undefined} onClick={() => next !== undefined && goToDay(next)}
         aria-label={next === undefined ? 'No later day with games'
           : `Later day with games: ${calendarLabel.format(next * 86_400_000)}`}>
