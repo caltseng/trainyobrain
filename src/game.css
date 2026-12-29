@@ -812,6 +812,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .stats-run-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .stats-run-times dd { font-weight: 750; }
 .stats-chart { min-width: 0; }
+.stats-chart .graphiti-bars .gb-axis { display: none; }
 .stats-chart .graphiti-bars {
   --gb-ink: var(--tyb-ink);
   --gb-paper: var(--tyb-page);
