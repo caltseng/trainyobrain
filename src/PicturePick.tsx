@@ -17,6 +17,7 @@ export function PicturePick({ arcade, rounds = picturePickPracticeRounds, focusO
   const [pictures, setPictures] = useState(() => picturePickSet(rounds));
   const [index, setIndex] = useState(0);
   const [firstTries, setFirstTries] = useState(0);
+  const [replaying, setReplaying] = useState(false);
   const practiceComplete = usePracticeComplete();
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -32,6 +33,7 @@ export function PicturePick({ arcade, rounds = picturePickPracticeRounds, focusO
         <button type="button" className="primary" onClick={() => {
           setPictures(picturePickSet(rounds));
           setFirstTries(0);
+          setReplaying(true);
           setIndex(0);
         }}>Play again</button>
       </div>
@@ -39,7 +41,7 @@ export function PicturePick({ arcade, rounds = picturePickPracticeRounds, focusO
   );
 
   return <PictureRound key={index} prompt={pictures[index]} arcade={arcade}
-    focusOnStart={focusOnStart || index > 0} progress={arcade ? undefined : `${index + 1} of ${pictures.length}`}
+    focusOnStart={focusOnStart || replaying || index > 0} progress={arcade ? undefined : `${index + 1} of ${pictures.length}`}
     onSolved={(firstTry) => {
       if (arcade) return;
       if (firstTry) setFirstTries((count) => count + 1);

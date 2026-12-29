@@ -84,7 +84,7 @@ async function checkLobbyPlayBar(browser, home) {
       };
       const top = await assertPinned('Quicksum');
       const radios = picker.getByRole('radio');
-      assert.equal(await radios.count(), 9);
+      assert.equal(await radios.count(), 10);
       await page.evaluate(() => window.scrollTo({ top: document.scrollingElement.scrollHeight, behavior: 'instant' }));
       if (width === 320) assert(await page.evaluate(() => window.scrollY > 0), 'the short lobby scrolls');
       assert.equal(await assertPinned('Quicksum'), top);
@@ -1504,7 +1504,7 @@ async function checkLobbyHeights(page, touch, screenshots) {
           return { width, height };
         }));
       assert(tiles.every((tile) => tile.width >= 44), `shelf targets are too narrow at ${width}px`);
-      assert.equal(tiles.length, 9, `complete tile count at ${width}px`);
+      assert.equal(tiles.length, 10, `complete tile count at ${width}px`);
       const heights = tiles.map((tile) => tile.height);
       assert(
         Math.max(...heights) - Math.min(...heights) < 0.1,
@@ -3364,7 +3364,7 @@ async function playPlayers(page, touch, screenshots, width) {
       assert(await isFocused(page.getByRole('heading', { name: 'Quicksum', exact: true })));
     } else {
       assert(await isFocused(pick('Quicksum')), 'Choose a game lands on the regular lobby picker');
-      assert.equal(await page.getByRole('group', { name: 'Choose a game' }).getByRole('radio').count(), 9);
+      assert.equal(await page.getByRole('group', { name: 'Choose a game' }).getByRole('radio').count(), 10);
       assert(await page.getByRole('heading', { name: 'Most played', exact: true }).isVisible());
       assert.equal(await page.locator('.game-shelf-tiles label').first().getAttribute('data-game'), 'frame',
         'the regular picker uses the incoming player history');

@@ -81,11 +81,8 @@ module.exports = async function checkPicturePick(browser, home, screenshots) {
       assert.match(await firstQuestion.textContent(), /Needed a retry/);
 
       if (width === 320) {
-        await page.goto(home);
+        await page.goto(new URL('?game=picture-pick', home).href);
         await page.addStyleTag({ content: scrollbar });
-        await choosePicturePick();
-        await customize(page, (dialog) => activate(dialog.getByRole('radio', { name: 'Practice' }).locator('..')));
-        await activate(play);
         const rules = button('How to play');
         await activate(rules);
         const dialog = page.getByRole('dialog');
@@ -109,9 +106,10 @@ module.exports = async function checkPicturePick(browser, home, screenshots) {
         }
         await page.getByRole('heading', { name: 'Practice complete!' }).waitFor();
         assert.match(await page.locator('.arcade-summary').textContent(), /Correct on the first try: 9 of 10/);
-        await activate(button('Play again'));
+        await button('Play again').press('Enter');
         await page.getByText('Picture 1 of 10', { exact: true }).waitFor();
         await answer();
+        assert(await buttons.first().evaluate((el) => el === document.activeElement));
         await fits();
       }
     } finally {
