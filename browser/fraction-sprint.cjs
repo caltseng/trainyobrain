@@ -36,6 +36,11 @@ module.exports = async function checkFractionSprint(browser, home, screenshots) 
       const shelfWidths = await page.locator('.game-shelf label').evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().width));
       assert.equal(shelfWidths.length, 9);
       assert(shelfWidths.every((target) => target >= 44), `shelf targets at ${width}px`);
+      assert(await page.locator('label[data-game=fraction] .shelf-art').evaluate((element) => {
+        const tile = element.getBoundingClientRect();
+        const art = element.querySelector('.game-art').getBoundingClientRect();
+        return art.left >= tile.left && art.right <= tile.right && art.top >= tile.top && art.bottom <= tile.bottom;
+      }), `fraction art fits its shelf tile at ${width}px`);
       await page.screenshot({ path: path.join(screenshots, `fraction-lobby-${width}.png`), fullPage: true });
 
       await customize(page, async (dialog) => {

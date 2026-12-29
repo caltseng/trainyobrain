@@ -1025,7 +1025,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
 [data-game=quicksum] .game-art span:last-child { grid-column: 2; background: #fff1bb; }
 [data-game=wordmix] .game-art span:nth-child(2) { background: #ffdf85; transform: rotate(-9deg); }
 [data-game=multiply] .game-art span { border-radius: 50%; }
-[data-game=fraction] .game-art { grid-template-columns: repeat(2, auto); }
+[data-game=fraction] .game-art { grid-template-columns: repeat(2, 1.15em); }
+[data-game=fraction] .game-art .fraction-notation { font-size: .55em; }
 
 .lobby-form .game-shelf {
   margin-block: 6px 2px;
