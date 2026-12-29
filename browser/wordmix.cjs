@@ -160,6 +160,7 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       const storedId = await page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.wordmix-arcade.v1')).recent[0].id);
       assert.equal(finishedId, storedId);
       await activate(showStats);
+      await page.getByRole('link', { name: /Grown-up stats/ }).click();
       assert.equal(await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).inputValue(), 'wordmix');
       const stats = page.getByRole('region', { name: 'WordMix', exact: true });
       assert.match(await stats.locator('.stats-bar[aria-current=true]').getAttribute('aria-label'), /Max letters: 7/);
