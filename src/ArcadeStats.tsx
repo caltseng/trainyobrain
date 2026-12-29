@@ -23,9 +23,11 @@ const accuracyLabel = (correct: number, recorded: number) => percent.format(corr
 const roundsLabel = (count: number) => `${count} ${count === 1 ? 'round' : 'rounds'}`;
 const runsLabel = (count: number) => `${count} ${count === 1 ? 'run' : 'runs'}`;
 type Categories = NonNullable<ReturnType<typeof loadArcadeHistory>['history']>['categories'];
+type GameFilter = GameId | 'all';
+type RunRow = { run: ArcadeRun; number: number; gameName: string; settings: string; played: string };
 
 function PlayMix({ counts, game, chooseGame }: {
-  counts: ReturnType<typeof summarizeArcadeRuns>['byGame']; game: GameId; chooseGame: (id: GameId) => void;
+  counts: ReturnType<typeof summarizeArcadeRuns>['byGame']; game: GameFilter; chooseGame: (id: GameId) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [colors, setColors] = useState<string[] | null>(null);
@@ -108,16 +110,20 @@ function runBars(runs: readonly ArcadeRun[]) {
   return bars;
 }
 
-function RecentRuns({ runs, categories, finishRun, openRun }: {
-  runs: ArcadeRun[]; categories: Categories; finishRun?: ArcadeRun;
+function RecentRuns({ rows, categories, finishId, search, showGames, openRun }: {
+  rows: RunRow[]; categories: Categories; finishId: string | null; search: string; showGames: boolean;
   openRun: (run: ArcadeRun, opener: HTMLButtonElement) => void;
 }) {
-  const [selectedId, setSelectedId] = useState(finishRun?.id ?? runs.at(-1)?.id);
+  const [selectedId, setSelectedId] = useState(finishId);
   const finishRow = useRef<HTMLLIElement>(null);
-  const bars = useMemo(() => runBars(runs), [runs]);
-  const selected = runs.find(({ id }) => id === selectedId) ?? runs[runs.length - 1];
-  const settings = categories[selected.category];
-  const scrollable = runs.length > 4;
+  const bars = useMemo(() => runBars(rows.map(({ run }) => run)), [rows]);
+  const selected = rows.find(({ run }) => run.id === selectedId) ?? rows[rows.length - 1];
+  const settings = categories[selected.run.category];
+  const query = search.trim().toLocaleLowerCase();
+  const visible = query ? rows.filter(({ gameName, settings, played, number }) =>
+    [gameName, settings, played, `run #${number}`, String(number)].some((value) => value.toLocaleLowerCase().includes(query)),
+  ) : rows;
+  const scrollable = visible.length > 4;
 
   useLayoutEffect(() => { finishRow.current?.scrollIntoView({ block: 'nearest' }); }, []);
 
@@ -126,33 +132,33 @@ function RecentRuns({ runs, categories, finishRun, openRun }: {
       <section className="stats-chart" aria-labelledby="stats-chart-heading">
         <h3 id="stats-chart-heading">Recent runs</h3>
         <p id="stats-chart-hint" className="stats-note">
-          {runsLabel(runs.length)}{scrollable && ' · Scroll to see more'}. Bar lengths compare runs with the same settings only.
+          {runsLabel(visible.length)}{scrollable && ' · Scroll to see more'}. Bar lengths compare runs with the same settings only.
         </p>
+        {visible.length === 0 ? <p className="stats-note" role="status">No runs match your search.</p> :
         <div className="stats-chart-viewport" role={scrollable ? 'region' : undefined}
           aria-label={scrollable ? 'Scrollable run history' : undefined}
           aria-describedby={scrollable ? 'stats-chart-hint' : undefined} tabIndex={scrollable ? 0 : undefined}>
           <ol className="stats-run-list" aria-label="Recent runs" role="list">
-            {runs.map((run, index) => {
-              const { id, date, category, times, firstTries } = run;
-              const description = describeCategory(category)?.label;
+            {visible.map(({ run, number, gameName, settings, played }) => {
+              const { id, date, times, firstTries } = run;
+              const description = showGames ? `${gameName}, ${settings}` : settings;
               const bar = bars.get(id);
               const display = bar?.display ?? runTime(averageTime(times));
-              const number = index + 1;
               return (
-                <li key={id} ref={id === finishRun?.id ? finishRow : undefined}>
+                <li key={id} ref={id === finishId ? finishRow : undefined}>
                   <div className="stats-run-date">
-                    <strong>#{number}</strong> · <time dateTime={new Date(date).toISOString()}>{dateLabel.format(date)}</time>
-                    <div><span className="stats-run-settings">{description}</span> · <span className="stats-run-rounds">{roundsLabel(times.length)}</span></div>
+                    <strong>#{number}</strong> · <time dateTime={new Date(date).toISOString()}>{played}</time>
+                    <div>{showGames && <strong className="stats-run-game">{gameName} · </strong>}<span className="stats-run-settings">{settings}</span> · <span className="stats-run-rounds">{roundsLabel(times.length)}</span></div>
                     {firstTries && <div className="stats-score">First try: {scoreLabel(countFirstTries(firstTries), firstTries.length)}</div>}
                   </div>
-                  <button type="button" className="stats-bar" aria-current={id === selected.id || undefined}
+                  <button type="button" className="stats-bar" aria-current={id === selected.run.id || undefined}
                     aria-label={`Select run #${number}, ${description}, ${display} per question`} onClick={() => setSelectedId(id)}>
                     <span className="stats-bar-track" aria-hidden="true">
                       {bar?.fraction != null && <span className="stats-bar-fill" style={{ width: `${bar.fraction * 100}%` }} />}
                     </span>
                     <span className="stats-bar-time" aria-hidden="true">{display}</span>
                   </button>
-                  <button type="button" className="stats-more" aria-label={`More Stats for run #${number}`}
+                  <button type="button" className="stats-more" aria-label={`More Stats for run #${number}${showGames ? `, ${gameName}` : ''}`}
                     onClick={(event) => {
                       setSelectedId(id);
                       openRun(run, event.currentTarget);
@@ -161,12 +167,12 @@ function RecentRuns({ runs, categories, finishRun, openRun }: {
               );
             })}
           </ol>
-        </div>
+        </div>}
       </section>
       <section aria-labelledby="stats-settings-heading">
         <h3 id="stats-settings-heading">Same-settings stats</h3>
         <div aria-live="polite" aria-atomic="true">
-          <p className="stats-note">Run #{runs.indexOf(selected) + 1} · {describeCategory(selected.category)?.label}</p>
+          <p className="stats-note">Run #{selected.number} · {showGames && `${selected.gameName} · `}{selected.settings}</p>
           <SettingsTimes stats={settings} />
         </div>
         <details className="stats-info">
@@ -262,12 +268,15 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
   const requestedPlayer = statsPlayer(playerId, roster);
   const player = requestedPlayer === undefined && detailId === null ? roster.active : requestedPlayer;
   const selectedPlayerId = player?.id ?? guestStatsId;
+  const playerIds = roster.players.map(({ id }) => id);
+  if (roster.guest) playerIds.push(guestStatsId);
   const [reload, setReload] = useState(0);
   const { history, warning } = useMemo(() => player === undefined
     ? { history: null, warning: 'This player is no longer available.' }
     : loadArcadeHistory(playerStorage(undefined, player)), [player, reload]);
   const detail = history?.recent.find(({ id }) => id === detailId);
-  const [gameChoice, setGameChoice] = useState(detail ? describeCategory(detail.category)?.game : initialGame);
+  const [gameChoice, setGameChoice] = useState<GameFilter | undefined>(detail ? describeCategory(detail.category)?.game : initialGame);
+  const [search, setSearch] = useState('');
   const [finishId, setFinishId] = useState(detail?.id ?? initialRunId);
   const [resetting, setResetting] = useState(false);
   const [resetMessage, setResetMessage] = useState('');
@@ -326,18 +335,19 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     setResetMessage(result.warning || 'Arcade stats reset.');
     setResetting(false);
   }
-  function choosePlayer(id: string) {
+  function movePlayer(step: -1 | 1) {
+    const index = playerIds.indexOf(selectedPlayerId);
+    const id = playerIds[(index + step + playerIds.length) % playerIds.length];
     const url = new URL(window.location.href);
     url.searchParams.set('player', id);
     url.searchParams.delete('run');
     window.history.replaceState(window.history.state, '', url);
     setLocation({ detailId: null, playerId: id });
-    setGameChoice(undefined);
     setFinishId(null);
     setResetMessage('');
     returnTo.current = null;
   }
-  function chooseGame(id: GameId) {
+  function chooseGame(id: GameFilter) {
     setGameChoice(id);
     setFinishId(null);
   }
@@ -345,15 +355,24 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
   const pastGame = describeCategory(Object.keys(history?.categories ?? {})[0] ?? '')?.game;
   const game = gameChoice ?? latestGame ?? pastGame ?? gameIds[0];
   const totals = useMemo(() => summarizeArcadeRuns(history?.recent ?? []), [history]);
-  const recent = useMemo(
-    () => (history?.recent.filter(({ category }) => describeCategory(category)?.game === game) ?? []).reverse(),
-    [history, game],
-  );
-  const recentSettings = new Set(recent.map(({ category }) => category));
+  const rows = useMemo(() => {
+    const numbers = new Map<GameId, number>();
+    return (history?.recent.slice().reverse() ?? []).flatMap((run): RunRow[] => {
+      const description = describeCategory(run.category);
+      if (!description || (game !== 'all' && description.game !== game)) return [];
+      const number = (numbers.get(description.game) ?? 0) + 1;
+      numbers.set(description.game, number);
+      return [{ run, number, gameName: gameCatalog[description.game].name, settings: description.label, played: dateLabel.format(run.date) }];
+    });
+  }, [history, game]);
+  const recentSettings = new Set(rows.map(({ run }) => run.category));
   const pastSettings = Object.entries(history?.categories ?? {}).flatMap(([category, stats]) => {
     const description = describeCategory(category);
-    return description?.game === game && !recentSettings.has(category) ? [{ category, stats, label: description.label }] : [];
+    if (!description || (game !== 'all' && description.game !== game) || recentSettings.has(category)) return [];
+    const label = game === 'all' ? `${gameCatalog[description.game].name} · ${description.label}` : description.label;
+    return [{ category, stats, label }];
   });
+  const gameName = game === 'all' ? 'All games' : gameCatalog[game].name;
 
   const detailNumber = detail && history?.recent.filter(({ category }) =>
     describeCategory(category)?.game === describeCategory(detail.category)?.game).reverse().findIndex(({ id }) => id === detail.id);
@@ -364,14 +383,13 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
         <h2 id="stats-heading" ref={overview} tabIndex={-1}>Arcade Stats</h2>
         <a className="stats-link" href="./">Back to lobby</a>
       </header>
-      <div className="stats-filters">
-        <label>Player
-          <select value={selectedPlayerId} disabled={resetting || !!roster.warning} onChange={(event) => choosePlayer(event.target.value)}>
-            {roster.players.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-            {roster.guest && <option value={guestStatsId}>Guest</option>}
-          </select>
-        </label>
-      </div>
+      <header className="stats-player">
+        {!roster.warning && playerIds.length > 1 && <button type="button" aria-label="Previous player"
+          disabled={resetting} onClick={() => movePlayer(-1)}>←</button>}
+        <h3 id="stats-player-name" aria-live="polite">{player?.name ?? 'Guest'}</h3>
+        {!roster.warning && playerIds.length > 1 && <button type="button" aria-label="Next player"
+          disabled={resetting} onClick={() => movePlayer(1)}>→</button>}
+      </header>
       {roster.warning && <p role="status">{roster.warning}</p>}
       {!history ? <p role="status">{warning}</p> : (
         <div className="stats-layout">
@@ -379,9 +397,11 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
             <div className="stats-filters">
               <label>Pick a game to see its runs
                 <select value={game} onChange={(event) => {
-                  const id = gameIds.find((id) => id === event.target.value);
+                  const value = event.target.value;
+                  const id = value === 'all' ? value : gameIds.find((id) => id === value);
                   if (id) chooseGame(id);
                 }}>
+                  <option value="all">All games</option>
                   {gameIds.map((id) => {
                     const counts = totals.byGame.get(id);
                     return <option key={id} value={id}>{gameCatalog[id].name} — {counts
@@ -389,13 +409,16 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
                   })}
                 </select>
               </label>
+              <label>Search runs
+                <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+              </label>
             </div>
-            <section className="card stats-game" data-game={game} aria-label={gameCatalog[game].name}>
-              {recent.length ? (
-                <RecentRuns key={`${selectedPlayerId}:${game}`} runs={recent} categories={history.categories}
-                  finishRun={recent.find(({ id }) => id === (detailId ?? finishId))} openRun={openRun} />
+            <section className="card stats-game" data-game={game === 'all' ? undefined : game} aria-label={gameName}>
+              {rows.length ? (
+                <RecentRuns key={`${selectedPlayerId}:${game}`} rows={rows} categories={history.categories}
+                  finishId={detailId ?? finishId} search={search} showGames={game === 'all'} openRun={openRun} />
               ) : (
-                <p className="stats-note">{pastSettings.length ? 'No retained runs' : 'No runs yet'} for {gameCatalog[game].name}. <a className="stats-link" href="./?game=arcade">Play Arcade</a></p>
+                <p className="stats-note">{pastSettings.length ? 'No retained runs' : 'No runs yet'}{game !== 'all' && ` for ${gameName}`}. <a className="stats-link" href="./?game=arcade">Play Arcade</a></p>
               )}
               {pastSettings.length > 0 && (
                 <details className="stats-info">
