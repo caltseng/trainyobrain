@@ -13,12 +13,13 @@ function editedFields<T extends object>(previous: T, draft: T) {
   }
 }
 
-export function LobbyCustomize({ game, settings, store, onSaved, onClose }: {
+export function LobbyCustomize({ game, settings, store, onSaved, onClose, onApply }: {
   game: GameId;
   settings: LobbySettings;
   store: ReturnType<typeof playerSettings>;
   onSaved: (mode: PlayMode) => void;
   onClose: () => void;
+  onApply?: (draft: LobbySettings) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -40,6 +41,11 @@ export function LobbyCustomize({ game, settings, store, onSaved, onClose }: {
     const invalid = game === 'bonds' && bondSettingsError(draft.bonds);
     if (invalid) {
       setError(invalid);
+      return;
+    }
+    if (onApply) {
+      onApply(draft);
+      close();
       return;
     }
     const common = {

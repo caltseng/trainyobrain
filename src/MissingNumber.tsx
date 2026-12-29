@@ -11,7 +11,7 @@ import { advanceDelay, preventRepeatActivation, timeSince } from './timing.ts';
 export function MissingNumber({ arcade, practice = false }: { arcade?: ArcadePlay<undefined>; practice?: boolean }) {
   const [puzzle, setPuzzle] = useState(() => arcade || practice ? generateMissingNumber() : null);
   const [solved, setSolved] = useState(false);
-  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<number>();
+  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<number>(arcade?.onWrongAnswer);
   const { play, cancel } = useGameSound();
   const gameNow = useGameClock();
   const paused = useGamePaused();

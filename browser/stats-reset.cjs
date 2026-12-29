@@ -23,7 +23,7 @@ const mixedHistory = {
   recent: [
     run(5, compare, [1000, 3000]), run(4, otherSetting, [5000]),
     run(3, compare, [1200, 3200]), run(2, 'frame:5:count', [9000]),
-    run(1, compare, [1200, 1800]),
+    { ...run(1, compare, [1200, 1800]), firstTries: [true, false] },
   ],
 };
 
@@ -37,14 +37,15 @@ async function checkProgress(page, snapshots, width) {
   const chart = page.getByRole('list', { name: 'Recent runs' });
   const selected = page.getByRole('region', { name: 'Same-settings stats' });
   const overview = page.getByRole('region', { name: 'All games overview' });
-  const dialog = page.getByRole('dialog');
+  const detail = page.getByRole('region', { name: 'More Stats: Run #1' });
   const metric = (label) => selected.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
   await game.waitFor();
   assert.equal(await game.inputValue(), 'quicksum');
   await targetSize(game);
   assert.equal(await page.getByRole('combobox').count(), 1);
-  const totalValues = ['2 of 9', '5', '8', '25.4 s', '3.175 s'];
+  const totalValues = ['2 of 9', '5', '8', '25.4 s', '3.175 s', '1/2', '50%'];
   assert.deepEqual(await overview.locator('dd').allTextContents(), totalValues);
+  await page.getByText(/First-try coverage: 2 of 8 questions across 1 of 5 runs/).waitFor();
   assert.equal(await metric('Fastest average').textContent(), '1.5 s');
   assert.equal(await metric('Typical average').textContent(), '2 s');
   assert.equal(await metric('Fastest question').textContent(), '1 s');
@@ -67,28 +68,55 @@ async function checkProgress(page, snapshots, width) {
     assert(await oldest.evaluate((el) => el === document.activeElement && getComputedStyle(el).outlineStyle !== 'none'));
   }
   assert.equal(await oldest.getAttribute('aria-current'), 'true');
-  assert.equal(await dialog.count(), 0, 'selecting a bar does not open the dialog');
+  assert.equal(await detail.count(), 0, 'selecting a bar does not open the detail page');
   await fits();
   await page.screenshot({ path: path.join(snapshots, `stats-progress-${width}.png`), fullPage: true });
   const more = chart.getByRole('button', { name: 'More Stats for run #1', exact: true });
   await targetSize(more);
   if (width < 500) await more.tap();
   else await more.press('Enter');
-  await dialog.getByRole('heading', { name: 'Run #1 details' }).waitFor();
-  assert.deepEqual(await dialog.locator('dd').allTextContents(), ['1.5 s', '1.2 s', '3 s', '2']);
-  assert.deepEqual(await dialog.getByRole('listitem').allTextContents(), ['1.2 s', '1.8 s']);
-  await page.screenshot({ path: path.join(snapshots, `stats-dialog-${width}.png`) });
-  await page.keyboard.press('Escape');
-  await dialog.waitFor({ state: 'hidden' });
+  await detail.waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('detail'), run(1).id);
+  assert.equal(await overview.isVisible(), false);
+  assert.deepEqual(await detail.locator('dl:visible dd').allTextContents(), ['1/2', '50%', '1.5 s', '1.2 s', '3 s']);
+  assert.deepEqual(await detail.getByRole('listitem').allTextContents(), ['Question 11.2 sFirst try', 'Question 21.8 sNeeded a retry']);
+  const suggest = detail.getByRole('button', { name: 'Suggest practice' });
+  await targetSize(suggest);
+  const use = detail.getByRole('link', { name: 'Use these settings' });
+  assert.equal(await use.isVisible(), false);
+  await suggest.click();
+  assert.equal(await suggest.getAttribute('aria-expanded'), 'true');
+  await use.waitFor();
+  await fits();
+  await page.screenshot({ path: path.join(snapshots, `stats-details-${width}.png`), fullPage: true });
+  await suggest.click();
+  assert.equal(await use.isVisible(), false);
+  await detail.getByRole('button', { name: 'Back to Stats' }).click();
+  await detail.waitFor({ state: 'hidden' });
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'More Stats for run #1');
+  assert.equal(await oldest.getAttribute('aria-current'), 'true');
   await more.click();
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-  await dialog.waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'More Stats for run #1');
-  await more.click();
-  await page.mouse.click(1, 1);
-  await dialog.waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'More Stats for run #1');
+  await suggest.click();
+  const saved = () => page.evaluate(() => localStorage.getItem('trainyobrain.game-settings.v1'));
+  const before = await saved();
+  await use.click();
+  const setup = page.locator('.lobby-setup-summary');
+  await setup.waitFor();
+  assert.match(await setup.innerText(), /2 numbers up to 5.*Practice/);
+  await page.getByRole('button', { name: 'Customize' }).click();
+  const customize = page.getByRole('dialog');
+  await customize.getByRole('combobox', { name: 'Maximum number' }).selectOption('9');
+  await customize.getByRole('button', { name: 'Done' }).click();
+  assert.equal(await setup.innerText(), 'Custom difficulty · Practice');
+  assert.equal(await saved(), before);
+  await page.getByRole('radio', { name: 'Ten Frame', exact: true }).locator('..').click();
+  await page.getByRole('radio', { name: 'Quicksum', exact: true }).locator('..').click();
+  assert.match(await setup.innerText(), /3 numbers up to 9.*Arcade/);
+  assert.equal(await saved(), before);
+  await page.goto(new URL('?view=stats&detail=' + run(1).id, page.url()).href);
+  await detail.getByRole('button', { name: 'Back to Stats' }).click();
+  await detail.waitFor({ state: 'hidden' });
+  assert.equal(await oldest.getAttribute('aria-current'), 'true', 'direct detail entry returns to its run');
   const info = page.locator('summary', { hasText: 'About these stats' });
   const definition = page.getByText(/median of up to 10 recent run averages/);
   assert.equal(await definition.isVisible(), false);
@@ -177,6 +205,16 @@ async function checkLongHistory(page, screenshots, width) {
   assert.equal(await older.getAttribute('aria-current'), 'true');
   assert.equal(await bars.last().getAttribute('aria-current'), null);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'long history does not create page overflow');
+  const opener = viewport.getByRole('button', { name: 'More Stats for run #7' });
+  await opener.scrollIntoViewIfNeeded();
+  const position = () => viewport.evaluate((el) => ({ list: el.scrollTop, page: window.scrollY }));
+  const previous = await position();
+  await opener.click();
+  await page.getByRole('heading', { name: 'More Stats: Run #7' }).waitFor();
+  await page.goBack();
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'More Stats for run #7');
+  assert.deepEqual(await position(), previous);
+  assert.equal(await older.getAttribute('aria-current'), 'true');
   const fromFinish = new URL(page.url());
   fromFinish.searchParams.set('game', 'quicksum');
   fromFinish.searchParams.set('run', recent[1].id);
@@ -258,7 +296,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();
       await page.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
       assert.deepEqual(await gameOptions.allTextContents(), expectedGames);
-      assert.deepEqual(await page.locator('.stats-overview dd').allTextContents(), ['0 of 9', '0', '0', '0 s', '—']);
+      assert.deepEqual(await page.locator('.stats-overview dd').allTextContents(), ['0 of 9', '0', '0', '0 s', '—', 'Unavailable', 'Unavailable']);
       assert(await reset.isDisabled());
       assert.equal(await selected.count(), 0);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'reset page fits');
@@ -289,7 +327,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
         await otherPage.goto(`${base}/trainyobrain/?view=stats`);
         await otherPage.locator('.stats-player').getByText('Tiger').waitFor();
         await otherPage.getByRole('button', { name: /Select run #1.*8 s/ }).waitFor();
-        assert.deepEqual(await otherPage.locator('.stats-overview dd').allTextContents(), ['1 of 9', '1', '1', '8 s', '8 s']);
+        assert.deepEqual(await otherPage.locator('.stats-overview dd').allTextContents(), ['1 of 9', '1', '1', '8 s', '8 s', 'Unavailable', 'Unavailable']);
         await page.reload();
         await page.locator('.stats-player').getByText('Rocket').waitFor();
         await selected.waitFor();

@@ -126,7 +126,10 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
         setNewBest(best);
         play(best ? 'best' : 'correct', { tile });
       }
-    } else play(next.selected.length === 3 ? 'retry' : 'tile', { tile });
+    } else if (next.selected.length === 3) {
+      arcade?.onWrongAnswer();
+      play('retry', { tile });
+    } else play('tile', { tile });
   }
 
   function applySettings(event: FormEvent<HTMLFormElement>) {

@@ -21,7 +21,7 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
   const [first, setFirst] = useState<number>();
   const [second, setSecond] = useState<number>();
   const [solved, setSolved] = useState(false);
-  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<number>();
+  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<number>(arcade?.onWrongAnswer);
   const step = first === undefined ? 0 : second === undefined ? 1 : 2;
   const { prepare, play, cancel } = useGameSound();
   const now = useGameClock();

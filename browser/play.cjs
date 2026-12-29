@@ -1695,10 +1695,41 @@ async function checkArcadeRounds(browser, base, screenshots) {
       await page.getByRole('button', { name: "Let's play" }).click();
       const tiles = page.getByRole('group', { name: 'Number board' }).locator('[data-tile]');
       await tiles.first().waitFor();
-      const total = (await tiles.allTextContents()).reduce((sum, tile) => sum + Number(tile), 0);
+      const values = (await tiles.allTextContents()).map(Number);
+      const total = values.reduce((sum, tile) => sum + tile, 0);
+      if (width === 1440) {
+        const group = findGroup(values, 10);
+        assert(group && group.length > 1, 'GridSum has a multi-tile group');
+        for (const index of group) await tiles.nth(index).click();
+      }
       await numberPicker(page, totalLabel).selectOption(String(total));
+      const latestScore = () => page.evaluate(() =>
+        JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1')).recent[0].firstTries);
+      if (width === 1440) {
+        await page.getByRole('button', { name: 'Pick another game' }).waitFor();
+        assert.deepEqual(await latestScore(), [true], 'valid GridSum grouping is not a retry');
+      }
       await page.getByRole('button', { name: 'Play again' }).click();
       await page.getByRole('status').filter({ hasText: /^0 of 1 rounds completed$/ }).waitFor();
+      if (width === 1440) {
+        await page.goto(new URL('/trainyobrain/?game=arcade', base).href);
+        await setLobbyRounds(page, 2);
+        await page.getByRole('button', { name: "Let's play" }).click();
+        const expression = page.locator('#quicksum-numbers');
+        const choices = page.locator('.quicksum-choices');
+        const button = (value) => choices.getByRole('button', { name: String(value), exact: true });
+        const answer = async () => (await expression.innerText()).split('+').reduce((sum, n) => sum + Number(n), 0);
+        await expression.waitFor();
+        const first = await answer();
+        const wrong = (await choices.getByRole('button').allTextContents()).map(Number).find((n) => n !== first);
+        await button(wrong).click();
+        await page.getByText('Try again!', { exact: true }).waitFor();
+        await button(first).click();
+        await choices.locator('button:enabled').first().waitFor();
+        await button(await answer()).click();
+        await page.getByRole('button', { name: 'Pick another game' }).waitFor();
+        assert.deepEqual(await latestScore(), [false, true], 'the retry flag resets between questions');
+      }
     } finally {
       await page.close();
     }
