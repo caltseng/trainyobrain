@@ -36,9 +36,14 @@ function menu(page) {
   return page.getByRole('button', { name: 'Menu', exact: true });
 }
 
-async function flightToggle(page) {
+async function openSettings(page) {
   await menu(page).click();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('region', { name: 'Settings', exact: true }).waitFor();
+}
+
+async function flightToggle(page) {
+  await openSettings(page);
   return page.getByRole('checkbox', { name: 'Most played' });
 }
 
@@ -114,8 +119,7 @@ async function checkMixedRow(browser, home, screenshots) {
         await page.reload();
         await last.waitFor();
         assert.deepEqual(await ids(mixed), first('missing', 'quicksum', 'grid', 'wordmix', 'bonds'));
-        await menu(page).click();
-        await page.getByRole('link', { name: 'Settings', exact: true }).click();
+        await openSettings(page);
         assert(await page.getByRole('checkbox', { name: 'Animated game previews' }).isVisible());
         assert.equal(await page.getByRole('checkbox', { name: 'Most played' }).count(), 0);
         await page.goBack();
