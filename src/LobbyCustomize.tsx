@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrayMultiplySettings, BondSettings, FrameSettings, GridSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
+import { ArrayMultiplySettings, BondSettings, FractionLevelSettings, FrameSettings, GridSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
 import { gameCatalog, type GameId } from './arcade-stats.ts';
 import { bondSettingsError } from './number-bonds.ts';
@@ -54,6 +54,7 @@ export function LobbyCustomize({ game, settings, store, onSaved, onClose }: {
       case 'quicksum': warning = store.saveLobby(game, { ...common, edit: editedFields(settings.quicksum, draft.quicksum) }); break;
       case 'wordmix': warning = store.saveLobby(game, { ...common, edit: settings.wordmix === draft.wordmix ? undefined : () => draft.wordmix }); break;
       case 'multiply': warning = store.saveLobby(game, { ...common, edit: editedFields(settings.multiply, draft.multiply) }); break;
+      case 'fraction': warning = store.saveLobby(game, { ...common, edit: settings.fraction === draft.fraction ? undefined : () => draft.fraction }); break;
       default: warning = store.saveLobby(game, common);
     }
     if (warning) {
@@ -96,6 +97,7 @@ export function LobbyCustomize({ game, settings, store, onSaved, onClose }: {
             {game === 'quicksum' && <QuicksumSettings value={draft.quicksum} onChange={(quicksum) => setDraft({ ...draft, quicksum })} />}
             {game === 'wordmix' && <WordMixSettings value={draft.wordmix} onChange={(wordmix) => setDraft({ ...draft, wordmix })} />}
             {game === 'multiply' && <ArrayMultiplySettings value={draft.multiply} onChange={(changes) => setDraft({ ...draft, multiply: { ...draft.multiply, ...changes } })} />}
+            {game === 'fraction' && <FractionLevelSettings value={draft.fraction} onChange={(fraction) => setDraft({ ...draft, fraction })} />}
           </fieldset>}
         </div>
         {error && <p className="lobby-error" role="alert">{error}</p>}

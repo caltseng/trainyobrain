@@ -34,6 +34,7 @@
 .tyb [data-game=missing], .game:has(> [data-game=missing]) { --tyb-accent: #ffbe9f; --tyb-accent-mid: #ac5033; --tyb-accent-deep: #682813; }
 .tyb [data-game=firstletter], .game:has(> [data-game=firstletter]) { --tyb-accent: #ffd98c; --tyb-accent-mid: #8a521a; --tyb-accent-deep: #48240e; }
 .tyb [data-game=multiply], .game:has(> [data-game=multiply]) { --tyb-accent: #ace9fc; --tyb-accent-mid: #3c7cab; --tyb-accent-deep: #254d7f; }
+.tyb [data-game=fraction], .game:has(> [data-game=fraction]) { --tyb-accent: #dac7ff; --tyb-accent-mid: #6857a7; --tyb-accent-deep: #392966; }
 
 /* 2. Page */
 .tyb body { margin: 0; }
@@ -565,6 +566,30 @@
 }
 .quicksum-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .frame-choices button { min-height: 48px; font-size: 1.35rem; }
+.fraction-board {
+  width: min(100%, 27rem);
+  margin: 0 auto .6rem;
+  padding-block: .75rem;
+}
+.fraction-expression {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45em;
+  font-size: clamp(1.65rem, 8vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1;
+}
+.fraction-notation { display: inline-flex; align-items: center; gap: .18em; font-variant-numeric: tabular-nums; }
+.fraction-stack { display: inline-grid; text-align: center; line-height: 1; }
+.fraction-stack > :first-child { border-bottom: .085em solid currentColor; padding: 0 .12em .08em; }
+.fraction-stack > :last-child { padding: .08em .12em 0; }
+.fraction-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fraction-choices button { min-height: 56px; padding-inline: 2px; }
+.fraction-sprint { text-align: center; }
+.living-artwork .fraction-expression { font-size: clamp(12px, 14cqi, 24px); }
+.fraction-demo { width: min(100%, 16rem); margin: .5rem auto 0; }
+.fraction-demo .living-artwork { width: 100%; }
 .first-letter { min-width: 0; text-align: center; }
 .first-letter-picture {
   position: relative;
@@ -884,6 +909,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .living-artwork .tile small { font-size: .55rem; }
 .living-artwork .frame-choices { gap: 3px; }
 .living-artwork .frame-choices button { height: clamp(20px, 15cqi, 32px); }
+.living-artwork .fraction-choices button { font-size: clamp(8px, 8cqi, 14px); }
 .living-artwork .frame-feedback { min-height: 1.4em; }
 .living-artwork .frame-feedback strong { font-size: clamp(.6875rem, 7.5cqi, 1rem); }
 .living-artwork :is(.quicksum-problem, .dot-frame, .first-letter-picture, .array-equation) { margin-bottom: 0; }
@@ -998,6 +1024,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
 [data-game=quicksum] .game-art span:last-child { grid-column: 2; background: #fff1bb; }
 [data-game=wordmix] .game-art span:nth-child(2) { background: #ffdf85; transform: rotate(-9deg); }
 [data-game=multiply] .game-art span { border-radius: 50%; }
+[data-game=fraction] .game-art { grid-template-columns: repeat(2, 1.15em); }
+[data-game=fraction] .game-art .fraction-notation { font-size: .55em; }
 
 .lobby-form .game-shelf {
   margin-block: 6px 2px;
@@ -1007,6 +1035,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px 8px;
 }
+.game-shelf-tiles:has(> label:nth-child(9)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .game-shelf-heading { margin: 0 0 8px; font-size: 1rem; }
 .game-shelf label {
   position: relative;

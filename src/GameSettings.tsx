@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { arrayChoicePresets, arrayMaximumPresets, isArrayChoiceCount, isArrayMaximum, type ArraySettings } from './array-multiply.ts';
 import { levels, modes, type Level, type Mode } from './board.ts';
+import { fractionLevels, isFractionLevel, type FractionLevel } from './fraction-sprint.ts';
 import { bondLayouts, bondMaximumPresets, isBondLayout, type BondSettings } from './number-bonds.ts';
 import type { BoardSettings } from './profile.ts';
 import { addendCounts, defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
@@ -32,6 +33,20 @@ export function ArrayMultiplySettings({ value, onChange }: { value: ArraySetting
       </label>
     </>
   );
+}
+
+export function FractionLevelSettings({ value, onChange }: { value: FractionLevel; onChange: (value: FractionLevel) => void }) {
+  return <label>
+    Difficulty
+    <select value={value} onChange={(event) => {
+      const next = event.target.value;
+      if (!isFractionLevel(next)) throw new Error(`Unknown Fraction Sprint difficulty: ${next}`);
+      onChange(next);
+    }}>
+      {Object.entries(fractionLevels).map(([level, { label, hint }]) =>
+        <option key={level} value={level}>{label} - {hint}</option>)}
+    </select>
+  </label>;
 }
 
 export function WordMixSettings({ value, onChange }: { value: number; onChange: (value: number) => void }) {

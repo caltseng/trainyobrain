@@ -1,6 +1,7 @@
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from 'react';
 import { playSession } from './most-played.ts';
 import { gameCatalog, type GameId } from './arcade-stats.ts';
+import { LivingArtwork } from './LivingArtwork.tsx';
 import { PlayerTag } from './PlayerProfiles.tsx';
 
 const rules: Record<GameId, readonly string[]> = {
@@ -43,6 +44,11 @@ const rules: Record<GameId, readonly string[]> = {
     'Pick the total number of dots to finish the equation.',
     'Example: For two rows with four dots each, pick 2, 4, and 8, or 4, 2, and 8.',
   ],
+  fraction: [
+    'Add or subtract the fractions, then pick the result. Try again if your first choice is not right.',
+    'For unlike denominators, rewrite the fractions with a common denominator first.',
+    'Example: 1/4 + 2/4 makes 3/4.',
+  ],
 };
 
 const GameClock = createContext(() => performance.now());
@@ -82,7 +88,9 @@ function GameplayDemo({ game }: { game: GameId }) {
       <button type="button" className="rules-trigger" onClick={() => setPlaying(!playing)}>
         {playing ? 'Show still image' : 'Play gameplay demo'}
       </button>
-      <GameplayPicture game={game} playing={playing} />
+      {game === 'fraction' ? <div className="fraction-demo" role="img" aria-label="Fraction Sprint gameplay example: 1 over 4 plus 2 over 4 equals 3 over 4">
+        <LivingArtwork key={String(playing)} game={game} animate={playing} />
+      </div> : <GameplayPicture game={game} playing={playing} />}
     </div>
   );
 }

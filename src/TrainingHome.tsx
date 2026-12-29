@@ -2,6 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { ArcadeCelebration } from './ArcadeCelebration.tsx';
 import { ArrayMultiply } from './ArrayMultiply.tsx';
 import { arrayArcadeCategory } from './array-multiply.ts';
+import { FractionNotation } from './FractionNotation.tsx';
+import { FractionSprint } from './FractionSprint.tsx';
+import { fractionArcadeCategory } from './fraction-sprint.ts';
 import { LobbyCustomize, type LobbySettings } from './LobbyCustomize.tsx';
 import { lobbyDifficulty } from './lobby-difficulty.ts';
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
@@ -36,6 +39,7 @@ const games = {
   missing: { tiles: ['3', '?', '5'], hint: 'Find the missing number' },
   firstletter: { tiles: ['A', 'B', 'C'], hint: 'Match a picture to its first letter' },
   multiply: { tiles: ['', '', '', '', '', ''], hint: 'Match the dots to a multiplication' },
+  fraction: { tiles: ['+', ''], hint: 'Add or subtract fractions' },
 };
 const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
 
@@ -83,6 +87,7 @@ function loadSettings(): LobbySettings & { store: ReturnType<typeof playerSettin
     quicksum: saved.game('quicksum').value,
     wordmix: saved.game('wordmix').value,
     multiply: multiply.value,
+    fraction: saved.game('fraction').value,
     warning: saved.warning || grid.warning || frame.warning || bonds.warning || multiply.warning,
   };
 }
@@ -92,7 +97,8 @@ function GameArt({ game }: { game: GameId }) {
     <span className="game-art" aria-hidden="true">
       {games[game].tiles.map((tile, index) => (
         <span key={index} data-filled={game === 'frame' ? tile === '1' : undefined}>
-          {game !== 'frame' && tile}
+          {game === 'fraction' && index === 1 ? <FractionNotation value={{ numerator: 1, denominator: 2 }} />
+            : game !== 'frame' && tile}
         </span>
       ))}
     </span>
@@ -157,7 +163,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
     const saved = loadSettings();
     return initialMode ? { ...saved, mode: initialMode } : saved;
   });
-  const { store, mode, grid, frame, bonds, quicksum, wordmix, multiply } = settings;
+  const { store, mode, grid, frame, bonds, quicksum, wordmix, multiply, fraction } = settings;
   const settingsPlayer = useRef(currentPlayer()?.id);
   const settingsGrade = useRef(currentPlayer()?.grade);
   const [playing, setPlaying] = useState(false);
@@ -364,6 +370,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
       missing: missingNumberCategory,
       firstletter: firstLetterCategory,
       multiply: arrayArcadeCategory(multiply),
+      fraction: fractionArcadeCategory(fraction),
     };
     const storage = playerStorage();
     run.current = { category: categories[game], times: [], player: currentPlayer(), storage, record: playSession(game, storage) };
@@ -433,6 +440,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
           {game === 'missing' && <MissingNumber practice arcade={play && { ...play, settings: undefined }} />}
           {game === 'firstletter' && <FirstLetter arcade={play} focusOnStart />}
           {game === 'multiply' && <ArrayMultiply initialSettings={multiply} arcade={play && { ...play, settings: multiply }} />}
+          {game === 'fraction' && <FractionSprint initialLevel={fraction} arcade={play && { ...play, settings: fraction }} />}
         </GameWithRules>
       </>
     );

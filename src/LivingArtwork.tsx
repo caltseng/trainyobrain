@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { GameId } from './arcade-stats.ts';
 import { Board } from './Board.tsx';
+import { FractionNotation } from './FractionNotation.tsx';
 import { createGame, groupTotal, selectTile } from './game.ts';
 import { petalStyles } from './number-bonds.ts';
 
@@ -13,6 +14,7 @@ const beats = {
   missing: [1400, 1650],
   firstletter: [1400, 1650],
   multiply: [750, 1000, 1500, 1750, 2250, 2500],
+  fraction: [1400, 1650],
 } satisfies Record<GameId, number[]>;
 const duration = 4800;
 
@@ -56,6 +58,21 @@ const bondFlower = petalStyles(bondTiles.length);
 function Scene({ game, step }: { game: GameId; step: number }) {
   const solved = step >= 2;
   switch (game) {
+    case 'fraction':
+      return <>
+        <div className="fraction-expression">
+          <FractionNotation value={{ numerator: 1, denominator: 4 }} />
+          +
+          <FractionNotation value={{ numerator: 2, denominator: 4 }} />
+        </div>
+        <div className="frame-choices fraction-choices">
+          {[2, 3, 1, 4].map((numerator) => <button key={numerator} type="button"
+            data-preview-tap={step === 1 && numerator === 3} data-correct={solved && numerator === 3}>
+            <FractionNotation value={{ numerator, denominator: 4 }} />
+          </button>)}
+        </div>
+        <Feedback>{solved && 'Correct!'}</Feedback>
+      </>;
     case 'grid':
       return <GridPreview step={step} />;
     case 'quicksum':
@@ -142,7 +159,7 @@ function Scene({ game, step }: { game: GameId; step: number }) {
   }
 }
 
-export function LivingArtwork({ game }: { game: GameId }) {
+export function LivingArtwork({ game, animate = true }: { game: GameId; animate?: boolean }) {
   const artwork = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [step, setStep] = useState(0);
@@ -150,7 +167,7 @@ export function LivingArtwork({ game }: { game: GameId }) {
 
   useEffect(() => {
     const element = artwork.current;
-    if (!element) return;
+    if (!element || !animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let intersects = false;
     const startWhenVisible = () => {
       if (intersects && document.visibilityState === 'visible') {
@@ -169,7 +186,7 @@ export function LivingArtwork({ game }: { game: GameId }) {
       observer.disconnect();
       document.removeEventListener('visibilitychange', startWhenVisible);
     };
-  }, []);
+  }, [animate]);
 
   useEffect(() => {
     if (!visible) return;
