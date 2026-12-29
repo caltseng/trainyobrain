@@ -820,10 +820,14 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 .stats-chart h3 { margin: 0 0 .25rem; font-size: 1.2rem; }
 .stats-chart-viewport[tabindex] {
-  max-block-size: 22.5rem;
+  max-block-size: 21rem;
   overflow-y: auto;
+  scrollbar-color: var(--tyb-muted) var(--tyb-surface);
   scrollbar-gutter: stable;
   scroll-padding-block: 4px;
+}
+@media (max-width: 480px) {
+  .stats-chart-viewport[tabindex] { max-block-size: 22.5rem; }
 }
 .game .stats-chart-viewport:focus-visible { outline-offset: -3px; }
 .stats-chart .graphiti-bars .gb-axis { display: none; }
