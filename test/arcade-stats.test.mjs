@@ -410,3 +410,21 @@ test('an unreadable game history does not block saves to another game', async ()
   assert.ok((await updateArcadeStars(disk, { id: newest.id, starred: true }, immediateLock)).warning);
   assert.equal(disk.getItem(arcadeStarsKey), null);
 });
+
+test('partial saves at capacity preserve displaced runs in a readable archive', async () => {
+  const disk = legacyStorage();
+  const wordMixKey = 'trainyobrain.wordmix-arcade.v1';
+  disk.setItem(wordMixKey, 'corrupt');
+  const before = [disk.getItem(arcadeStatsKey), disk.getItem(arcadeArchiveKey)];
+  const newest = run(36, [1000]);
+  const blocked = { ...disk, setItem: (key, value) => {
+    if (key === arcadeArchiveKey) throw new Error('Blocked archive');
+    disk.setItem(key, value);
+  } };
+  assert.match((await saveArcadeRun(newest, blocked, immediateLock)).warning, /could not save/);
+  assert.deepEqual([disk.getItem(arcadeStatsKey), disk.getItem(arcadeArchiveKey)], before);
+  assert.match((await saveArcadeRun(newest, disk, immediateLock)).warning, /times were saved/);
+  assert.equal(disk.getItem(wordMixKey), 'corrupt');
+  assert.deepEqual(JSON.parse(disk.getItem(arcadeArchiveKey)).runs, [...JSON.parse(before[1]).runs, run(6, [6])]);
+  assert.deepEqual(savedRuns(loadArcadeHistory(disk)), [newest, ...Array.from({ length: 35 }, (_, i) => run(35 - i, [35 - i]))]);
+});
