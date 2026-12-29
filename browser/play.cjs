@@ -245,26 +245,24 @@ async function checkGameRules(browser, base, screenshots) {
       assert.deepEqual(requestedDemos, [], 'default lobby does not request gameplay media');
       await page.screenshot({ path: path.join(screenshots, `hero-static-${width}.png`) });
       const menu = page.getByRole('button', { name: 'Menu', exact: true });
-      const options = page.getByText('Display options', { exact: true });
+      const settings = page.getByRole('link', { name: 'Settings', exact: true });
       const preference = page.getByRole('checkbox', { name: 'Animated game previews' });
       const togglePreviews = async (wasEnabled) => {
         if (touch) {
           await menu.tap();
-          if (!await preference.isVisible()) await options.tap();
+          await settings.tap();
           assert.equal(await preference.isChecked(), wasEnabled);
           await preference.locator('..').tap();
         } else {
           await menu.press('Enter');
-          if (!await preference.isVisible()) await options.press('Enter');
-          await options.focus();
-          await page.keyboard.press('Tab'); // Most played
-          await page.keyboard.press('Tab');
+          await settings.press('Enter');
+          await preference.focus();
           assert(await preference.evaluate((element) => element === document.activeElement && element.matches(':focus-visible')));
           assert.equal(await preference.isChecked(), wasEnabled);
           await page.keyboard.press('Space');
         }
         assert.equal(await preference.isChecked(), !wasEnabled);
-        await page.keyboard.press('Escape');
+        await page.goBack();
       };
       await togglePreviews(false);
       if (touch) await assertStaticHero(['1', '+', '4', '?']);
@@ -367,6 +365,7 @@ async function checkGameRules(browser, base, screenshots) {
         if (touch) await page.emulateMedia({ reducedMotion: 'no-preference' });
       }
       await togglePreviews(true);
+      await page.getByRole('radio', { name: 'Array Multiply', exact: true }).locator('..').click();
       await assertStaticHero(['', '', '', '', '', '']);
       for (const [name] of games) {
         await page.getByRole('radio', { name, exact: true }).locator('..').click();
@@ -3757,7 +3756,7 @@ async function checkLobbyFeedback(browser, base, screenshots) {
       if (hasTouch) await menu.tap();
       else await menu.press('Enter');
       const topLevel = page.locator('#lobby-menu-list > li > a');
-      assert.deepEqual(await topLevel.allTextContents(), ['Stats', 'Feedback and requests']);
+      assert.deepEqual(await topLevel.allTextContents(), ['Stats', 'Feedback and requests', 'Settings']);
       assert.equal(await feedback.getAttribute('href'), destination);
       const box = await feedback.boundingBox();
       assert(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= width
@@ -3820,23 +3819,6 @@ async function checkLobbyFeedback(browser, base, screenshots) {
           && shortBox.y >= 0 && shortBox.y + shortBox.height <= 360, 'expanded panel stays in the short phone viewport');
         assert(await panel.evaluate((list) => list.scrollHeight > list.clientHeight), 'long content scrolls inside the panel');
         await page.screenshot({ path: path.join(screenshots, 'lobby-about-short-phone.png') });
-        const options = page.getByText('Display options', { exact: true });
-        await options.tap();
-        const preference = page.getByRole('checkbox', { name: 'Most played' });
-        assert(await preference.isChecked(), 'Most played is on by default');
-        await preference.locator('..').tap({ position: { x: 12, y: 22 } });
-        assert.equal(await preference.isChecked(), false, 'tapping the label away from the checkbox changes the setting');
-        await options.focus();
-        await page.keyboard.press('Tab');
-        assert(await preference.evaluate((input) => input === document.activeElement && input.matches(':focus-visible')),
-          'Tab visibly focuses Most played');
-        await page.keyboard.press('Escape');
-        assert.equal(await menu.getAttribute('aria-expanded'), 'false');
-        assert(await menu.evaluate((button) => button === document.activeElement), 'Escape returns focus from the checkbox');
-        await page.reload();
-        await menu.tap();
-        await options.tap();
-        assert.equal(await preference.isChecked(), false, 'Most played stays off after reload');
       } else {
         await about.press('Enter');
       }
@@ -3953,6 +3935,11 @@ async function run() {
       newPage: (options) => actualBrowser.newPage({ storageState, ...options }),
       newContext: (options) => actualBrowser.newContext({ storageState, ...options }),
     };
+    if (process.argv.includes('--settings-only')) {
+      await require('./settings.cjs')(browser, home, screenshots);
+      console.log('Settings checks passed.');
+      return;
+    }
     if (process.argv.includes('--lobby-play-bar-only')) {
       await checkLobbyPlayBar(browser, home);
       console.log('Lobby Play bar checks passed.');
@@ -4052,6 +4039,7 @@ async function run() {
       await checkRetryCue(browser, home);
       await checkLobbyFeedback(browser, base, screenshots);
       await checkGameRules(browser, base, screenshots);
+      await require('./settings.cjs')(browser, home, screenshots);
       await require('./most-played.cjs')(browser, flightHome, screenshots);
       await require('./wordmix.cjs')(browser, base, screenshots, trackSound, notesPlayed, expectNotes);
       await require('./first-letter.cjs')(browser, base, screenshots);

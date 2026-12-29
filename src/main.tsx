@@ -4,6 +4,7 @@ import { GridSum } from './GridSum.tsx';
 import { TrainingHome } from './TrainingHome.tsx';
 import { FirstVisitLobby } from './FirstVisit.tsx';
 import { ArcadeStats } from './ArcadeStats.tsx';
+import { SettingsPage } from './SettingsPage.tsx';
 import { GameSoundProvider, GameSoundWarning } from './GameSound.tsx';
 import { GameWithRules } from './GameRules.tsx';
 import { TenFrame } from './TenFrame.tsx';
@@ -30,9 +31,10 @@ const gameComponents = {
 const params = new URLSearchParams(location.search);
 const exercise = params.get('game');
 const showStats = params.get('view') === 'stats';
+const showSettings = params.get('view') === 'settings';
 const selected = gameIds.find((id) => gameCatalog[id].slug === exercise);
 const guides = document.getElementById('game-guides');
-if (guides) guides.hidden = showStats || Boolean(selected) || exercise === 'arcade';
+if (guides) guides.hidden = showStats || showSettings || Boolean(selected) || exercise === 'arcade';
 function goToLobby() {
   window.location.assign(new URL('./', window.location.href).href);
 }
@@ -43,8 +45,8 @@ function markCurrentGame(id?: string) {
   if (guides) guides.hidden = Boolean(id) || exercise === 'arcade';
 }
 const gameTitleBase = document.getElementById('standalone-header') ? 'TrainYoBrain' : document.title;
-if (showStats) {
-  document.title = `Arcade Stats · ${gameTitleBase}`;
+if (showStats || showSettings) {
+  document.title = `${showStats ? 'Arcade Stats' : 'Settings'} · ${gameTitleBase}`;
   document.querySelector('.game-nav [aria-current]')?.removeAttribute('aria-current');
 } else if (selected) {
   const { name, slug } = gameCatalog[selected];
@@ -59,7 +61,7 @@ const Game = selected && gameComponents[selected];
 createRoot(document.getElementById('play')!).render(
   showStats ? <ArcadeStats /> : (
     <GameSoundProvider>
-      {selected && Game ? (
+      {showSettings ? <SettingsPage /> : selected && Game ? (
         <>
           <GameSoundWarning />
           <GameWithRules game={selected} onQuit={goToLobby}><Game /></GameWithRules>
