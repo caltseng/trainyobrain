@@ -1728,7 +1728,7 @@ async function checkArcadeRounds(browser, base, screenshots) {
         await page.getByRole('button', { name: 'Pick another game' }).waitFor();
         assert.deepEqual(await latestScore(), [false, true], 'the retry flag resets between questions');
         await page.getByRole('link', { name: 'Show stats', exact: true }).click();
-        await page.getByRole('button', { name: 'More Stats for run #1' }).click();
+        await page.getByRole('button', { name: 'Look at your answers', exact: true }).click();
         const questions = page.locator('.stats-round-times summary');
         await questions.first().click();
         await questions.last().click();
@@ -1972,13 +1972,14 @@ async function playArcade(page, touch, screenshots, width) {
   const activate = (button) => (touch ? button.tap() : button.press('Enter'));
   const average = (time) => page.getByText(`Average time per question: ${time}`, { exact: true }).waitFor();
   const statsLink = () => page.getByRole('link', { name: 'Stats', exact: true });
-  const statsHeading = page.getByRole('heading', { name: 'Arcade Stats' });
+  const statsHeading = page.getByRole('heading', { name: 'Grown-up stats', exact: true });
   const quicksumStats = page.getByRole('region', { name: 'Quicksum' });
   const runCount = (region) => region.locator('.stats-times > div').filter({
     has: page.getByText('Runs', { exact: true }),
   }).locator('dd');
   const checkSavedStats = async (entryLink) => {
     await entryLink.click();
+    await page.getByRole('link', { name: /Grown-up stats/ }).click();
     await statsHeading.waitFor();
     await page.reload();
     await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).selectOption('quicksum');
@@ -2362,6 +2363,7 @@ async function playArcade(page, touch, screenshots, width) {
   await navigated;
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await statsLink().click();
+  await page.getByRole('link', { name: /Grown-up stats/ }).click();
   await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).selectOption('frame');
   assert.match(await page.locator('.stats-bar[aria-current=true]').getAttribute('aria-label'), /Five-frame.*Missing/i);
   assert.equal(await runCount(page.getByRole('region', { name: 'Ten Frame' })).textContent(), '3');
@@ -2892,7 +2894,7 @@ async function checkHosting(browser, home, expectWelcome = false) {
     assert.equal((await page.goto(new URL('?game=array-multiply', home).href)).status(), 200);
     await page.getByRole('heading', { name: 'What multiplication matches?', exact: true }).waitFor();
     assert.equal((await page.goto(new URL('?view=stats', home).href)).status(), 200);
-    await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
+    await page.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
     await page.getByRole('link', { name: 'Back to lobby', exact: true }).click();
     await page.locator('.training-home').waitFor();
     assert.equal(page.url(), home);
@@ -2952,8 +2954,8 @@ async function checkGameGuides(browser, home) {
     assert.equal(titles.size, 4);
     assert.equal(descriptions.size, 4);
     await playPage.goto(new URL('?view=stats', home).href);
-    await playPage.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
-    assert.equal(await playPage.title(), 'Arcade Stats · TrainYoBrain');
+    await playPage.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
+    assert.equal(await playPage.title(), 'My progress · TrainYoBrain');
     const sitemap = await staticPage.request.get(new URL('sitemap.xml', home).href);
     assert.equal(sitemap.status(), 200);
     assert.deepEqual(Array.from((await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g), ([, url]) => url), urls);
@@ -3440,7 +3442,8 @@ async function playPlayers(page, touch, screenshots, width) {
   await otherTab.close();
 
   await press(page.getByRole('link', { name: 'Show stats', exact: true }));
-  await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
+  await page.getByRole('link', { name: /Grown-up stats/ }).click();
+  await page.getByRole('heading', { name: 'Grown-up stats', exact: true }).waitFor();
   assert.equal(await page.locator('#stats-player-name').textContent(),
     'Tiger', 'this tab keeps Tiger after another tab chose Rocket');
   assert.equal(await page.getByRole('region', { name: 'Quicksum' }).locator('.stats-times > div')
@@ -4048,6 +4051,7 @@ async function run() {
       return;
     }
     if (process.argv.includes('--stats-reset-only')) {
+      await require('./stats-progress.cjs')(browser, base, screenshots);
       await require('./stats-reset.cjs')(browser, base, screenshots);
       console.log('Stats reset checks passed.');
       return;
@@ -4095,6 +4099,7 @@ async function run() {
       await require('./wordmix.cjs')(browser, base, screenshots, trackSound, notesPlayed, expectNotes);
       await require('./first-letter.cjs')(browser, base, screenshots);
       await require('./picture-pick.cjs')(browser, home, screenshots);
+      await require('./stats-progress.cjs')(browser, base, screenshots);
       await require('./stats-reset.cjs')(browser, base, screenshots);
       await require('./missing-number.cjs')(browser, base, screenshots);
       await require('./array-multiply.cjs')(browser, base, screenshots);
@@ -4186,7 +4191,7 @@ async function run() {
       assert.equal(await menu.getAttribute('aria-expanded'), 'false', 'clicking elsewhere closes the menu');
       await menu.click();
       await menuStats.click();
-      await statsPage.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
+      await statsPage.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
       await statsPage.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
       await assertFits(statsPage);
       await statsPage.screenshot({ path: path.join(screenshots, `stats-empty-${width}.png`), fullPage: true });

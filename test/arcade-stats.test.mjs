@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { arcadeStatsKey, loadArcadeHistory, recentRunLimit, resetArcadeHistory, saveArcadeRun, summarizeArcadeRuns, usualTime } from '../src/arcade-stats.ts';
+import { arcadeStatsKey, bestSavedScore, loadArcadeHistory, recentRunLimit, recordedDayStreak, resetArcadeHistory, saveArcadeRun, summarizeArcadeRuns, usualTime } from '../src/arcade-stats.ts';
 import { suggestPractice } from '../src/practice-suggestion.ts';
 
 function storage() {
@@ -13,6 +13,37 @@ const immediateLock = { request: (_name, _options, write) => write() };
 function run(id, times, category = quicksum) {
   return { id: id.toString(16).padStart(32, '0'), date: Date.UTC(2026, 0, id), category, times };
 }
+
+test('recorded streak counts distinct local days across DST and stops at a gap', () => {
+  const priorTimezone = process.env.TZ;
+  process.env.TZ = 'America/Los_Angeles';
+  try {
+    const dates = [
+      '2026-03-06T23:59:00-08:00', '2026-03-07T22:59:00-08:00',
+      '2026-03-07T23:59:00-08:00', '2026-03-08T23:59:00-07:00',
+      '2026-03-04T12:00:00-08:00',
+    ].map((date) => ({ date: Date.parse(date) }));
+    assert.equal(recordedDayStreak(dates, Date.parse('2026-03-08T23:59:00-07:00')), 3);
+    assert.equal(recordedDayStreak(dates, Date.parse('2026-03-09T00:00:00-07:00')), 3, 'yesterday keeps the streak');
+    assert.equal(recordedDayStreak(dates, Date.parse('2026-03-10T00:00:00-07:00')), 0);
+  } finally {
+    if (priorTimezone === undefined) delete process.env.TZ;
+    else process.env.TZ = priorTimezone;
+  }
+});
+
+test('best saved score compares the fraction only within matching settings', () => {
+  const runs = [
+    { ...run(1, [1, 1, 1]), firstTries: [true, true, false] },
+    { ...run(2, [1, 1]), firstTries: [true, true] },
+    run(3, [1, 1, 1]),
+    { ...run(4, [1, 1, 1, 1], 'quicksum:2:20'), firstTries: [true, true, true, true] },
+  ];
+  assert.deepEqual(bestSavedScore(runs, quicksum), { correct: 2, recorded: 2 });
+  assert.deepEqual(bestSavedScore([runs[0], { ...run(5, [1]), firstTries: [true] }], quicksum),
+    { correct: 1, recorded: 1 }, 'a higher fraction wins even with fewer correct answers');
+  assert.equal(bestSavedScore([runs[2]], quicksum), undefined);
+});
 
 test('saves completed runs once and compares per-run averages only at matching settings', async () => {
   const disk = storage();

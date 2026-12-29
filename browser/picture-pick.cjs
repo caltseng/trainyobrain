@@ -74,7 +74,7 @@ module.exports = async function checkPicturePick(browser, home, screenshots) {
       await page.getByRole('heading', { name: /^Arcade complete!/ }).waitFor();
       assert.match(await page.locator('.arcade-summary').textContent(), /Correct on the first try: 1 of 2/);
       await activate(page.getByRole('link', { name: 'Show stats' }));
-      await activate(button('More Stats for run #1'));
+      await activate(button('Look at your answers'));
       const firstQuestion = page.locator('.stats-round-times details').first();
       await activate(firstQuestion.locator('summary'));
       assert.deepEqual(await firstQuestion.locator('dd').allTextContents(), [alt, wrong, first]);

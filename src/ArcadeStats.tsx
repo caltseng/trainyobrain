@@ -4,13 +4,17 @@ import { createPieModel, type PieRecord } from 'graphiti/pie';
 import { mountPie } from 'graphiti/pie-browser';
 import 'graphiti/pie.css';
 import {
-  averageTime, countFirstTries, describeCategory, gameCatalog, gameIds, loadArcadeHistory, resetArcadeHistory,
+  averageTime, countFirstTries, describeCategory, gameCatalog, gameIds, loadArcadeHistory, localDay, recentRunLimit, resetArcadeHistory,
   summarizeArcadeRuns, usualTime, type ArcadeRun, type GameId,
 } from './arcade-stats.ts';
 import { guestStatsId, playerStorage, statsPlayer, statsPlayers } from './players.ts';
 import { suggestPractice } from './practice-suggestion.ts';
+import { MyProgress } from './MyProgress.tsx';
+import { FirstTryChart, ProgressMetrics } from './StatsProgress.tsx';
 
 const dateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const dayLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' });
+const clockLabel = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 const timeNumber = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
 const runTime = (ms: number) => `${timeNumber.format(ms / 1000)} s`;
@@ -110,15 +114,20 @@ function runBars(runs: readonly ArcadeRun[]) {
   return bars;
 }
 
-function RecentRuns({ rows, categories, finishId, search, showGames, openRun }: {
+function RecentRuns({ rows, categories, finishId, search, showGames, chooseRun, openRun, openDay }: {
   rows: RunRow[]; categories: Categories; finishId: string | null; search: string; showGames: boolean;
+  chooseRun: (id: string) => void;
   openRun: (run: ArcadeRun, opener: HTMLButtonElement) => void;
+  openDay: (date: number, opener: HTMLButtonElement) => void;
 }) {
   const [selectedId, setSelectedId] = useState(finishId);
   const finishRow = useRef<HTMLLIElement>(null);
   const bars = useMemo(() => runBars(rows.map(({ run }) => run)), [rows]);
-  const selected = rows.find(({ run }) => run.id === selectedId) ?? rows[rows.length - 1];
-  const settings = categories[selected.run.category];
+  const selectedRow = rows.find(({ run }) => run.id === selectedId) ?? rows[rows.length - 1];
+  const selected = selectedRow.run;
+  const settings = categories[selected.category];
+  const earlier = summarizeArcadeRuns(rows.map(({ run }) => run)
+    .filter((run) => run.category === selected.category && run.date < selected.date));
   const query = search.trim().toLocaleLowerCase();
   const visible = query ? rows.filter(({ gameName, settings, played, number }) =>
     [gameName, settings, played, `run #${number}`, String(number)].some((value) => value.toLocaleLowerCase().includes(query)),
@@ -129,6 +138,18 @@ function RecentRuns({ rows, categories, finishId, search, showGames, openRun }: 
 
   return (
     <div className="stats-history">
+      <section className="stats-run-comparison" aria-labelledby="stats-comparison-heading">
+        <h3 id="stats-comparison-heading">Run #{selectedRow.number} at a glance</h3>
+        <p className="stats-note">{showGames && `${selectedRow.gameName} · `}{selectedRow.settings}</p>
+        <dl className="stats-times">
+          <div><dt>First-try score</dt><dd>{selected.firstTries
+            ? scoreLabel(countFirstTries(selected.firstTries), selected.firstTries.length) : 'Not recorded'}</dd></div>
+          <div><dt>Time per question</dt><dd>{runTime(averageTime(selected.times))}</dd></div>
+          {earlier.recorded > 0 && <div><dt>Earlier first-try accuracy</dt><dd>{accuracyLabel(earlier.firstTry, earlier.recorded)}</dd></div>}
+          {earlier.average !== null && <div><dt>Earlier time per question</dt><dd>{runTime(earlier.average)}</dd></div>}
+        </dl>
+        <p className="stats-note">Earlier runs use the same settings. Missing first-try scores are not counted as incorrect. One run alone does not establish a trend.</p>
+      </section>
       <section className="stats-chart" aria-labelledby="stats-chart-heading">
         <h3 id="stats-chart-heading">Recent runs</h3>
         <p id="stats-chart-hint" className="stats-note">
@@ -147,12 +168,18 @@ function RecentRuns({ rows, categories, finishId, search, showGames, openRun }: 
               return (
                 <li key={id} ref={id === finishId ? finishRow : undefined}>
                   <div className="stats-run-date">
-                    <strong>#{number}</strong> · <time dateTime={new Date(date).toISOString()}>{played}</time>
+                    <strong>#{number}</strong> · <button type="button" className="stats-date"
+                      aria-label={`Games played on ${dayLabel.format(date)}`} onClick={(event) => openDay(date, event.currentTarget)}>
+                      <time dateTime={new Date(date).toISOString()}>{played}</time>
+                    </button>
                     <div>{showGames && <strong className="stats-run-game">{gameName} · </strong>}<span className="stats-run-settings">{settings}</span> · <span className="stats-run-rounds">{roundsLabel(times.length)}</span></div>
                     {firstTries && <div className="stats-score">First try: {scoreLabel(countFirstTries(firstTries), firstTries.length)}</div>}
                   </div>
-                  <button type="button" className="stats-bar" aria-current={id === selected.run.id || undefined}
-                    aria-label={`Select run #${number}, ${description}, ${display} per question`} onClick={() => setSelectedId(id)}>
+                  <button type="button" className="stats-bar" aria-current={id === selected.id || undefined}
+                    aria-label={`Select run #${number}, ${description}, ${display} per question`} onClick={() => {
+                      setSelectedId(id);
+                      chooseRun(id);
+                    }}>
                     <span className="stats-bar-track" aria-hidden="true">
                       {bar?.fraction != null && <span className="stats-bar-fill" style={{ width: `${bar.fraction * 100}%` }} />}
                     </span>
@@ -161,6 +188,7 @@ function RecentRuns({ rows, categories, finishId, search, showGames, openRun }: 
                   <button type="button" className="stats-more" aria-label={`More Stats for run #${number}${showGames ? `, ${gameName}` : ''}`}
                     onClick={(event) => {
                       setSelectedId(id);
+                      chooseRun(id);
                       openRun(run, event.currentTarget);
                     }}>More Stats</button>
                 </li>
@@ -172,7 +200,7 @@ function RecentRuns({ rows, categories, finishId, search, showGames, openRun }: 
       <section aria-labelledby="stats-settings-heading">
         <h3 id="stats-settings-heading">Same-settings stats</h3>
         <div aria-live="polite" aria-atomic="true">
-          <p className="stats-note">Run #{selected.number} · {showGames && `${selected.gameName} · `}{selected.settings}</p>
+          <p className="stats-note">Run #{selectedRow.number} · {showGames && `${selectedRow.gameName} · `}{selectedRow.settings}</p>
           <SettingsTimes stats={settings} />
         </div>
         <details className="stats-info">
@@ -180,12 +208,75 @@ function RecentRuns({ rows, categories, finishId, search, showGames, openRun }: 
           <p>Run averages are per question. Typical is the median of up to 10 recent run averages with the same settings.</p>
         </details>
       </section>
+      <FirstTryChart runs={rows.map(({ run }) => run)} selected={selected} chooseRun={(id) => {
+        setSelectedId(id);
+        chooseRun(id);
+      }} openDay={openDay} />
     </div>
   );
 }
 
-function RunDetail({ run, number, playerName, playerId, back }: {
-  run: ArcadeRun; number: number; playerName: string; playerId: string; back: () => void;
+function DayStats({ date, allRuns, playerName, grownups, close, openRun }: {
+  date: number; allRuns: ArcadeRun[]; playerName: string; grownups: boolean; close: () => void;
+  openRun: (run: ArcadeRun, opener: HTMLButtonElement) => void;
+}) {
+  const day = dayLabel.format(date);
+  const dayKey = localDay(date);
+  const runs = allRuns.filter((run) => localDay(run.date) === dayKey);
+  const totals = summarizeArcadeRuns(runs);
+
+  function summary(games: ArcadeRun[]) {
+    const stats = summarizeArcadeRuns(games);
+    return <dl className="stats-times">
+      <div><dt>Games finished</dt><dd>{games.length}</dd></div>
+      <div><dt>Questions</dt><dd>{stats.rounds}</dd></div>
+      <div><dt>Right on the first try</dt><dd>{stats.recorded
+        ? scoreLabel(stats.firstTry, stats.recorded) : 'Not recorded'}</dd></div>
+      {grownups && <>
+        <div><dt>Time in questions</dt><dd>{totalTime(stats.milliseconds)}</dd></div>
+        {stats.average !== null && <div><dt>Time per question</dt><dd>{runTime(stats.average)}</dd></div>}
+        {stats.recorded > 0 && <div><dt>First-try accuracy</dt><dd>{accuracyLabel(stats.firstTry, stats.recorded)}</dd></div>}
+      </>}
+    </dl>;
+  }
+
+  return <section className="card stats-overview stats-day" aria-labelledby="stats-day-heading">
+    <header className="progress-caption">
+      <h3 id="stats-day-heading" tabIndex={-1}>Games on {day}</h3>
+      <button type="button" onClick={close}>Close day</button>
+    </header>
+    <p className="stats-note">{playerName} · {totals.byGame.size} {totals.byGame.size === 1 ? 'game type' : 'game types'}</p>
+    {summary(runs)}
+    <p className="stats-note">Saved Arcade games for this player. Older games may no longer be saved.</p>
+    {totals.recorded < totals.rounds && <p className="stats-note">
+      First-try scores were saved for {totals.recorded} of {totals.rounds} questions.
+    </p>}
+    {gameIds.map((id) => {
+      const gameRuns = allRuns.slice().reverse().filter((run) => describeCategory(run.category)?.game === id);
+      const dailyRuns = gameRuns.flatMap((run, index) => localDay(run.date) === dayKey ? [{ run, number: index + 1 }] : []);
+      if (!dailyRuns.length) return null;
+      return <section key={id} className="stats-day-game" data-game={id} aria-label={`${gameCatalog[id].name} on ${day}`}>
+        <h4>{gameCatalog[id].name}</h4>
+        {summary(dailyRuns.map(({ run }) => run))}
+        <ol className="stats-day-runs">
+          {dailyRuns.map(({ run, number }) => <li key={run.id}>
+            <div>
+              <strong>#{number} · <time dateTime={new Date(run.date).toISOString()}>{clockLabel.format(run.date)}</time></strong>
+              <p className="stats-note">{describeCategory(run.category)?.label} · {run.times.length} {run.times.length === 1 ? 'question' : 'questions'}</p>
+              <p className="stats-note">First try: {run.firstTries
+                ? scoreLabel(countFirstTries(run.firstTries), run.firstTries.length) : 'Not recorded'}</p>
+            </div>
+            <button type="button" aria-label={`Review ${gameCatalog[id].name} game #${number}`}
+              onClick={(event) => openRun(run, event.currentTarget)}>{grownups ? 'More Stats' : 'See answers'}</button>
+          </li>)}
+        </ol>
+      </section>;
+    })}
+  </section>;
+}
+
+function RunDetail({ run, number, playerName, playerId, grownups, back }: {
+  run: ArcadeRun; number: number; playerName: string; playerId: string; grownups: boolean; back: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -203,7 +294,7 @@ function RunDetail({ run, number, playerName, playerId, back }: {
     <section className="stats-page stats-detail" data-game={description?.game} aria-labelledby="stats-run-heading">
       <header className="card stats-overview">
         <button type="button" onClick={back}>Back to Stats</button>
-        <h2 id="stats-run-heading" ref={heading} tabIndex={-1}>More Stats: Run #{number}</h2>
+        <h2 id="stats-run-heading" ref={heading} tabIndex={-1}>{grownups ? `More Stats: Run #${number}` : 'Your answers'}</h2>
         <p className="stats-note">{playerName} · {description && gameCatalog[description.game].name} · {description?.label} · {dateLabel.format(run.date)}</p>
       </header>
       <section className="card stats-overview stats-run-summary" aria-labelledby="stats-run-summary-heading">
@@ -213,9 +304,12 @@ function RunDetail({ run, number, playerName, playerId, back }: {
             <div><dt>First-try score</dt><dd>{scoreLabel(correct, recorded)}</dd></div>
             <div><dt>First-try accuracy</dt><dd>{accuracyLabel(correct, recorded)}</dd></div>
           </>}
-          <div><dt>Avg. time per question</dt><dd>{runTime(averageTime(times))}</dd></div>
-          <div><dt>Fastest question</dt><dd>{runTime(Math.min(...times))}</dd></div>
-          <div><dt>Total time</dt><dd>{totalTime(times.reduce((sum, time) => sum + time, 0))}</dd></div>
+          {recorded === 0 && <div><dt>First-try score</dt><dd>Not recorded</dd></div>}
+          {grownups && <>
+            <div><dt>Avg. time per question</dt><dd>{runTime(averageTime(times))}</dd></div>
+            <div><dt>Fastest question</dt><dd>{runTime(Math.min(...times))}</dd></div>
+            <div><dt>Total time</dt><dd>{totalTime(times.reduce((sum, time) => sum + time, 0))}</dd></div>
+          </>}
         </dl>
         {suggestion && <>
           <button type="button" className="primary" aria-expanded={expanded} aria-controls="stats-practice"
@@ -238,7 +332,7 @@ function RunDetail({ run, number, playerName, playerId, back }: {
         <ol className="stats-round-times">
           {times.map((time, index) => {
             const firstTry = firstTries?.[index];
-            const label = <><strong>Question {index + 1}</strong><span>{runTime(time)}</span>
+            const label = <><strong>Question {index + 1}</strong>{grownups && <span>{runTime(time)}</span>}
               {firstTry !== undefined && <span className={firstTry ? 'stats-score' : 'stats-retry'}>
                 {firstTry ? 'First try' : 'Needed a retry'}
               </span>}</>;
@@ -262,9 +356,9 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
   const [roster] = useState(statsPlayers);
   function readLocation() {
     const params = new URLSearchParams(window.location.search);
-    return { detailId: params.get('detail'), playerId: params.get('player') };
+    return { detailId: params.get('detail'), playerId: params.get('player'), grownups: params.get('audience') === 'grownups' };
   }
-  const [{ detailId, playerId }, setLocation] = useState(readLocation);
+  const [{ detailId, playerId, grownups }, setLocation] = useState(readLocation);
   const requestedPlayer = statsPlayer(playerId, roster);
   const player = requestedPlayer === undefined && detailId === null ? roster.active : requestedPlayer;
   const selectedPlayerId = player?.id ?? guestStatsId;
@@ -275,11 +369,16 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     ? { history: null, warning: 'This player is no longer available.' }
     : loadArcadeHistory(playerStorage(undefined, player)), [player, reload]);
   const detail = history?.recent.find(({ id }) => id === detailId);
-  const [gameChoice, setGameChoice] = useState<GameFilter | undefined>(detail ? describeCategory(detail.category)?.game : initialGame);
+  const entryRun = detail ?? history?.recent.find(({ id }) => id === initialRunId);
+  const [gameChoice, setGameChoice] = useState<GameFilter | undefined>(() =>
+    new URLSearchParams(window.location.search).get('game') === 'all' ? 'all'
+      : entryRun ? describeCategory(entryRun.category)?.game : initialGame);
   const [search, setSearch] = useState('');
   const [finishId, setFinishId] = useState(detail?.id ?? initialRunId);
   const [resetting, setResetting] = useState(false);
   const [resetMessage, setResetMessage] = useState('');
+  const [day, setDay] = useState<number | null>(null);
+  const dayOpener = useRef<HTMLButtonElement>(null);
   const overview = useRef<HTMLHeadingElement>(null);
   const returnTo = useRef<{ opener: HTMLButtonElement; viewport: HTMLElement | null; listTop: number; pageTop: number }>(null);
   useLayoutEffect(() => {
@@ -303,7 +402,18 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     url.searchParams.set('detail', run.id);
     url.searchParams.set('player', selectedPlayerId);
     window.history.pushState({ fromStats: true }, '', url);
-    setLocation({ detailId: run.id, playerId: selectedPlayerId });
+    setLocation({ detailId: run.id, playerId: selectedPlayerId, grownups });
+  }
+
+  function openDay(date: number, opener: HTMLButtonElement) {
+    dayOpener.current = opener;
+    setDay(date);
+    requestAnimationFrame(() => document.getElementById('stats-day-heading')?.focus());
+  }
+
+  function closeDay() {
+    setDay(null);
+    dayOpener.current?.focus();
   }
 
   function back() {
@@ -314,7 +424,7 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     const url = new URL(window.location.href);
     url.searchParams.delete('detail');
     window.history.replaceState(window.history.state, '', url);
-    setLocation({ detailId: null, playerId });
+    setLocation({ detailId: null, playerId, grownups });
     requestAnimationFrame(() => overview.current?.focus());
   }
   async function resetStats() {
@@ -331,6 +441,7 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
       setReload((revision) => revision + 1);
       setGameChoice(undefined);
       setFinishId(null);
+      setDay(null);
     }
     setResetMessage(result.warning || 'Arcade stats reset.');
     setResetting(false);
@@ -341,19 +452,22 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     const url = new URL(window.location.href);
     url.searchParams.set('player', id);
     url.searchParams.delete('run');
+    url.searchParams.delete('detail');
     window.history.replaceState(window.history.state, '', url);
-    setLocation({ detailId: null, playerId: id });
+    setLocation({ detailId: null, playerId: id, grownups });
     setFinishId(null);
+    setDay(null);
     setResetMessage('');
     returnTo.current = null;
   }
   function chooseGame(id: GameFilter) {
     setGameChoice(id);
     setFinishId(null);
+    setDay(null);
   }
   const latestGame = describeCategory(history?.recent[0]?.category ?? '')?.game;
   const pastGame = describeCategory(Object.keys(history?.categories ?? {})[0] ?? '')?.game;
-  const game = gameChoice ?? latestGame ?? pastGame ?? gameIds[0];
+  const game = gameChoice ?? (grownups ? latestGame ?? pastGame : undefined) ?? 'all';
   const totals = useMemo(() => summarizeArcadeRuns(history?.recent ?? []), [history]);
   const rows = useMemo(() => {
     const numbers = new Map<GameId, number>();
@@ -365,6 +479,7 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
       return [{ run, number, gameName: gameCatalog[description.game].name, settings: description.label, played: dateLabel.format(run.date) }];
     });
   }, [history, game]);
+  const scopedRuns = useMemo(() => rows.map(({ run }) => run), [rows]);
   const recentSettings = new Set(rows.map(({ run }) => run.category));
   const pastSettings = Object.entries(history?.categories ?? {}).flatMap(([category, stats]) => {
     const description = describeCategory(category);
@@ -376,23 +491,43 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
 
   const detailNumber = detail && history?.recent.filter(({ category }) =>
     describeCategory(category)?.game === describeCategory(detail.category)?.game).reverse().findIndex(({ id }) => id === detail.id);
+  const audienceParams = new URLSearchParams({ view: 'stats', player: selectedPlayerId });
+  audienceParams.set('game', game === 'all' ? game : gameCatalog[game].slug);
+  if (!grownups) audienceParams.set('audience', 'grownups');
+  if (finishId) audienceParams.set('run', finishId);
 
   return (<>
-    <section className="stats-page" aria-labelledby="stats-heading" hidden={detailId !== null}>
+    <section className={`stats-page${grownups ? ' stats-grownups' : ' stats-kids'}`} aria-labelledby="stats-heading" hidden={detailId !== null}>
       <header className="stats-header">
-        <h2 id="stats-heading" ref={overview} tabIndex={-1}>Arcade Stats</h2>
+        <h2 id="stats-heading" ref={overview} tabIndex={-1}>{grownups ? 'Grown-up stats' : 'My progress'}</h2>
         <a className="stats-link" href="./">Back to lobby</a>
       </header>
-      <header className="stats-player">
-        {!roster.warning && playerIds.length > 1 && <button type="button" aria-label="Previous player"
-          disabled={resetting} onClick={() => movePlayer(-1)}>←</button>}
-        <h3 id="stats-player-name" aria-live="polite">{player?.name ?? 'Guest'}</h3>
-        {!roster.warning && playerIds.length > 1 && <button type="button" aria-label="Next player"
-          disabled={resetting} onClick={() => movePlayer(1)}>→</button>}
-      </header>
+      <div className="stats-filters stats-top-controls">
+        <div className="stats-player" role="group" aria-labelledby="stats-player-label">
+          <p id="stats-player-label" className="stats-player-label">{!roster.warning && playerIds.length > 1 ? 'Change player' : 'Player'}</p>
+          {!roster.warning && playerIds.length > 1 && <button type="button" aria-label="Previous player"
+            className="stats-player-prev" disabled={resetting} onClick={() => movePlayer(-1)}>←</button>}
+          <h3 id="stats-player-name" aria-live="polite">{player?.name ?? 'Guest'}</h3>
+          {!roster.warning && playerIds.length > 1 && <button type="button" aria-label="Next player"
+            className="stats-player-next" disabled={resetting} onClick={() => movePlayer(1)}>→</button>}
+          {!roster.warning && playerIds.length === 1 && <p className="stats-player-help stats-note">Only one player available. Add a player from the lobby.</p>}
+        </div>
+        {!grownups && <label>Game
+          <select value={game} onChange={(event) => {
+            const value = event.target.value;
+            const id = value === 'all' ? value : gameIds.find((id) => id === value);
+            if (id) chooseGame(id);
+          }}>
+            <option value="all">All games</option>
+            {gameIds.map((id) => <option key={id} value={id}>{gameCatalog[id].name}</option>)}
+          </select>
+        </label>}
+      </div>
+      {history && day !== null && <DayStats date={day} allRuns={history.recent} playerName={player?.name ?? 'Guest'}
+        grownups={grownups} close={closeDay} openRun={openRun} />}
       {roster.warning && <p role="status">{roster.warning}</p>}
       {!history ? <p role="status">{warning}</p> : (
-        <div className="stats-layout">
+        grownups ? <div className="stats-layout">
           <div className="stats-game-column">
             <div className="stats-filters">
               <label>Pick a game to see its runs
@@ -413,10 +548,12 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
                 <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
               </label>
             </div>
+            <ProgressMetrics runs={scopedRuns} allGames={game === 'all'}
+              selected={scopedRuns.find(({ id }) => id === finishId) ?? scopedRuns.at(-1)} />
             <section className="card stats-game" data-game={game === 'all' ? undefined : game} aria-label={gameName}>
               {rows.length ? (
                 <RecentRuns key={`${selectedPlayerId}:${game}`} rows={rows} categories={history.categories}
-                  finishId={detailId ?? finishId} search={search} showGames={game === 'all'} openRun={openRun} />
+                  finishId={detailId ?? finishId} search={search} showGames={game === 'all'} chooseRun={setFinishId} openRun={openRun} openDay={openDay} />
               ) : (
                 <p className="stats-note">{pastSettings.length ? 'No retained runs' : 'No runs yet'}{game !== 'all' && ` for ${gameName}`}. <a className="stats-link" href="./?game=arcade">Play Arcade</a></p>
               )}
@@ -437,36 +574,41 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
             <h3 id="stats-overview-heading">All games overview</h3>
             <dl className="stats-times">
               <div><dt>Games played</dt><dd>{totals.byGame.size} of {gameIds.length}</dd></div>
-              <div><dt>Total runs</dt><dd>{history.recent.length}</dd></div>
-              <div><dt>Total rounds</dt><dd>{totals.rounds}</dd></div>
+              <div><dt>Saved runs</dt><dd>{history.recent.length}</dd></div>
+              <div><dt>Saved rounds</dt><dd>{totals.rounds}</dd></div>
               <div><dt>Time in rounds</dt><dd>{totalTime(totals.milliseconds)}</dd></div>
               {totals.average !== null && <>
                 <div><dt>Avg. run time</dt><dd>{runTime(totals.milliseconds / history.recent.length)}</dd></div>
                 <div><dt>Avg. time per question</dt><dd>{runTime(totals.average)}</dd></div>
               </>}
-              {totals.fastest !== null && <div><dt>Fastest round</dt><dd>{runTime(totals.fastest)}</dd></div>}
               {totals.recorded > 0 && <>
                 <div><dt>Total first-try score</dt><dd>{scoreLabel(totals.firstTry, totals.recorded)}</dd></div>
                 <div><dt>First-try accuracy</dt><dd>{accuracyLabel(totals.firstTry, totals.recorded)}</dd></div>
               </>}
             </dl>
-            <p className="stats-note">Based on runs saved in Recent runs.</p>
-            {totals.scoredRuns > 0 && totals.scoredRuns < history.recent.length && <p className="stats-note">
+            <p className="stats-note">Up to {recentRunLimit} runs per storage key. Time totals and averages describe saved activity, not performance comparisons.</p>
+            {totals.scoredRuns < history.recent.length && <p className="stats-note">
               First-try coverage: {totals.recorded} of {totals.rounds} questions across {totals.scoredRuns} of {history.recent.length} runs.
             </p>}
             <PlayMix counts={totals.byGame} game={game} chooseGame={chooseGame} />
           </section>
-        </div>
+        </div> : <MyProgress key={`${selectedPlayerId}:${game}:${reload}`} runs={scopedRuns} allGames={game === 'all'}
+          initialRunId={finishId} playerId={selectedPlayerId} chooseRun={setFinishId} openRun={openRun} openDay={openDay} />
       )}
+      <a className="stats-audience-link" href={`./?${audienceParams}`}>
+        <strong>{grownups ? 'My progress' : 'Grown-up stats'}</strong>
+        <span>{grownups ? 'Back to the kid-friendly page' : 'Times, settings and comparisons'} <span aria-hidden="true">→</span></span>
+      </a>
+      {grownups &&
       <footer className="stats-footer">
         <button type="button" onClick={resetStats} disabled={resetting || !history || Object.keys(history.categories).length === 0}>
           {resetting ? 'Resetting stats...' : 'Reset stats'}
         </button>
         {resetMessage && <p role="status">{resetMessage}</p>}
-      </footer>
+      </footer>}
     </section>
     {detail && detailNumber !== undefined ? <RunDetail key={`${selectedPlayerId}:${detail.id}`} run={detail} number={detailNumber + 1}
-      playerName={player?.name ?? 'Guest'} playerId={selectedPlayerId} back={back} />
+      playerName={player?.name ?? 'Guest'} playerId={selectedPlayerId} grownups={grownups} back={back} />
       : detailId !== null && <section className="stats-page">
         <h2>More Stats</h2>
         <p role="status">{warning || 'This run is no longer available for this player.'}</p>

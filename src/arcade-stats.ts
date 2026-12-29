@@ -223,6 +223,34 @@ export function countFirstTries(outcomes: readonly boolean[]) {
   return outcomes.filter(Boolean).length;
 }
 
+export function localDay(timestamp: number) {
+  const date = new Date(timestamp);
+  const day = new Date(0);
+  day.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+  return day.getTime() / 86_400_000;
+}
+
+export function recordedDayStreak(runs: readonly ArcadeRun[], now = Date.now()) {
+  const days = new Set(runs.map(({ date }) => localDay(date)));
+  const today = localDay(now);
+  let day = days.has(today) ? today : today - 1;
+  let count = 0;
+  while (days.has(day--)) count++;
+  return count;
+}
+
+export function bestSavedScore(runs: readonly ArcadeRun[], category: string) {
+  let best: { correct: number; recorded: number } | undefined;
+  for (const run of runs) {
+    if (run.category !== category || !run.firstTries) continue;
+    const correct = countFirstTries(run.firstTries);
+    const recorded = run.firstTries.length;
+    const comparison = best ? correct * best.recorded - best.correct * recorded : 1;
+    if (comparison > 0 || (comparison === 0 && best && recorded > best.recorded)) best = { correct, recorded };
+  }
+  return best;
+}
+
 export function loadArcadeHistory(storage?: ReadStorage) {
   try {
     const target = storage ?? playerStorage();
