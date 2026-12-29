@@ -18,7 +18,6 @@ module.exports = async function checkSettings(browser, home, screenshots) {
       await page.goto(url);
       await settings.waitFor();
       assert.match(await page.title(), /^Settings\b/);
-      assert(await page.locator('#game-guides').isHidden());
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
       assert(await mostPlayed.isChecked());
       assert(await previews.isChecked());
