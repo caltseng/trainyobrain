@@ -160,10 +160,13 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       const storedId = await page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.wordmix-arcade.v1')).recent[0].id);
       assert.equal(finishedId, storedId);
       await activate(showStats);
-      await page.getByRole('link', { name: /Grown-up stats/ }).click();
-      assert.equal(await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).inputValue(), 'wordmix');
-      const stats = page.getByRole('region', { name: 'WordMix', exact: true });
-      assert.match(await stats.locator('.stats-bar[aria-current=true]').getAttribute('aria-label'), /Max letters: 7/);
+      await page.getByRole('button', { name: 'Parent', exact: true }).click();
+      assert.equal(await page.getByRole('button', { name: 'WordMix', exact: true }).getAttribute('aria-pressed'), 'true');
+      await page.getByRole('button', { name: 'Progress', exact: true }).click();
+      await page.getByRole('button', { name: 'Timing', exact: true }).click();
+      const stats = page.getByRole('region', { name: 'Same-settings timing', exact: true });
+      await stats.getByText(/Max letters: 7/).waitFor();
+      assert.equal(await stats.locator('.stats-bar[aria-pressed=true]').count(), 1);
       assert.equal(await page.getByRole('dialog').count(), 0);
       await stats.locator('.stats-times').getByText('Fastest question', { exact: true }).waitFor();
 

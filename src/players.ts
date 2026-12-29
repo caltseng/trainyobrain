@@ -16,6 +16,7 @@ export const fractionStatsKey = 'trainyobrain.fraction-sprint-arcade.v1';
 export const picturePickPlayHistoryKey = 'trainyobrain.picture-pick-play-history.v1';
 export const picturePickStatsKey = 'trainyobrain.picture-pick-arcade.v1';
 export const arcadeArchiveKey = 'trainyobrain.arcade-archive.v1';
+export const arcadeStarsKey = 'trainyobrain.arcade-stars.v1';
 const profileOnlyKeys = [mostPlayedFlightKey, animatedPreviewsFlightKey, playHistoryKey, firstLetterPlayHistoryKey, arrayMultiplyPlayHistoryKey, fractionPlayHistoryKey, picturePickPlayHistoryKey] as const;
 // Keys saved before profiles existed. They are never moved or rewritten: with no players they are
 // used as before, and a first player who takes the existing times simply owns them.
@@ -31,9 +32,11 @@ const dataKeys = [
   'trainyobrain.array-multiply.v1',
   'trainyobrain.array-multiply-arcade.v1',
   'trainyobrain.array-multiply-choices-arcade.v1',
+  'trainyobrain.array-multiply-eight-choices-arcade.v1',
   fractionStatsKey,
   picturePickStatsKey,
   arcadeArchiveKey,
+  arcadeStarsKey,
 ] as const;
 export const nameLimit = 20;
 export const playerLimit = 8;
@@ -229,10 +232,8 @@ export function resetPlayerSession(tabStore: Pick<Storage, 'getItem' | 'setItem'
 }
 
 // Bind saves to the current player, and don't recreate removed data or write into claimed guest data.
-export function playerStorage(storage?: WriteStorage, player = currentPlayer()): Pick<Storage, 'getItem' | 'setItem'> {
-  return {
-    getItem: (key) => (storage ?? localStorage).getItem(scopedKey(key, player)),
-    setItem: (key, value) => {
+export function playerStorage(storage?: WriteStorage, player = currentPlayer()): WriteStorage {
+  function writableDisk(key: string) {
       const disk = storage ?? localStorage;
       let roster: Roster | null = null;
       try {
@@ -244,8 +245,12 @@ export function playerStorage(storage?: WriteStorage, player = currentPlayer()):
       if (roster && (player ? !roster.players.some(({ id }) => id === player.id) : roster.players.some(({ existing }) => existing))) {
         throw new Error('The current player is no longer available');
       }
-      disk.setItem(scopedKey(key, player), value);
-    },
+      return disk;
+  }
+  return {
+    getItem: (key) => (storage ?? localStorage).getItem(scopedKey(key, player)),
+    setItem: (key, value) => writableDisk(key).setItem(scopedKey(key, player), value),
+    removeItem: (key) => writableDisk(key).removeItem(scopedKey(key, player)),
   };
 }
 

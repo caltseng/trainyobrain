@@ -70,8 +70,10 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       await activate(group.getByRole('button', { name: 'A', exact: true }));
       await page.getByRole('heading', { name: /^Arcade complete!/ }).waitFor();
       await activate(page.getByRole('link', { name: 'Show stats', exact: true }));
-      await activate(page.getByRole('link', { name: /Grown-up stats/ }));
-      const stats = page.getByRole('region', { name: 'First Letter', exact: true });
+      await activate(page.getByRole('button', { name: 'Parent', exact: true }));
+      await activate(page.getByRole('button', { name: 'Progress', exact: true }));
+      await activate(page.getByRole('button', { name: 'Timing', exact: true }));
+      const stats = page.getByRole('region', { name: 'Same-settings timing', exact: true });
       await stats.getByText('Runs', { exact: true }).waitFor();
       assert.equal(await stats.locator('dt:text-is("Runs") + dd').textContent(), '1');
 
