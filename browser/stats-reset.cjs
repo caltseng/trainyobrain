@@ -68,6 +68,20 @@ async function checkProgress(page, snapshots, width) {
   assert.deepEqual(await legend.locator('button span').evaluateAll((swatches) => swatches.map((el) => getComputedStyle(el).backgroundColor)),
     await sections.evaluateAll((slices) => slices.map((el) => getComputedStyle(el).fill)));
   const frameLegend = legend.getByRole('button', { name: 'Ten Frame: 1 run' });
+  const orderedSections = page.locator('.stats-page select, #stats-chart-heading, #stats-settings-heading, #stats-overview-heading, #stats-mix-heading');
+  assert.deepEqual(await orderedSections.evaluateAll((elements) => elements.map((el) =>
+    el.id || el.labels[0].firstChild.textContent.trim())), [
+    'Player', gameLabel, 'stats-chart-heading', 'stats-settings-heading', 'stats-overview-heading', 'stats-mix-heading',
+  ], 'Stats sections follow the intended reading order');
+  const tops = await orderedSections.evaluateAll((elements) => elements.map((el) => el.getBoundingClientRect().top));
+  assert(tops.every((top, index) => index === 0 || top > tops[index - 1]), 'Stats sections are stacked in reading order');
+  if (width >= 500) {
+    await page.getByLabel('Player').focus();
+    for (const control of [game, ...await chart.getByRole('button').all(), selected.locator('summary'), frameLegend]) {
+      await page.keyboard.press('Tab');
+      assert(await control.evaluate((el) => el === document.activeElement), 'Tab follows the visible Stats order');
+    }
+  }
   await targetSize(frameLegend);
   await frameLegend.press('Enter');
   assert.equal(await game.inputValue(), 'frame');
