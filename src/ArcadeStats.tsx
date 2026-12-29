@@ -416,29 +416,30 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
   if (roster.guest) playerIds.push(guestStatsId);
   const [reload, setReload] = useState(0);
   const loaded = useMemo(() => player === undefined
-    ? { history: null, archived: [], starred: new Set<string>(), trimCount: 0, incomplete: false, archiveWarning: '', warning: 'This player is no longer available.' }
+    ? { history: null, archived: [], starred: new Set<string>(), pendingRuns: [], trimCount: 0, incomplete: false, archiveWarning: '', warning: 'This player is no longer available.' }
     : loadArcadeHistory(playerStorage(undefined, player)), [player, reload]);
-  const { history, warning, archiveWarning, trimCount, starred, incomplete } = loaded;
+  const { history, warning, archiveWarning, trimCount, starred, incomplete, pendingRuns } = loaded;
   const allRuns = useMemo(() => savedRuns(loaded), [loaded]);
   const numbers = useMemo(() => {
     const counts = new Map<GameId | undefined, number>();
     const result = new Map<string, number>();
-    for (const run of allRuns.slice().reverse()) {
+    for (const run of [...allRuns.slice().reverse(), ...pendingRuns.slice().reverse()]) {
       const game = describeCategory(run.category)?.game;
       const number = (counts.get(game) ?? 0) + 1;
       counts.set(game, number);
       result.set(run.id, number);
     }
     return result;
-  }, [allRuns]);
-  const detail = allRuns.find(({ id }) => id === detailId);
-  const entryRun = detail ?? allRuns.find(({ id }) => id === initialRunId);
-  function gameFromUrl(fallback?: GameId): GameFilter | undefined {
+  }, [allRuns, pendingRuns]);
+  const detail = allRuns.find(({ id }) => id === detailId) ?? pendingRuns.find(({ id }) => id === detailId);
+  const pendingEntry = pendingRuns.find(({ id }) => id === initialRunId);
+  const entryRun = detail ?? allRuns.find(({ id }) => id === initialRunId) ?? pendingEntry;
+  function gameFromUrl(fallback?: GameFilter): GameFilter | undefined {
     const slug = new URLSearchParams(window.location.search).get('game');
     return slug === 'all' ? 'all' : gameIds.find((id) => gameCatalog[id].slug === slug) ?? fallback;
   }
   const [gameChoice, setGameChoice] = useState(() =>
-    gameFromUrl(entryRun ? describeCategory(entryRun.category)?.game : initialGame));
+    gameFromUrl(day !== null ? 'all' : entryRun ? describeCategory(entryRun.category)?.game : initialGame));
   function tabFromUrl(): StatsTab {
     const tab = new URLSearchParams(window.location.search).get('tab');
     if (tab === 'Overview' || tab === 'Progress' || tab === 'History') return tab;
@@ -476,6 +477,7 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     const url = new URL(window.location.href);
     url.searchParams.set('detail', run.id);
     url.searchParams.set('player', selectedPlayerId);
+    url.searchParams.set('game', game === 'all' ? game : gameCatalog[game].slug);
     window.history.pushState({ fromStats: true }, '', url);
     setLocation({ detailId: run.id, playerId: selectedPlayerId, grownups, day });
   }
@@ -654,6 +656,21 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
       {roster.warning && <p role="status">{roster.warning}</p>}
       {trimCount > 0 && <section className="stats-section stats-retention" aria-label="Saved history update">
         <p>Stats now show the 10 latest unstarred runs per player, plus all starred runs. Updating history permanently removes {runsLabel(trimCount)} outside that limit.</p>
+        <details>
+          <summary>Review older runs before updating</summary>
+          <ul className="stats-history-cards" aria-label="Older runs">
+            {pendingRuns.map((run) => {
+              const description = describeCategory(run.category);
+              return <li key={run.id}>
+                <strong>{description && gameCatalog[description.game].name}</strong>
+                <p className="stats-note"><time dateTime={new Date(run.date).toISOString()}>{dateLabel.format(run.date)}</time></p>
+                <button type="button" onClick={(event) => openRun(run, event.currentTarget)}>View run</button>{' '}
+                <button type="button" disabled={saving || resetting}
+                  onClick={() => changeRetention({ id: run.id, starred: true })}>Star run</button>
+              </li>;
+            })}
+          </ul>
+        </details>
         <button type="button" onClick={() => changeRetention()} disabled={saving || resetting}>Update saved history</button>
       </section>}
       {saveMessage && <p role="status">{saveMessage}</p>}
@@ -694,6 +711,10 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
               </OverviewSection>
             </div>
           </>}
+          {tab === 'Progress' && pendingEntry && finishId === pendingEntry.id && <section className="stats-section">
+            <p>This linked run is outside recent history and still available until saved history is updated.</p>
+            <button type="button" onClick={(event) => openRun(pendingEntry, event.currentTarget)}>View linked run</button>
+          </section>}
           {tab === 'Progress' && (grownups ? <>
             <div className="stats-switch" role="group" aria-label="Progress view">
               <button type="button" aria-pressed={progressMode === 'Accuracy'} onClick={() => setProgressMode('Accuracy')}>Accuracy</button>

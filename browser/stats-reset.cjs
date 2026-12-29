@@ -122,13 +122,29 @@ module.exports = async function checkStatsReset(browser, base, screenshots, root
         await deepLink.keyboard.press('Escape');
         assert.equal(new URL(deepLink.url()).searchParams.get('detail'), null);
         assert.equal(await deepLink.getByRole('list', { name: 'Recent runs' }).getByRole('listitem').count(), 10);
+        if (width === 1440) {
+          await deepLink.goto(`${home}?view=stats&audience=grownups&player=${rocket.id}&detail=${runs[0].id}`);
+          await deepLink.getByRole('dialog', { name: 'More Stats: Run #10' }).waitFor();
+          await deepLink.goto(`${home}?view=stats&audience=grownups&run=${runs[1].id}`);
+          await deepLink.getByRole('button', { name: 'View linked run', exact: true }).click();
+          await deepLink.getByRole('dialog', { name: 'More Stats: Run #11' }).waitFor();
+          assert.equal(new URL(deepLink.url()).searchParams.get('detail'), runs[1].id);
+        }
       } finally {
         await deepLink.close();
       }
       assert.equal(await saved(statsKey), legacy, 'Stats browsing only previews the migration');
+      if (width === 1440) {
+        await page.getByText('Review older runs before updating', { exact: true }).click();
+        const older = page.getByRole('list', { name: 'Older runs' });
+        assert.equal(await older.getByRole('listitem').count(), 2);
+        await older.getByRole('button', { name: 'Star run' }).first().click();
+        await page.getByRole('region', { name: 'Saved history update' }).getByText(/permanently removes 1 run/).waitFor();
+        assert.equal(JSON.parse(await saved(statsKey)).recent.length, 12, 'starring an older run does not remove any legacy run');
+      }
       await page.getByRole('button', { name: 'Update saved history' }).click();
       await page.getByRole('status').filter({ hasText: 'Updated saved history' }).waitFor();
-      assert.equal(JSON.parse(await saved(statsKey)).recent.length, 10);
+      assert.equal(JSON.parse(await saved(statsKey)).recent.length, width === 1440 ? 11 : 10);
       await press(prev);
       assert.equal(await player.textContent(), 'Owl');
       await press(next);

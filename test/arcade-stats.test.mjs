@@ -381,10 +381,15 @@ test('failed star migration rolls back legacy writes and corrupt archives are no
   assert.equal(disk.getItem(arcadeStarsKey), null);
 
   disk.setItem(arcadeArchiveKey, '{"runs":[{"id":"broken"}]}');
-  assert.match((await saveArcadeRun(run(36, [1000]), disk, immediateLock)).warning, /could not save/);
+  const existingStars = JSON.stringify({ runs: [run(1, [1])] });
+  disk.setItem(arcadeStarsKey, existingStars);
+  const newest = { ...run(36, [1000]), answers: [[{ prompt: '2 + 3', submitted: '5' }]] };
+  assert.match((await saveArcadeRun(newest, disk, immediateLock)).warning, /times were saved.*oldest run in this history was replaced/);
   assert.equal(disk.getItem(arcadeArchiveKey), '{"runs":[{"id":"broken"}]}');
+  assert.equal(disk.getItem(arcadeStarsKey), existingStars);
   const loaded = loadArcadeHistory(disk);
   assert.equal(loaded.warning, '');
   assert.ok(loaded.archiveWarning);
   assert.equal(loaded.history.recent.length, 30);
+  assert.deepEqual(loaded.history.recent[0], newest);
 });

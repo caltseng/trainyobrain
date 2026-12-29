@@ -171,12 +171,34 @@ async function checkStatsProgress(browser, base, screenshots) {
       assert.equal(await day.getByRole('region').count(), 1, 'day respects the game filter');
       await game('All games').click();
       assert.equal(await day.getByText('Time per question', { exact: true }).count(), 0, 'kid day view has no speed metrics');
+      if (width === 1440) await page.evaluate(() => {
+        const url = new URL(location.href);
+        url.searchParams.delete('game');
+        history.replaceState(history.state, '', url);
+      });
       const review = day.getByRole('button', { name: 'Review Ten Frame game #1', exact: true });
       await review.click();
       await page.getByRole('heading', { name: 'Your answers', exact: true }).waitFor();
+      if (width === 1440) {
+        assert.equal(new URL(page.url()).searchParams.get('game'), 'all');
+        const shared = await context.newPage();
+        try {
+          await shared.goto(page.url());
+          await shared.getByRole('dialog').getByRole('button', { name: 'Back to Stats', exact: true }).click();
+          const sharedDay = shared.getByRole('region', { name: 'Games on December 24, 2026', exact: true });
+          assert.equal(await sharedDay.getByRole('region').count(), 3, 'closing a shared run link preserves the all-games day');
+        } finally {
+          await shared.close();
+        }
+      }
       await page.getByRole('button', { name: 'Back to Stats', exact: true }).click();
       await day.waitFor();
       await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Review Ten Frame game #1');
+      if (width === 1440) await page.evaluate(() => {
+        const url = new URL(location.href);
+        url.searchParams.set('game', 'all');
+        history.replaceState(history.state, '', url);
+      });
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'kid day fits the viewport');
       await page.screenshot({ path: path.join(screenshots, `stats-day-kids-${width}.png`), fullPage: true });
       await day.getByRole('button', { name: 'Close day', exact: true }).click();
