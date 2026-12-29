@@ -13,6 +13,7 @@ const stats = (bestAverage, fastestQuestion, ...recentAverages) => ({
 const compare = 'quicksum:2:9';
 const otherSetting = 'quicksum:2:20';
 const tigerKey = `trainyobrain.player.${tiger.id}.arcade-stats.v1`;
+const gameLabel = 'Pick a game to see its runs';
 const mixedHistory = {
   categories: {
     [compare]: stats(1500, 1000, 1500, 2200, 2000),
@@ -32,28 +33,33 @@ async function checkProgress(page, snapshots, width) {
     const box = await control.boundingBox();
     assert(box && box.width >= 44 && box.height >= 44, 'control has a touch-sized target');
   };
-  const game = page.getByRole('combobox', { name: 'Game', exact: true });
-  const settings = page.getByRole('combobox', { name: 'Settings', exact: true });
-  const selected = page.getByRole('region', { name: 'Selected run' });
-  const chart = page.getByRole('table', { name: 'Recent runs' });
-  const metric = (label) => page.locator('.stats-times > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
+  const game = page.getByRole('combobox', { name: gameLabel });
+  const chart = page.getByRole('list', { name: 'Recent runs' });
+  const selected = page.getByRole('region', { name: 'Same-settings stats' });
+  const overview = page.getByRole('region', { name: 'All games overview' });
+  const dialog = page.getByRole('dialog');
+  const metric = (label) => selected.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
   await game.waitFor();
   assert.equal(await game.inputValue(), 'quicksum');
-  assert.equal(await settings.inputValue(), compare);
   await targetSize(game);
-  await targetSize(settings);
+  assert.equal(await page.getByRole('combobox').count(), 1);
+  const totalValues = ['2 of 9', '5', '8', '25.4 s', '3.175 s'];
+  assert.deepEqual(await overview.locator('dd').allTextContents(), totalValues);
   assert.equal(await metric('Fastest average').textContent(), '1.5 s');
   assert.equal(await metric('Typical average').textContent(), '2 s');
   assert.equal(await metric('Fastest question').textContent(), '1 s');
   assert.equal(await metric('Runs').textContent(), '3');
   assert.equal(await page.getByRole('heading', { name: 'Arcade Stats', exact: true }).count(), 1);
-  assert(await chart.evaluate((table) => table.compareDocumentPosition(document.querySelector('.stats-run')) & Node.DOCUMENT_POSITION_FOLLOWING));
   assert.equal(await page.locator('.stats-chart .gb-axis:visible').count(), 0, 'Recent runs has no floating scale labels');
-  assert.equal(await chart.locator('.gb-track:visible').count(), 3, 'Recent runs still shows the bars');
-  assert.deepEqual(await chart.locator('.gb-display').allTextContents(), ['2 s', '2.2 s', '1.5 s']);
+  assert.equal(await chart.locator('.stats-bar-fill:visible').count(), 4);
+  assert.deepEqual(await chart.locator('.stats-bar-time').allTextContents(), ['1.5 s', '2.2 s', '5 s', '2 s']);
+  assert.deepEqual(await chart.locator('time').evaluateAll((times) => times.map((time) => time.dateTime)),
+    [1, 3, 4, 5].map((number) => new Date(day + number * 86400000).toISOString()));
+  assert.deepEqual(await chart.locator('.stats-bar-fill').evaluateAll((fills) => fills.map((el) => Math.round(Number.parseFloat(el.style.width) * 100) / 100)),
+    [1500 / 2200 * 100, 100, 100, 2000 / 2200 * 100].map((width) => Math.round(width * 100) / 100));
   assert.equal(await page.getByText(/Scroll to see more/).count(), 0, 'short histories need no scroll hint');
   assert(await page.locator('.stats-chart-viewport').evaluate((el) => el.scrollHeight === el.clientHeight));
-  const oldest = chart.getByRole('button', { name: /#1.*1\.5 s/ });
+  const oldest = chart.getByRole('button', { name: /Select run #1.*1\.5 s/ });
   await targetSize(oldest);
   if (width < 500) await oldest.tap();
   else {
@@ -61,12 +67,28 @@ async function checkProgress(page, snapshots, width) {
     assert(await oldest.evaluate((el) => el === document.activeElement && getComputedStyle(el).outlineStyle !== 'none'));
   }
   assert.equal(await oldest.getAttribute('aria-current'), 'true');
-  assert.equal(await selected.locator('time').getAttribute('datetime'), new Date(day + 86400000).toISOString());
-  await selected.getByText('1.5 s', { exact: true }).waitFor();
-  await selected.getByText('1.2 s', { exact: true }).waitFor();
-  await selected.getByText('3 s', { exact: true }).waitFor();
+  assert.equal(await dialog.count(), 0, 'selecting a bar does not open the dialog');
   await fits();
   await page.screenshot({ path: path.join(snapshots, `stats-progress-${width}.png`), fullPage: true });
+  const more = chart.getByRole('button', { name: 'More Stats for run #1', exact: true });
+  await targetSize(more);
+  if (width < 500) await more.tap();
+  else await more.press('Enter');
+  await dialog.getByRole('heading', { name: 'Run #1 details' }).waitFor();
+  assert.deepEqual(await dialog.locator('dd').allTextContents(), ['1.5 s', '1.2 s', '3 s', '2']);
+  assert.deepEqual(await dialog.getByRole('listitem').allTextContents(), ['1.2 s', '1.8 s']);
+  await page.screenshot({ path: path.join(snapshots, `stats-dialog-${width}.png`) });
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'More Stats for run #1');
+  await more.click();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'More Stats for run #1');
+  await more.click();
+  await page.mouse.click(1, 1);
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'More Stats for run #1');
   const info = page.locator('summary', { hasText: 'About these stats' });
   const definition = page.getByText(/median of up to 10 recent run averages/);
   assert.equal(await definition.isVisible(), false);
@@ -74,26 +96,19 @@ async function checkProgress(page, snapshots, width) {
   if (width < 500) await info.tap();
   else await info.press('Enter');
   await definition.waitFor();
-  await page.getByText('Runs across all settings: 4', { exact: true }).waitFor();
   if (width < 500) await info.tap();
   else await info.press('Enter');
-  if (width < 500) await settings.selectOption(otherSetting);
-  else {
-    await settings.press('ArrowDown');
-    assert.equal(await settings.inputValue(), otherSetting);
-  }
-  assert.equal(await chart.count(), 0, 'unlike settings never form a series');
-  await page.getByText('Finish one more run with these settings to see the chart.').waitFor();
+  await chart.getByRole('button', { name: /Select run #3, .*maximum 20/ }).click();
   assert.equal(await metric('Runs').textContent(), '1');
-  await selected.getByText('5 s', { exact: true }).first().waitFor();
+  assert.equal(await metric('Typical average').textContent(), '5 s');
   await fits();
   await game.selectOption('frame');
-  assert.equal(await settings.inputValue(), 'frame:5:count');
-  await selected.getByText('9 s', { exact: true }).first().waitFor();
+  assert.deepEqual(await chart.locator('.stats-bar-time').allTextContents(), ['9 s']);
   await game.selectOption('bonds');
   await page.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
-  assert.equal(await settings.count(), 0, 'no settings are fabricated for an unplayed game');
   assert.equal(await selected.count(), 0);
+  assert.equal(await chart.count(), 0);
+  assert.deepEqual(await overview.locator('dd').allTextContents(), totalValues, 'the picker filters history only');
   await fits();
 }
 
@@ -105,33 +120,30 @@ async function checkLongHistory(page, screenshots, width) {
   const history = { categories: { [compare]: stats(500, 250, ...recent.map(({ times }) => (times[0] + times[1]) / 2)) }, recent };
   await page.evaluate(({ statsKey, history }) => localStorage.setItem(statsKey, JSON.stringify(history)), { statsKey, history });
   await page.reload();
-  const viewport = page.getByRole('region', { name: 'Recent runs' });
+  const viewport = page.getByRole('region', { name: 'Scrollable run history' });
   const heading = page.getByRole('heading', { name: 'Recent runs', exact: true });
-  const selected = page.getByRole('region', { name: 'Selected run' });
-  const buttons = viewport.getByRole('button');
+  const bars = viewport.getByRole('button', { name: /Select run #/ });
   await heading.waitFor();
-  await page.getByText('8 runs · Scroll to see more', { exact: true }).waitFor();
-  assert.equal(await viewport.getByRole('table', { name: 'Recent runs' }).count(), 1, 'the table retains its accessible name');
-  assert.equal(await buttons.count(), 8);
+  await page.getByText(/8 runs · Scroll to see more/).waitFor();
+  assert.equal(await viewport.getByRole('list', { name: 'Recent runs' }).count(), 1);
+  assert.equal(await bars.count(), 8);
   const layout = await viewport.evaluate((el) => {
-    const bounds = el.getBoundingClientRect();
-    const visible = [...el.querySelectorAll('tbody tr')].filter((row) => row.getBoundingClientRect().bottom <= bounds.bottom + 1);
     return {
-      rows: visible.length, vertical: el.scrollHeight > el.clientHeight,
+      vertical: el.scrollHeight > el.clientHeight,
       horizontal: el.scrollWidth > el.clientWidth, overflow: getComputedStyle(el).overflowY,
     };
   });
-  assert.deepEqual(layout, { rows: 4, vertical: true, horizontal: false, overflow: 'auto' }, `four whole rows fit at ${width}px`);
-  assert.deepEqual(await viewport.locator('.gb-fill').evaluateAll((fills) => fills.map((el) => [
-    getComputedStyle(el).backgroundColor, Number(el.style.getPropertyValue('--gb-fraction')),
+  assert.deepEqual(layout, { vertical: true, horizontal: false, overflow: 'auto' }, `bounded history at ${width}px`);
+  assert.deepEqual(await viewport.locator('.stats-bar-fill').evaluateAll((fills) => fills.map((el) => [
+    getComputedStyle(el).backgroundColor, Number.parseFloat(el.style.width),
   ])), [
-    ['rgb(105, 234, 255)', 1], ['rgb(218, 199, 255)', .875], ['rgb(255, 185, 216)', .75],
-    ['rgb(105, 234, 255)', .625], ['rgb(218, 199, 255)', .5], ['rgb(255, 185, 216)', .375],
-    ['rgb(105, 234, 255)', .25], ['rgb(218, 199, 255)', .125],
+    ['rgb(105, 234, 255)', 12.5], ['rgb(218, 199, 255)', 25], ['rgb(255, 185, 216)', 37.5],
+    ['rgb(105, 234, 255)', 50], ['rgb(218, 199, 255)', 62.5], ['rgb(255, 185, 216)', 75],
+    ['rgb(105, 234, 255)', 87.5], ['rgb(218, 199, 255)', 100],
   ]);
-  assert.deepEqual(await viewport.locator('.gb-display').allTextContents(), ['4 s', '3.5 s', '3 s', '2.5 s', '2 s', '1.5 s', '1 s', '0.5 s']);
+  assert.deepEqual(await viewport.locator('.stats-bar-time').allTextContents(), ['0.5 s', '1 s', '1.5 s', '2 s', '2.5 s', '3 s', '3.5 s', '4 s']);
   await page.screenshot({ path: path.join(screenshots, `stats-long-${width}.png`), fullPage: true });
-  const oldest = buttons.last();
+  const older = bars.nth(6);
   if (width < 500) {
     await viewport.scrollIntoViewIfNeeded();
     const { x, y, width: listWidth, height } = await viewport.boundingBox();
@@ -148,26 +160,36 @@ async function checkLongHistory(page, screenshots, width) {
     } finally {
       await client.detach();
     }
-    await page.waitForFunction(() => document.querySelector('.stats-chart-viewport').scrollTop > 200, null, { timeout: 5000 });
-    await oldest.tap();
+    await page.waitForFunction(() => document.querySelector('.stats-chart-viewport').scrollTop > 0);
+    await older.tap();
   } else {
     await viewport.hover();
     await page.mouse.wheel(0, 160);
     await page.waitForFunction(() => document.querySelector('.stats-chart-viewport').scrollTop > 0);
     await viewport.focus();
-    for (let index = 0; index < 8; index++) await page.keyboard.press('Tab');
-    assert(await oldest.evaluate((el) => el === document.activeElement && el.matches(':focus-visible')
-      && getComputedStyle(el).outlineStyle === 'solid'), 'tabbing reaches a visibly focused older run');
+    for (let index = 0; index < 13; index++) await page.keyboard.press('Tab');
+    assert(await older.evaluate((el) => el === document.activeElement && el.matches(':focus-visible')
+      && getComputedStyle(el).outlineStyle === 'solid'), 'tabbing reaches a visibly focused run');
     await page.keyboard.press('Enter');
   }
   assert(await viewport.evaluate((el) => el.scrollTop > 0
     && !el.contains(document.getElementById('stats-chart-heading')) && !el.contains(document.querySelector('.stats-run'))));
-  assert.equal(await oldest.getAttribute('aria-current'), 'true');
-  assert.equal(await oldest.evaluate((el) => getComputedStyle(el).borderTopColor), 'rgb(205, 255, 100)');
-  assert.equal(await buttons.first().getAttribute('aria-current'), null);
-  assert.equal(await selected.locator('time').getAttribute('datetime'), new Date(day + 86400000).toISOString());
-  assert.deepEqual(await selected.locator('dd').allTextContents(), ['2', '0.5 s', '0.25 s', '1 s']);
+  assert.equal(await older.getAttribute('aria-current'), 'true');
+  assert.equal(await bars.last().getAttribute('aria-current'), null);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'long history does not create page overflow');
+  const fromFinish = new URL(page.url());
+  fromFinish.searchParams.set('game', 'quicksum');
+  fromFinish.searchParams.set('run', recent[1].id);
+  await page.goto(fromFinish.href);
+  assert.equal(await bars.nth(6).getAttribute('aria-current'), 'true');
+  assert.equal(await bars.last().getAttribute('aria-current'), null, 'the entry target wins over the newest run');
+  await page.waitForFunction(() => document.querySelector('.stats-chart-viewport').scrollTop > 0);
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  fromFinish.searchParams.set('run', 'expired');
+  await page.goto(fromFinish.href);
+  assert.equal(await page.getByRole('combobox', { name: gameLabel }).inputValue(), 'quicksum');
+  assert.equal(await bars.count(), 8);
+  assert.equal(await bars.last().getAttribute('aria-current'), 'true', 'an unavailable run falls back to the latest run in the requested game');
 }
 
 module.exports = async function checkStatsReset(browser, base, screenshots) {
@@ -191,8 +213,9 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       });
       await page.reload();
       const reset = page.getByRole('button', { name: 'Reset stats', exact: true });
-      const gameOptions = page.getByRole('combobox', { name: 'Game', exact: true }).locator('option');
-      const expectedGames = ['GridSum', 'Ten Frame', 'Number Bonds', 'Quicksum', 'WordMix', 'Missing Number', 'First Letter', 'Array Multiply', 'Fraction Sprint'];
+      const gameOptions = page.getByRole('combobox', { name: gameLabel }).locator('option');
+      const expectedGames = ['GridSum', 'Ten Frame', 'Number Bonds', 'Quicksum', 'WordMix', 'Missing Number', 'First Letter', 'Array Multiply', 'Fraction Sprint']
+        .map((name) => `${name} — No runs yet`);
       await reset.waitFor();
       assert(await reset.isEnabled());
       assert(await reset.evaluate((el) => {
@@ -207,7 +230,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
         await dialog.dismiss();
       });
       await page.keyboard.press('Enter');
-      const selected = page.getByRole('region', { name: 'Selected run' });
+      const selected = page.getByRole('list', { name: 'Recent runs' });
       assert.equal(await selected.count(), 1, 'cancel leaves the visible run intact');
       assert(await reset.isEnabled());
 
@@ -235,6 +258,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();
       await page.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
       assert.deepEqual(await gameOptions.allTextContents(), expectedGames);
+      assert.deepEqual(await page.locator('.stats-overview dd').allTextContents(), ['0 of 9', '0', '0', '0 s', '—']);
       assert(await reset.isDisabled());
       assert.equal(await selected.count(), 0);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'reset page fits');
@@ -264,12 +288,11 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
         }, { rosterKey, rocket, tiger });
         await otherPage.goto(`${base}/trainyobrain/?view=stats`);
         await otherPage.locator('.stats-player').getByText('Tiger').waitFor();
-        await otherPage.getByText('Finish one more run with these settings to see the chart.').waitFor();
-        assert.equal(await otherPage.getByRole('table', { name: 'Recent runs' }).count(), 0);
-        await otherPage.getByRole('region', { name: 'Selected run' }).getByText('8 s', { exact: true }).first().waitFor();
+        await otherPage.getByRole('button', { name: /Select run #1.*8 s/ }).waitFor();
+        assert.deepEqual(await otherPage.locator('.stats-overview dd').allTextContents(), ['1 of 9', '1', '1', '8 s', '8 s']);
         await page.reload();
         await page.locator('.stats-player').getByText('Rocket').waitFor();
-        await page.getByRole('table', { name: 'Recent runs' }).waitFor();
+        await selected.waitFor();
       } finally {
         await otherPage.close();
       }
@@ -283,7 +306,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
         await freshPage.locator('.stats-player').getByText('Fresh player').waitFor();
         const play = freshPage.getByRole('link', { name: 'Play Arcade', exact: true });
         assert.equal(new URL(await play.getAttribute('href'), freshPage.url()).search, '?game=arcade');
-        assert.equal(await freshPage.getByRole('combobox', { name: 'Settings', exact: true }).count(), 0);
+        assert.equal(await freshPage.getByRole('combobox').count(), 1);
         assert(await freshPage.getByRole('button', { name: 'Reset stats', exact: true }).isDisabled());
         assert(await freshPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'fresh player page fits');
         await freshPage.screenshot({ path: path.join(screenshots, `stats-fresh-player-${width}.png`), fullPage: true });

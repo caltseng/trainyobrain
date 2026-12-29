@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { arcadeStatsKey, loadArcadeHistory, recentRunLimit, resetArcadeHistory, saveArcadeRun, usualTime } from '../src/arcade-stats.ts';
+import { arcadeStatsKey, loadArcadeHistory, recentRunLimit, resetArcadeHistory, saveArcadeRun, summarizeArcadeRuns, usualTime } from '../src/arcade-stats.ts';
 
 function storage() {
   const entries = new Map();
@@ -67,6 +67,25 @@ test('trims details and usual-time samples without losing old bests or counts', 
   });
   assert.equal(history.categories[quicksum].count, recentRunLimit);
   assert.equal(history.categories[quicksum].recentAverages.length, 10);
+});
+
+test('summarizes all retained histories once and weights time by recorded questions', async () => {
+  const disk = storage();
+  await saveArcadeRun(run(1, [1000, 2000, 3000], 'wordmix:3'), disk, immediateLock);
+  for (let i = 2; i <= recentRunLimit + 1; i++) {
+    await saveArcadeRun(run(i, [1000], i % 2 ? quicksum : 'quicksum:2:20'), disk, immediateLock);
+  }
+  await saveArcadeRun(run(recentRunLimit + 1, [1000], 'wordmix:3'), disk, immediateLock);
+  const { history } = loadArcadeHistory(disk);
+  assert.equal(history.recent.length, recentRunLimit + 1);
+  assert.equal(history.recent.at(-1).category, 'wordmix:3');
+  const totals = summarizeArcadeRuns(history.recent);
+  assert.deepEqual(totals.byGame.get('quicksum'), { runs: 30, rounds: 30 });
+  assert.deepEqual(totals.byGame.get('wordmix'), { runs: 1, rounds: 3 });
+  assert.equal(totals.rounds, 33);
+  assert.equal(totals.milliseconds, 36000);
+  assert.equal(totals.average, 36000 / 33);
+  assert.equal(summarizeArcadeRuns([]).average, null);
 });
 
 test('missing storage history is empty; damaged history is not overwritten and failed saves warn', async () => {

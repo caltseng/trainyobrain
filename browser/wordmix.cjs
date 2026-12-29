@@ -155,11 +155,15 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
         await checkCelebration('SPIDER');
         await summary.waitFor();
       }
-      await activate(page.locator('.arcade-summary').getByRole('link', { name: 'Stats', exact: true }));
-      assert.equal(await page.getByRole('combobox', { name: 'Game', exact: true }).inputValue(), 'wordmix', 'Stats opens on the game just played');
+      const showStats = page.locator('.arcade-summary').getByRole('link', { name: 'Show stats', exact: true });
+      const finishedId = new URL(await showStats.getAttribute('href'), page.url()).searchParams.get('run');
+      const storedId = await page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.wordmix-arcade.v1')).recent[0].id);
+      assert.equal(finishedId, storedId);
+      await activate(showStats);
+      assert.equal(await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).inputValue(), 'wordmix');
       const stats = page.getByRole('region', { name: 'WordMix', exact: true });
-      const settings = page.getByRole('combobox', { name: 'Settings', exact: true });
-      assert.equal(await settings.locator('option:checked').textContent(), 'Max letters: 7');
+      assert.match(await stats.locator('.stats-bar[aria-current=true]').getAttribute('aria-label'), /Max letters: 7/);
+      assert.equal(await page.getByRole('dialog').count(), 0);
       await stats.locator('.stats-times').getByText('Fastest question', { exact: true }).waitFor();
 
       await page.goto(`${home}?game=wordmix`);

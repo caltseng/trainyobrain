@@ -1945,14 +1945,15 @@ async function playArcade(page, touch, screenshots, width) {
     await statsLink().click();
     await statsHeading.waitFor();
     await page.reload();
-    await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('quicksum');
-    await page.getByRole('combobox', { name: 'Settings', exact: true }).selectOption('quicksum:2:1');
+    await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).selectOption('quicksum');
+    const chart = quicksumStats.getByRole('list', { name: 'Recent runs' });
+    const matching = chart.getByRole('listitem').filter({ hasText: /maximum 1\b/ });
+    await matching.last().locator('.stats-bar').click();
     assert.equal(await runCount(quicksumStats).textContent(), '4');
-    const chart = quicksumStats.getByRole('table', { name: 'Recent runs' });
-    const rows = await chart.locator('tbody tr').evaluateAll((runs) => runs.map((run) =>
-      [run.cells[2].textContent, Number.parseFloat(run.cells[1].textContent).toFixed(1)],
+    const rows = await matching.evaluateAll((runs) => runs.map((run) =>
+      [run.querySelector('.stats-run-rounds').textContent, Number.parseFloat(run.querySelector('.stats-bar-time').textContent).toFixed(1)],
     ));
-    assert.deepEqual(rows, [['1 round', '0.1'], ['2 rounds', '1.0'], ['10 rounds', '0.3'], ['10 rounds', '0.2']]);
+    assert.deepEqual(rows, [['10 rounds', '0.2'], ['10 rounds', '0.3'], ['2 rounds', '1.0'], ['1 round', '0.1']]);
     await assertFits(page);
     await page.screenshot({ path: path.join(screenshots, `stats-with-runs-${width}.png`), fullPage: true });
     if (width === 390 || width === 1227) {
@@ -2285,7 +2286,7 @@ async function playArcade(page, touch, screenshots, width) {
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await checkSavedStats();
   for (const [game, name] of [['grid', 'GridSum'], ['frame', 'Ten Frame'], ['bonds', 'Number Bonds']]) {
-    await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption(game);
+    await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).selectOption(game);
     assert.equal(await runCount(page.getByRole('region', { name })).textContent(), '2');
   }
 
@@ -2325,8 +2326,8 @@ async function playArcade(page, touch, screenshots, width) {
   await navigated;
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await statsLink().click();
-  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('frame');
-  assert.equal(await page.getByRole('combobox', { name: 'Settings', exact: true }).inputValue(), 'frame:5:missing');
+  await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).selectOption('frame');
+  assert.match(await page.locator('.stats-bar[aria-current=true]').getAttribute('aria-label'), /Five-frame.*Missing/i);
   assert.equal(await runCount(page.getByRole('region', { name: 'Ten Frame' })).textContent(), '3');
 
   await page.goto(new URL('?game=arcade', page.url()).href);
@@ -3402,7 +3403,7 @@ async function playPlayers(page, touch, screenshots, width) {
   await otherTab.locator('.player-status').getByText('Playing as Rocket.').waitFor();
   await otherTab.close();
 
-  await press(page.getByRole('link', { name: 'Stats', exact: true }));
+  await press(page.getByRole('link', { name: 'Show stats', exact: true }));
   await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
   assert.equal(await nameOf(page.locator('.stats-player')), 'Tiger', 'this tab keeps Tiger after another tab chose Rocket');
   assert.equal(await page.getByRole('region', { name: 'Quicksum' }).locator('.stats-times > div')
@@ -3418,7 +3419,7 @@ async function playPlayers(page, touch, screenshots, width) {
   await press(page.getByRole('button', { name: 'Reset stats', exact: true }));
   await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();
   await page.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
-  assert.equal(await page.getByRole('region', { name: 'Selected run' }).count(), 0, 'Tiger starts over');
+  assert.equal(await page.getByRole('list', { name: 'Recent runs' }).count(), 0, 'Tiger starts over');
   assert.equal(await rocketRuns(), rocketBefore, 'resetting Tiger keeps Rocket\'s runs');
 
   await home();

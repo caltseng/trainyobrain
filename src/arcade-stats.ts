@@ -163,16 +163,37 @@ export function usualTime(averages: readonly number[]) {
   return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2;
 }
 
+export function summarizeArcadeRuns(runs: readonly ArcadeRun[]) {
+  const byGame = new Map<GameId, { runs: number; rounds: number }>();
+  let rounds = 0;
+  let milliseconds = 0;
+  for (const run of runs) {
+    const description = describeCategory(run.category);
+    if (!description) continue;
+    const totals = byGame.get(description.game) ?? { runs: 0, rounds: 0 };
+    totals.runs++;
+    totals.rounds += run.times.length;
+    byGame.set(description.game, totals);
+    rounds += run.times.length;
+    milliseconds += run.times.reduce((sum, time) => sum + time, 0);
+  }
+  return { byGame, rounds, milliseconds, average: rounds ? milliseconds / rounds : null };
+}
+
 export function loadArcadeHistory(storage?: ReadStorage) {
   try {
     const target = storage ?? playerStorage();
     const [original, ...extra] = historyKeys.map((key) => readHistory(target, key));
-    const extraRuns = extra.flatMap(({ recent }) => recent);
+    const seen = new Set<string>();
+    const recent = [original, ...extra].flatMap(({ recent }) => recent).sort((a, b) => b.date - a.date)
+      .filter(({ id }) => {
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
     const history: ArcadeHistory = {
       categories: Object.assign({ ...original.categories }, ...extra.map(({ categories }) => categories)),
-      recent: extraRuns.length
-        ? [...original.recent, ...extraRuns].sort((a, b) => b.date - a.date).slice(0, recentRunLimit)
-        : original.recent,
+      recent,
     };
     return { history, warning: '' };
   } catch {

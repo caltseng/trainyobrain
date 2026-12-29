@@ -156,7 +156,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   const [saveWarning, setSaveWarning] = useState('');
   const [playerMessage, setPlayerMessage] = useState('');
   const [completed, setCompleted] = useState<number | null>(null);
-  const [result, setResult] = useState<{ average: number; best: boolean; warning: string } | null>(null);
+  const [result, setResult] = useState<{ id: string; average: number; best: boolean; warning: string } | null>(null);
   const run = useRef<{
     category: string;
     times: number[];
@@ -268,7 +268,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
       ]).then(([saved, warning]) => {
         document.removeEventListener('click', deferLink);
         window.removeEventListener('beforeunload', warnBeforeLeaving);
-        setResult({ average, best: saved.best, warning: [saved.warning, warning].filter(Boolean).join(' ') });
+        setResult({ id, average, best: saved.best, warning: [saved.warning, warning].filter(Boolean).join(' ') });
         if (destination && !saved.warning) window.location.assign(destination);
       });
     }
@@ -391,7 +391,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
             setResult(null);
           }}>Play again</button>
           <button type="button" onClick={() => backToLobby()}>Pick another game</button>
-          <a className="stats-link" href="?view=stats">Stats</a>
+          <a className="stats-link" href={`?view=stats&game=${gameCatalog[game].slug}&run=${result.id}`}>Show stats</a>
           <GameSoundToggle />
         </div>
         <div className="switch-player">
