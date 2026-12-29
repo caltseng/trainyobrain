@@ -2,13 +2,65 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { customize } = require('./customize.cjs');
 
+async function checkLivingArtwork(page, home, screenshots, width) {
+  await page.goto(home);
+  const game = page.getByRole('radio', { name: 'Fraction Sprint', exact: true }).locator('..');
+  if (width < 500) await game.tap();
+  else await game.click();
+  const preview = page.locator('.game-hero-preview');
+  const selected = preview.locator('.fraction-choices button[data-correct=true]');
+  await selected.waitFor();
+  await preview.screenshot({ path: path.join(screenshots, `fraction-preview-${width}.png`) });
+  const problems = await preview.evaluate((element) => {
+    const artwork = element.querySelector('.living-artwork');
+    const buttons = [...artwork.querySelectorAll('.fraction-choices button')];
+    const bounds = element.getBoundingClientRect();
+    const inside = (a, b, inset = 0) => a.left >= b.left + inset && a.right <= b.right - inset
+      && a.top >= b.top + inset && a.bottom <= b.bottom - inset;
+    const failures = [];
+    if (!inside(artwork.getBoundingClientRect(), bounds)
+      || document.documentElement.scrollWidth > innerWidth) failures.push('preview overflow');
+    const expression = artwork.querySelector('.fraction-expression').getBoundingClientRect();
+    const feedback = artwork.querySelector('.frame-feedback').getBoundingClientRect();
+    for (const [index, button] of buttons.entries()) {
+      const chip = button.getBoundingClientRect();
+      const notation = button.querySelector('.fraction-notation');
+      const stack = notation.querySelector('.fraction-stack');
+      const parts = [...(stack ?? notation).children];
+      const inset = button.dataset.correct === 'true' ? 3 : 1;
+      const digits = parts.map((part) => {
+        const range = document.createRange();
+        range.selectNodeContents(part);
+        return range.getBoundingClientRect();
+      });
+      if (!inside(chip, bounds) || chip.top < expression.bottom || chip.bottom > feedback.top) {
+        failures.push(`chip ${index + 1} overlaps or overflows`);
+      }
+      const bar = stack && parts[0];
+      if ((bar && parseFloat(getComputedStyle(bar).borderBottomWidth) <= 0)
+        || ![...parts.map((part) => part.getBoundingClientRect()), ...digits].every((part) => inside(part, chip, inset))) {
+        failures.push(`answer ${parts.map((part) => part.textContent).join('/')} does not fit its chip`);
+      }
+    }
+    return { count: buttons.length, failures };
+  });
+  assert.deepEqual(await selected.locator('.fraction-stack > span').allTextContents(), ['3', '4']);
+  assert.deepEqual(problems, { count: 4, failures: [] }, `selected preview frame at ${width}px`);
+}
+
 module.exports = async function checkFractionSprint(browser, home, screenshots) {
   for (const [width, height, deviceScaleFactor] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
     const touch = width < 500;
-    const page = await browser.newPage({
+    const options = {
       viewport: { width, height }, deviceScaleFactor, hasTouch: touch, isMobile: touch,
-      reducedMotion: touch ? 'reduce' : 'no-preference',
-    });
+    };
+    const animated = await browser.newPage({ ...options, reducedMotion: 'no-preference' });
+    try {
+      await checkLivingArtwork(animated, home, screenshots, width);
+    } finally {
+      await animated.close();
+    }
+    const page = await browser.newPage({ ...options, reducedMotion: touch ? 'reduce' : 'no-preference' });
     page.setDefaultTimeout(10000);
     try {
       const activate = (locator) => touch ? locator.tap() : locator.click();
