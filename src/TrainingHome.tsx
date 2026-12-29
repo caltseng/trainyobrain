@@ -7,10 +7,11 @@ import { lobbyDifficulty } from './lobby-difficulty.ts';
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { GameRules, GameWithRules } from './GameRules.tsx';
 import { gradeSuggestions } from './grades.ts';
+import { loadAnimatedPreviews, loadMostPlayed } from './display-preferences.ts';
 import { GridSum } from './GridSum.tsx';
 import { LivingArtwork } from './LivingArtwork.tsx';
 import { LobbyMenu } from './LobbyMenu.tsx';
-import { flightWarning, historyWarning, mixedRow, mostPlayed, playSession, readMostPlayedFlight, saveMostPlayedFlight } from './most-played.ts';
+import { flightWarning, historyWarning, mixedRow, mostPlayed, playSession, saveMostPlayedFlight } from './most-played.ts';
 import { NumberBonds } from './NumberBonds.tsx';
 import { Quicksum } from './Quicksum.tsx';
 import { TenFrame } from './TenFrame.tsx';
@@ -25,7 +26,7 @@ import { playerSettings, type PlayMode } from './player-settings.ts';
 import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, secondsLabel } from './timing.ts';
 import { PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
-import { animatedPreviewsFlightKey, currentPlayer, newId, playerStorage } from './players.ts';
+import { currentPlayer, newId, playerStorage } from './players.ts';
 
 const games = {
   grid: { tiles: ['7', '2', '5', '3', '8', '1', '9', '4', '6'], hint: 'Find 10s to lock in' },
@@ -42,28 +43,6 @@ const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'qu
 function firstGame() {
   const grade = currentPlayer()?.grade;
   return grade ? gradeSuggestions[grade].find((id) => lobbyGameIds.includes(id)) ?? lobbyGameIds[0] : lobbyGameIds[0];
-}
-
-function loadFlight() {
-  if (currentPlayer()?.grade) return { enabled: false, warning: '' };
-  return loadFlightPreference(readMostPlayedFlight);
-}
-
-function loadFlightPreference(read: () => boolean) {
-  try {
-    return { enabled: read(), warning: '' };
-  } catch {
-    return { enabled: false, warning: flightWarning };
-  }
-}
-
-function loadAnimatedPreviews() {
-  return loadFlightPreference(() => {
-    const saved = playerStorage().getItem(animatedPreviewsFlightKey);
-    if (saved === null || saved === 'off') return false;
-    if (saved === 'on') return true;
-    throw new Error('Invalid Animated game previews setting');
-  });
 }
 
 function loadSettings(): LobbySettings & { store: ReturnType<typeof playerSettings>; warning: string } {
@@ -161,7 +140,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   const settingsPlayer = useRef(currentPlayer()?.id);
   const settingsGrade = useRef(currentPlayer()?.grade);
   const [playing, setPlaying] = useState(false);
-  const [flight, setFlight] = useState(loadFlight);
+  const [flight, setFlight] = useState(loadMostPlayed);
   const [animatedPreviews, setAnimatedPreviews] = useState(loadAnimatedPreviews);
   const rounds = settings.rounds[game];
   const hasGameSettings = game !== 'missing' && game !== 'firstletter';
@@ -213,14 +192,15 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
     }
   }
 
-  function changeAnimatedPreviews(enabled: boolean) {
-    try {
-      playerStorage().setItem(animatedPreviewsFlightKey, enabled ? 'on' : 'off');
-      setAnimatedPreviews({ enabled, warning: '' });
-    } catch {
-      setAnimatedPreviews((previous) => ({ ...previous, warning: flightWarning }));
-    }
-  }
+  useEffect(() => {
+    const restorePreferences = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setFlight(loadMostPlayed());
+      setAnimatedPreviews(loadAnimatedPreviews());
+    };
+    window.addEventListener('pageshow', restorePreferences);
+    return () => window.removeEventListener('pageshow', restorePreferences);
+  }, []);
 
   useLayoutEffect(() => {
     onActiveGame(playing ? gameCatalog[game].slug : undefined);
@@ -296,7 +276,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
 
   function loadPlayerSettings() {
     reset();
-    setFlight(loadFlight());
+    setFlight(loadMostPlayed());
     setAnimatedPreviews(loadAnimatedPreviews());
     const player = currentPlayer();
     const samePlayer = settingsPlayer.current === player?.id;
@@ -466,8 +446,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
           <img className="training-brand-mark" src="./brand/trainyobrain-mark.svg" width="52" height="52" alt="" />
           <img className="training-brand-wordmark" src="./brand/trainyobrain-wordmark.svg" width="252" height="32" alt="" />
           <GameSoundToggle />
-          <LobbyMenu mostPlayed={grade ? undefined : flight.enabled} onMostPlayedChange={changeFlight}
-            animatedPreviews={animatedPreviews.enabled} onAnimatedPreviewsChange={changeAnimatedPreviews} />
+          <LobbyMenu />
         </div>
         <h2 id="training-lobby" ref={lobbyHeading} tabIndex={-1}>Better, Faster, <span>Smarter</span></h2>
         <PlayerBar onChange={loadPlayerSettings} message={playerMessage} />

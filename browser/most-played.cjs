@@ -38,9 +38,8 @@ function menu(page) {
 
 async function flightToggle(page) {
   await menu(page).click();
-  const toggle = page.getByRole('checkbox', { name: 'Most played' });
-  if (!await toggle.isVisible()) await page.getByText('Display options', { exact: true }).click();
-  return toggle;
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  return page.getByRole('checkbox', { name: 'Most played' });
 }
 
 async function checkMixedRow(browser, home, screenshots) {
@@ -116,10 +115,11 @@ async function checkMixedRow(browser, home, screenshots) {
         await last.waitFor();
         assert.deepEqual(await ids(mixed), first('missing', 'quicksum', 'grid', 'wordmix', 'bonds'));
         await menu(page).click();
-        await page.getByText('Display options', { exact: true }).click();
+        await page.getByRole('link', { name: 'Settings', exact: true }).click();
         assert(await page.getByRole('checkbox', { name: 'Animated game previews' }).isVisible());
         assert.equal(await page.getByRole('checkbox', { name: 'Most played' }).count(), 0);
-        await page.keyboard.press('Escape');
+        await page.goBack();
+        await last.waitFor();
         assert.deepEqual(await ids(mixed), first('missing', 'quicksum', 'grid', 'wordmix', 'bonds'));
         await mixed.locator('label[data-game=grid]').click();
         await openCustomize(page);
@@ -155,10 +155,9 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       assert.equal(await (await flightToggle(page)).isChecked(), true);
       assert.equal(await page.evaluate((key) => localStorage.getItem(key), mostPlayedFlightKey), null);
       if (width === 390) {
-        await page.locator('.training-home').screenshot({ path: path.join(screenshots, 'feature-flights-390.png') });
+        await page.locator('.settings-page').screenshot({ path: path.join(screenshots, 'feature-flights-390.png') });
       }
-      await page.keyboard.press('Escape');
-      assert(await menu(page).evaluate((button) => button === document.activeElement));
+      await page.goBack();
       await shelf.getByRole('heading', { name: 'Pick a game' }).waitFor();
       assert.deepEqual(await names(), order);
 
@@ -177,15 +176,17 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       await page.locator('.training-home').screenshot({ path: path.join(screenshots, `most-played-${width}.png`) });
 
       await (await flightToggle(page)).uncheck();
-      await page.keyboard.press('Escape');
+      await page.goBack();
+      await shelf.getByRole('heading', { name: 'Pick a game' }).waitFor();
       assert.deepEqual(await names(), order);
-      assert(await shelf.getByRole('radio', { name: gameCatalog[selected].name }).isChecked());
-      assert.equal(await page.locator('.game-hero').getAttribute('data-game'), selected);
+      await label.click();
       const dialog = await openCustomize(page);
       assert.equal(await dialog.getByRole('combobox', { name: 'Rounds' }).inputValue(), '2');
       await closeCustomize(page, 'Cancel');
       await page.reload();
       assert.equal(await (await flightToggle(page)).isChecked(), false);
+      await page.goBack();
+      await shelf.getByRole('heading', { name: 'Pick a game' }).waitFor();
       assert.deepEqual(await names(), order);
     } finally {
       await page.close();
@@ -245,22 +246,22 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       ],
     })), rosterKey);
     await page.reload();
+    await page.getByRole('heading', { name: 'Pick a game' }).waitFor();
     const adaToggle = await flightToggle(page);
     assert.equal(await adaToggle.isChecked(), true);
-    await page.getByRole('heading', { name: 'Pick a game' }).waitFor();
     await adaToggle.uncheck();
-    await page.keyboard.press('Escape');
+    await page.goBack();
     async function switchTo(name) {
       await page.locator('#player-toggle').click();
       await page.getByRole('list', { name: 'Players' }).getByRole('button', { name, exact: true }).click();
     }
     await switchTo('Bo');
     assert.equal(await (await flightToggle(page)).isChecked(), true);
-    await page.keyboard.press('Escape');
+    await page.goBack();
     await switchTo('Ada');
     assert.equal(await (await flightToggle(page)).isChecked(), false);
     await page.reload();
-    assert.equal(await (await flightToggle(page)).isChecked(), false);
+    assert.equal(await page.getByRole('checkbox', { name: 'Most played' }).isChecked(), false);
   } finally {
     await page.close();
   }

@@ -735,7 +735,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .lobby-menu-list :is(.lobby-menu-row, a):hover,
 .lobby-menu-list details[open] > summary { background: var(--tyb-page); }
 .lobby-menu-list :is(.lobby-menu-row, a):focus-visible,
-.lobby-flights label:has(input:focus-visible) { outline: 3px solid var(--tyb-lime); outline-offset: -3px; }
+.settings-preference:has(input:focus-visible) { outline: 3px solid var(--tyb-lime); outline-offset: -3px; }
 .lobby-menu-list summary::after { flex: none; margin-inline-end: 3px; }
 .lobby-menu-icon {
   display: grid;
@@ -750,15 +750,22 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .lobby-about p { margin: 0 0 8px; color: var(--tyb-muted); font-size: .9rem; }
 .lobby-about ul { margin: 0; padding: 0; list-style: none; }
 .lobby-about a { padding-inline: 6px; color: var(--tyb-lime); font-size: .9rem; }
-.lobby-menu-list > .lobby-menu-options { margin-block-start: 6px; padding-block-start: 6px; border-top: 1px solid var(--tyb-border); }
-.lobby-menu-options .lobby-menu-icon { color: var(--tyb-muted); background: color-mix(in srgb, var(--tyb-muted) 12%, transparent); }
-.lobby-flights label { cursor: pointer; }
-.lobby-flights input { flex: none; width: 20px; height: 20px; margin: 0 0 0 auto; accent-color: var(--tyb-lime); cursor: pointer; }
-.stats-page { grid-column: 1 / -1; min-width: 0; display: grid; gap: 16px; }
+:is(.stats-page, .settings-page) { grid-column: 1 / -1; min-width: 0; display: grid; gap: 16px; }
 .stats-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
 .stats-header h2 { margin: 0; font-size: clamp(1.5rem, 5vw, 2rem); }
 .stats-header .stats-player { margin-block: 0; }
-.stats-page .stats-link { padding-inline: 0; }
+:is(.stats-page, .settings-page) .stats-link { padding-inline: 0; }
+.settings-page fieldset {
+  min-width: 0; margin: 0; padding: 8px; border: 1px solid var(--tyb-border); border-radius: var(--tyb-radius-m);
+}
+.settings-page legend { padding-inline: 6px; font-weight: 750; }
+.settings-preference {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 44px; padding: 8px 10px; border-radius: var(--tyb-radius-s); font-weight: 750; cursor: pointer;
+}
+.settings-preference:hover { background: var(--tyb-page); }
+.settings-preference small { display: block; color: var(--tyb-muted); font-size: .875rem; font-weight: 400; }
+.settings-preference input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--tyb-lime); cursor: pointer; }
 .stats-note { margin: 6px 0 0; color: var(--tyb-muted); font-size: .9rem; }
 .stats-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; }
 .stats-filters label { flex: 1 1 205px; min-width: 0; max-width: 340px; display: grid; gap: 4px; font-weight: 750; }

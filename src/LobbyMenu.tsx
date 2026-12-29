@@ -18,12 +18,7 @@ function MenuIcon({ name }: { name: keyof typeof menuIcons }) {
   );
 }
 
-export function LobbyMenu({ mostPlayed, onMostPlayedChange, animatedPreviews, onAnimatedPreviewsChange }: {
-  mostPlayed?: boolean;
-  onMostPlayedChange: (enabled: boolean) => void;
-  animatedPreviews: boolean;
-  onAnimatedPreviewsChange: (enabled: boolean) => void;
-}) {
+export function LobbyMenu() {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -100,15 +95,7 @@ export function LobbyMenu({ mostPlayed, onMostPlayedChange, animatedPreviews, on
         <li><a className="lobby-menu-row" href="https://github.com/caltseng/trainyobrain/issues/new">
           <MenuIcon name="feedback" /><span>Feedback and requests</span>
         </a></li>
-        <li className="lobby-menu-options">
-          <details className="lobby-flights">
-            <summary className="lobby-menu-row"><MenuIcon name="settings" />Display options</summary>
-            {mostPlayed !== undefined && <label className="lobby-menu-row">Most played <input type="checkbox" checked={mostPlayed}
-              onChange={(event) => onMostPlayedChange(event.target.checked)} /></label>}
-            <label className="lobby-menu-row">Animated game previews <input type="checkbox" checked={animatedPreviews}
-              onChange={(event) => onAnimatedPreviewsChange(event.target.checked)} /></label>
-          </details>
-        </li>
+        <li><a className="lobby-menu-row" href="?view=settings" onClick={() => setOpen(false)}><MenuIcon name="settings" />Settings</a></li>
       </ul>
     </div>
   );

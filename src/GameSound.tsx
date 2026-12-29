@@ -122,13 +122,21 @@ export function GameSoundProvider({ children }: { children: ReactNode }) {
     else cancel();
   }
 
-  function reset() {
+  const reset = useCallback(() => {
     release();
     const next = readProfile().preferences.sound;
     soundOn.current = next;
     setEnabled(next);
     setWarning('');
-  }
+  }, [release]);
+
+  useEffect(() => {
+    const restoreSound = (event: PageTransitionEvent) => {
+      if (event.persisted) reset();
+    };
+    window.addEventListener('pageshow', restoreSound);
+    return () => window.removeEventListener('pageshow', restoreSound);
+  }, [reset]);
 
   return (
     <SoundContext.Provider value={{ enabled, warning, changeSound, prepare, play, cancel, release, reset }}>
