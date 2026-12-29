@@ -51,6 +51,8 @@ async function checkProgress(page, snapshots, width) {
   assert.equal(await page.locator('.stats-chart .gb-axis:visible').count(), 0, 'Recent runs has no floating scale labels');
   assert.equal(await chart.locator('.gb-track:visible').count(), 3, 'Recent runs still shows the bars');
   assert.deepEqual(await chart.locator('.gb-display').allTextContents(), ['2 s', '2.2 s', '1.5 s']);
+  assert.equal(await page.getByText(/Scroll to see more/).count(), 0, 'short histories need no scroll hint');
+  assert(await page.locator('.stats-chart-viewport').evaluate((el) => el.scrollHeight === el.clientHeight));
   const oldest = chart.getByRole('button', { name: /#1.*1\.5 s/ });
   await targetSize(oldest);
   if (width < 500) await oldest.tap();
@@ -93,6 +95,79 @@ async function checkProgress(page, snapshots, width) {
   assert.equal(await settings.count(), 0, 'no settings are fabricated for an unplayed game');
   assert.equal(await selected.count(), 0);
   await fits();
+}
+
+async function checkLongHistory(page, screenshots, width) {
+  const recent = Array.from({ length: 8 }, (_, index) => {
+    const number = 8 - index;
+    return run(number, compare, [number * 250, number * 750]);
+  });
+  const history = { categories: { [compare]: stats(500, 250, ...recent.map(({ times }) => (times[0] + times[1]) / 2)) }, recent };
+  await page.evaluate(({ statsKey, history }) => localStorage.setItem(statsKey, JSON.stringify(history)), { statsKey, history });
+  await page.reload();
+  const viewport = page.getByRole('region', { name: 'Recent runs' });
+  const heading = page.getByRole('heading', { name: 'Recent runs', exact: true });
+  const selected = page.getByRole('region', { name: 'Selected run' });
+  const buttons = viewport.getByRole('button');
+  await heading.waitFor();
+  await page.getByText('8 runs · Scroll to see more', { exact: true }).waitFor();
+  assert.equal(await viewport.getByRole('table', { name: 'Recent runs' }).count(), 1, 'the table retains its accessible name');
+  assert.equal(await buttons.count(), 8);
+  const layout = await viewport.evaluate((el) => {
+    const bounds = el.getBoundingClientRect();
+    const visible = [...el.querySelectorAll('tbody tr')].filter((row) => row.getBoundingClientRect().bottom <= bounds.bottom + 1);
+    return {
+      rows: visible.length, vertical: el.scrollHeight > el.clientHeight,
+      horizontal: el.scrollWidth > el.clientWidth, overflow: getComputedStyle(el).overflowY,
+    };
+  });
+  assert.deepEqual(layout, { rows: 4, vertical: true, horizontal: false, overflow: 'auto' }, `four whole rows fit at ${width}px`);
+  assert.deepEqual(await viewport.locator('.gb-fill').evaluateAll((fills) => fills.map((el) => [
+    getComputedStyle(el).backgroundColor, Number(el.style.getPropertyValue('--gb-fraction')),
+  ])), [
+    ['rgb(105, 234, 255)', 1], ['rgb(218, 199, 255)', .875], ['rgb(255, 185, 216)', .75],
+    ['rgb(105, 234, 255)', .625], ['rgb(218, 199, 255)', .5], ['rgb(255, 185, 216)', .375],
+    ['rgb(105, 234, 255)', .25], ['rgb(218, 199, 255)', .125],
+  ]);
+  assert.deepEqual(await viewport.locator('.gb-display').allTextContents(), ['4 s', '3.5 s', '3 s', '2.5 s', '2 s', '1.5 s', '1 s', '0.5 s']);
+  await page.screenshot({ path: path.join(screenshots, `stats-long-${width}.png`), fullPage: true });
+  const oldest = buttons.last();
+  if (width < 500) {
+    await viewport.scrollIntoViewIfNeeded();
+    const { x, y, width: listWidth, height } = await viewport.boundingBox();
+    const client = await page.context().newCDPSession(page);
+    const point = { x: Math.round(x + listWidth / 2), y: Math.round(y + height - 20) };
+    try {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+      for (let offset = 40; offset <= 320; offset += 40) {
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchMove', touchPoints: [{ x: point.x, y: point.y - offset }],
+        });
+      }
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+      await client.detach();
+    }
+    await page.waitForFunction(() => document.querySelector('.stats-chart-viewport').scrollTop > 200, null, { timeout: 5000 });
+    await oldest.tap();
+  } else {
+    await viewport.hover();
+    await page.mouse.wheel(0, 160);
+    await page.waitForFunction(() => document.querySelector('.stats-chart-viewport').scrollTop > 0);
+    await viewport.focus();
+    for (let index = 0; index < 8; index++) await page.keyboard.press('Tab');
+    assert(await oldest.evaluate((el) => el === document.activeElement && el.matches(':focus-visible')
+      && getComputedStyle(el).outlineStyle === 'solid'), 'tabbing reaches a visibly focused older run');
+    await page.keyboard.press('Enter');
+  }
+  assert(await viewport.evaluate((el) => el.scrollTop > 0
+    && !el.contains(document.getElementById('stats-chart-heading')) && !el.contains(document.querySelector('.stats-run'))));
+  assert.equal(await oldest.getAttribute('aria-current'), 'true');
+  assert.equal(await oldest.evaluate((el) => getComputedStyle(el).borderTopColor), 'rgb(205, 255, 100)');
+  assert.equal(await buttons.first().getAttribute('aria-current'), null);
+  assert.equal(await selected.locator('time').getAttribute('datetime'), new Date(day + 86400000).toISOString());
+  assert.deepEqual(await selected.locator('dd').allTextContents(), ['2', '0.5 s', '0.25 s', '1 s']);
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'long history does not create page overflow');
 }
 
 module.exports = async function checkStatsReset(browser, base, screenshots) {
@@ -215,6 +290,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       } finally {
         await freshPage.close();
       }
+      await checkLongHistory(page, screenshots, width);
     } finally {
       await context.close();
     }
