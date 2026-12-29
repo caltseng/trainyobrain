@@ -104,7 +104,7 @@ When you keep earlier guest data, some older saves include difficulty settings e
 
 **Most played** is on by default for guests and General profiles. After three play sessions in the past 28 days, it reorders the full game picker for that player. A finished Arcade run counts once; in Practice, only the first solved puzzle per visit counts. Turn it off under **Settings → Display options**. It doesn't replace grade suggestions.
 
-The lobby shows still game artwork by default. Turn on **Animated game previews** under **Settings → Display options** to see the selected game's artwork demonstrate a move once, without sound. Reduced-motion settings keep the still artwork. The choice is saved in this browser for the current player and does not affect **How to play**.
+By default, the selected game's lobby artwork demonstrates a move once, without sound. Turn off **Animated game previews** under **Settings → Display options** to keep the artwork still. Reduced-motion settings always keep the artwork still. The choice is saved in this browser for the current player and does not affect **How to play**.
 
 ## Replay and track progress
 

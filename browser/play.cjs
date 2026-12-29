@@ -241,9 +241,14 @@ async function checkGameRules(browser, base, screenshots) {
         assert.equal(await preview.count(), 0);
         await assertFits(page, 'static lobby artwork');
       };
-      await assertStaticHero(['1', '+', '4', '?']);
+      if (touch) await assertStaticHero(['1', '+', '4', '?']);
+      else {
+        await preview.waitFor();
+        await assertFits(page, 'default animated lobby artwork');
+      }
+      const savedPreviews = () => page.evaluate(() => localStorage.getItem('trainyobrain.animated-previews-flight.v1'));
+      assert.equal(await savedPreviews(), null, 'loading the default does not save a preference');
       assert.deepEqual(requestedDemos, [], 'default lobby does not request gameplay media');
-      await page.screenshot({ path: path.join(screenshots, `hero-static-${width}.png`) });
       const menu = page.getByRole('button', { name: 'Menu', exact: true });
       const settings = page.getByRole('link', { name: 'Settings', exact: true });
       const preference = page.getByRole('checkbox', { name: 'Animated game previews' });
@@ -264,11 +269,15 @@ async function checkGameRules(browser, base, screenshots) {
         assert.equal(await preference.isChecked(), !wasEnabled);
         await page.goBack();
       };
-      await togglePreviews(false);
-      if (touch) await assertStaticHero(['1', '+', '4', '?']);
-      else await preview.waitFor();
-      assert.deepEqual(requestedDemos, [], 'the animated lobby does not request gameplay recordings');
+      await togglePreviews(true);
+      await assertStaticHero(['1', '+', '4', '?']);
       await page.reload();
+      await assertStaticHero(['1', '+', '4', '?']);
+      assert.equal(await savedPreviews(), 'off');
+      await page.screenshot({ path: path.join(screenshots, `hero-static-${width}.png`) });
+      await togglePreviews(false);
+      await page.reload();
+      assert.equal(await savedPreviews(), 'on');
       if (touch) await assertStaticHero(['1', '+', '4', '?']);
       else await preview.waitFor();
       if (touch) await page.emulateMedia({ reducedMotion: 'no-preference' });
