@@ -16,8 +16,8 @@ export function loadMostPlayed() {
 export function loadAnimatedPreviews() {
   return loadPreference(() => {
     const saved = playerStorage().getItem(animatedPreviewsFlightKey);
-    if (saved === null || saved === 'off') return false;
-    if (saved === 'on') return true;
+    if (saved === null || saved === 'on') return true;
+    if (saved === 'off') return false;
     throw new Error('Invalid Animated game previews setting');
   });
 }

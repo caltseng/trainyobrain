@@ -21,7 +21,7 @@ module.exports = async function checkSettings(browser, home, screenshots) {
       assert(await page.locator('#game-guides').isHidden());
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
       assert(await mostPlayed.isChecked());
-      assert.equal(await previews.isChecked(), false);
+      assert(await previews.isChecked());
       for (const preference of [sound, mostPlayed, previews]) {
         assert((await preference.locator('..').boundingBox()).height >= 44);
       }
@@ -33,12 +33,12 @@ module.exports = async function checkSettings(browser, home, screenshots) {
       await sound.check();
       if (hasTouch) await mostPlayed.locator('..').tap({ position: { x: 12, y: 22 } });
       else await mostPlayed.uncheck();
-      await previews.check();
+      await previews.uncheck();
       await page.reload();
       await settings.waitFor();
       assert(await sound.isChecked());
       assert.equal(await mostPlayed.isChecked(), false);
-      assert(await previews.isChecked());
+      assert.equal(await previews.isChecked(), false);
       await back.click();
       await quickSound.waitFor();
       assert(await quickSound.isChecked());

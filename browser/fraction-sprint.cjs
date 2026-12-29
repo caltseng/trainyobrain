@@ -27,7 +27,13 @@ module.exports = async function checkFractionSprint(browser, home, screenshots) 
       await page.addInitScript(() => { Math.random = () => .1; });
       await page.goto(home);
       await activate(page.getByRole('radio', { name: 'Fraction Sprint', exact: true }).locator('..'));
-      assert.equal(await page.locator('.game-hero .living-artwork').count(), 0, 'hero animation defaults off');
+      const hero = page.locator('.game-hero');
+      if (touch) {
+        await hero.locator('.game-hero-preview .game-art').waitFor();
+        assert.equal(await hero.locator('.living-artwork').count(), 0, 'reduced motion keeps the hero still');
+      } else {
+        await hero.locator('.living-artwork .fraction-expression').waitFor();
+      }
       for (const level of ['Easy', 'Medium', 'Hard']) {
         assert.equal(await difficulty().getByRole('radio', { name: new RegExp(`^${level}`) }).count(), 1);
       }
