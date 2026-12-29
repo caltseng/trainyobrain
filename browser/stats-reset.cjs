@@ -48,6 +48,8 @@ async function checkProgress(page, snapshots, width) {
   assert.equal(await metric('Runs').textContent(), '3');
   assert.equal(await page.getByRole('heading', { name: 'Arcade Stats', exact: true }).count(), 1);
   assert(await chart.evaluate((table) => table.compareDocumentPosition(document.querySelector('.stats-run')) & Node.DOCUMENT_POSITION_FOLLOWING));
+  assert.equal(await page.locator('.stats-chart .gb-axis:visible').count(), 0, 'Recent runs has no floating scale labels');
+  assert.equal(await chart.locator('.gb-track:visible').count(), 3, 'Recent runs still shows the bars');
   assert.deepEqual(await chart.locator('.gb-display').allTextContents(), ['2 s', '2.2 s', '1.5 s']);
   const oldest = chart.getByRole('button', { name: /#1.*1\.5 s/ });
   await targetSize(oldest);
