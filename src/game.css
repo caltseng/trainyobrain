@@ -842,6 +842,16 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .stats-day-runs { display: grid; gap: 8px; list-style: none; padding: 0; margin: 12px 0 0; }
 .stats-day-runs li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .stats-day-runs li > div { min-width: 0; overflow-wrap: anywhere; }
+.stats-day-nav { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.stats-day-nav label { flex: 1 1 11rem; min-width: 0; display: grid; gap: 4px; font-weight: 750; }
+.game .stats-day-nav input {
+  width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 4px 10px; border: 1px solid var(--tyb-border);
+  border-radius: var(--tyb-radius-s); background: var(--tyb-surface); color: inherit; font: inherit;
+}
+.game .stats-day-nav button { flex: 1 1 8rem; min-height: 44px; }
+.stats-day-nav button:disabled { opacity: .55; cursor: not-allowed; }
+.stats-day-empty { margin: 0; padding: 12px; border: 1px dashed var(--tyb-border); border-radius: var(--tyb-radius-s); }
+.game .stats-days-button { min-height: 44px; align-self: end; }
 .stats-score { color: var(--tyb-lime); font-weight: 750; }
 .stats-retry { color: #ffe0a3; font-weight: 750; }
 .stats-detail { align-items: start; }

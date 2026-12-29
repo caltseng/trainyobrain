@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { arcadeStatsKey, bestSavedScore, loadArcadeHistory, recentRunLimit, recordedDayStreak, resetArcadeHistory, saveArcadeRun, summarizeArcadeRuns, usualTime } from '../src/arcade-stats.ts';
+import {
+  arcadeStatsKey, bestSavedScore, dayParam, loadArcadeHistory, localDay, missingSavedRuns, neighborDays, parseDayParam, recentRunLimit,
+  recordedDays, recordedDayStreak, resetArcadeHistory, saveArcadeRun, savedRuns, summarizeArcadeRuns, usualTime,
+} from '../src/arcade-stats.ts';
+import { arcadeArchiveKey } from '../src/players.ts';
 import { suggestPractice } from '../src/practice-suggestion.ts';
 
 function storage() {
@@ -276,4 +280,84 @@ test('reset serializes with saves, and storage or locking failures preserve save
   release();
   await Promise.all([pendingSave, reset]);
   assert.deepEqual(loadArcadeHistory(disk).history, { categories: {}, recent: [] });
+});
+
+test('day parameters round-trip local calendar days and reject impossible dates', () => {
+  const priorTimezone = process.env.TZ;
+  process.env.TZ = 'America/Los_Angeles';
+  try {
+    const lateNight = localDay(Date.parse('2026-03-07T23:59:00-08:00'));
+    assert.equal(dayParam(lateNight), '2026-03-07', 'late evening stays on its local date even though UTC has moved on');
+    assert.equal(dayParam(localDay(Date.parse('2026-03-08T00:00:00-08:00'))), '2026-03-08');
+    assert.equal(parseDayParam('2026-03-07'), lateNight);
+    for (const invalid of [null, '', '2026-02-30', '2026-3-7', '2026-03-07T00:00', 'today']) assert.equal(parseDayParam(invalid), null);
+    const days = recordedDays([run(3, [1]), run(1, [1]), run(3, [1]), run(7, [1])].map((saved, index) => ({ ...saved, id: String(index) })));
+    assert.equal(days.length, 3);
+    assert.deepEqual(neighborDays(days, days[1]), { previous: days[0], next: days[2] });
+    assert.deepEqual(neighborDays(days, days[1] + 1), { previous: days[1], next: days[2] }, 'an empty day still finds its neighbors');
+    assert.deepEqual(neighborDays(days, days[0]), { previous: undefined, next: days[1] });
+  } finally {
+    if (priorTimezone === undefined) delete process.env.TZ;
+    else process.env.TZ = priorTimezone;
+  }
+});
+
+test('runs trimmed from recent history stay available once for daily pages', async () => {
+  const disk = storage();
+  const total = recentRunLimit + 5;
+  for (let i = 1; i <= total; i++) {
+    const saved = { ...run(i, [1000]), firstTries: [true], answers: [[{ prompt: `${i}`, submitted: `${i}` }]] };
+    assert.equal((await saveArcadeRun(saved, disk, immediateLock)).warning, '');
+  }
+  await saveArcadeRun(run(2, [1000]), disk, immediateLock);
+  const loaded = loadArcadeHistory(disk);
+  assert.equal(loaded.history.recent.length, recentRunLimit, 'older builds still see the same recent window');
+  assert.equal(loaded.archived.length, 5);
+  const all = savedRuns(loaded);
+  assert.equal(all.length, total);
+  assert.equal(new Set(all.map(({ id }) => id)).size, total);
+  assert.deepEqual(all.at(-1).answers, [[{ prompt: '1', submitted: '1' }]]);
+  assert.equal(missingSavedRuns(loaded.history.categories, all), false);
+  assert.equal(missingSavedRuns(loaded.history.categories, loaded.history.recent), true);
+});
+
+test('archived runs stay player-scoped, reset with stats and hide after an older build resets', async () => {
+  const disk = storage();
+  for (let i = 1; i <= recentRunLimit + 2; i++) await saveArcadeRun(run(i, [1000]), disk, immediateLock);
+  assert.equal(loadArcadeHistory(disk).archived.length, 2);
+  const other = storage();
+  assert.deepEqual(loadArcadeHistory(other).archived, []);
+
+  const archive = disk.getItem(arcadeArchiveKey);
+  disk.setItem(arcadeStatsKey, JSON.stringify({ categories: {}, recent: [] }));
+  assert.deepEqual(loadArcadeHistory(disk).archived, [], 'an older build reset leaves the archive but hides it');
+  await saveArcadeRun(run(100, [1000]), disk, immediateLock);
+  assert.deepEqual(loadArcadeHistory(disk).archived, [], 'new play after that reset does not resurface older runs');
+  assert.equal(disk.getItem(arcadeArchiveKey), archive);
+
+  assert.deepEqual(await resetArcadeHistory(disk, immediateLock), { warning: '' });
+  assert.deepEqual(JSON.parse(disk.getItem(arcadeArchiveKey)), { runs: [] });
+  const untouched = storage();
+  await resetArcadeHistory(untouched, immediateLock);
+  assert.equal(untouched.getItem(arcadeArchiveKey), null, 'reset creates no archive');
+});
+
+test('archive failures keep the new run and warn without discarding unreadable archives', async () => {
+  const disk = storage();
+  for (let i = 1; i <= recentRunLimit; i++) await saveArcadeRun(run(i, [1000]), disk, immediateLock);
+  const full = { getItem: disk.getItem, setItem: (key, value) => {
+    if (key === arcadeArchiveKey) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    disk.setItem(key, value);
+  } };
+  const saved = await saveArcadeRun(run(recentRunLimit + 1, [1000]), full, immediateLock);
+  assert.match(saved.warning, /could not be kept for daily stats/);
+  assert.equal(loadArcadeHistory(disk).history.recent[0].id, run(recentRunLimit + 1, [1000]).id);
+
+  disk.setItem(arcadeArchiveKey, '{"runs":[{"id":"broken"}]}');
+  assert.match((await saveArcadeRun(run(recentRunLimit + 2, [1000]), disk, immediateLock)).warning, /daily stats/);
+  assert.equal(disk.getItem(arcadeArchiveKey), '{"runs":[{"id":"broken"}]}');
+  const loaded = loadArcadeHistory(disk);
+  assert.equal(loaded.warning, '');
+  assert.ok(loaded.archiveWarning);
+  assert.equal(loaded.history.recent.length, recentRunLimit);
 });

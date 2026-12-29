@@ -3,8 +3,8 @@ import { countFirstTries, describeCategory, gameCatalog, summarizeArcadeRuns, ty
 import { suggestPractice } from './practice-suggestion.ts';
 import { DayButton, FirstTryChart, ProgressMetrics } from './StatsProgress.tsx';
 
-export function MyProgress({ runs, allGames, initialRunId, playerId, chooseRun, openRun, openDay }: {
-  runs: ArcadeRun[]; allGames: boolean; initialRunId: string | null; playerId: string;
+export function MyProgress({ runs, allGames, numbers, initialRunId, playerId, chooseRun, openRun, openDay }: {
+  runs: ArcadeRun[]; allGames: boolean; numbers: ReadonlyMap<string, number>; initialRunId: string | null; playerId: string;
   chooseRun: (id: string) => void;
   openRun: (run: ArcadeRun, opener: HTMLButtonElement) => void;
   openDay: (date: number, opener: HTMLButtonElement) => void;
@@ -21,8 +21,7 @@ export function MyProgress({ runs, allGames, initialRunId, playerId, chooseRun, 
   const correct = firstTries && countFirstTries(firstTries);
   const description = describeCategory(selected.category);
   const suggestion = suggestPractice(selected);
-  const selectedNumber = runs.slice(0, runs.indexOf(selected) + 1)
-    .filter(({ category }) => describeCategory(category)?.game === description?.game).length;
+  const selectedNumber = numbers.get(selected.id);
   const older = runs.filter((run) => run.category === selected.category && run.date < selected.date && run.firstTries);
   const previous = summarizeArcadeRuns(older);
   const previousAccuracy = previous.recorded ? previous.firstTry / previous.recorded : undefined;

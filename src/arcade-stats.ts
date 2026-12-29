@@ -2,7 +2,7 @@ import { validArcadeRounds } from './arcade.ts';
 import { levels, modes } from './board.ts';
 import { isKey, isObject } from './guards.ts';
 import { validBondSettings } from './number-bonds.ts';
-import { fractionStatsKey, picturePickStatsKey, playerStorage } from './players.ts';
+import { arcadeArchiveKey, fractionStatsKey, picturePickStatsKey, playerStorage } from './players.ts';
 import { picturePickCategory } from './picture-pick.ts';
 import { addendCounts, validQuicksumMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode } from './ten-frame.ts';
@@ -173,11 +173,41 @@ function readHistory(storage: ReadStorage, key: string): ArcadeHistory {
     }
     if (value.recent.every((run) => Object.hasOwn(categories, run.category))
       && new Set(value.recent.map((run) => run.id)).size === value.recent.length) {
-      return { categories, recent: value.recent.map(({ answers, ...run }) =>
-        validAnswers(answers, run.times.length) ? { ...run, answers } : run) };
+      return { categories, recent: value.recent.map(withValidAnswers) };
     }
   }
   throw new Error('Invalid arcade history');
+}
+
+function withValidAnswers({ answers, ...run }: Omit<ArcadeRun, 'answers'> & { answers?: unknown }): ArcadeRun {
+  return validAnswers(answers, run.times.length) ? { ...run, answers } : run;
+}
+
+// Runs trimmed from a recent-history key are kept here so daily pages can still show them.
+// Older builds neither read nor write this key, so their own saves and trims stay unchanged.
+function readArchive(storage: ReadStorage): ArcadeRun[] {
+  const raw = storage.getItem(arcadeArchiveKey);
+  if (raw === null) return [];
+  const value: unknown = JSON.parse(raw);
+  if (isObject(value) && Array.isArray(value.runs) && value.runs.every(validRun)) {
+    const seen = new Set<string>();
+    return value.runs.filter(({ id }) => !seen.has(id) && seen.add(id)).map(withValidAnswers);
+  }
+  throw new Error('Invalid arcade archive');
+}
+
+// An archived run only counts while its settings' saved count still covers it, so a reset made by an
+// older build, which cannot clear the archive, hides pre-reset runs instead of mixing them back in.
+function visibleArchive(archive: readonly ArcadeRun[], history: ArcadeHistory) {
+  const ids = new Set(history.recent.map(({ id }) => id));
+  const room = new Map<string, number>();
+  for (const [category, { count }] of Object.entries(history.categories)) room.set(category, count);
+  for (const { category } of history.recent) room.set(category, (room.get(category) ?? 0) - 1);
+  return archive.filter(({ id }) => !ids.has(id)).sort((a, b) => b.date - a.date).filter(({ category }) => {
+    const left = room.get(category) ?? 0;
+    room.set(category, left - 1);
+    return left > 0;
+  });
 }
 
 export function averageTime(times: readonly number[]) {
@@ -266,10 +296,52 @@ export function loadArcadeHistory(storage?: ReadStorage) {
       categories: Object.assign({ ...original.categories }, ...extra.map(({ categories }) => categories)),
       recent,
     };
-    return { history, warning: '' };
+    let archived: ArcadeRun[] = [];
+    let archiveWarning = '';
+    try {
+      archived = visibleArchive(readArchive(target), history);
+    } catch {
+      archiveWarning = 'Some older daily stats could not be loaded.';
+    }
+    return { history, archived, archiveWarning, warning: '' };
   } catch {
-    return { history: null, warning: 'Arcade stats are unavailable in this browser.' };
+    return { history: null, archived: [], archiveWarning: '', warning: 'Arcade stats are unavailable in this browser.' };
   }
+}
+
+// Recent and archived runs together, newest first.
+export function savedRuns({ history, archived }: Pick<ReturnType<typeof loadArcadeHistory>, 'history' | 'archived'>) {
+  return history ? [...history.recent, ...archived].sort((a, b) => b.date - a.date) : [];
+}
+
+// Whether saved counts include runs that are no longer kept in any history, so day pages can be incomplete.
+export function missingSavedRuns(categories: Readonly<Record<string, { count: number }>>, runs: readonly ArcadeRun[]) {
+  const kept = new Map<string, number>();
+  for (const { category } of runs) kept.set(category, (kept.get(category) ?? 0) + 1);
+  return Object.entries(categories).some(([category, { count }]) => count > (kept.get(category) ?? 0));
+}
+
+const dayMs = 86_400_000;
+
+// `localDay` numbers each local calendar day; its ISO form is the `day` parameter of a Stats URL.
+export function dayParam(day: number) {
+  return new Date(day * dayMs).toISOString().slice(0, 10);
+}
+
+export function parseDayParam(value: string | null) {
+  const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  const [year, month, date] = match.slice(1).map(Number);
+  const time = Date.UTC(year, month - 1, date);
+  return dayParam(time / dayMs) === value ? time / dayMs : null;
+}
+
+export function recordedDays(runs: readonly ArcadeRun[]) {
+  return [...new Set(runs.map(({ date }) => localDay(date)))].sort((a, b) => a - b);
+}
+
+export function neighborDays(days: readonly number[], day: number) {
+  return { previous: days.filter((candidate) => candidate < day).at(-1), next: days.find((candidate) => candidate > day) };
 }
 
 export async function resetArcadeHistory(
@@ -285,6 +357,7 @@ export async function resetArcadeHistory(
       for (const key of historyKeys.slice(1)) {
         if (target.getItem(key) !== null) target.setItem(key, empty);
       }
+      if (target.getItem(arcadeArchiveKey) !== null) target.setItem(arcadeArchiveKey, JSON.stringify({ runs: [] }));
       return { warning: '' };
     });
   } catch {
@@ -309,6 +382,13 @@ export async function saveArcadeRun(
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
       const { categories, recent } = readHistory(target, key);
       if (recent.some(({ id }) => id === run.id)) return { best: false, warning: '' };
+      let archive: ArcadeRun[] | null = null;
+      try {
+        archive = readArchive(target);
+      } catch {
+        // An unreadable archive is left as it is; the run itself can still be saved.
+      }
+      if (archive?.some(({ id }) => id === run.id)) return { best: false, warning: '' };
 
       const previous = categories[run.category];
       const average = averageTime(run.times);
@@ -318,9 +398,22 @@ export async function saveArcadeRun(
         fastestQuestion: Math.min(previous?.fastestQuestion ?? Infinity, ...run.times),
         recentAverages: [...(previous?.recentAverages ?? []), average].slice(-usualRunLimit),
       };
-      target.setItem(key, JSON.stringify({ categories, recent: [reviewMissing ? timedRun : run, ...recent].slice(0, recentRunLimit) }));
+      const kept = [reviewMissing ? timedRun : run, ...recent];
+      const trimmed = kept.slice(recentRunLimit);
+      let archiveFailed = false;
+      if (trimmed.length) {
+        try {
+          if (!archive) throw new Error('Unreadable arcade archive');
+          const ids = new Set(archive.map(({ id }) => id));
+          target.setItem(arcadeArchiveKey, JSON.stringify({ runs: [...archive, ...trimmed.filter(({ id }) => !ids.has(id))] }));
+        } catch {
+          archiveFailed = true;
+        }
+      }
+      target.setItem(key, JSON.stringify({ categories, recent: kept.slice(0, recentRunLimit) }));
       return { best: previous !== undefined && average < previous.bestAverage,
-        warning: reviewMissing ? 'Arcade times were saved, but answer review is unavailable for this run.' : '' };
+        warning: archiveFailed ? 'Arcade times were saved, but an older run could not be kept for daily stats.'
+          : reviewMissing ? 'Arcade times were saved, but answer review is unavailable for this run.' : '' };
     });
   } catch {
     return { best: false, warning: 'This browser could not save your arcade run.' };

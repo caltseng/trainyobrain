@@ -154,6 +154,44 @@ async function checkStatsProgress(browser, base, screenshots) {
       await page.screenshot({ path: path.join(screenshots, `stats-day-kids-${width}.png`), fullPage: true });
       await day.getByRole('button', { name: 'Close day', exact: true }).click();
       assert.equal(await date.evaluate((el) => el === document.activeElement), true);
+      assert.equal(new URL(page.url()).searchParams.get('day'), null, 'closing the day removes it from the URL');
+      await date.click();
+      await day.waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('day'), '2026-12-24', 'each day has its own link');
+      const later = page.getByRole('region', { name: 'Games on December 25, 2026', exact: true });
+      await day.getByRole('navigation', { name: 'Days with games' })
+        .getByRole('button', { name: 'Later day with games: December 25, 2026', exact: true }).click();
+      await later.waitFor();
+      await page.waitForFunction(() => document.activeElement?.id === 'stats-day-heading');
+      assert.deepEqual(await later.locator(':scope > .stats-times dd').allTextContents(), ['1', '1', '0/1'],
+        'a local midnight run starts the next day');
+      await page.reload();
+      await later.waitFor();
+      assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), {
+        view: 'stats', game: 'quicksum', run: 'a'.repeat(32), day: '2026-12-25', player: 'guest',
+      });
+      await page.goBack();
+      await day.waitFor();
+      await page.goForward();
+      await later.waitFor();
+      await later.getByLabel('Pick a date').fill('2026-12-20');
+      const empty = page.getByRole('region', { name: 'Games on December 20, 2026', exact: true });
+      await empty.getByText('No saved games for Guest on December 20, 2026.', { exact: true }).waitFor();
+      assert.equal(await empty.locator('.stats-times').count(), 0, 'an empty day shows no invented totals');
+      assert.equal(await empty.getByRole('button', { name: 'No earlier day with games', exact: true }).isDisabled(), true);
+      const earliest = page.getByRole('region', { name: 'Games on December 23, 2026', exact: true });
+      await empty.getByRole('button', { name: 'Later day with games: December 23, 2026', exact: true }).click();
+      await earliest.waitFor();
+      assert.deepEqual(await earliest.locator(':scope > .stats-times dd').allTextContents(), ['1', '1', '1/1']);
+      await page.goBack();
+      await empty.waitFor();
+      await empty.getByRole('button', { name: 'Close day', exact: true }).click();
+      await page.getByRole('button', { name: 'Games by day', exact: true }).click();
+      await later.waitFor();
+      assert.equal(await later.getByRole('button', { name: 'No later day with games', exact: true }).isDisabled(), true,
+        'Games by day opens the latest recorded day');
+      await later.getByRole('button', { name: 'Close day', exact: true }).click();
+      await page.getByRole('button', { name: 'Games by day', exact: true }).waitFor();
       await chart.locator('.stats-date').last().click();
       await day.waitFor();
       await day.getByRole('button', { name: 'Close day', exact: true }).click();
@@ -174,6 +212,31 @@ async function checkStatsProgress(browser, base, screenshots) {
       await page.getByRole('button', { name: 'Back to Stats', exact: true }).click();
       await day.getByRole('button', { name: 'Close day', exact: true }).click();
       assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), dailyBefore, 'date drill-down is read-only');
+
+      await page.evaluate(({ statsKey, category }) => {
+        const history = JSON.parse(localStorage.getItem(statsKey));
+        history.categories[category].count++;
+        history.categories[category].recentAverages.unshift(2000);
+        localStorage.setItem(statsKey, JSON.stringify(history));
+        localStorage.setItem('trainyobrain.arcade-archive.v1', JSON.stringify({ runs: [
+          { id: '9'.repeat(32), date: Date.UTC(2026, 11, 10, 20), category, times: [1500, 2500], firstTries: [true, true] },
+        ] }));
+      }, { statsKey, category });
+      await page.goto(`${home}?view=stats&game=quicksum&run=${'a'.repeat(32)}&audience=grownups&day=2026-12-10`);
+      const archivedDay = page.getByRole('region', { name: 'Games on December 10, 2026', exact: true });
+      await archivedDay.waitFor();
+      assert.deepEqual((await archivedDay.locator(':scope > .stats-times dd').allTextContents()).slice(0, 3), ['1', '2', '2/2'],
+        'runs beyond the recent-history window stay on their day');
+      await archivedDay.getByRole('button', { name: 'Review Quicksum game #1', exact: true }).click();
+      await page.getByRole('heading', { name: 'More Stats: Run #1', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Back to Stats', exact: true }).click();
+      await archivedDay.waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('day'), '2026-12-10', 'run detail returns to its day');
+      await page.evaluate(() => localStorage.removeItem('trainyobrain.arcade-archive.v1'));
+      await page.reload();
+      await archivedDay.getByText('No saved games for Guest on December 10, 2026.', { exact: true }).waitFor();
+      await archivedDay.getByText(/Some older games are no longer saved/).waitFor();
+      await archivedDay.getByRole('button', { name: 'Close day', exact: true }).click();
       await page.getByRole('link', { name: /My progress/ }).click();
 
       await page.evaluate(({ statsKey, sampleHistory }) => {
@@ -234,7 +297,10 @@ async function checkStatsProgress(browser, base, screenshots) {
         assert.equal(await page.locator('.stats-day > .stats-times dd').first().textContent(), '1',
           'daily history belongs only to the selected player');
         await page.getByRole('button', { name: 'Previous player' }).click();
-        assert.equal(await page.locator('.stats-day').count(), 0, 'changing player closes the previous player day');
+        assert.match(await page.locator('.stats-day-empty').textContent(), /^No saved games for Rocket on /,
+          'changing player keeps the date but shows only that player\'s games');
+        assert.equal(new URL(page.url()).searchParams.get('player'), 'a'.repeat(32));
+        await page.getByRole('button', { name: 'Close day', exact: true }).click();
         await page.getByRole('button', { name: 'Next player' }).click();
         await page.getByRole('link', { name: /Grown-up stats/ }).click();
         assert.equal(await page.locator('#stats-player-name').textContent(), 'Tiger');

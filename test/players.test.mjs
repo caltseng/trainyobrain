@@ -9,6 +9,7 @@ import { defaultWordMixMaximum } from '../src/wordmix.ts';
 import { cannotLoad, cannotSave } from '../src/storage-warnings.ts';
 import {
   addPlayer,
+  arcadeArchiveKey,
   changePlayerLook,
   choosePlayer,
   cleanName,
@@ -378,18 +379,21 @@ test('renaming keeps a player\'s data and two players may share a name', () => {
 });
 
 test('removing a player erases only that player\'s data', () => {
-  const disk = fresh({ [statsKey]: 'earlier', [gridKey]: 'earlier grid' });
+  const disk = fresh({ [statsKey]: 'earlier', [gridKey]: 'earlier grid', [arcadeArchiveKey]: 'earlier archive' });
   const ada = addPlayer('Ada', true, disk);
   const bo = addPlayer('Bo', false, disk);
   playerStorage(disk).setItem(statsKey, 'bo');
+  playerStorage(disk).setItem(arcadeArchiveKey, 'bo archive');
   const removed = removePlayer(bo.player.id, disk);
   assert.equal(removed.ok, true);
   assert.equal(currentPlayer().id, ada.player.id, 'the tab falls back to a remaining player');
   assert.equal(disk.getItem(statsKey), 'earlier');
+  assert.equal(disk.getItem(arcadeArchiveKey), 'earlier archive');
   assert(![...disk.stored.keys()].some((key) => key.includes(bo.player.id)));
 
   removePlayer(ada.player.id, disk);
   assert.equal(disk.getItem(statsKey), null, 'the owner of the earlier times takes them along');
+  assert.equal(disk.getItem(arcadeArchiveKey), null);
   assert.equal(disk.getItem(gridKey), null);
   assert.deepEqual(readRoster(disk), { players: [], current: null });
 });

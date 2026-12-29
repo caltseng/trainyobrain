@@ -120,7 +120,7 @@ Both views chart first-try scores and show the best saved score for the selected
 
 Open **Grown-up stats** for timing, coverage details and searchable **Recent runs**. Search by game, settings, local date or time, or run number without changing the overview or comparisons. Select a time bar to compare timings at the same settings, or choose **More Stats** for question times and answer review. **Let's practice** on My progress and **Suggest practice** in run details offer an editable, untimed setup without changing saved preferences. Practice records are separate, and all records stay in this browser.
 
-Click a date on either Stats page to see that player's saved games on that local calendar day, across all game types. The day view includes totals, per-game first-try scores, and individual answer review; Grown-up stats also includes timing and accuracy. Day totals cover retained Arcade runs, not deleted or expired history.
+Click a date on either Stats page, or choose **Games by day**, to see that player's saved games on that local calendar day, across all game types. Each day has its own link (`?view=stats&day=YYYY-MM-DD`), so reload and the browser's Back and Forward buttons keep your place. Use **Earlier day** and **Later day** to jump between days with games, or **Pick a date** to open any day; a day without games says so. The day view includes totals, per-game first-try scores, and individual answer review; Grown-up stats also includes timing and accuracy. Day pages keep games older than the 30 most recent runs on this device. Games deleted by **Reset stats**, or dropped by older versions of TrainYoBrain before day pages kept them, are gone; the day page notes when earlier days may be missing games.
 
 ## Contribute
 

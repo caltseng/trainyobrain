@@ -4,8 +4,9 @@ import { createPieModel, type PieRecord } from 'graphiti/pie';
 import { mountPie } from 'graphiti/pie-browser';
 import 'graphiti/pie.css';
 import {
-  averageTime, countFirstTries, describeCategory, gameCatalog, gameIds, loadArcadeHistory, localDay, recentRunLimit, resetArcadeHistory,
-  summarizeArcadeRuns, usualTime, type ArcadeRun, type GameId,
+  averageTime, countFirstTries, dayParam, describeCategory, gameCatalog, gameIds, loadArcadeHistory, localDay, missingSavedRuns,
+  neighborDays, parseDayParam, recentRunLimit, recordedDays, resetArcadeHistory, savedRuns, summarizeArcadeRuns, usualTime,
+  type ArcadeRun, type GameId,
 } from './arcade-stats.ts';
 import { guestStatsId, playerStorage, statsPlayer, statsPlayers } from './players.ts';
 import { suggestPractice } from './practice-suggestion.ts';
@@ -14,6 +15,8 @@ import { FirstTryChart, ProgressMetrics } from './StatsProgress.tsx';
 
 const dateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const dayLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' });
+// Formats a `localDay` number, which counts calendar days from the UTC epoch.
+const calendarLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeZone: 'UTC' });
 const clockLabel = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 const timeNumber = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
@@ -208,14 +211,15 @@ function RecentRuns({ rows, categories, finishId, search, showGames, chooseRun, 
   );
 }
 
-function DayStats({ date, allRuns, playerName, grownups, close, openRun }: {
-  date: number; allRuns: ArcadeRun[]; playerName: string; grownups: boolean; close: () => void;
+function DayStats({ day, allRuns, days, numbers, playerName, grownups, incomplete, goToDay, close, openRun }: {
+  day: number; allRuns: ArcadeRun[]; days: number[]; numbers: Map<string, number>; playerName: string; grownups: boolean;
+  incomplete: boolean; goToDay: (day: number) => void; close: () => void;
   openRun: (run: ArcadeRun, opener: HTMLButtonElement) => void;
 }) {
-  const day = dayLabel.format(date);
-  const dayKey = localDay(date);
-  const runs = allRuns.filter((run) => localDay(run.date) === dayKey);
+  const label = calendarLabel.format(day * 86_400_000);
+  const runs = allRuns.filter((run) => localDay(run.date) === day).reverse();
   const totals = summarizeArcadeRuns(runs);
+  const { previous, next } = neighborDays(days, day);
 
   function summary(games: ArcadeRun[]) {
     const stats = summarizeArcadeRuns(games);
@@ -234,36 +238,56 @@ function DayStats({ date, allRuns, playerName, grownups, close, openRun }: {
 
   return <section className="card stats-overview stats-day" aria-labelledby="stats-day-heading">
     <header className="progress-caption">
-      <h3 id="stats-day-heading" tabIndex={-1}>Games on {day}</h3>
+      <h3 id="stats-day-heading" tabIndex={-1}>Games on {label}</h3>
       <button type="button" onClick={close}>Close day</button>
     </header>
-    <p className="stats-note">{playerName} · {totals.byGame.size} {totals.byGame.size === 1 ? 'game type' : 'game types'}</p>
-    {summary(runs)}
-    <p className="stats-note">Saved Arcade games for this player. Older games may no longer be saved.</p>
-    {totals.recorded < totals.rounds && <p className="stats-note">
-      First-try scores were saved for {totals.recorded} of {totals.rounds} questions.
-    </p>}
-    {gameIds.map((id) => {
-      const gameRuns = allRuns.slice().reverse().filter((run) => describeCategory(run.category)?.game === id);
-      const dailyRuns = gameRuns.flatMap((run, index) => localDay(run.date) === dayKey ? [{ run, number: index + 1 }] : []);
-      if (!dailyRuns.length) return null;
-      return <section key={id} className="stats-day-game" data-game={id} aria-label={`${gameCatalog[id].name} on ${day}`}>
-        <h4>{gameCatalog[id].name}</h4>
-        {summary(dailyRuns.map(({ run }) => run))}
-        <ol className="stats-day-runs">
-          {dailyRuns.map(({ run, number }) => <li key={run.id}>
-            <div>
-              <strong>#{number} · <time dateTime={new Date(run.date).toISOString()}>{clockLabel.format(run.date)}</time></strong>
-              <p className="stats-note">{describeCategory(run.category)?.label} · {run.times.length} {run.times.length === 1 ? 'question' : 'questions'}</p>
-              <p className="stats-note">First try: {run.firstTries
-                ? scoreLabel(countFirstTries(run.firstTries), run.firstTries.length) : 'Not recorded'}</p>
-            </div>
-            <button type="button" aria-label={`Review ${gameCatalog[id].name} game #${number}`}
-              onClick={(event) => openRun(run, event.currentTarget)}>{grownups ? 'More Stats' : 'See answers'}</button>
-          </li>)}
-        </ol>
-      </section>;
-    })}
+    <nav className="stats-day-nav" aria-label="Days with games">
+      <button type="button" disabled={previous === undefined} onClick={() => previous !== undefined && goToDay(previous)}
+        aria-label={previous === undefined ? 'No earlier day with games'
+          : `Earlier day with games: ${calendarLabel.format(previous * 86_400_000)}`}>
+        <span aria-hidden="true">←</span> Earlier day
+      </button>
+      <label>Pick a date
+        <input type="date" value={dayParam(day)} required onChange={(event) => {
+          const picked = parseDayParam(event.target.value);
+          if (picked !== null && picked !== day) goToDay(picked);
+        }} />
+      </label>
+      <button type="button" disabled={next === undefined} onClick={() => next !== undefined && goToDay(next)}
+        aria-label={next === undefined ? 'No later day with games'
+          : `Later day with games: ${calendarLabel.format(next * 86_400_000)}`}>
+        Later day <span aria-hidden="true">→</span>
+      </button>
+    </nav>
+    {runs.length === 0 ? <p className="stats-day-empty" role="status">No saved games for {playerName} on {label}.</p> : <>
+      <p className="stats-note">{playerName} · {totals.byGame.size} {totals.byGame.size === 1 ? 'game type' : 'game types'}</p>
+      {summary(runs)}
+      {totals.recorded < totals.rounds && <p className="stats-note">
+        First-try scores were saved for {totals.recorded} of {totals.rounds} questions.
+      </p>}
+      {gameIds.map((id) => {
+        const dailyRuns = runs.filter((run) => describeCategory(run.category)?.game === id);
+        if (!dailyRuns.length) return null;
+        return <section key={id} className="stats-day-game" data-game={id} aria-label={`${gameCatalog[id].name} on ${label}`}>
+          <h4>{gameCatalog[id].name}</h4>
+          {summary(dailyRuns)}
+          <ol className="stats-day-runs">
+            {dailyRuns.map((run) => <li key={run.id}>
+              <div>
+                <strong>#{numbers.get(run.id)} · <time dateTime={new Date(run.date).toISOString()}>{clockLabel.format(run.date)}</time></strong>
+                <p className="stats-note">{describeCategory(run.category)?.label} · {run.times.length} {run.times.length === 1 ? 'question' : 'questions'}</p>
+                <p className="stats-note">First try: {run.firstTries
+                  ? scoreLabel(countFirstTries(run.firstTries), run.firstTries.length) : 'Not recorded'}</p>
+              </div>
+              <button type="button" aria-label={`Review ${gameCatalog[id].name} game #${numbers.get(run.id)}`}
+                onClick={(event) => openRun(run, event.currentTarget)}>{grownups ? 'More Stats' : 'See answers'}</button>
+            </li>)}
+          </ol>
+        </section>;
+      })}
+    </>}
+    <p className="stats-note">Saved Arcade games for this player on this device.{incomplete
+      && ' Some older games are no longer saved, so earlier days may be missing games.'}</p>
   </section>;
 }
 
@@ -348,20 +372,35 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
   const [roster] = useState(statsPlayers);
   function readLocation() {
     const params = new URLSearchParams(window.location.search);
-    return { detailId: params.get('detail'), playerId: params.get('player'), grownups: params.get('audience') === 'grownups' };
+    return { detailId: params.get('detail'), playerId: params.get('player'), grownups: params.get('audience') === 'grownups',
+      day: parseDayParam(params.get('day')) };
   }
-  const [{ detailId, playerId, grownups }, setLocation] = useState(readLocation);
+  const [{ detailId, playerId, grownups, day }, setLocation] = useState(readLocation);
   const requestedPlayer = statsPlayer(playerId, roster);
   const player = requestedPlayer === undefined && detailId === null ? roster.active : requestedPlayer;
   const selectedPlayerId = player?.id ?? guestStatsId;
   const playerIds = roster.players.map(({ id }) => id);
   if (roster.guest) playerIds.push(guestStatsId);
   const [reload, setReload] = useState(0);
-  const { history, warning } = useMemo(() => player === undefined
-    ? { history: null, warning: 'This player is no longer available.' }
+  const loaded = useMemo(() => player === undefined
+    ? { history: null, archived: [], archiveWarning: '', warning: 'This player is no longer available.' }
     : loadArcadeHistory(playerStorage(undefined, player)), [player, reload]);
-  const detail = history?.recent.find(({ id }) => id === detailId);
-  const entryRun = detail ?? history?.recent.find(({ id }) => id === initialRunId);
+  const { history, warning, archiveWarning } = loaded;
+  const allRuns = useMemo(() => savedRuns(loaded), [loaded]);
+  const days = useMemo(() => recordedDays(allRuns), [allRuns]);
+  const numbers = useMemo(() => {
+    const counts = new Map<GameId | undefined, number>();
+    const result = new Map<string, number>();
+    for (const run of allRuns.slice().reverse()) {
+      const game = describeCategory(run.category)?.game;
+      const number = (counts.get(game) ?? 0) + 1;
+      counts.set(game, number);
+      result.set(run.id, number);
+    }
+    return result;
+  }, [allRuns]);
+  const detail = allRuns.find(({ id }) => id === detailId);
+  const entryRun = detail ?? allRuns.find(({ id }) => id === initialRunId);
   const [gameChoice, setGameChoice] = useState<GameFilter | undefined>(() =>
     new URLSearchParams(window.location.search).get('game') === 'all' ? 'all'
       : entryRun ? describeCategory(entryRun.category)?.game : initialGame);
@@ -369,7 +408,6 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
   const [finishId, setFinishId] = useState(detail?.id ?? initialRunId);
   const [resetting, setResetting] = useState(false);
   const [resetMessage, setResetMessage] = useState('');
-  const [day, setDay] = useState<number | null>(null);
   const dayOpener = useRef<HTMLButtonElement>(null);
   const overview = useRef<HTMLHeadingElement>(null);
   const returnTo = useRef<{ opener: HTMLButtonElement; viewport: HTMLElement | null; listTop: number; pageTop: number }>(null);
@@ -394,18 +432,31 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     url.searchParams.set('detail', run.id);
     url.searchParams.set('player', selectedPlayerId);
     window.history.pushState({ fromStats: true }, '', url);
-    setLocation({ detailId: run.id, playerId: selectedPlayerId, grownups });
+    setLocation({ detailId: run.id, playerId: selectedPlayerId, grownups, day });
+  }
+
+  function showDay(next: number | null) {
+    const url = new URL(window.location.href);
+    if (next === null) url.searchParams.delete('day');
+    else url.searchParams.set('day', dayParam(next));
+    url.searchParams.set('player', selectedPlayerId);
+    window.history.pushState(null, '', url);
+    setLocation({ detailId: null, playerId: selectedPlayerId, grownups, day: next });
+  }
+
+  function goToDay(next: number) {
+    showDay(next);
+    requestAnimationFrame(() => document.getElementById('stats-day-heading')?.focus());
   }
 
   function openDay(date: number, opener: HTMLButtonElement) {
     dayOpener.current = opener;
-    setDay(date);
-    requestAnimationFrame(() => document.getElementById('stats-day-heading')?.focus());
+    goToDay(localDay(date));
   }
 
   function closeDay() {
-    setDay(null);
-    dayOpener.current?.focus();
+    showDay(null);
+    (dayOpener.current?.isConnected ? dayOpener.current : overview.current)?.focus();
   }
 
   function back() {
@@ -416,8 +467,8 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     const url = new URL(window.location.href);
     url.searchParams.delete('detail');
     window.history.replaceState(window.history.state, '', url);
-    setLocation({ detailId: null, playerId, grownups });
-    requestAnimationFrame(() => overview.current?.focus());
+    setLocation({ detailId: null, playerId, grownups, day });
+    requestAnimationFrame(() => (day !== null ? document.getElementById('stats-day-heading') : overview.current)?.focus());
   }
   async function resetStats() {
     if (player === undefined) return;
@@ -433,7 +484,12 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
       setReload((revision) => revision + 1);
       setGameChoice(undefined);
       setFinishId(null);
-      setDay(null);
+      if (day !== null) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('day');
+        window.history.replaceState(window.history.state, '', url);
+        setLocation({ detailId: null, playerId, grownups, day: null });
+      }
     }
     setResetMessage(result.warning || 'Arcade stats reset.');
     setResetting(false);
@@ -446,9 +502,8 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     url.searchParams.delete('run');
     url.searchParams.delete('detail');
     window.history.replaceState(window.history.state, '', url);
-    setLocation({ detailId: null, playerId: id, grownups });
+    setLocation({ detailId: null, playerId: id, grownups, day });
     setFinishId(null);
-    setDay(null);
     setResetMessage('');
     returnTo.current = null;
   }
@@ -456,22 +511,17 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     if (id === game) return;
     setGameChoice(id);
     setFinishId(null);
-    setDay(null);
   }
   const latestGame = describeCategory(history?.recent[0]?.category ?? '')?.game;
   const pastGame = describeCategory(Object.keys(history?.categories ?? {})[0] ?? '')?.game;
   const game = gameChoice ?? (grownups ? latestGame ?? pastGame : undefined) ?? 'all';
   const totals = useMemo(() => summarizeArcadeRuns(history?.recent ?? []), [history]);
-  const rows = useMemo(() => {
-    const numbers = new Map<GameId, number>();
-    return (history?.recent.slice().reverse() ?? []).flatMap((run): RunRow[] => {
-      const description = describeCategory(run.category);
-      if (!description || (game !== 'all' && description.game !== game)) return [];
-      const number = (numbers.get(description.game) ?? 0) + 1;
-      numbers.set(description.game, number);
-      return [{ run, number, gameName: gameCatalog[description.game].name, settings: description.label, played: dateLabel.format(run.date) }];
-    });
-  }, [history, game]);
+  const rows = useMemo(() => (history?.recent.slice().reverse() ?? []).flatMap((run): RunRow[] => {
+    const description = describeCategory(run.category);
+    if (!description || (game !== 'all' && description.game !== game)) return [];
+    return [{ run, number: numbers.get(run.id) ?? 0, gameName: gameCatalog[description.game].name, settings: description.label,
+      played: dateLabel.format(run.date) }];
+  }), [history, game, numbers]);
   const scopedRuns = useMemo(() => rows.map(({ run }) => run), [rows]);
   const recentSettings = new Set(rows.map(({ run }) => run.category));
   const pastSettings = Object.entries(history?.categories ?? {}).flatMap(([category, stats]) => {
@@ -482,12 +532,12 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
   });
   const gameName = game === 'all' ? 'All games' : gameCatalog[game].name;
 
-  const detailNumber = detail && history?.recent.filter(({ category }) =>
-    describeCategory(category)?.game === describeCategory(detail.category)?.game).reverse().findIndex(({ id }) => id === detail.id);
+  const detailNumber = detail && numbers.get(detail.id);
   const audienceParams = new URLSearchParams({ view: 'stats', player: selectedPlayerId });
   audienceParams.set('game', game === 'all' ? game : gameCatalog[game].slug);
   if (!grownups) audienceParams.set('audience', 'grownups');
   if (finishId) audienceParams.set('run', finishId);
+  if (day !== null) audienceParams.set('day', dayParam(day));
 
   return (<>
     <section className={`stats-page${grownups ? ' stats-grownups' : ' stats-kids'}`} aria-labelledby="stats-heading" hidden={detailId !== null}>
@@ -515,9 +565,15 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
             {gameIds.map((id) => <option key={id} value={id}>{gameCatalog[id].name}</option>)}
           </select>
         </label>}
+        {history && day === null && <button type="button" className="stats-days-button" onClick={(event) => {
+          dayOpener.current = event.currentTarget;
+          goToDay(days.at(-1) ?? localDay(Date.now()));
+        }}>Games by day</button>}
       </div>
-      {history && day !== null && <DayStats date={day} allRuns={history.recent} playerName={player?.name ?? 'Guest'}
-        grownups={grownups} close={closeDay} openRun={openRun} />}
+      {history && day !== null && <DayStats day={day} allRuns={allRuns} days={days} numbers={numbers}
+        playerName={player?.name ?? 'Guest'} grownups={grownups} incomplete={missingSavedRuns(history.categories, allRuns)}
+        goToDay={goToDay} close={closeDay} openRun={openRun} />}
+      {archiveWarning && <p role="status">{archiveWarning}</p>}
       {roster.warning && <p role="status">{roster.warning}</p>}
       {!history ? <p role="status">{warning}</p> : (
         grownups ? <div className="stats-layout">
@@ -585,7 +641,7 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
             </p>}
             <PlayMix counts={totals.byGame} game={game} chooseGame={chooseGame} />
           </section>
-        </div> : <MyProgress key={`${selectedPlayerId}:${game}:${reload}`} runs={scopedRuns} allGames={game === 'all'}
+        </div> : <MyProgress key={`${selectedPlayerId}:${game}:${reload}`} runs={scopedRuns} allGames={game === 'all'} numbers={numbers}
           initialRunId={finishId} playerId={selectedPlayerId} chooseRun={setFinishId} openRun={openRun} openDay={openDay} />
       )}
       <a className="stats-audience-link" href={`./?${audienceParams}`}>
@@ -600,7 +656,7 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
         {resetMessage && <p role="status">{resetMessage}</p>}
       </footer>}
     </section>
-    {detail && detailNumber !== undefined ? <RunDetail key={`${selectedPlayerId}:${detail.id}`} run={detail} number={detailNumber + 1}
+    {detail && detailNumber !== undefined ? <RunDetail key={`${selectedPlayerId}:${detail.id}`} run={detail} number={detailNumber}
       playerName={player?.name ?? 'Guest'} playerId={selectedPlayerId} grownups={grownups} back={back} />
       : detailId !== null && <section className="stats-page">
         <h2>More Stats</h2>
