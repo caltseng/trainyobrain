@@ -86,6 +86,7 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
             onPointerDown={() => { pressedPrompt.current = prompt; }}
             onClick={(event) => {
               if (!ready || solved || paused || (event.detail !== 0 && pressedPrompt.current !== prompt)) return;
+              arcade?.onAnswer(`Pick the first letter: ${prompt.word}`, choice, prompt.answer);
               if (choice !== prompt.answer) {
                 retry(choice);
                 play('retry');

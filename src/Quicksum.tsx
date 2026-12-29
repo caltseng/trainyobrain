@@ -88,6 +88,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
               }}
               onClick={(event) => {
                 if (solved || (event.detail !== 0 && pressedProblem.current !== problem)) return;
+                arcade?.onAnswer(problem.numbers.join(' + '), String(choice), String(problem.total));
                 if (choice === problem.total) {
                   clearRetry();
                   const duration = timeSince(started.current, gameNow());

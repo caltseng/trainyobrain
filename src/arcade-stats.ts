@@ -56,6 +56,24 @@ export interface ArcadeRun {
   category: string;
   times: number[];
   firstTries?: boolean[];
+  answers?: AnswerReview[][];
+}
+
+export interface AnswerReview {
+  prompt: string;
+  submitted: string;
+  correct?: string;
+}
+
+function validReview(value: unknown): value is AnswerReview {
+  return isObject(value) && typeof value.prompt === 'string' && typeof value.submitted === 'string'
+    && (value.correct === undefined || typeof value.correct === 'string');
+}
+
+function validAnswers(value: unknown, rounds: number): value is AnswerReview[][] {
+  return Array.isArray(value) && value.length === rounds
+    && Array.from(value).every((steps) => Array.isArray(steps) && steps.length >= 1 && steps.length <= 3
+      && Array.from(steps).every(validReview));
 }
 
 interface CategoryStats {
@@ -118,7 +136,7 @@ function validTime(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= Number.MAX_SAFE_INTEGER;
 }
 
-function validRun(value: unknown): value is ArcadeRun {
+function validRun(value: unknown): value is Omit<ArcadeRun, 'answers'> & { answers?: unknown } {
   return isObject(value) && typeof value.id === 'string' && /^[\da-f]{32}$/.test(value.id)
     && typeof value.date === 'number' && Number.isSafeInteger(value.date) && value.date > 0 && value.date <= 8.64e15
     && typeof value.category === 'string' && describeCategory(value.category) !== undefined
@@ -151,7 +169,8 @@ function readHistory(storage: ReadStorage, key: string): ArcadeHistory {
     }
     if (value.recent.every((run) => Object.hasOwn(categories, run.category))
       && new Set(value.recent.map((run) => run.id)).size === value.recent.length) {
-      return { categories, recent: value.recent };
+      return { categories, recent: value.recent.map(({ answers, ...run }) =>
+        validAnswers(answers, run.times.length) ? { ...run, answers } : run) };
     }
   }
   throw new Error('Invalid arcade history');
@@ -170,6 +189,7 @@ export function summarizeArcadeRuns(runs: readonly ArcadeRun[]) {
   const byGame = new Map<GameId, { runs: number; rounds: number }>();
   let rounds = 0;
   let milliseconds = 0;
+  let fastest = Infinity;
   let firstTry = 0;
   let recorded = 0;
   let scoredRuns = 0;
@@ -181,14 +201,18 @@ export function summarizeArcadeRuns(runs: readonly ArcadeRun[]) {
     totals.rounds += run.times.length;
     byGame.set(description.game, totals);
     rounds += run.times.length;
-    milliseconds += run.times.reduce((sum, time) => sum + time, 0);
+    for (const time of run.times) {
+      milliseconds += time;
+      fastest = Math.min(fastest, time);
+    }
     if (run.firstTries) {
       firstTry += countFirstTries(run.firstTries);
       recorded += run.firstTries.length;
       scoredRuns++;
     }
   }
-  return { byGame, rounds, milliseconds, average: rounds ? milliseconds / rounds : null, firstTry, recorded, scoredRuns };
+  return { byGame, rounds, milliseconds, average: rounds ? milliseconds / rounds : null,
+    fastest: rounds ? fastest : null, firstTry, recorded, scoredRuns };
 }
 
 export function countFirstTries(outcomes: readonly boolean[]) {
@@ -243,6 +267,8 @@ export async function saveArcadeRun(
 ) {
   try {
     if (!validRun(run)) throw new Error('Invalid arcade run');
+    const { answers, ...timedRun } = run;
+    const reviewMissing = answers !== undefined && !validAnswers(answers, run.times.length);
     const description = describeCategory(run.category);
     if (!description) throw new Error('Invalid arcade category');
     const key = historyKey(description.game, run.category);
@@ -260,8 +286,9 @@ export async function saveArcadeRun(
         fastestQuestion: Math.min(previous?.fastestQuestion ?? Infinity, ...run.times),
         recentAverages: [...(previous?.recentAverages ?? []), average].slice(-usualRunLimit),
       };
-      target.setItem(key, JSON.stringify({ categories, recent: [run, ...recent].slice(0, recentRunLimit) }));
-      return { best: previous !== undefined && average < previous.bestAverage, warning: '' };
+      target.setItem(key, JSON.stringify({ categories, recent: [reviewMissing ? timedRun : run, ...recent].slice(0, recentRunLimit) }));
+      return { best: previous !== undefined && average < previous.bestAverage,
+        warning: reviewMissing ? 'Arcade times were saved, but answer review is unavailable for this run.' : '' };
     });
   } catch {
     return { best: false, warning: 'This browser could not save your arcade run.' };

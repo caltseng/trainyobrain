@@ -23,7 +23,10 @@ const mixedHistory = {
   recent: [
     run(5, compare, [1000, 3000]), run(4, otherSetting, [5000]),
     run(3, compare, [1200, 3200]), run(2, 'frame:5:count', [9000]),
-    { ...run(1, compare, [1200, 1800]), firstTries: [true, false] },
+    { ...run(1, compare, [1200, 1800]), firstTries: [true, false], answers: [
+      [{ prompt: '2 + 3', submitted: '5', correct: '5' }],
+      [{ prompt: '1 + 2', submitted: '4', correct: '3' }],
+    ] },
   ],
 };
 
@@ -42,18 +45,35 @@ async function checkProgress(page, snapshots, width) {
   await game.waitFor();
   assert.equal(await game.inputValue(), 'quicksum');
   await targetSize(game);
-  assert.equal(await page.getByRole('combobox').count(), 1);
-  const totalValues = ['2 of 9', '5', '8', '25.4 s', '3.175 s', '1/2', '50%'];
-  assert.deepEqual(await overview.locator('dd').allTextContents(), totalValues);
+  await targetSize(page.getByLabel('Player'));
+  assert.equal(await page.getByLabel('Player').inputValue(), rocket.id);
+  assert.equal(await page.getByLabel('Player').locator('option').count(), 2, 'claimed legacy data is not also listed as Guest');
+  const totalValues = ['2 of 9', '5', '8', '0 min 26 sec', '5.1 s', '3.2 s', '1.0 s', '1/2', '50%'];
+  assert.deepEqual(await overview.locator('.stats-times dd').allTextContents(), totalValues);
   await page.getByText(/First-try coverage: 2 of 8 questions across 1 of 5 runs/).waitFor();
   assert.equal(await metric('Fastest average').textContent(), '1.5 s');
-  assert.equal(await metric('Typical average').textContent(), '2 s');
-  assert.equal(await metric('Fastest question').textContent(), '1 s');
+  assert.equal(await metric('Typical average').textContent(), '2.0 s');
+  assert.equal(await metric('Fastest question').textContent(), '1.0 s');
   assert.equal(await metric('Runs').textContent(), '3');
   assert.equal(await page.getByRole('heading', { name: 'Arcade Stats', exact: true }).count(), 1);
   assert.equal(await page.locator('.stats-chart .gb-axis:visible').count(), 0, 'Recent runs has no floating scale labels');
   assert.equal(await chart.locator('.stats-bar-fill:visible').count(), 4);
-  assert.deepEqual(await chart.locator('.stats-bar-time').allTextContents(), ['1.5 s', '2.2 s', '5 s', '2 s']);
+  assert.deepEqual(await chart.locator('.stats-bar-time').allTextContents(), ['1.5 s', '2.2 s', '5.0 s', '2.0 s']);
+  assert.deepEqual(await chart.locator('.stats-score').allTextContents(), ['First try: 1/2']);
+  const legend = page.getByRole('list', { name: 'Games and saved run counts' });
+  const sections = page.locator('.stats-pie .gp-slice:visible');
+  assert.deepEqual(await sections.locator('title').allTextContents(), ['1. Ten Frame: 1 run', '2. Quicksum: 4 runs']);
+  assert(await sections.evaluateAll((slices) => slices.every((slice) => slice.getTotalLength() > 0)));
+  assert.deepEqual(await legend.getByRole('button').allTextContents(), ['Ten Frame: 1 run', 'Quicksum: 4 runs']);
+  assert.deepEqual(await legend.locator('button span').evaluateAll((swatches) => swatches.map((el) => getComputedStyle(el).backgroundColor)),
+    await sections.evaluateAll((slices) => slices.map((el) => getComputedStyle(el).fill)));
+  const frameLegend = legend.getByRole('button', { name: 'Ten Frame: 1 run' });
+  await targetSize(frameLegend);
+  await frameLegend.press('Enter');
+  assert.equal(await game.inputValue(), 'frame');
+  assert.deepEqual(await chart.locator('.stats-bar-time').allTextContents(), ['9.0 s']);
+  await game.selectOption('quicksum');
+  assert.equal(await legend.getByRole('button', { name: 'Quicksum: 4 runs' }).getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await chart.locator('time').evaluateAll((times) => times.map((time) => time.dateTime)),
     [1, 3, 4, 5].map((number) => new Date(day + number * 86400000).toISOString()));
   assert.deepEqual(await chart.locator('.stats-bar-fill').evaluateAll((fills) => fills.map((el) => Math.round(Number.parseFloat(el.style.width) * 100) / 100)),
@@ -78,8 +98,14 @@ async function checkProgress(page, snapshots, width) {
   await detail.waitFor();
   assert.equal(new URL(page.url()).searchParams.get('detail'), run(1).id);
   assert.equal(await overview.isVisible(), false);
-  assert.deepEqual(await detail.locator('dl:visible dd').allTextContents(), ['1/2', '50%', '1.5 s', '1.2 s', '3 s']);
-  assert.deepEqual(await detail.getByRole('listitem').allTextContents(), ['Question 11.2 sFirst try', 'Question 21.8 sNeeded a retry']);
+  assert.deepEqual(await detail.locator('.stats-run-summary dl:visible dd').allTextContents(), ['1/2', '50%', '1.5 s', '1.2 s', '0 min 3 sec']);
+  const questions = detail.locator('.stats-round-times summary');
+  assert.deepEqual(await questions.allTextContents(), ['Question 11.2 sFirst try', 'Question 21.8 sNeeded a retry']);
+  assert.equal(await detail.locator('.stats-answer:visible').count(), 0);
+  await targetSize(questions.first());
+  await questions.first().press('Enter');
+  await questions.last().click();
+  assert.deepEqual(await detail.locator('.stats-answer:visible dd').allTextContents(), ['2 + 3', '5', '5', '1 + 2', '4', '3']);
   const suggest = detail.getByRole('button', { name: 'Suggest practice' });
   await targetSize(suggest);
   const use = detail.getByRole('link', { name: 'Use these settings' });
@@ -128,15 +154,15 @@ async function checkProgress(page, snapshots, width) {
   else await info.press('Enter');
   await chart.getByRole('button', { name: /Select run #3, .*maximum 20/ }).click();
   assert.equal(await metric('Runs').textContent(), '1');
-  assert.equal(await metric('Typical average').textContent(), '5 s');
+  assert.equal(await metric('Typical average').textContent(), '5.0 s');
   await fits();
   await game.selectOption('frame');
-  assert.deepEqual(await chart.locator('.stats-bar-time').allTextContents(), ['9 s']);
+  assert.deepEqual(await chart.locator('.stats-bar-time').allTextContents(), ['9.0 s']);
   await game.selectOption('bonds');
   await page.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
   assert.equal(await selected.count(), 0);
   assert.equal(await chart.count(), 0);
-  assert.deepEqual(await overview.locator('dd').allTextContents(), totalValues, 'the picker filters history only');
+  assert.deepEqual(await overview.locator('.stats-times dd').allTextContents(), totalValues, 'the picker filters history only');
   await fits();
 }
 
@@ -169,7 +195,7 @@ async function checkLongHistory(page, screenshots, width) {
     ['rgb(105, 234, 255)', 50], ['rgb(218, 199, 255)', 62.5], ['rgb(255, 185, 216)', 75],
     ['rgb(105, 234, 255)', 87.5], ['rgb(218, 199, 255)', 100],
   ]);
-  assert.deepEqual(await viewport.locator('.stats-bar-time').allTextContents(), ['0.5 s', '1 s', '1.5 s', '2 s', '2.5 s', '3 s', '3.5 s', '4 s']);
+  assert.deepEqual(await viewport.locator('.stats-bar-time').allTextContents(), ['0.5 s', '1.0 s', '1.5 s', '2.0 s', '2.5 s', '3.0 s', '3.5 s', '4.0 s']);
   await page.screenshot({ path: path.join(screenshots, `stats-long-${width}.png`), fullPage: true });
   const older = bars.nth(6);
   if (width < 500) {
@@ -296,7 +322,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
       await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();
       await page.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
       assert.deepEqual(await gameOptions.allTextContents(), expectedGames);
-      assert.deepEqual(await page.locator('.stats-overview dd').allTextContents(), ['0 of 9', '0', '0', '0 s', '—', 'Unavailable', 'Unavailable']);
+      assert.deepEqual(await page.locator('.stats-overview dd').allTextContents(), ['0 of 9', '0', '0', '0 min 0 sec']);
       assert(await reset.isDisabled());
       assert.equal(await selected.count(), 0);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'reset page fits');
@@ -314,23 +340,50 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
         localStorage.setItem(tigerKey, JSON.stringify(tigerHistory));
       }, {
         statsKey, rosterKey, mixedHistory, rocket, tiger, tigerKey,
-        tigerHistory: { categories: { [compare]: stats(8000, 8000, 8000) }, recent: [run(6, compare, [8000])] },
+        tigerHistory: { categories: { [compare]: stats(59100, 59100, 59100) }, recent: [run(6, compare, [59100])] },
       });
       await page.reload();
-      await page.locator('.stats-player').getByText('Rocket').waitFor();
       await checkProgress(page, screenshots, width);
+      const player = page.getByLabel('Player');
+      await player.selectOption(tiger.id);
+      assert.deepEqual(await page.locator('.stats-overview dd').allTextContents(), ['1 of 9', '1', '1', '1 min 0 sec', '59.1 s', '59.1 s', '59.1 s']);
+      assert.deepEqual(await page.getByRole('list', { name: 'Games and saved run counts' }).getByRole('button').allTextContents(),
+        ['Quicksum: 1 run']);
+      assert.match(await gameOptions.filter({ hasText: 'Quicksum' }).textContent(), /1 run · 1 round/);
+      await page.getByRole('button', { name: 'More Stats for run #1' }).click();
+      await page.getByRole('heading', { name: 'More Stats: Run #1' }).waitFor();
+      assert.deepEqual(await page.locator('.stats-run-summary dd:visible').allTextContents(), ['59.1 s', '59.1 s', '1 min 0 sec']);
+      assert.equal(await page.locator('.stats-round-times summary').count(), 0, 'legacy timing has no fake answers');
+      assert.match(await page.locator('.stats-detail header p').textContent(), /^Tiger/);
+      await page.getByRole('button', { name: 'Back to Stats' }).click();
+      assert.equal(await player.inputValue(), tiger.id);
+      assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).current, rosterKey), rocket.id);
+      await player.selectOption(rocket.id);
       const otherPage = await context.newPage();
       try {
         await otherPage.addInitScript(({ rosterKey, rocket, tiger }) => {
           localStorage.setItem(rosterKey, JSON.stringify({ players: [rocket, tiger], current: tiger.id }));
         }, { rosterKey, rocket, tiger });
         await otherPage.goto(`${base}/trainyobrain/?view=stats`);
-        await otherPage.locator('.stats-player').getByText('Tiger').waitFor();
-        await otherPage.getByRole('button', { name: /Select run #1.*8 s/ }).waitFor();
-        assert.deepEqual(await otherPage.locator('.stats-overview dd').allTextContents(), ['1 of 9', '1', '1', '8 s', '8 s', 'Unavailable', 'Unavailable']);
+        assert.equal(await otherPage.getByLabel('Player').inputValue(), tiger.id);
+        await otherPage.getByRole('button', { name: /Select run #1.*59\.1 s/ }).waitFor();
         await page.reload();
-        await page.locator('.stats-player').getByText('Rocket').waitFor();
+        assert.equal(await player.inputValue(), rocket.id);
         await selected.waitFor();
+        const legacy = await page.evaluate((key) => localStorage.getItem(key), statsKey);
+        await player.selectOption(tiger.id);
+        page.once('dialog', (dialog) => {
+          assert.match(dialog.message(), /^Reset Tiger's arcade stats/);
+          return dialog.accept();
+        });
+        await reset.click();
+        await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();
+        assert.equal(await page.evaluate((key) => localStorage.getItem(key), statsKey), legacy);
+        assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).recent.length, tigerKey), 0);
+        await player.selectOption(rocket.id);
+        await otherPage.goto(`${base}/trainyobrain/?view=stats&player=${'f'.repeat(32)}&detail=${run(1).id}`);
+        await otherPage.getByRole('status').filter({ hasText: 'This player is no longer available.' }).waitFor();
+        assert.equal(await otherPage.getByRole('heading', { name: /More Stats: Run/ }).count(), 0);
       } finally {
         await otherPage.close();
       }
@@ -341,10 +394,10 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
           localStorage.setItem(rosterKey, JSON.stringify({ players: [rocket, fresh], current: fresh.id }));
         }, { rosterKey, rocket });
         await freshPage.goto(`${base}/trainyobrain/?view=stats`);
-        await freshPage.locator('.stats-player').getByText('Fresh player').waitFor();
+        assert.equal(await freshPage.getByLabel('Player').locator('option:checked').textContent(), 'Fresh player');
         const play = freshPage.getByRole('link', { name: 'Play Arcade', exact: true });
         assert.equal(new URL(await play.getAttribute('href'), freshPage.url()).search, '?game=arcade');
-        assert.equal(await freshPage.getByRole('combobox').count(), 1);
+        assert.equal(await freshPage.getByRole('combobox').count(), 2);
         assert(await freshPage.getByRole('button', { name: 'Reset stats', exact: true }).isDisabled());
         assert(await freshPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'fresh player page fits');
         await freshPage.screenshot({ path: path.join(screenshots, `stats-fresh-player-${width}.png`), fullPage: true });

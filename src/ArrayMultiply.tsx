@@ -65,6 +65,12 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
     const other = first === puzzle.rows ? puzzle.columns : puzzle.rows;
     const correct = step === 0 ? value === puzzle.rows || value === puzzle.columns
       : step === 1 ? value === other : value === puzzle.total;
+    if (arcade) {
+      const expected = step === 0 && puzzle.rows !== puzzle.columns ? `${puzzle.rows} or ${puzzle.columns}`
+        : String(step === 0 ? puzzle.rows : step === 1 ? other : puzzle.total);
+      arcade.onAnswer(`${puzzle.rows} rows of ${puzzle.columns} dots: ${['first factor', 'second factor', 'total'][step]}`,
+        String(value), expected, step);
+    }
     if (!correct) {
       retry(value);
       play('retry');

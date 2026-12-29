@@ -95,6 +95,8 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   function pick(count: number) {
     if (!frame || answer) return;
     const result = checkFrameAnswer(frame, count, started.current, !wrongAnswer, gameNow());
+    arcade?.onAnswer(`Count the ${frame.mode === 'missing' ? 'empty' : 'filled'} spaces: ${frame.count} dots in a ${frame.size}-frame`,
+      String(count), String(frameAnswer(frame)));
     if (!result.correct) {
       retry(count);
       play('retry');

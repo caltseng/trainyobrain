@@ -105,6 +105,25 @@ test('retains first-try outcomes alongside legacy times and weights scores by re
   assert.equal(summarizeArcadeRuns([legacy]).recorded, 0);
 });
 
+test('retains step-level answer review without making review metadata required for timing', async () => {
+  const disk = storage();
+  const reviewed = { ...run(1, [1200]), firstTries: [false], answers: [[
+    { prompt: 'Boxes in the array?', submitted: '3', correct: '4' },
+    { prompt: 'Tiles in the array?', submitted: '8', correct: '8' },
+  ]] };
+  const { answers, ...timed } = { ...reviewed, ...run(2, [900]) };
+  assert.equal((await saveArcadeRun(reviewed, disk, immediateLock)).warning, '');
+  const saved = await saveArcadeRun({ ...timed, answers: [[], ...answers] }, disk, immediateLock);
+  assert.equal(saved.best, true);
+  assert.match(saved.warning, /times were saved, but answer review is unavailable/);
+  assert.deepEqual(loadArcadeHistory(disk).history.recent, [timed, reviewed]);
+  const stored = JSON.parse(disk.getItem(arcadeStatsKey));
+  stored.recent[1].answers = [[{ submitted: 3 }]];
+  disk.setItem(arcadeStatsKey, JSON.stringify(stored));
+  const { answers: _ignored, ...legacy } = reviewed;
+  assert.deepEqual(loadArcadeHistory(disk).history.recent, [timed, legacy]);
+});
+
 test('suggests a supported lower setup after retries, keeps clean setups and treats unknowns neutrally', () => {
   const suggestion = (category, firstTries) => suggestPractice({ ...run(1, [1000], category), firstTries });
   assert.deepEqual(suggestion('quicksum:3:9', [false]).settings.quicksum, { addends: 2, maximum: 5 });

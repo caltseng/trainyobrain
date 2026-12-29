@@ -1726,9 +1726,17 @@ async function checkArcadeRounds(browser, base, screenshots) {
         await page.getByText('Try again!', { exact: true }).waitFor();
         await button(first).click();
         await choices.locator('button:enabled').first().waitFor();
-        await button(await answer()).click();
+        const second = await answer();
+        await button(second).click();
         await page.getByRole('button', { name: 'Pick another game' }).waitFor();
         assert.deepEqual(await latestScore(), [false, true], 'the retry flag resets between questions');
+        await page.getByRole('link', { name: 'Show stats', exact: true }).click();
+        await page.getByRole('button', { name: 'More Stats for run #1' }).click();
+        const questions = page.locator('.stats-round-times summary');
+        await questions.first().click();
+        await questions.last().click();
+        assert.deepEqual(await page.locator('.stats-answer dd').allTextContents().then((values) =>
+          values.filter((_, index) => index % 3 !== 0)), [wrong, first, second, second].map(String));
       }
     } finally {
       await page.close();
@@ -3436,7 +3444,8 @@ async function playPlayers(page, touch, screenshots, width) {
 
   await press(page.getByRole('link', { name: 'Show stats', exact: true }));
   await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
-  assert.equal(await nameOf(page.locator('.stats-player')), 'Tiger', 'this tab keeps Tiger after another tab chose Rocket');
+  assert.equal(await page.getByLabel('Player').locator('option:checked').textContent(),
+    'Tiger', 'this tab keeps Tiger after another tab chose Rocket');
   assert.equal(await page.getByRole('region', { name: 'Quicksum' }).locator('.stats-times > div')
     .filter({ has: page.getByText('Runs', { exact: true }) }).locator('dd').textContent(), '2');
   await assertFits(page);

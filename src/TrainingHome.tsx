@@ -24,7 +24,7 @@ import { missingNumberCategory } from './missing-number.ts';
 import { FirstLetter } from './FirstLetter.tsx';
 import { firstLetterCategory } from './first-letter.ts';
 import { nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant } from './arcade.ts';
-import { averageTime, gameCatalog, gameIds, saveArcadeRun, type GameId } from './arcade-stats.ts';
+import { averageTime, gameCatalog, gameIds, saveArcadeRun, type AnswerReview, type GameId } from './arcade-stats.ts';
 import { playerSettings, type GameSettings, type PlayMode } from './player-settings.ts';
 import type { PracticeSuggestion } from './practice-suggestion.ts';
 import { cannotSave } from './storage-warnings.ts';
@@ -168,6 +168,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
     category: string;
     times: number[];
     firstTries: boolean[];
+    answers: AnswerReview[][];
     retried: boolean;
     player: ReturnType<typeof currentPlayer>;
     storage: ReturnType<typeof playerStorage>;
@@ -274,7 +275,8 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
       window.addEventListener('beforeunload', warnBeforeLeaving);
       const date = Date.now();
       void Promise.all([
-        saveArcadeRun({ id, date, category: current.category, times: current.times, firstTries: current.firstTries }, current.storage),
+        saveArcadeRun({ id, date, category: current.category, times: current.times, firstTries: current.firstTries,
+          answers: current.answers }, current.storage),
         current.record(date),
       ]).then(([saved, warning]) => {
         document.removeEventListener('click', deferLink);
@@ -369,7 +371,8 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
       fraction: fractionArcadeCategory(fraction),
     };
     const storage = playerStorage();
-    run.current = { category: categories[game], times: [], firstTries: [], retried: false, player: currentPlayer(), storage, record: playSession(game, storage) };
+    run.current = { category: categories[game], times: [], firstTries: [], answers: [], retried: false,
+      player: currentPlayer(), storage, record: playSession(game, storage) };
     setCompleted(0);
   }
 
@@ -418,9 +421,19 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   }
 
   if (playing) {
-    const play = completed !== null ? { finished, onComplete, onWrongAnswer: () => {
-      if (run.current) run.current.retried = true;
-    } } : undefined;
+    const play = completed !== null ? {
+      finished, onComplete,
+      onWrongAnswer: () => {
+        if (run.current) run.current.retried = true;
+      },
+      onAnswer: (prompt: string, submitted: string, correct?: string, step = 0) => {
+        const current = run.current;
+        if (!current || current.times.length >= rounds) return;
+        const answers = current.answers[current.times.length] ??= [];
+        const first = answers[step] ??= { prompt, submitted };
+        first.correct ??= correct;
+      },
+    } : undefined;
     return (
       <>
         {(saveWarning || (!hasGameSettings && settings.warning)) && <p className="lobby-save-warning" role="status">{saveWarning || settings.warning}</p>}

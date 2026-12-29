@@ -1,22 +1,81 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createBarModel } from 'graphiti/bars';
+import { createPieModel, type PieRecord } from 'graphiti/pie';
+import { mountPie } from 'graphiti/pie-browser';
+import 'graphiti/pie.css';
 import {
   averageTime, countFirstTries, describeCategory, gameCatalog, gameIds, loadArcadeHistory, resetArcadeHistory,
   summarizeArcadeRuns, usualTime, type ArcadeRun, type GameId,
 } from './arcade-stats.ts';
-import { PlayerTag } from './PlayerProfiles.tsx';
-import { currentPlayer } from './players.ts';
+import { guestStatsId, playerStorage, statsPlayer, statsPlayers } from './players.ts';
 import { suggestPractice } from './practice-suggestion.ts';
 
 const dateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const timeNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
+const timeNumber = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
 const runTime = (ms: number) => `${timeNumber.format(ms / 1000)} s`;
-const scoreLabel = (correct: number, recorded: number) => recorded ? `${correct}/${recorded}` : 'Unavailable';
-const accuracyLabel = (correct: number, recorded: number) => recorded ? percent.format(correct / recorded) : 'Unavailable';
+function totalTime(ms: number) {
+  const seconds = Math.ceil(ms / 1000);
+  return `${Math.floor(seconds / 60)} min ${seconds % 60} sec`;
+}
+const scoreLabel = (correct: number, recorded: number) => `${correct}/${recorded}`;
+const accuracyLabel = (correct: number, recorded: number) => percent.format(correct / recorded);
 const roundsLabel = (count: number) => `${count} ${count === 1 ? 'round' : 'rounds'}`;
 const runsLabel = (count: number) => `${count} ${count === 1 ? 'run' : 'runs'}`;
 type Categories = NonNullable<ReturnType<typeof loadArcadeHistory>['history']>['categories'];
+
+function PlayMix({ counts, game, chooseGame }: {
+  counts: ReturnType<typeof summarizeArcadeRuns>['byGame']; game: GameId; chooseGame: (id: GameId) => void;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const [colors, setColors] = useState<string[] | null>(null);
+  const games = useMemo(() => gameIds.flatMap((id) => {
+    const count = counts.get(id)?.runs;
+    return count ? [{ id, count }] : [];
+  }), [counts]);
+
+  useLayoutEffect(() => {
+    if (!host.current || games.length === 0) return;
+    const total = games.reduce((sum, { count }) => sum + count, 0);
+    const root: PieRecord = {
+      id: 'games', parentId: null, label: 'Games played',
+      value: { kind: 'numeric', value: total, display: runsLabel(total) },
+      breakdown: { completeness: 'complete', normalization: 'known-sum', denominator: null },
+    };
+    const model = createPieModel({ id: 'arcade-play-mix', records: [root, ...games.map(({ id, count }): PieRecord => ({
+      id, parentId: root.id, label: gameCatalog[id].name, value: { kind: 'numeric', value: count, display: runsLabel(count) },
+    }))] });
+    const chart = model.ok ? mountPie(host.current, model.value, {
+      radii: { outer: 1, inner: 0 }, motion: { level: 'off' },
+    }) : null;
+    if (!chart?.ok) {
+      setColors(null);
+      return;
+    }
+    // The external legend mirrors Graphiti's rendered colors without maintaining a second palette.
+    setColors(Array.from(host.current.querySelectorAll('.gp-slice'), (slice) => slice.getAttribute('fill') ?? ''));
+    return () => chart.value.destroy();
+  }, [games]);
+
+  return <section className="stats-mix" aria-labelledby="stats-mix-heading">
+    <h4 id="stats-mix-heading">Games played</h4>
+    <p className="stats-note">Share of saved Arcade runs</p>
+    {games.length ? <>
+      <div className="stats-mix-content" data-chart={colors?.length === games.length ? 'ready' : 'unavailable'}>
+        <div className="stats-pie" ref={host} aria-hidden="true" inert />
+        <ul className="stats-legend" role="list" aria-label="Games and saved run counts">
+          {games.map(({ id, count }, index) => <li key={id}>
+            <button type="button" aria-pressed={game === id} onClick={() => chooseGame(id)}>
+              {colors?.[index] && <span aria-hidden="true" style={{ backgroundColor: colors[index] }} />}
+              {gameCatalog[id].name}: {runsLabel(count)}
+            </button>
+          </li>)}
+        </ul>
+      </div>
+      {colors?.length !== games.length && <p className="stats-note" role="status">Play mix chart unavailable.</p>}
+    </> : <p className="stats-note">No saved Arcade runs yet.</p>}
+  </section>;
+}
 
 function SettingsTimes({ stats }: { stats: Categories[string] }) {
   return (
@@ -84,7 +143,7 @@ function RecentRuns({ runs, categories, finishRun, openRun }: {
                   <div className="stats-run-date">
                     <strong>#{number}</strong> · <time dateTime={new Date(date).toISOString()}>{dateLabel.format(date)}</time>
                     <div><span className="stats-run-settings">{description}</span> · <span className="stats-run-rounds">{roundsLabel(times.length)}</span></div>
-                    <div className="stats-score">First try: {firstTries ? scoreLabel(countFirstTries(firstTries), firstTries.length) : 'Unavailable'}</div>
+                    {firstTries && <div className="stats-score">First try: {scoreLabel(countFirstTries(firstTries), firstTries.length)}</div>}
                   </div>
                   <button type="button" className="stats-bar" aria-current={id === selected.id || undefined}
                     aria-label={`Select run #${number}, ${description}, ${display} per question`} onClick={() => setSelectedId(id)}>
@@ -119,7 +178,9 @@ function RecentRuns({ runs, categories, finishRun, openRun }: {
   );
 }
 
-function RunDetail({ run, number, back }: { run: ArcadeRun; number: number; back: () => void }) {
+function RunDetail({ run, number, playerName, playerId, back }: {
+  run: ArcadeRun; number: number; playerName: string; playerId: string; back: () => void;
+}) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [expanded, setExpanded] = useState(false);
   const description = describeCategory(run.category);
@@ -137,16 +198,18 @@ function RunDetail({ run, number, back }: { run: ArcadeRun; number: number; back
       <header className="card stats-overview">
         <button type="button" onClick={back}>Back to Stats</button>
         <h2 id="stats-run-heading" ref={heading} tabIndex={-1}>More Stats: Run #{number}</h2>
-        <p className="stats-note">{description && gameCatalog[description.game].name} · {description?.label} · {dateLabel.format(run.date)}</p>
+        <p className="stats-note">{playerName} · {description && gameCatalog[description.game].name} · {description?.label} · {dateLabel.format(run.date)}</p>
       </header>
       <section className="card stats-overview stats-run-summary" aria-labelledby="stats-run-summary-heading">
         <h3 id="stats-run-summary-heading">Run summary</h3>
         <dl className="stats-times">
-          <div><dt>First-try score</dt><dd>{scoreLabel(correct, recorded)}</dd></div>
-          <div><dt>First-try accuracy</dt><dd>{accuracyLabel(correct, recorded)}</dd></div>
+          {recorded > 0 && <>
+            <div><dt>First-try score</dt><dd>{scoreLabel(correct, recorded)}</dd></div>
+            <div><dt>First-try accuracy</dt><dd>{accuracyLabel(correct, recorded)}</dd></div>
+          </>}
           <div><dt>Avg. time per question</dt><dd>{runTime(averageTime(times))}</dd></div>
           <div><dt>Fastest question</dt><dd>{runTime(Math.min(...times))}</dd></div>
-          <div><dt>Total time</dt><dd>{runTime(times.reduce((sum, time) => sum + time, 0))}</dd></div>
+          <div><dt>Total time</dt><dd>{totalTime(times.reduce((sum, time) => sum + time, 0))}</dd></div>
         </dl>
         {suggestion && <>
           <button type="button" className="primary" aria-expanded={expanded} aria-controls="stats-practice"
@@ -160,7 +223,7 @@ function RunDetail({ run, number, back }: { run: ArcadeRun; number: number; back
               <div><dt>Settings</dt><dd>{suggestion.label}</dd></div>
               <div><dt>Mode</dt><dd>Untimed Practice</dd></div>
             </dl>
-            <a className="stats-link" href={`./?practice=${run.id}`}>Use these settings</a>
+            <a className="stats-link" href={`./?practice=${run.id}&player=${playerId}`}>Use these settings</a>
           </section>
         </>}
       </section>
@@ -169,12 +232,19 @@ function RunDetail({ run, number, back }: { run: ArcadeRun; number: number; back
         <ol className="stats-round-times">
           {times.map((time, index) => {
             const firstTry = firstTries?.[index];
-            return <li key={index}>
-              <strong>Question {index + 1}</strong><span>{runTime(time)}</span>
-              <span className={firstTry === true ? 'stats-score' : firstTry === false ? 'stats-retry' : undefined}>
-                {firstTry === true ? 'First try' : firstTry === false ? 'Needed a retry' : 'First try unavailable'}
-              </span>
-            </li>;
+            const label = <><strong>Question {index + 1}</strong><span>{runTime(time)}</span>
+              {firstTry !== undefined && <span className={firstTry ? 'stats-score' : 'stats-retry'}>
+                {firstTry ? 'First try' : 'Needed a retry'}
+              </span>}</>;
+            const answers = run.answers?.[index];
+            return <li key={index}>{answers ? <details>
+              <summary><span className="stats-question">{label}</span></summary>
+              {answers.map(({ prompt, submitted, correct }, step) => <dl className="stats-answer" key={step}>
+                <div><dt>Prompt</dt><dd>{prompt}</dd></div>
+                <div><dt>First submitted answer</dt><dd>{submitted}</dd></div>
+                {correct !== undefined && <div><dt>Correct answer</dt><dd>{correct}</dd></div>}
+              </dl>)}
+            </details> : <div className="stats-question">{label}</div>}</li>;
           })}
         </ol>
       </section>
@@ -183,9 +253,19 @@ function RunDetail({ run, number, back }: { run: ArcadeRun; number: number; back
 }
 
 export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameId; initialRunId: string | null }) {
-  const [{ history, warning }, setHistory] = useState(() => loadArcadeHistory());
-  const readDetailId = () => new URLSearchParams(window.location.search).get('detail');
-  const [detailId, setDetailId] = useState(readDetailId);
+  const [roster] = useState(statsPlayers);
+  function readLocation() {
+    const params = new URLSearchParams(window.location.search);
+    return { detailId: params.get('detail'), playerId: params.get('player') };
+  }
+  const [{ detailId, playerId }, setLocation] = useState(readLocation);
+  const requestedPlayer = statsPlayer(playerId, roster);
+  const player = requestedPlayer === undefined && detailId === null ? roster.active : requestedPlayer;
+  const selectedPlayerId = player?.id ?? guestStatsId;
+  const [reload, setReload] = useState(0);
+  const { history, warning } = useMemo(() => player === undefined
+    ? { history: null, warning: 'This player is no longer available.' }
+    : loadArcadeHistory(playerStorage(undefined, player)), [player, reload]);
   const detail = history?.recent.find(({ id }) => id === detailId);
   const [gameChoice, setGameChoice] = useState(detail ? describeCategory(detail.category)?.game : initialGame);
   const [finishId, setFinishId] = useState(detail?.id ?? initialRunId);
@@ -193,10 +273,8 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
   const [resetMessage, setResetMessage] = useState('');
   const overview = useRef<HTMLHeadingElement>(null);
   const returnTo = useRef<{ opener: HTMLButtonElement; viewport: HTMLElement | null; listTop: number; pageTop: number }>(null);
-  const player = currentPlayer();
-
   useLayoutEffect(() => {
-    const onPopState = () => setDetailId(readDetailId());
+    const onPopState = () => setLocation(readLocation());
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
@@ -214,8 +292,9 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     returnTo.current = { opener, viewport, listTop: viewport?.scrollTop ?? 0, pageTop: window.scrollY };
     const url = new URL(window.location.href);
     url.searchParams.set('detail', run.id);
+    url.searchParams.set('player', selectedPlayerId);
     window.history.pushState({ fromStats: true }, '', url);
-    setDetailId(run.id);
+    setLocation({ detailId: run.id, playerId: selectedPlayerId });
   }
 
   function back() {
@@ -226,10 +305,11 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     const url = new URL(window.location.href);
     url.searchParams.delete('detail');
     window.history.replaceState(window.history.state, '', url);
-    setDetailId(null);
+    setLocation({ detailId: null, playerId });
     requestAnimationFrame(() => overview.current?.focus());
   }
   async function resetStats() {
+    if (player === undefined) return;
     const name = player?.name;
     const question = name
       ? `Reset ${name}'s arcade stats? This permanently deletes ${name}'s finished runs and arcade best times in this browser. Practice records, settings and other players' stats stay.`
@@ -237,14 +317,29 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     if (!window.confirm(question)) return;
     setResetting(true);
     setResetMessage('');
-    const result = await resetArcadeHistory();
+    const result = await resetArcadeHistory(playerStorage(undefined, player));
     if (!result.warning) {
-      setHistory(loadArcadeHistory());
+      setReload((revision) => revision + 1);
       setGameChoice(undefined);
       setFinishId(null);
     }
     setResetMessage(result.warning || 'Arcade stats reset.');
     setResetting(false);
+  }
+  function choosePlayer(id: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('player', id);
+    url.searchParams.delete('run');
+    window.history.replaceState(window.history.state, '', url);
+    setLocation({ detailId: null, playerId: id });
+    setGameChoice(undefined);
+    setFinishId(null);
+    setResetMessage('');
+    returnTo.current = null;
+  }
+  function chooseGame(id: GameId) {
+    setGameChoice(id);
+    setFinishId(null);
   }
   const latestGame = describeCategory(history?.recent[0]?.category ?? '')?.game;
   const pastGame = describeCategory(Object.keys(history?.categories ?? {})[0] ?? '')?.game;
@@ -267,9 +362,17 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
     <section className="stats-page" aria-labelledby="stats-heading" hidden={detailId !== null}>
       <header className="stats-header">
         <h2 id="stats-heading" ref={overview} tabIndex={-1}>Arcade Stats</h2>
-        {player ? <PlayerTag player={player} className="stats-player" /> : <p className="stats-player stats-note">This browser</p>}
         <a className="stats-link" href="./">Back to lobby</a>
       </header>
+      <div className="stats-filters">
+        <label>Player
+          <select value={selectedPlayerId} disabled={resetting || !!roster.warning} onChange={(event) => choosePlayer(event.target.value)}>
+            {roster.players.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            {roster.guest && <option value={guestStatsId}>Guest</option>}
+          </select>
+        </label>
+      </div>
+      {roster.warning && <p role="status">{roster.warning}</p>}
       {!history ? <p role="status">{warning}</p> : (
         <div className="stats-layout">
           <section className="card stats-overview" aria-labelledby="stats-overview-heading">
@@ -278,23 +381,29 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
               <div><dt>Games played</dt><dd>{totals.byGame.size} of {gameIds.length}</dd></div>
               <div><dt>Total runs</dt><dd>{history.recent.length}</dd></div>
               <div><dt>Total rounds</dt><dd>{totals.rounds}</dd></div>
-              <div><dt>Time in rounds</dt><dd>{runTime(totals.milliseconds)}</dd></div>
-              <div><dt>Avg. time per question</dt><dd>{totals.average === null ? '—' : runTime(totals.average)}</dd></div>
-              <div><dt>Total first-try score</dt><dd>{scoreLabel(totals.firstTry, totals.recorded)}</dd></div>
-              <div><dt>First-try accuracy</dt><dd>{accuracyLabel(totals.firstTry, totals.recorded)}</dd></div>
+              <div><dt>Time in rounds</dt><dd>{totalTime(totals.milliseconds)}</dd></div>
+              {totals.average !== null && <>
+                <div><dt>Avg. run time</dt><dd>{runTime(totals.milliseconds / history.recent.length)}</dd></div>
+                <div><dt>Avg. time per question</dt><dd>{runTime(totals.average)}</dd></div>
+              </>}
+              {totals.fastest !== null && <div><dt>Fastest round</dt><dd>{runTime(totals.fastest)}</dd></div>}
+              {totals.recorded > 0 && <>
+                <div><dt>Total first-try score</dt><dd>{scoreLabel(totals.firstTry, totals.recorded)}</dd></div>
+                <div><dt>First-try accuracy</dt><dd>{accuracyLabel(totals.firstTry, totals.recorded)}</dd></div>
+              </>}
             </dl>
             <p className="stats-note">Based on runs saved in Recent runs.</p>
-            {totals.scoredRuns < history.recent.length && <p className="stats-note">
+            {totals.scoredRuns > 0 && totals.scoredRuns < history.recent.length && <p className="stats-note">
               First-try coverage: {totals.recorded} of {totals.rounds} questions across {totals.scoredRuns} of {history.recent.length} runs.
             </p>}
+            <PlayMix counts={totals.byGame} game={game} chooseGame={chooseGame} />
           </section>
           <div className="stats-game-column">
             <div className="stats-filters">
               <label>Pick a game to see its runs
                 <select value={game} onChange={(event) => {
-                  const value = event.target.value;
-                  setGameChoice(gameIds.find((id) => id === value));
-                  setFinishId(null);
+                  const id = gameIds.find((id) => id === event.target.value);
+                  if (id) chooseGame(id);
                 }}>
                   {gameIds.map((id) => {
                     const counts = totals.byGame.get(id);
@@ -306,7 +415,7 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
             </div>
             <section className="card stats-game" data-game={game} aria-label={gameCatalog[game].name}>
               {recent.length ? (
-                <RecentRuns key={game} runs={recent} categories={history.categories}
+                <RecentRuns key={`${selectedPlayerId}:${game}`} runs={recent} categories={history.categories}
                   finishRun={recent.find(({ id }) => id === (detailId ?? finishId))} openRun={openRun} />
               ) : (
                 <p className="stats-note">{pastSettings.length ? 'No retained runs' : 'No runs yet'} for {gameCatalog[game].name}. <a className="stats-link" href="./?game=arcade">Play Arcade</a></p>
@@ -327,13 +436,14 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
         </div>
       )}
       <footer className="stats-footer">
-        <button type="button" onClick={resetStats} disabled={resetting || (history !== null && Object.keys(history.categories).length === 0)}>
+        <button type="button" onClick={resetStats} disabled={resetting || !history || Object.keys(history.categories).length === 0}>
           {resetting ? 'Resetting stats...' : 'Reset stats'}
         </button>
         {resetMessage && <p role="status">{resetMessage}</p>}
       </footer>
     </section>
-    {detail && detailNumber !== undefined ? <RunDetail key={detail.id} run={detail} number={detailNumber + 1} back={back} />
+    {detail && detailNumber !== undefined ? <RunDetail key={`${selectedPlayerId}:${detail.id}`} run={detail} number={detailNumber + 1}
+      playerName={player?.name ?? 'Guest'} playerId={selectedPlayerId} back={back} />
       : detailId !== null && <section className="stats-page">
         <h2>More Stats</h2>
         <p role="status">{warning || 'This run is no longer available for this player.'}</p>
