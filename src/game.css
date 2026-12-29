@@ -961,7 +961,12 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .living-artwork .tile small { font-size: .55rem; }
 .living-artwork .frame-choices { gap: 3px; }
 .living-artwork .frame-choices button { height: clamp(20px, 15cqi, 32px); }
-.living-artwork .fraction-choices button { font-size: clamp(8px, 8cqi, 14px); }
+.living-artwork .fraction-choices button {
+  height: auto;
+  min-height: clamp(20px, 15cqi, 32px);
+  padding-block: .5em;
+  font-size: clamp(8px, 8cqi, 14px);
+}
 .living-artwork .frame-feedback { min-height: 1.4em; }
 .living-artwork .frame-feedback strong { font-size: clamp(.6875rem, 7.5cqi, 1rem); }
 .living-artwork :is(.quicksum-problem, .dot-frame, .first-letter-picture, .array-equation) { margin-bottom: 0; }
