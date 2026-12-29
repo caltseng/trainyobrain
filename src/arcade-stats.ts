@@ -280,14 +280,6 @@ export function bestSavedScore(runs: readonly ArcadeRun[], category: string) {
   return best;
 }
 
-function readRecentHistory(target: ReadStorage): ArcadeHistory {
-  const histories = historyKeys.map((key) => readHistory(target, key));
-  return {
-    categories: Object.assign({}, ...histories.map(({ categories }) => categories)),
-    recent: uniqueRuns(histories.flatMap(({ recent }) => recent)),
-  };
-}
-
 function uniqueRuns(runs: ArcadeRun[]) {
   const seen = new Set<string>();
   return runs.filter(({ id }) => !seen.has(id) && seen.add(id)).sort((a, b) => b.date - a.date);
@@ -314,30 +306,46 @@ function categoryRecords(runs: readonly ArcadeRun[]) {
 }
 
 function readStats(target: ReadStorage) {
-  const history = readRecentHistory(target);
-  const stars = readRunList(target, arcadeStarsKey);
-  const archive = visibleArchive(readRunList(target, arcadeArchiveKey), history);
-  return { history, stars, runs: uniqueRuns([...stars, ...history.recent, ...archive]) };
+  let incomplete = false;
+  function read<T>(load: () => T): T | undefined {
+    try {
+      return load();
+    } catch {
+      incomplete = true;
+      return undefined;
+    }
+  }
+  const byKey = new Map<string, ArcadeHistory>();
+  for (const key of historyKeys) {
+    const value = read(() => readHistory(target, key));
+    if (value) byKey.set(key, value);
+  }
+  const histories = [...byKey.values()];
+  const history = {
+    categories: Object.assign({}, ...histories.map(({ categories }) => categories)),
+    recent: uniqueRuns(histories.flatMap(({ recent }) => recent)),
+  };
+  const stars = read(() => readRunList(target, arcadeStarsKey)) ?? [];
+  const archive = visibleArchive(read(() => readRunList(target, arcadeArchiveKey)) ?? [], history);
+  return { history, stars, byKey, incomplete, runs: uniqueRuns([...stars, ...history.recent, ...archive]) };
 }
 
 export function loadArcadeHistory(storage?: ReadStorage) {
   try {
     const target = storage ?? playerStorage();
-    const history = readRecentHistory(target);
-    try {
-      const stars = readRunList(target, arcadeStarsKey);
-      const runs = uniqueRuns([...stars, ...history.recent, ...visibleArchive(readRunList(target, arcadeArchiveKey), history)]);
-      const starred = new Set(stars.map(({ id }) => id));
-      const kept = retainRuns(runs, starred);
-      const keptIds = new Set(kept.map(({ id }) => id));
-      const pendingRuns = runs.filter(({ id }) => !keptIds.has(id));
-      return { history: { categories: categoryRecords(kept), recent: kept }, archived: [],
-        starred, pendingRuns, trimCount: pendingRuns.length, incomplete: missingSavedRuns(history.categories, kept),
-        archiveWarning: '', warning: '' };
-    } catch {
-      return { history, archived: [], starred: new Set<string>(), pendingRuns: [], trimCount: 0, incomplete: true,
-        archiveWarning: 'Some older or starred runs could not be loaded. Saved history was not changed.', warning: '' };
+    const { history, stars, runs, incomplete } = readStats(target);
+    const starred = new Set(stars.map(({ id }) => id));
+    if (incomplete) {
+      return { history: { categories: { ...categoryRecords(runs), ...history.categories }, recent: runs }, archived: [], starred,
+        pendingRuns: [], trimCount: 0, incomplete,
+        archiveWarning: 'Some saved runs could not be loaded. Saved history was not changed.', warning: '' };
     }
+    const kept = retainRuns(runs, starred);
+    const keptIds = new Set(kept.map(({ id }) => id));
+    const pendingRuns = runs.filter(({ id }) => !keptIds.has(id));
+    return { history: { categories: categoryRecords(kept), recent: kept }, archived: [],
+      starred, pendingRuns, trimCount: pendingRuns.length, incomplete: missingSavedRuns(history.categories, kept),
+      archiveWarning: '', warning: '' };
   } catch {
     return { history: null, archived: [], starred: new Set<string>(), pendingRuns: [], trimCount: 0, incomplete: false,
       archiveWarning: '', warning: 'Arcade stats are unavailable in this browser.' };
@@ -446,7 +454,8 @@ export async function updateArcadeStars(
   try {
     if (!locks) throw new Error('Arcade storage locking is unavailable');
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
-      const { runs, stars } = readStats(target);
+      const { runs, stars, incomplete } = readStats(target);
+      if (incomplete) throw new Error('Cannot update incomplete arcade history');
       const starred = new Set(stars.map(({ id }) => id));
       const pendingMigration = retainRuns(runs, starred).length < runs.length;
       if (change) {
@@ -505,17 +514,15 @@ export async function saveArcadeRun(
     if (!locks) throw new Error('Arcade storage locking is unavailable');
     const target = storage ?? playerStorage();
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
-      const history = readRecentHistory(target);
-      const stars = readRunList(target, arcadeStarsKey);
-      let archive: ArcadeRun[];
-      try {
-        archive = visibleArchive(readRunList(target, arcadeArchiveKey), history);
-      } catch {
-        if ([...history.recent, ...stars].some(({ id }) => id === run.id)) return { best: false, warning: '' };
+      const { incomplete, runs, stars, byKey } = readStats(target);
+      if (runs.some(({ id }) => id === run.id)) return { best: false, warning: '' };
+      if (incomplete) {
         const description = describeCategory(run.category);
         if (!description) throw new Error('Invalid arcade category');
         const key = historyKey(description.game, run.category);
-        const { recent, categories } = readHistory(target, key);
+        const current = byKey.get(key);
+        if (!current) throw new Error('Cannot save over unreadable arcade history');
+        const { recent, categories } = current;
         const previous = categories[run.category];
         const average = averageTime(run.times);
         categories[run.category] = {
@@ -531,8 +538,6 @@ export async function saveArcadeRun(
           warning: `Arcade times were saved, but older history could not be updated.${recent.length === legacyKeyLimit
             ? ' The oldest run in this history was replaced.' : ''}${reviewMissing ? ' Answer review is unavailable for this run.' : ''}` };
       }
-      const runs = uniqueRuns([...stars, ...history.recent, ...archive]);
-      if (runs.some(({ id }) => id === run.id)) return { best: false, warning: '' };
       const starred = new Set(stars.map(({ id }) => id));
       const retainedBefore = retainRuns(runs, starred);
       const previous = categoryRecords(retainedBefore)[run.category];

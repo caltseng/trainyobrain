@@ -124,7 +124,11 @@ module.exports = async function checkStatsReset(browser, base, screenshots, root
         assert.equal(await deepLink.getByRole('list', { name: 'Recent runs' }).getByRole('listitem').count(), 10);
         if (width === 1440) {
           await deepLink.goto(`${home}?view=stats&audience=grownups&player=${rocket.id}&detail=${runs[0].id}`);
-          await deepLink.getByRole('dialog', { name: 'More Stats: Run #10' }).waitFor();
+          const olderDialog = deepLink.getByRole('dialog', { name: 'More Stats: Run #10' });
+          await olderDialog.getByRole('button', { name: 'Suggest practice' }).click();
+          await olderDialog.getByRole('link', { name: 'Use these settings' }).click();
+          await deepLink.waitForURL((url) => url.searchParams.get('practice') === runs[0].id);
+          assert.equal(await deepLink.getByText('The suggested practice run is no longer available for this player.').count(), 0);
           await deepLink.goto(`${home}?view=stats&audience=grownups&run=${runs[1].id}`);
           await deepLink.getByRole('button', { name: 'View linked run', exact: true }).click();
           await deepLink.getByRole('dialog', { name: 'More Stats: Run #11' }).waitFor();

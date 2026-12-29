@@ -176,7 +176,7 @@ test('missing storage history is empty; damaged history is not overwritten and f
   assert.deepEqual(loadArcadeHistory(disk).history, { categories: {}, recent: [] });
   for (const damaged of ['{"', '{"categories":{"quicksum:2:9":{"count":1}},"recent":[]}']) {
     disk.setItem(arcadeStatsKey, damaged);
-    assert.ok(loadArcadeHistory(disk).warning);
+    assert.ok(loadArcadeHistory(disk).archiveWarning);
     assert.ok((await saveArcadeRun(run(1, [100]), disk, immediateLock)).warning);
     assert.equal(disk.getItem(arcadeStatsKey), damaged);
   }
@@ -390,6 +390,23 @@ test('failed star migration rolls back legacy writes and corrupt archives are no
   const loaded = loadArcadeHistory(disk);
   assert.equal(loaded.warning, '');
   assert.ok(loaded.archiveWarning);
-  assert.equal(loaded.history.recent.length, 30);
+  assert.equal(loaded.history.recent.length, 31);
   assert.deepEqual(loaded.history.recent[0], newest);
+  assert.equal(loaded.history.recent.at(-1).id, run(1, [1]).id);
+  assert.deepEqual([...loaded.starred], [run(1, [1]).id]);
+});
+
+test('an unreadable game history does not block saves to another game', async () => {
+  const disk = storage();
+  const wordMixKey = 'trainyobrain.wordmix-arcade.v1';
+  disk.setItem(wordMixKey, 'corrupt');
+  const newest = run(4, [1000]);
+  assert.match((await saveArcadeRun(newest, disk, immediateLock)).warning, /times were saved/);
+  const loaded = loadArcadeHistory(disk);
+  assert.deepEqual(savedRuns(loaded), [newest]);
+  assert.ok(loaded.archiveWarning);
+  assert.match((await saveArcadeRun(run(5, [1000], 'wordmix:3'), disk, immediateLock)).warning, /could not save/);
+  assert.equal(disk.getItem(wordMixKey), 'corrupt');
+  assert.ok((await updateArcadeStars(disk, { id: newest.id, starred: true }, immediateLock)).warning);
+  assert.equal(disk.getItem(arcadeStarsKey), null);
 });
