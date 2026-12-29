@@ -1973,24 +1973,30 @@ async function playArcade(page, touch, screenshots, width) {
   const average = (time) => page.getByText(`Average time per question: ${time}`, { exact: true }).waitFor();
   const statsLink = () => page.getByRole('link', { name: 'Stats', exact: true });
   const statsHeading = page.getByRole('heading', { name: 'Grown-up stats', exact: true });
-  const quicksumStats = page.getByRole('region', { name: 'Quicksum' });
+  const timingStats = page.getByRole('region', { name: 'Same-settings timing' });
+  const statsGame = (name) => page.getByRole('group', { name: 'Filter stats by game' })
+    .getByRole('button', { name, exact: true });
+  const showTiming = async () => {
+    await activate(page.getByRole('button', { name: 'Progress', exact: true }));
+    await page.getByRole('button', { name: 'Timing', exact: true }).click();
+  };
   const runCount = (region) => region.locator('.stats-times > div').filter({
     has: page.getByText('Runs', { exact: true }),
   }).locator('dd');
   const checkSavedStats = async (entryLink) => {
     await entryLink.click();
-    await page.getByRole('link', { name: /Grown-up stats/ }).click();
+    await page.getByRole('button', { name: 'Parent', exact: true }).click();
     await statsHeading.waitFor();
     await page.reload();
-    await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).selectOption('quicksum');
-    const chart = quicksumStats.getByRole('list', { name: 'Recent runs' });
-    const matching = chart.getByRole('listitem').filter({ hasText: /maximum 1\b/ });
-    await matching.last().locator('.stats-bar').click();
-    assert.equal(await runCount(quicksumStats).textContent(), '4');
-    const rows = await matching.evaluateAll((runs) => runs.map((run) =>
-      [run.querySelector('.stats-run-rounds').textContent, Number.parseFloat(run.querySelector('.stats-bar-time').textContent).toFixed(1)],
-    ));
-    assert.deepEqual(rows, [['10 rounds', '0.2'], ['10 rounds', '0.3'], ['2 rounds', '1.0'], ['1 round', '0.1']]);
+    await statsGame('Quicksum').click();
+    await showTiming();
+    const chart = timingStats.getByRole('list', { name: 'Run times, oldest first' });
+    const settings = page.getByRole('combobox', { name: 'Compare settings' });
+    const matching = settings.getByRole('option', { name: /maximum 1\b/i });
+    await settings.selectOption(await matching.getAttribute('value'));
+    assert.equal(await runCount(timingStats).textContent(), '4');
+    const rows = await chart.getByRole('listitem').allTextContents();
+    assert.deepEqual(rows.map((time) => Number.parseFloat(time).toFixed(1)), ['0.2', '0.3', '1.0', '0.1']);
     await assertFits(page);
     await page.screenshot({ path: path.join(screenshots, `stats-with-runs-${width}.png`), fullPage: true });
     if (width === 390 || width === 1227) {
@@ -2322,9 +2328,9 @@ async function playArcade(page, touch, screenshots, width) {
   assert.equal(await regularStorage(), saved);
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await checkSavedStats(statsLink());
-  for (const [game, name] of [['grid', 'GridSum'], ['frame', 'Ten Frame'], ['bonds', 'Number Bonds']]) {
-    await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).selectOption(game);
-    assert.equal(await runCount(page.getByRole('region', { name })).textContent(), '2');
+  for (const name of ['GridSum', 'Ten Frame', 'Number Bonds']) {
+    await statsGame(name).click();
+    assert.equal(await runCount(timingStats).textContent(), '2');
   }
 
   await page.goto(new URL('?game=arcade', page.url()).href);
@@ -2363,10 +2369,11 @@ async function playArcade(page, touch, screenshots, width) {
   await navigated;
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await statsLink().click();
-  await page.getByRole('link', { name: /Grown-up stats/ }).click();
-  await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).selectOption('frame');
-  assert.match(await page.locator('.stats-bar[aria-current=true]').getAttribute('aria-label'), /Five-frame.*Missing/i);
-  assert.equal(await runCount(page.getByRole('region', { name: 'Ten Frame' })).textContent(), '3');
+  await page.getByRole('button', { name: 'Parent', exact: true }).click();
+  await statsGame('Ten Frame').click();
+  await showTiming();
+  await timingStats.getByText(/Five-frame.*Missing/i).waitFor();
+  assert.equal(await runCount(timingStats).textContent(), '3');
 
   await page.goto(new URL('?game=arcade', page.url()).href);
   await selectGame('Quicksum');
@@ -2981,6 +2988,17 @@ async function checkLocalHosting(browser, dist, base) {
   }
 }
 
+async function checkLocalStats(browser, dist, base, screenshots) {
+  const rootSite = createServer(dist, '/');
+  await new Promise((resolve) => rootSite.listen(0, '127.0.0.1', resolve));
+  try {
+    await require('./stats-progress.cjs')(browser, base, screenshots);
+    await require('./stats-reset.cjs')(browser, base, screenshots, `http://127.0.0.1:${rootSite.address().port}/`);
+  } finally {
+    rootSite.close();
+  }
+}
+
 async function checkGuestHandoff(browser, home) {
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   try {
@@ -3442,11 +3460,12 @@ async function playPlayers(page, touch, screenshots, width) {
   await otherTab.close();
 
   await press(page.getByRole('link', { name: 'Show stats', exact: true }));
-  await page.getByRole('link', { name: /Grown-up stats/ }).click();
+  await page.getByRole('button', { name: 'Parent', exact: true }).click();
   await page.getByRole('heading', { name: 'Grown-up stats', exact: true }).waitFor();
   assert.equal(await page.locator('#stats-player-name').textContent(),
     'Tiger', 'this tab keeps Tiger after another tab chose Rocket');
-  assert.equal(await page.getByRole('region', { name: 'Quicksum' }).locator('.stats-times > div')
+  await page.getByRole('button', { name: 'Timing', exact: true }).click();
+  assert.equal(await page.getByRole('region', { name: 'Same-settings timing' }).locator('.stats-times > div')
     .filter({ has: page.getByText('Runs', { exact: true }) }).locator('dd').textContent(), '2');
   await assertFits(page);
   const rocketRuns = () => page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1')).recent.length);
@@ -3458,7 +3477,7 @@ async function playPlayers(page, touch, screenshots, width) {
   });
   await press(page.getByRole('button', { name: 'Reset stats', exact: true }));
   await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();
-  await page.getByRole('link', { name: 'Play Arcade', exact: true }).waitFor();
+  await press(page.getByRole('button', { name: 'History', exact: true }));
   assert.equal(await page.getByRole('list', { name: 'Recent runs' }).count(), 0, 'Tiger starts over');
   assert.equal(await rocketRuns(), rocketBefore, 'resetting Tiger keeps Rocket\'s runs');
 
@@ -4051,8 +4070,7 @@ async function run() {
       return;
     }
     if (process.argv.includes('--stats-reset-only')) {
-      await require('./stats-progress.cjs')(browser, base, screenshots);
-      await require('./stats-reset.cjs')(browser, base, screenshots);
+      await checkLocalStats(browser, dist, base, screenshots);
       console.log('Stats reset checks passed.');
       return;
     }
@@ -4099,8 +4117,7 @@ async function run() {
       await require('./wordmix.cjs')(browser, base, screenshots, trackSound, notesPlayed, expectNotes);
       await require('./first-letter.cjs')(browser, base, screenshots);
       await require('./picture-pick.cjs')(browser, home, screenshots);
-      await require('./stats-progress.cjs')(browser, base, screenshots);
-      await require('./stats-reset.cjs')(browser, base, screenshots);
+      await checkLocalStats(browser, dist, base, screenshots);
       await require('./missing-number.cjs')(browser, base, screenshots);
       await require('./array-multiply.cjs')(browser, base, screenshots);
       await require('./fraction-sprint.cjs')(browser, home, screenshots);
