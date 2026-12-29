@@ -1258,8 +1258,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .game .icon-button { display: inline-grid; place-items: center; min-width: 44px; padding: 0 10px; }
 .game button.danger { border-color: var(--tyb-alert); color: var(--tyb-alert); }
 .player-add h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 850 1.1rem/1.2 var(--tyb-display); }
-.player-add h3 .icon { width: 26px; height: 26px; color: var(--tyb-lime); }
-.player-type { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.game .player-add-trigger { display: inline-flex; align-items: center; gap: 8px; }
+.player-add-trigger[aria-expanded=true] { margin-bottom: 10px; }
+.player-add h3 .icon, .player-add-trigger .icon { width: 26px; height: 26px; color: var(--tyb-lime); }
+.player-type:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 .game .player-add-submit { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .player-add-submit .icon { width: 20px; height: 20px; }
 .player-panel label { display: grid; flex: 1 1 10rem; gap: 4px; min-width: 0; font-weight: 750; }

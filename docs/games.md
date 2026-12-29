@@ -50,7 +50,7 @@ New players can open **Headband color** to preview and choose a look, or leave i
 
 The player list uses a pencil to rename, a bin to remove, a check to save and a cross to cancel. The **Add player** button keeps its label beside a plus icon. Each icon-only button keeps its name for screen readers and as a tooltip. Renaming keeps the player's times; removal asks for confirmation and erases only that player's times and stats. **Reset stats** on the Stats page also names the current player and clears only that player's arcade stats. Players and their times stay on this device; nothing is sent anywhere.
 
-To add a player, type a name in the Players dialog and select **Add player**. A name made only of spaces cannot be saved.
+To add the first player, type a name in the Players dialog and select **Add player**. To add another, select **Add a player** to open the form first. A name made only of spaces cannot be saved.
 
 When the first player is added and settings or times are already saved in this browser, the app asks whether that player keeps the saved data or starts fresh. Saved data is never moved: a player who keeps it uses the original storage keys, and every other player's data is stored under keys scoped by a generated player id (not the name), so an older build still reads the original data after a rollback. A guest already playing in another tab can still save if the first player starts fresh; if the first player keeps the saved data, the guest sees a save warning instead of writing into that player's records.
 

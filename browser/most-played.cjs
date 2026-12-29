@@ -57,6 +57,8 @@ async function checkMixedRow(browser, home, screenshots) {
       async function add(name, grade) {
         await player.click();
         const panel = page.getByRole('dialog', { name: 'Players' });
+        const addTrigger = panel.getByRole('button', { name: 'Add a player', exact: true });
+        if (await addTrigger.count()) await addTrigger.click();
         await panel.getByRole('textbox', { name: 'Player name' }).fill(name);
         await panel.getByRole('combobox', { name: 'Grade' }).selectOption(grade);
         await panel.getByRole('button', { name: 'Add player', exact: true }).click();
