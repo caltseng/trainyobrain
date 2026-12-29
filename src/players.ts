@@ -13,7 +13,9 @@ export const firstLetterPlayHistoryKey = 'trainyobrain.first-letter-play-history
 export const arrayMultiplyPlayHistoryKey = 'trainyobrain.array-multiply-play-history.v1';
 export const fractionPlayHistoryKey = 'trainyobrain.fraction-sprint-play-history.v1';
 export const fractionStatsKey = 'trainyobrain.fraction-sprint-arcade.v1';
-const profileOnlyKeys = [mostPlayedFlightKey, animatedPreviewsFlightKey, playHistoryKey, firstLetterPlayHistoryKey, arrayMultiplyPlayHistoryKey, fractionPlayHistoryKey] as const;
+export const picturePickPlayHistoryKey = 'trainyobrain.picture-pick-play-history.v1';
+export const picturePickStatsKey = 'trainyobrain.picture-pick-arcade.v1';
+const profileOnlyKeys = [mostPlayedFlightKey, animatedPreviewsFlightKey, playHistoryKey, firstLetterPlayHistoryKey, arrayMultiplyPlayHistoryKey, fractionPlayHistoryKey, picturePickPlayHistoryKey] as const;
 // Keys saved before profiles existed. They are never moved or rewritten: with no players they are
 // used as before, and a first player who takes the existing times simply owns them.
 const dataKeys = [
@@ -29,6 +31,7 @@ const dataKeys = [
   'trainyobrain.array-multiply-arcade.v1',
   'trainyobrain.array-multiply-choices-arcade.v1',
   fractionStatsKey,
+  picturePickStatsKey,
 ] as const;
 export const nameLimit = 20;
 export const playerLimit = 8;

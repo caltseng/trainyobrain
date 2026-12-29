@@ -31,6 +31,7 @@ export interface GameSettings {
   wordmix: number;
   missing: null;
   firstletter: null;
+  picturepick: null;
   multiply: ArraySettings;
   fraction: FractionLevel;
 }
@@ -110,6 +111,10 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
     valid: (value): value is null => value === null,
   },
   firstletter: {
+    defaults: null,
+    valid: (value): value is null => value === null,
+  },
+  picturepick: {
     defaults: null,
     valid: (value): value is null => value === null,
   },

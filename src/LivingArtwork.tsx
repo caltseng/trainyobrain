@@ -13,6 +13,7 @@ const beats = {
   wordmix: [750, 1000, 1500, 1750, 2250, 2500],
   missing: [1400, 1650],
   firstletter: [1400, 1650],
+  picturepick: [1400, 1650],
   multiply: [750, 1000, 1500, 1750, 2250, 2500],
   fraction: [1400, 1650],
 } satisfies Record<GameId, number[]>;
@@ -135,6 +136,13 @@ function Scene({ game, step }: { game: GameId; step: number }) {
         <div className="first-letter-picture"><img src="./first-letter/cat.svg" alt="" width="160" height="160" /></div>
         <Choices className="first-letter-choices" values={['C', 'K', 'T']} pressed={step === 1 ? 'C' : undefined}
           correct={solved ? 'C' : undefined} />
+        <Feedback>{solved && 'Correct!'}</Feedback>
+      </>;
+    case 'picturepick':
+      return <>
+        <div className="first-letter-picture"><img src="./first-letter/cat.svg" alt="" width="160" height="160" /></div>
+        <Choices className="picture-pick-choices" values={['cat', 'frog', 'horse', 'crab']} pressed={step === 1 ? 'cat' : undefined}
+          correct={solved ? 'cat' : undefined} />
         <Feedback>{solved && 'Correct!'}</Feedback>
       </>;
     case 'multiply': {

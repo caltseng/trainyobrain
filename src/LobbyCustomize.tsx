@@ -5,7 +5,7 @@ import { gameCatalog, type GameId } from './arcade-stats.ts';
 import { bondSettingsError } from './number-bonds.ts';
 import { mergeEditedSettings, type GameSettings, type PlayMode, type playerSettings } from './player-settings.ts';
 
-export type LobbySettings = Omit<GameSettings, 'firstletter' | 'missing'> & { mode: PlayMode; rounds: Record<string, number> };
+export type LobbySettings = Omit<GameSettings, 'firstletter' | 'missing' | 'picturepick'> & { mode: PlayMode; rounds: Record<string, number> };
 
 function editedFields<T extends object>(previous: T, draft: T) {
   for (const key in draft) {
@@ -25,7 +25,7 @@ export function LobbyCustomize({ game, settings, store, onSaved, onClose, onAppl
   const heading = useRef<HTMLHeadingElement>(null);
   const [draft, setDraft] = useState(settings);
   const [error, setError] = useState('');
-  const hasControls = game !== 'missing' && game !== 'firstletter';
+  const hasControls = game !== 'missing' && game !== 'firstletter' && game !== 'picturepick';
 
   useLayoutEffect(() => {
     dialog.current?.showModal();

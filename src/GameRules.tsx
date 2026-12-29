@@ -38,6 +38,11 @@ const rules: Record<GameId, readonly string[]> = {
     'Pick the letter the word starts with. Use Show word if you need a hint.',
     'Example: For a picture of a cat, pick C.',
   ],
+  picturepick: [
+    'Pick the word that matches the picture.',
+    'If your choice is not right, try another word. You score a point for each picture you get right on the first try.',
+    'Practice has 10 pictures and no timer. In Arcade you can choose how many pictures to play.',
+  ],
   multiply: [
     'Count the rows and the dots in each row. Pick either count first, then the other.',
     'Pick the total number of dots to finish the equation.',

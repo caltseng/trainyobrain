@@ -23,8 +23,10 @@ import { MissingNumber } from './MissingNumber.tsx';
 import { missingNumberCategory } from './missing-number.ts';
 import { FirstLetter } from './FirstLetter.tsx';
 import { firstLetterCategory } from './first-letter.ts';
+import { PicturePick } from './PicturePick.tsx';
+import { picturePickCategory } from './picture-pick.ts';
 import { nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant } from './arcade.ts';
-import { averageTime, gameCatalog, gameIds, saveArcadeRun, type AnswerReview, type GameId } from './arcade-stats.ts';
+import { averageTime, countFirstTries, gameCatalog, gameIds, saveArcadeRun, type AnswerReview, type GameId } from './arcade-stats.ts';
 import { playerSettings, type GameSettings, type PlayMode } from './player-settings.ts';
 import type { PracticeSuggestion } from './practice-suggestion.ts';
 import { cannotSave } from './storage-warnings.ts';
@@ -40,6 +42,7 @@ const games = {
   wordmix: { tiles: ['X', 'M', 'I'], hint: 'Use the clue to make a word' },
   missing: { tiles: ['3', '?', '5'], hint: 'Find the missing number' },
   firstletter: { tiles: ['A', 'B', 'C'], hint: 'Match a picture to its first letter' },
+  picturepick: { tiles: [], hint: 'Match a picture to the right word' },
   multiply: { tiles: ['', '', '', '', '', ''], hint: 'Match the dots to a multiplication' },
   fraction: { tiles: ['+', ''], hint: 'Add or subtract fractions' },
 };
@@ -75,6 +78,7 @@ function loadSettings(): LobbySettings & { store: ReturnType<typeof playerSettin
 function GameArt({ game }: { game: GameId }) {
   return (
     <span className="game-art" aria-hidden="true">
+      {game === 'picturepick' && <span><img src="./first-letter/cat.svg" width="48" height="48" alt="" /></span>}
       {games[game].tiles.map((tile, index) => (
         <span key={index} data-filled={game === 'frame' ? tile === '1' : undefined}>
           {game === 'fraction' && index === 1 ? <FractionNotation value={{ numerator: 1, denominator: 2 }} />
@@ -156,7 +160,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   const [flight, setFlight] = useState(loadMostPlayed);
   const [animatedPreviews, setAnimatedPreviews] = useState(loadAnimatedPreviews);
   const rounds = settings.rounds[game];
-  const hasGameSettings = game !== 'missing' && game !== 'firstletter';
+  const hasGameSettings = game !== 'missing' && game !== 'firstletter' && game !== 'picturepick';
   const [customizing, setCustomizing] = useState(false);
   const customizeTrigger = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState('');
@@ -367,6 +371,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
       wordmix: `wordmix:${wordmix}`,
       missing: missingNumberCategory,
       firstletter: firstLetterCategory,
+      picturepick: picturePickCategory,
       multiply: arrayArcadeCategory(multiply),
       fraction: fractionArcadeCategory(fraction),
     };
@@ -400,6 +405,8 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
         <PlayerTag player={run.current?.player ?? null} className="summary-player" />
         <p>{gameCatalog[game].name}: {rounds} {rounds === 1 ? 'round' : 'rounds'} completed</p>
         <p>Average time per question: <strong>{secondsLabel(result.average)}</strong></p>
+        {game === 'picturepick' && run.current &&
+          <p>Correct on the first try: <strong>{countFirstTries(run.current.firstTries)} of {rounds}</strong></p>}
         {result.warning && <p role="status">{result.warning}</p>}
         <GameSoundWarning />
         <div className="arcade-summary-actions">
@@ -450,6 +457,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
           {game === 'wordmix' && <WordMix initialSettings={wordmix} arcade={play && { ...play, settings: wordmix }} />}
           {game === 'missing' && <MissingNumber practice arcade={play && { ...play, settings: undefined }} />}
           {game === 'firstletter' && <FirstLetter arcade={play} focusOnStart />}
+          {game === 'picturepick' && <PicturePick arcade={play} rounds={play ? rounds : undefined} focusOnStart />}
           {game === 'multiply' && <ArrayMultiply initialSettings={multiply} arcade={play && { ...play, settings: multiply }} />}
           {game === 'fraction' && <FractionSprint initialLevel={fraction} arcade={play && { ...play, settings: fraction }} />}
         </GameWithRules>
@@ -477,7 +485,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   });
   function applyDifficulty<K extends keyof DifficultySettings>(id: K, update: (value: GameSettings[K]) => GameSettings[K]) {
     setSettings((previous) => {
-      const current: GameSettings = { ...previous, missing: null, firstletter: null };
+      const current: GameSettings = { ...previous, missing: null, firstletter: null, picturepick: null };
       return { ...previous, [id]: update(current[id]) };
     });
   }

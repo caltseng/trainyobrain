@@ -92,7 +92,7 @@ module.exports = async function checkFractionSprint(browser, home, screenshots) 
       await activate(difficulty().getByRole('radio', { name: /^Hard/ }).locator('..'));
       await fits();
       const shelfWidths = await page.locator('.game-shelf label').evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().width));
-      assert.equal(shelfWidths.length, 9);
+      assert.equal(shelfWidths.length, 10);
       assert(shelfWidths.every((target) => target >= 44), `shelf targets at ${width}px`);
       assert(await page.locator('label[data-game=fraction] .shelf-art').evaluate((element) => {
         const tile = element.getBoundingClientRect();

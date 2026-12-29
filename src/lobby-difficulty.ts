@@ -7,7 +7,7 @@ import type { GameSettings } from './player-settings.ts';
 import { defaultQuicksumSettings } from './quicksum.ts';
 import { defaultWordMixMaximum, maxWordLength, minWordLength } from './wordmix.ts';
 
-export type DifficultySettings = Omit<GameSettings, 'missing' | 'firstletter'>;
+export type DifficultySettings = Omit<GameSettings, 'missing' | 'firstletter' | 'picturepick'>;
 export const difficultyLabels = ['Easy', 'Medium', 'Hard'] as const;
 export const difficultyPresets = {
   grid: ['easy', 'medium', 'hard'] as const,

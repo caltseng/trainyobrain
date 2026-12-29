@@ -123,3 +123,9 @@ Click, tap, or use Tab and Enter to put the letter tiles into the slots from lef
 Open `?game=first-letter` for Practice, or choose Practice or Arcade from the lobby. Look at the picture and pick the first letter of its name from three choices. An incorrect answer leaves the picture in place so you can try again. A correct answer advances to a new picture.
 
 **Show word** reveals the picture's name and announces it to screen readers without a network service. Picture names are hidden at the start of each round. Arcade uses a fresh draw without repeats and saves results in this browser. Pictures are bundled with the game; see the [illustration credits](../public/first-letter/credits.md).
+
+## Picture Pick
+
+Open `?game=picture-pick` for a 10-picture untimed Practice set, or select Arcade and a round count from the lobby. Choose the word that matches the picture. Wrong choices allow a retry; only the first choice counts toward the score. Arcade also records time and shows the first submitted word and correct word in Stats.
+
+The 28 pictures span animals, food, transport, everyday things, and play and music. Pictures are shuffled without repeats until the bank is exhausted, and the four choices are shuffled each round. Descriptive alt text gives a clue without naming the answer. Picture Pick reuses the bundled [First Letter illustrations](../public/first-letter/credits.md).

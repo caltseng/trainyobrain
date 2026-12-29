@@ -88,6 +88,10 @@ Look at a picture and choose the letter its name starts with. [Play First Letter
 <img src="public/gameplay/first-letter.gif" width="280" alt="First Letter: look at the picture and tap the first letter of its name.">
 </details>
 
+### Picture Pick
+
+Look at the picture and pick its name from four words. Try again if you miss; your score counts the pictures you get right on the first try. [Play Picture Pick](https://trainyobrain.com/?game=picture-pick).
+
 ## Choose how to play
 
 In the lobby, pick any of the nine games. Games with adjustable difficulty offer **Easy**, **Medium**, and **Hard**. Open **Customize** to adjust individual settings, switch to unlimited **Practice**, or choose the number of **Arcade** rounds. Select **Done** to save, then **Let's play**. Arcade shows your average time per question at the end.
