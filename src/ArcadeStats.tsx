@@ -10,6 +10,7 @@ const dateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', time
 const timeNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
 const runTime = (ms: number) => `${timeNumber.format(ms / 1000)} s`;
 const roundsLabel = (count: number) => `${count} ${count === 1 ? 'round' : 'rounds'}`;
+const recentRunsHeading = 'Recent runs';
 
 function chartRecords(runs: readonly ArcadeRun[]) {
   return runs.map(({ id, date, times }, index) => {
@@ -26,10 +27,12 @@ function RunChart({ model, selectedId, onSelect }: {
 }) {
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<BarsBrowser<ChartRecord>>(null);
+  const count = model.rows.length;
+  const scrollable = count > 4;
   useLayoutEffect(() => {
     if (!host.current) return;
     const mounted = mountBars(host.current, model, {
-      caption: 'Recent runs',
+      caption: recentRunsHeading,
       categoryHeader: 'Run',
       valueHeader: 'Average per question',
       detailsHeader: 'Rounds',
@@ -45,7 +48,20 @@ function RunChart({ model, selectedId, onSelect }: {
     };
   }, [model, onSelect]);
   useLayoutEffect(() => { chart.current?.setSelected(selectedId); }, [model, onSelect, selectedId]);
-  return <div className="stats-chart" ref={host} />;
+  return (
+    <div className="stats-chart">
+      <h3 id="stats-chart-heading">{recentRunsHeading}</h3>
+      {scrollable && <p id="stats-chart-hint" className="stats-note">{count} runs · Scroll to see more</p>}
+      <div
+        className="stats-chart-viewport"
+        ref={host}
+        role={scrollable ? 'region' : undefined}
+        aria-labelledby={scrollable ? 'stats-chart-heading' : undefined}
+        aria-describedby={scrollable ? 'stats-chart-hint' : undefined}
+        tabIndex={scrollable ? 0 : undefined}
+      />
+    </div>
+  );
 }
 
 function RecentRuns({ runs }: { runs: ArcadeRun[] }) {
