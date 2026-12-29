@@ -277,7 +277,10 @@ async function checkLongHistory(page, screenshots, width) {
     await page.mouse.wheel(0, 160);
     await page.waitForFunction(() => document.querySelector('.stats-chart-viewport').scrollTop > 0);
     await viewport.focus();
-    for (let index = 0; index < 13; index++) await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    assert(await viewport.locator('.stats-date').first().evaluate((el) => el === document.activeElement),
+      'each run date is in the keyboard order before its time bar');
+    for (let index = 0; index < 19; index++) await page.keyboard.press('Tab');
     assert(await older.evaluate((el) => el === document.activeElement && el.matches(':focus-visible')
       && getComputedStyle(el).outlineStyle === 'solid'), 'tabbing reaches a visibly focused run');
     await page.keyboard.press('Enter');

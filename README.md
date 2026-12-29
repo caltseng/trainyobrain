@@ -114,6 +114,8 @@ Beat your best average for the same game and settings to earn a personal-best cr
 
 Open **Grown-up stats** from My progress for timing, accuracy, play totals, and detailed **Recent runs**. Choose a game or **All games**, and use **Search runs** to narrow recent runs by game, settings, local date or time, or run number. Search does not change the overview or same-settings comparisons. Select a time bar for same-settings comparisons, or choose **More Stats** for question times and expandable answer review. Older runs without first-try results show no score and don't count toward accuracy. **Let's practice** on My progress and **Suggest practice** in run details offer an editable, untimed lobby setup without changing saved preferences. Practice records are separate, and all records stay in this browser.
 
+Click a date on either Stats page to see that player's saved games on that local calendar day, across all game types. The day view includes totals, per-game first-try scores, and individual answer review; Grown-up stats also includes timing and accuracy. Day totals cover retained Arcade runs, not deleted or expired history.
+
 ## Contribute
 
 Use Node.js 24 or later. Run `npm ci` and `npm run dev` from the repository root. See the [game rules and design guide](docs/games.md) or [share feedback](https://github.com/caltseng/trainyobrain/issues).

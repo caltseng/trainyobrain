@@ -821,6 +821,17 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .stats-legend button span { flex: none; width: .85em; height: .85em; border-radius: 50%; }
 .stats-history { display: grid; gap: 16px; }
 .stats-run-date { margin: 0; color: var(--tyb-muted); font-size: .85rem; }
+.game .stats-date {
+  min-width: 44px; min-height: 44px; padding: 4px; background: transparent; border-color: transparent;
+  color: var(--tyb-muted); font-size: inherit; text-decoration: underline; text-underline-offset: 3px;
+}
+.stats-day { display: grid; gap: 12px; }
+.stats-day .progress-caption h3 { color: var(--tyb-ink); font-size: 1.2rem; }
+.stats-day-game { min-width: 0; padding-top: 16px; border-top: 2px solid var(--tyb-accent); }
+.stats-day-game h4 { margin: 0 0 12px; font-size: 1.1rem; }
+.stats-day-runs { display: grid; gap: 8px; list-style: none; padding: 0; margin: 12px 0 0; }
+.stats-day-runs li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.stats-day-runs li > div { min-width: 0; overflow-wrap: anywhere; }
 .stats-score { color: var(--tyb-lime); font-weight: 750; }
 .stats-retry { color: #ffe0a3; font-weight: 750; }
 .stats-detail { align-items: start; }
@@ -946,10 +957,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
   color: var(--tyb-on-lime); font-weight: 850; text-decoration: none; box-shadow: var(--tyb-bevel);
 }
 .progress-chart { display: flex; gap: 8px; padding: 6px 3px; margin: 20px 0 0; list-style: none; overflow-x: auto; }
-.progress-chart li { flex: 1 0 52px; min-width: 0; }
-.game .progress-chart button {
-  display: grid; grid-template-rows: auto 112px auto; justify-items: center; align-items: end; gap: 8px;
-  width: 100%; min-width: 44px; height: 180px; padding: 8px 4px;
+.progress-chart li { flex: 1 0 52px; min-width: 0; display: grid; }
+.game .progress-chart .progress-select {
+  display: grid; grid-template-rows: auto 112px; justify-items: center; align-items: end; gap: 8px;
+  width: 100%; min-width: 44px; height: 156px; padding: 8px 4px;
   border: 1px solid transparent; background: transparent; border-radius: var(--tyb-radius-s);
 }
 .game .progress-chart button[aria-pressed=true] { border-color: var(--tyb-accent); background: var(--tyb-page); box-shadow: inset 0 0 0 1px var(--tyb-accent); }

@@ -23,7 +23,7 @@ async function checkStatsProgress(browser, base, screenshots) {
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
     const context = await browser.newContext({
       viewport: { width, height }, deviceScaleFactor: scale, hasTouch: width < 500,
-      isMobile: width < 500, reducedMotion: 'reduce', locale: 'en-US',
+      isMobile: width < 500, reducedMotion: 'reduce', locale: 'en-US', timezoneId: 'America/Los_Angeles',
     });
     try {
       const page = await context.newPage();
@@ -45,7 +45,7 @@ async function checkStatsProgress(browser, base, screenshots) {
       const heights = await chart.locator('.progress-chart-track > span').evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().height));
       assert(heights[0] > heights[6] * 7.5 && heights[3] > heights[0], 'bar height represents accuracy, not response time');
       const before = await page.evaluate(() => JSON.stringify(localStorage));
-      const first = chart.getByRole('button').first();
+      const first = chart.locator('.progress-select').first();
       if (width < 500) await first.tap();
       else {
         await first.focus();
@@ -56,7 +56,7 @@ async function checkStatsProgress(browser, base, screenshots) {
       assert.equal(await first.getAttribute('aria-pressed'), 'true');
       assert.equal(new URL(await page.getByRole('link', { name: /Grown-up stats/ }).getAttribute('href'), page.url())
         .searchParams.get('run'), recent.at(-1).id, 'the selected run carries over to the grown-up page');
-      await chart.getByRole('button').last().click();
+      await chart.locator('.progress-select').last().click();
       const opener = page.getByRole('button', { name: 'Look at your answers', exact: true });
       await opener.click();
       await page.getByRole('heading', { name: 'Your answers', exact: true }).waitFor();
@@ -88,6 +88,79 @@ async function checkStatsProgress(browser, base, screenshots) {
       await page.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
       assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), before, 'browsing both pages never rewrites saved stats');
 
+      await page.evaluate(({ statsKey, category }) => {
+        const run = (id, date, gameCategory, times, firstTries) => ({
+          id: id.repeat(32), date, category: gameCategory, times, ...(firstTries ? { firstTries } : {}),
+        });
+        const runs = [
+          run('a', Date.UTC(2026, 11, 25, 7, 30), category, [1000, 3000], [true, false]),
+          run('b', Date.UTC(2026, 11, 25, 6), category, [5000, 7000]),
+          run('c', Date.UTC(2026, 11, 25, 2), 'frame:5:count', [4000], [true]),
+          run('d', Date.UTC(2026, 11, 25, 8), 'frame:5:count', [9000], [false]),
+          run('e', Date.UTC(2026, 11, 24, 7, 59), category, [2000], [true]),
+        ].sort((a, b) => b.date - a.date);
+        const categories = {};
+        for (const { category, times } of runs) {
+          const average = times.reduce((a, b) => a + b, 0) / times.length;
+          const stats = categories[category] ?? { count: 0, bestAverage: average, fastestQuestion: Math.min(...times), recentAverages: [] };
+          stats.count++;
+          stats.bestAverage = Math.min(stats.bestAverage, average);
+          stats.fastestQuestion = Math.min(stats.fastestQuestion, ...times);
+          stats.recentAverages.push(average);
+          categories[category] = stats;
+        }
+        localStorage.setItem(statsKey, JSON.stringify({ categories, recent: runs }));
+      }, { statsKey, category });
+      await page.goto(`${home}?view=stats&game=quicksum&run=${'a'.repeat(32)}`);
+      const dailyBefore = await page.evaluate(() => JSON.stringify(localStorage));
+      const day = page.getByRole('region', { name: 'Games on December 24, 2026', exact: true });
+      const date = page.locator('.progress-caption .stats-date');
+      if (width < 500) await date.tap();
+      else {
+        await date.focus();
+        await page.keyboard.press('Enter');
+      }
+      await day.waitFor();
+      assert.equal(await page.locator('#stats-day-heading').evaluate((el) => el === document.activeElement), true);
+      assert.deepEqual(await day.locator(':scope > .stats-times dd').allTextContents(), ['3', '5', '2/3'],
+        'daily totals span games and settings, exclude adjacent local days, and keep missing first-try records unknown');
+      assert.equal(await day.getByRole('region').count(), 2);
+      assert.deepEqual(await day.getByRole('region', { name: 'Quicksum on December 24, 2026', exact: true })
+        .locator('.stats-times dd').allTextContents(), ['2', '4', '1/2']);
+      await day.getByText('First-try scores were saved for 3 of 5 questions.', { exact: true }).waitFor();
+      assert.equal(await day.getByText('Time per question', { exact: true }).count(), 0, 'kid day view has no speed metrics');
+      const review = day.getByRole('button', { name: 'Review Ten Frame game #1', exact: true });
+      await review.click();
+      await page.getByRole('heading', { name: 'Your answers', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Back to Stats', exact: true }).click();
+      await day.waitFor();
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Review Ten Frame game #1');
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'kid day fits the viewport');
+      await page.screenshot({ path: path.join(screenshots, `stats-day-kids-${width}.png`), fullPage: true });
+      await day.getByRole('button', { name: 'Close day', exact: true }).click();
+      assert.equal(await date.evaluate((el) => el === document.activeElement), true);
+      await chart.locator('.stats-date').last().click();
+      await day.waitFor();
+      await day.getByRole('button', { name: 'Close day', exact: true }).click();
+      await page.getByRole('link', { name: /Grown-up stats/ }).click();
+      await page.locator('.stats-run-date .stats-date').filter({ hasText: 'Dec 24' }).first().click();
+      await day.waitFor();
+      assert.deepEqual(await day.locator(':scope > .stats-times dd').allTextContents(),
+        ['3', '5', '2/3', '0 min 20 sec', '4.0 s', '66.7%']);
+      for (const control of await day.locator('button').all()) {
+        const box = await control.boundingBox();
+        assert(box && box.width >= 44 && box.height >= 44, 'daily controls have 44px touch targets');
+      }
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'grown-up day fits the viewport');
+      await page.screenshot({ path: path.join(screenshots, `stats-day-grownups-${width}.png`), fullPage: true });
+      await day.getByRole('button', { name: 'Review Ten Frame game #1', exact: true }).click();
+      await page.getByRole('heading', { name: 'More Stats: Run #1', exact: true }).waitFor();
+      await page.locator('.stats-run-summary').getByText('Avg. time per question', { exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Back to Stats', exact: true }).click();
+      await day.getByRole('button', { name: 'Close day', exact: true }).click();
+      assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), dailyBefore, 'date drill-down is read-only');
+      await page.getByRole('link', { name: /My progress/ }).click();
+
       await page.evaluate(({ statsKey, sampleHistory }) => {
         const history = structuredClone(sampleHistory);
         delete history.recent[0].firstTries;
@@ -99,7 +172,7 @@ async function checkStatsProgress(browser, base, screenshots) {
       await page.reload();
       await page.getByText('First-try scores were not saved for this game.', { exact: true }).waitFor();
       assert.equal(await score.count(), 0, 'legacy scores are unknown, not zero');
-      assert.equal(await chart.getByRole('button').count(), 6, 'different settings are not mixed into progress');
+      assert.equal(await chart.locator('.progress-select').count(), 6, 'different settings are not mixed into progress');
       assert.equal(await page.locator('.progress-answer-preview').count(), 0);
       await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('frame');
       await page.getByRole('heading', { name: 'Your progress starts here' }).waitFor();
@@ -140,6 +213,12 @@ async function checkStatsProgress(browser, base, screenshots) {
         assert.equal(await page.locator('#stats-player-name').textContent(), 'Rocket');
         await page.getByRole('button', { name: 'Next player' }).click();
         assert.equal(await score.innerText(), '1 / 1');
+        await page.locator('.progress-caption .stats-date').click();
+        assert.equal(await page.locator('.stats-day > .stats-times dd').first().textContent(), '1',
+          'daily history belongs only to the selected player');
+        await page.getByRole('button', { name: 'Previous player' }).click();
+        assert.equal(await page.locator('.stats-day').count(), 0, 'changing player closes the previous player day');
+        await page.getByRole('button', { name: 'Next player' }).click();
         await page.getByRole('link', { name: /Grown-up stats/ }).click();
         assert.equal(await page.locator('#stats-player-name').textContent(), 'Tiger');
         assert.equal(await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).inputValue(), 'frame');

@@ -5,10 +5,11 @@ import { suggestPractice } from './practice-suggestion.ts';
 const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-export function MyProgress({ runs, allRuns, initialRunId, playerId, chooseRun, openRun }: {
+export function MyProgress({ runs, allRuns, initialRunId, playerId, chooseRun, openRun, openDay }: {
   runs: ArcadeRun[]; allRuns: ArcadeRun[]; initialRunId: string | null; playerId: string;
   chooseRun: (id: string) => void;
   openRun: (run: ArcadeRun, opener: HTMLButtonElement) => void;
+  openDay: (date: number, opener: HTMLButtonElement) => void;
 }) {
   const [selectedId, setSelectedId] = useState(initialRunId);
   const selected = runs.find(({ id }) => id === selectedId) ?? runs.at(-1);
@@ -36,7 +37,10 @@ export function MyProgress({ runs, allRuns, initialRunId, playerId, chooseRun, o
       <section className="card progress-result" aria-labelledby="progress-result-heading">
         <div className="progress-caption">
           <h3 id="progress-result-heading">{selected === runs.at(-1) ? 'Your latest game' : 'A past game'}</h3>
-          <time dateTime={new Date(selected.date).toISOString()}>{shortDate.format(selected.date)}</time>
+          <button type="button" className="stats-date" aria-label={`Games played on ${shortDate.format(selected.date)}`}
+            onClick={(event) => openDay(selected.date, event.currentTarget)}>
+            <time dateTime={new Date(selected.date).toISOString()}>{shortDate.format(selected.date)}</time>
+          </button>
         </div>
         {firstTries ? <>
           <p className="progress-score" aria-live="polite" aria-atomic="true"
@@ -77,7 +81,7 @@ export function MyProgress({ runs, allRuns, initialRunId, playerId, chooseRun, o
           const score = run.firstTries && countFirstTries(run.firstTries);
           const label = run.firstTries ? `${score}/${run.firstTries.length}` : 'Not saved';
           return <li key={run.id}>
-            <button type="button" aria-pressed={run.id === selected.id}
+            <button type="button" className="progress-select" aria-pressed={run.id === selected.id}
               aria-label={`${fullDate.format(run.date)}, first-try score ${label}`}
               onClick={() => {
                 setSelectedId(run.id);
@@ -87,6 +91,9 @@ export function MyProgress({ runs, allRuns, initialRunId, playerId, chooseRun, o
               <span className="progress-chart-track" aria-hidden="true">
                 {run.firstTries && <span style={{ height: `${(score ?? 0) / run.firstTries.length * 100}%` }} />}
               </span>
+            </button>
+            <button type="button" className="stats-date" aria-label={`Games played on ${shortDate.format(run.date)}`}
+              onClick={(event) => openDay(run.date, event.currentTarget)}>
               <time dateTime={new Date(run.date).toISOString()}>{shortDate.format(run.date)}</time>
             </button>
           </li>;
