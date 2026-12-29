@@ -375,29 +375,6 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
       {roster.warning && <p role="status">{roster.warning}</p>}
       {!history ? <p role="status">{warning}</p> : (
         <div className="stats-layout">
-          <section className="card stats-overview" aria-labelledby="stats-overview-heading">
-            <h3 id="stats-overview-heading">All games overview</h3>
-            <dl className="stats-times">
-              <div><dt>Games played</dt><dd>{totals.byGame.size} of {gameIds.length}</dd></div>
-              <div><dt>Total runs</dt><dd>{history.recent.length}</dd></div>
-              <div><dt>Total rounds</dt><dd>{totals.rounds}</dd></div>
-              <div><dt>Time in rounds</dt><dd>{totalTime(totals.milliseconds)}</dd></div>
-              {totals.average !== null && <>
-                <div><dt>Avg. run time</dt><dd>{runTime(totals.milliseconds / history.recent.length)}</dd></div>
-                <div><dt>Avg. time per question</dt><dd>{runTime(totals.average)}</dd></div>
-              </>}
-              {totals.fastest !== null && <div><dt>Fastest round</dt><dd>{runTime(totals.fastest)}</dd></div>}
-              {totals.recorded > 0 && <>
-                <div><dt>Total first-try score</dt><dd>{scoreLabel(totals.firstTry, totals.recorded)}</dd></div>
-                <div><dt>First-try accuracy</dt><dd>{accuracyLabel(totals.firstTry, totals.recorded)}</dd></div>
-              </>}
-            </dl>
-            <p className="stats-note">Based on runs saved in Recent runs.</p>
-            {totals.scoredRuns > 0 && totals.scoredRuns < history.recent.length && <p className="stats-note">
-              First-try coverage: {totals.recorded} of {totals.rounds} questions across {totals.scoredRuns} of {history.recent.length} runs.
-            </p>}
-            <PlayMix counts={totals.byGame} game={game} chooseGame={chooseGame} />
-          </section>
           <div className="stats-game-column">
             <div className="stats-filters">
               <label>Pick a game to see its runs
@@ -433,6 +410,29 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
               )}
             </section>
           </div>
+          <section className="card stats-overview" aria-labelledby="stats-overview-heading">
+            <h3 id="stats-overview-heading">All games overview</h3>
+            <dl className="stats-times">
+              <div><dt>Games played</dt><dd>{totals.byGame.size} of {gameIds.length}</dd></div>
+              <div><dt>Total runs</dt><dd>{history.recent.length}</dd></div>
+              <div><dt>Total rounds</dt><dd>{totals.rounds}</dd></div>
+              <div><dt>Time in rounds</dt><dd>{totalTime(totals.milliseconds)}</dd></div>
+              {totals.average !== null && <>
+                <div><dt>Avg. run time</dt><dd>{runTime(totals.milliseconds / history.recent.length)}</dd></div>
+                <div><dt>Avg. time per question</dt><dd>{runTime(totals.average)}</dd></div>
+              </>}
+              {totals.fastest !== null && <div><dt>Fastest round</dt><dd>{runTime(totals.fastest)}</dd></div>}
+              {totals.recorded > 0 && <>
+                <div><dt>Total first-try score</dt><dd>{scoreLabel(totals.firstTry, totals.recorded)}</dd></div>
+                <div><dt>First-try accuracy</dt><dd>{accuracyLabel(totals.firstTry, totals.recorded)}</dd></div>
+              </>}
+            </dl>
+            <p className="stats-note">Based on runs saved in Recent runs.</p>
+            {totals.scoredRuns > 0 && totals.scoredRuns < history.recent.length && <p className="stats-note">
+              First-try coverage: {totals.recorded} of {totals.rounds} questions across {totals.scoredRuns} of {history.recent.length} runs.
+            </p>}
+            <PlayMix counts={totals.byGame} game={game} chooseGame={chooseGame} />
+          </section>
         </div>
       )}
       <footer className="stats-footer">
