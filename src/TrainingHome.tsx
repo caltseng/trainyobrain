@@ -564,7 +564,6 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
           </div>
           {error && <p className="lobby-error" role="alert" ref={alert} tabIndex={-1}>{error}</p>}
           <div className="lobby-play-actions">
-            <span className="lobby-play-game">{gameCatalog[game].name}</span>
             <button type="submit" className="primary lobby-play">Let's play</button>
           </div>
           <GameSoundWarning />

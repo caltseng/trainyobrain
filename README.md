@@ -92,7 +92,7 @@ Look at a picture and choose the letter its name starts with. [Play First Letter
 
 In the lobby, pick any of the nine games. Games with adjustable difficulty offer **Easy**, **Medium**, and **Hard**. Open **Customize** to adjust individual settings, switch to unlimited **Practice**, or choose the number of **Arcade** rounds. Select **Done** to save, then **Let's play**. Arcade shows your average time per question at the end.
 
-On phones, the selected game's name and **Let's play** stay at the bottom while you browse games or adjust settings.
+On phones, **Let's play** stays at the bottom while you browse games or adjust settings.
 
 On your first lobby visit, you can choose a nickname, a headband, and a grade, or skip setup and play as a guest. Guest data and [player profiles](docs/games.md#players) stay in this browser; there are no accounts or cross-device sync. Profiles keep players' settings and records separate.
 

@@ -44,8 +44,10 @@ async function checkLobbyPlayBar(browser, home) {
       await page.goto(home);
       const play = page.getByRole('button', { name: "Let's play", exact: true });
       const bar = page.locator('.lobby-play-actions');
-      const gameName = bar.locator('.lobby-play-game');
       await play.waitFor();
+      assert.equal(await page.getByText(/^Free math and word games for kids/).count(), 0);
+      const guides = page.getByRole('navigation', { name: 'Game guides' });
+      assert.equal(await guides.getByRole('link').count(), 3);
       const sound = page.getByRole('switch', { name: 'Sound', exact: true });
       assert.equal(await sound.count(), 1, 'the lobby has one sound control');
       const soundBox = await sound.boundingBox();
@@ -63,25 +65,38 @@ async function checkLobbyPlayBar(browser, home) {
       assert.equal(await page.locator('.lobby-form [type=submit]').count(), 1, 'the lobby has one submit control');
       if (!phone) {
         assert.equal(await bar.evaluate((element) => getComputedStyle(element).position), 'static');
-        assert.equal(await gameName.isVisible(), false, 'desktop keeps the original action row');
         await assertFits(page, 'desktop lobby');
         continue;
       }
 
+      const picker = page.getByRole('group', { name: 'Choose a game' });
       const assertPinned = async (name) => {
-        assert.equal(await gameName.innerText(), name);
-        assert(await gameName.isVisible(), 'the selected game is visible beside Play');
+        assert.equal((await bar.textContent()).trim(), "Let's play");
+        assert(await page.locator('.game-hero').getByRole('heading', { name, exact: true }).isVisible());
+        assert(await picker.getByRole('radio', { name, exact: true }).isChecked());
         const box = await bar.boundingBox();
         assert(box && Math.abs(box.y + box.height - height) <= 1 && box.height < 80, 'the slim bar meets the viewport bottom');
-        assert((await play.boundingBox()).height >= 44, 'Play keeps its touch target');
+        const button = await play.boundingBox();
+        assert(button && button.height >= 44, 'Play keeps its touch target');
+        assert(Math.abs(button.x - 16) <= 1 && Math.abs(button.width - (width - 32)) <= 1,
+          'Play fills the bar between the side padding');
         await assertFits(page, 'phone lobby');
         return box.y;
       };
       const top = await assertPinned('Quicksum');
-      assert.equal(await page.getByRole('group', { name: 'Choose a game' }).getByRole('radio').count(), 9);
-      await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+      const radios = picker.getByRole('radio');
+      assert.equal(await radios.count(), 9);
+      await page.evaluate(() => window.scrollTo({ top: document.scrollingElement.scrollHeight, behavior: 'instant' }));
       if (width === 320) assert(await page.evaluate(() => window.scrollY > 0), 'the short lobby scrolls');
       assert.equal(await assertPinned('Quicksum'), top);
+      const guideBox = await guides.boundingBox();
+      assert(guideBox && guideBox.y + guideBox.height <= top + 1, 'guide links scroll clear of the Play bar');
+      for (const radio of await radios.all()) {
+        const name = await radio.getAttribute('aria-label');
+        if (name === 'Quicksum' || name === 'Array Multiply') continue;
+        await radio.locator('..').tap();
+        assert.equal(await assertPinned(name), top);
+      }
       await page.getByRole('radio', { name: 'Array Multiply', exact: true }).locator('..').tap();
       assert.equal(await assertPinned('Array Multiply'), top);
       await customizeTrigger.tap();
