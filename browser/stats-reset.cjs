@@ -90,7 +90,8 @@ async function checkProgress(page, snapshots, width) {
   if (width >= 500) {
     await previousPlayer(page).focus();
     const scores = page.getByRole('list', { name: 'First-try scores, oldest first' });
-    for (const control of [nextPlayer(page), game, search, ...await chart.getByRole('button').all(),
+    for (const control of [nextPlayer(page), page.getByRole('button', { name: 'Games by day', exact: true }), game, search,
+      ...await chart.getByRole('button').all(),
       selected.locator('summary'), ...await scores.getByRole('button').all(), frameLegend]) {
       await page.keyboard.press('Tab');
       assert(await control.evaluate((el) => el === document.activeElement), 'Tab follows the visible Stats order');
