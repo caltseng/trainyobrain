@@ -763,6 +763,12 @@ svg.arcade-runner { width: 28px; height: 28px; }
 :is(.stats-page, .settings-page) { grid-column: 1 / -1; min-width: 0; display: grid; gap: 16px; }
 .stats-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
 .stats-header h2 { margin: 0; font-size: clamp(1.5rem, 5vw, 2rem); }
+.stats-player {
+  width: 100%; display: grid; justify-content: center;
+  grid-template-columns: 44px minmax(0, 236px) 44px; gap: 8px; align-items: center;
+}
+.stats-player h3 { grid-column: 2; margin: 0; text-align: center; overflow-wrap: anywhere; }
+.game .stats-player button { width: 44px; min-height: 44px; padding: 0; font-size: 1.25rem; }
 :is(.stats-page, .settings-page) .stats-link { padding-inline: 0; }
 .game:has(.stats-page) { max-width: 72rem; }
 .stats-page[hidden] { display: none; }
@@ -781,12 +787,14 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .stats-note { margin: 6px 0 0; color: var(--tyb-muted); font-size: .9rem; }
 .stats-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; }
 .stats-filters label { flex: 1 1 205px; min-width: 0; max-width: 340px; display: grid; gap: 4px; font-weight: 750; }
-.game .stats-filters select {
-  width: 100%; min-width: 0; min-height: 44px; padding: 4px 28px 4px 10px; border: 1px solid var(--tyb-border);
-  border-radius: var(--tyb-radius-s); background: var(--tyb-surface);
+.game .stats-filters :is(select, input) {
+  width: 100%; min-width: 0; min-height: 44px; padding: 4px 10px; border: 1px solid var(--tyb-border);
+  border-radius: var(--tyb-radius-s); background: var(--tyb-surface); color: inherit; font: inherit;
 }
+.game .stats-filters select { padding-inline-end: 28px; }
 .game :is(.stats-game, .stats-overview) { min-width: 0; padding: clamp(12px, 3vw, 24px); }
 .game .stats-game { border-top: 3px solid var(--tyb-accent); }
+.stats-game:not([data-game]) { --tyb-accent: var(--tyb-lime); }
 .stats-overview h3, .stats-history h3 { margin: 0 0 .5rem; font-size: 1.2rem; }
 .stats-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .stats-times > div { padding: 8px 10px; border-radius: var(--tyb-radius-s); border: 1px solid var(--tyb-border); background: var(--tyb-page); min-width: 0; }
