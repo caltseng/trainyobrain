@@ -50,7 +50,7 @@ function markCurrentGame(id?: string) {
 }
 const gameTitleBase = document.getElementById('standalone-header') ? 'TrainYoBrain' : document.title;
 if (showStats || showSettings) {
-  document.title = `${showStats ? 'Arcade Stats' : 'Settings'} · ${gameTitleBase}`;
+  document.title = `${showStats ? (params.get('audience') === 'grownups' ? 'Grown-up stats' : 'My progress') : 'Settings'} · ${gameTitleBase}`;
   document.querySelector('.game-nav [aria-current]')?.removeAttribute('aria-current');
 } else if (selected) {
   const { name, slug } = gameCatalog[selected];

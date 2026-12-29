@@ -67,7 +67,7 @@ async function checkProgress(page, snapshots, width) {
   assert.equal(await metric('Typical average').textContent(), '2.0 s');
   assert.equal(await metric('Fastest question').textContent(), '1.0 s');
   assert.equal(await metric('Runs').textContent(), '3');
-  assert.equal(await page.getByRole('heading', { name: 'Arcade Stats', exact: true }).count(), 1);
+  assert.equal(await page.getByRole('heading', { name: 'Grown-up stats', exact: true }).count(), 1);
   assert.equal(await page.locator('.stats-chart .gb-axis:visible').count(), 0, 'Recent runs has no floating scale labels');
   assert.equal(await chart.locator('.stats-bar-fill:visible').count(), 4);
   assert.deepEqual(await chart.locator('.stats-bar-time').allTextContents(), ['1.5 s', '2.2 s', '5.0 s', '2.0 s']);
@@ -165,7 +165,7 @@ async function checkProgress(page, snapshots, width) {
   await page.getByRole('radio', { name: 'Quicksum', exact: true }).locator('..').click();
   assert.match(await setup.innerText(), /3 numbers up to 9.*Arcade/);
   assert.equal(await saved(), before);
-  await page.goto(new URL('?view=stats&detail=' + run(1).id, page.url()).href);
+  await page.goto(new URL('?view=stats&audience=grownups&detail=' + run(1).id, page.url()).href);
   await detail.getByRole('button', { name: 'Back to Stats' }).click();
   await detail.waitFor({ state: 'hidden' });
   assert.equal(await oldest.getAttribute('aria-current'), 'true', 'direct detail entry returns to its run');
@@ -323,7 +323,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
     });
     try {
       const page = await context.newPage();
-      await page.goto(`${base}/trainyobrain/?view=stats`);
+      await page.goto(`${base}/trainyobrain/?view=stats&audience=grownups`);
       await page.evaluate(() => {
         localStorage.setItem('trainyobrain.arcade-stats.v1', JSON.stringify({
           categories: { 'quicksum:2:9': { count: 1, bestAverage: 2000, fastestQuestion: 1000, recentAverages: [2000] } },
@@ -433,7 +433,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
         await otherPage.addInitScript(({ rosterKey, rocket, tiger }) => {
           localStorage.setItem(rosterKey, JSON.stringify({ players: [rocket, tiger], current: tiger.id }));
         }, { rosterKey, rocket, tiger });
-        await otherPage.goto(`${base}/trainyobrain/?view=stats`);
+        await otherPage.goto(`${base}/trainyobrain/?view=stats&audience=grownups`);
         assert.equal(await playerName(otherPage).textContent(), 'Tiger');
         await otherPage.getByRole('button', { name: /Select run #1.*59\.1 s/ }).waitFor();
         await page.reload();
@@ -450,7 +450,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
         assert.equal(await page.evaluate((key) => localStorage.getItem(key), statsKey), legacy);
         assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).recent.length, tigerKey), 0);
         await move(previousPlayer(page));
-        await otherPage.goto(`${base}/trainyobrain/?view=stats&player=${'f'.repeat(32)}&detail=${run(1).id}`);
+        await otherPage.goto(`${base}/trainyobrain/?view=stats&audience=grownups&player=${'f'.repeat(32)}&detail=${run(1).id}`);
         await otherPage.getByRole('status').filter({ hasText: 'This player is no longer available.' }).waitFor();
         assert.equal(await otherPage.getByRole('heading', { name: /More Stats: Run/ }).count(), 0);
       } finally {
@@ -462,7 +462,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots) {
           const fresh = { id: 'c'.repeat(32), name: 'Fresh player', look: 2, existing: false };
           localStorage.setItem(rosterKey, JSON.stringify({ players: [rocket, fresh], current: fresh.id }));
         }, { rosterKey, rocket });
-        await freshPage.goto(`${base}/trainyobrain/?view=stats`);
+        await freshPage.goto(`${base}/trainyobrain/?view=stats&audience=grownups`);
         assert.equal(await playerName(freshPage).textContent(), 'Fresh player');
         const play = freshPage.getByRole('link', { name: 'Play Arcade', exact: true });
         assert.equal(new URL(await play.getAttribute('href'), freshPage.url()).search, '?game=arcade');

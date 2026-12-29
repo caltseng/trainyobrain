@@ -214,7 +214,7 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
     await page.locator('.play-area').waitFor();
     assert.equal(await welcome(page).count(), 0);
     await page.goto(`${home}?view=stats`);
-    await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
+    await page.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
     assert.equal(await welcome(page).count(), 0);
     assert.equal(await page.evaluate((key) => localStorage.getItem(key), dismissalKey), null);
     const id = 'a'.repeat(32);
