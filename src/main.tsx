@@ -40,8 +40,6 @@ const practiceRun = practicePlayer !== undefined
   ? loadArcadeHistory(playerStorage(undefined, practicePlayer)).history?.recent.find(({ id }) => id === practiceId) : undefined;
 const initialPractice = practiceRun && suggestPractice(practiceRun);
 const selected = gameIds.find((id) => gameCatalog[id].slug === exercise);
-const guides = document.getElementById('game-guides');
-if (guides) guides.hidden = showStats || showSettings || Boolean(selected) || exercise === 'arcade';
 function goToLobby() {
   window.location.assign(new URL('./', window.location.href).href);
 }
@@ -49,7 +47,6 @@ function markCurrentGame(id?: string) {
   const nav = document.querySelector<HTMLElement>('.game-nav')!;
   nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
   nav.querySelector(`a[href="${id ? `?game=${id}` : './'}"]`)?.setAttribute('aria-current', 'page');
-  if (guides) guides.hidden = Boolean(id) || exercise === 'arcade';
 }
 const gameTitleBase = document.getElementById('standalone-header') ? 'TrainYoBrain' : document.title;
 if (showStats || showSettings) {

@@ -46,8 +46,7 @@ async function checkLobbyPlayBar(browser, home) {
       const bar = page.locator('.lobby-play-actions');
       await play.waitFor();
       assert.equal(await page.getByText(/^Free math and word games for kids/).count(), 0);
-      const guides = page.getByRole('navigation', { name: 'Game guides' });
-      assert.equal(await guides.getByRole('link').count(), 3);
+      assert.equal(await page.getByRole('navigation', { name: 'Game guides' }).count(), 0);
       const sound = page.getByRole('switch', { name: 'Sound', exact: true });
       assert.equal(await sound.count(), 1, 'the lobby has one sound control');
       const soundBox = await sound.boundingBox();
@@ -89,8 +88,6 @@ async function checkLobbyPlayBar(browser, home) {
       await page.evaluate(() => window.scrollTo({ top: document.scrollingElement.scrollHeight, behavior: 'instant' }));
       if (width === 320) assert(await page.evaluate(() => window.scrollY > 0), 'the short lobby scrolls');
       assert.equal(await assertPinned('Quicksum'), top);
-      const guideBox = await guides.boundingBox();
-      assert(guideBox && guideBox.y + guideBox.height <= top + 1, 'guide links scroll clear of the Play bar');
       for (const radio of await radios.all()) {
         const name = await radio.getAttribute('aria-label');
         if (name === 'Quicksum' || name === 'Array Multiply') continue;
@@ -2931,14 +2928,7 @@ async function checkGameGuides(browser, home) {
       const path = `games/${slug}/`;
       const url = new URL(path, home).href;
       urls.push(new URL(path, canonical).href);
-      const link = staticPage.getByRole('navigation', { name: 'Game guides' }).getByRole('link', { name, exact: true });
-      assert(await link.isVisible(), `${name} is discoverable without JavaScript`);
-      assert((await link.boundingBox()).height >= 44);
-      const [guideResponse] = await Promise.all([
-        staticPage.waitForResponse((response) => response.url() === url && response.request().isNavigationRequest()),
-        link.click(),
-      ]);
-      assert.equal(guideResponse.status(), 200);
+      assert.equal((await staticPage.goto(url)).status(), 200);
       assert.equal(await canonicalLink(staticPage), urls.at(-1));
       assert.match(await staticPage.title(), new RegExp(name));
       assert((await description(staticPage))?.trim());
@@ -2957,7 +2947,6 @@ async function checkGameGuides(browser, home) {
       assert.equal(playPage.url(), new URL(`?game=${slug}`, home).href);
       assert.equal(await playPage.title(), `${name} · TrainYoBrain`);
       assert.equal(await canonicalLink(playPage), canonical);
-      assert(await playPage.locator('#game-guides').isHidden());
       await staticPage.getByRole('link', { name: 'TrainYoBrain home' }).click();
     }
     assert.equal(titles.size, 4);
