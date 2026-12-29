@@ -3761,11 +3761,42 @@ const lobbyViewports = [
 
 async function checkLobbyFeedback(browser, base, screenshots) {
   const destination = 'https://github.com/caltseng/trainyobrain/issues/new';
+  const nickname = 'W'.repeat(20);
   for (const [width, height, deviceScaleFactor, hasTouch] of lobbyViewports) {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch });
     try {
+      await page.addInitScript((name) => {
+        const id = 'a'.repeat(32);
+        localStorage.setItem('trainyobrain.players.v1', JSON.stringify({
+          current: id, players: [{ id, name, look: 0, existing: false }],
+        }));
+      }, nickname);
       await page.goto(new URL('/trainyobrain/', base).href);
+      await page.addStyleTag({ content: 'html::-webkit-scrollbar { width: 17px; } body { min-height: calc(100vh + 1px); }' });
+      const player = page.getByRole('button', { name: `Player: ${nickname}`, exact: true });
+      const sound = page.getByRole('switch', { name: 'Sound', exact: true });
       const menu = page.getByRole('button', { name: 'Menu', exact: true });
+      await player.waitFor();
+      const boxes = await Promise.all([player, sound, menu].map((control) => control.boundingBox()));
+      const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
+      const centerY = ({ y, height }) => y + height / 2;
+      assert(boxes.every((box) => box && box.width >= 44 && box.height >= 44 && box.x >= 0
+        && box.x + box.width <= viewportWidth && Math.abs(centerY(box) - centerY(boxes[0])) <= 1),
+      `lobby controls fit on one row with 44px targets at ${width}px`);
+      assert(boxes[0].x + boxes[0].width <= boxes[1].x && boxes[1].x + boxes[1].width <= boxes[2].x,
+        'the player picker, sound and menu appear in order without overlap');
+      if (width === 320) {
+        assert(await player.locator('.player-toggle-name').evaluate((name) =>
+          name.scrollWidth > name.clientWidth && getComputedStyle(name).textOverflow === 'ellipsis'),
+        'the narrow picker truncates the nickname without shortening its accessible name');
+      }
+      await assertFits(page);
+      await page.locator('.training-intro').screenshot({ path: path.join(screenshots, `lobby-header-${width}.png`) });
+      await player.focus();
+      for (const control of [sound, menu]) {
+        await page.keyboard.press('Tab');
+        assert(await control.evaluate((button) => button.matches(':focus-visible')), 'Tab visibly focuses the next header control');
+      }
       const feedback = page.getByRole('link', { name: 'Feedback and requests', exact: true });
       assert.equal(await feedback.count(), 0, 'feedback waits in the closed menu');
       if (hasTouch) await menu.tap();

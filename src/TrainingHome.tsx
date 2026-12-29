@@ -491,14 +491,16 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   return (
     <section className="training-home" aria-labelledby="training-lobby">
       <div className="training-intro">
-        <div className="training-brand">
-          <img className="training-brand-mark" src="./brand/trainyobrain-mark.svg" width="52" height="52" alt="" />
-          <img className="training-brand-wordmark" src="./brand/trainyobrain-wordmark.svg" width="252" height="32" alt="" />
-          <GameSoundToggle />
-          <LobbyMenu />
+        <div className="training-identity">
+          <div className="training-brand">
+            <img className="training-brand-mark" src="./brand/trainyobrain-mark.svg" width="52" height="52" alt="" />
+            <img className="training-brand-wordmark" src="./brand/trainyobrain-wordmark.svg" width="252" height="32" alt="" />
+          </div>
+          <h2 id="training-lobby" ref={lobbyHeading} tabIndex={-1}>Better, Faster, <span>Smarter</span></h2>
         </div>
-        <h2 id="training-lobby" ref={lobbyHeading} tabIndex={-1}>Better, Faster, <span>Smarter</span></h2>
         <PlayerBar onChange={loadPlayerSettings} message={playerMessage} />
+        <GameSoundToggle />
+        <LobbyMenu />
         {entryWarning && <p className="lobby-save-warning" role="status">{entryWarning}</p>}
         {preferenceWarning && <p className="lobby-save-warning" role="status">{preferenceWarning}</p>}
       </div>
