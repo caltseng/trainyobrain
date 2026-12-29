@@ -108,10 +108,8 @@ module.exports = async function checkFractionSprint(browser, home, screenshots) 
       await activate(button('Play again'));
       await game.getByRole('img', { name: addition, exact: true }).waitFor();
       await page.goto(new URL('?view=stats', home).href);
-      const stats = page.getByRole('combobox', { name: 'Settings' });
-      assert.equal(await page.getByRole('combobox', { name: 'Game' }).inputValue(), 'fraction');
-      assert.equal(await stats.inputValue(), 'fraction:hard');
-      assert.equal(await stats.locator('option').count(), 1);
+      assert.equal(await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).inputValue(), 'fraction');
+      assert.equal(await page.getByRole('list', { name: 'Recent runs' }).getByRole('listitem').count(), 1);
       const history = await page.evaluate(() => JSON.parse(localStorage.getItem('trainyobrain.fraction-sprint-arcade.v1')));
       assert.equal(history.recent.length, 1);
       assert.equal(history.recent[0].category, 'fraction:hard');

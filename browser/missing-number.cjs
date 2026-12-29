@@ -143,7 +143,7 @@ module.exports = async function checkMissingNumber(browser, base, screenshots) {
       }, arcadeFirst);
       await activate(button(right(await blank())));
       await page.getByText('Missing Number: 2 rounds completed').waitFor();
-      await page.getByRole('link', { name: 'Stats', exact: true }).last().click();
+      await page.getByRole('link', { name: 'Show stats', exact: true }).click();
       await page.getByText('Numbers 1 to 10', { exact: true }).first().waitFor({ state: 'attached' });
     } finally {
       await page.close();

@@ -110,7 +110,7 @@ By default, the selected game's lobby artwork demonstrates a move once, without 
 
 After an Arcade run, **Play again** starts a fresh run with the same settings, and **Pick another game** returns to the lobby. Use **Switch player** to hand off the same game with the next player's settings or let them choose a different game.
 
-Beat your best average for the same game and settings to earn a personal-best crown. Use **Replay animation**, when available, to watch the celebration again without starting another run. Open [**Stats**](https://trainyobrain.com/?view=stats) from the lobby menu or the finish screen to see Arcade averages, fastest questions, and recent runs by game and settings. Scroll **Recent runs** to find older entries and select a bar to see that run's details. Practice records are separate.
+Beat your best average for the same game and settings to earn a personal-best crown. Use **Replay animation**, when available, to watch the celebration again without starting another run. Open [**Stats**](https://trainyobrain.com/?view=stats) from the lobby menu to see totals from saved Arcade runs, or use **Show stats** from the finish screen to jump to the run you just played. Pick a game to see its **Recent runs**, oldest first. Select a bar to see same-settings comparisons, or choose **More Stats** next to a run for individual round times. Practice records are separate.
 
 ## Contribute
 

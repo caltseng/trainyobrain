@@ -218,7 +218,7 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
         await activate(option('Second factor', next[0]));
         await activate(option('Total', next.length * next[0]));
         await page.getByText('Array Multiply: 2 rounds completed').waitFor();
-        await page.getByRole('link', { name: 'Stats', exact: true }).last().click();
+        await page.getByRole('link', { name: 'Show stats', exact: true }).click();
         await page.getByText(`Max number: 12 / ${count} choices`, { exact: true }).first().waitFor({ state: 'attached' });
         await page.goto(new URL('?game=array-multiply', home).href);
         assert.equal(await setting.inputValue(), '12', 'the Arcade maximum is saved for direct Practice');
