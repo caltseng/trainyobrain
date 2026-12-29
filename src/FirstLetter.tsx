@@ -7,7 +7,7 @@ import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import { drawFirstLetter } from './first-letter.ts';
 import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
 
-type Play = Pick<ArcadePlay<never>, 'finished' | 'onComplete'>;
+type Play = Omit<ArcadePlay<never>, 'settings'>;
 
 export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; focusOnStart?: boolean }) {
   const { play, cancel } = useGameSound();
@@ -15,7 +15,7 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
   const paused = useGamePaused();
   const practiceComplete = usePracticeComplete();
   const [prompt, setPrompt] = useState(() => drawFirstLetter(new Set()));
-  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<string>();
+  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<string>(arcade?.onWrongAnswer);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [imageStatus, setImageStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');

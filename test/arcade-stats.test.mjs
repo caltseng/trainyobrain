@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { arcadeStatsKey, loadArcadeHistory, recentRunLimit, resetArcadeHistory, saveArcadeRun, summarizeArcadeRuns, usualTime } from '../src/arcade-stats.ts';
+import { suggestPractice } from '../src/practice-suggestion.ts';
 
 function storage() {
   const entries = new Map();
@@ -86,6 +87,34 @@ test('summarizes all retained histories once and weights time by recorded questi
   assert.equal(totals.milliseconds, 36000);
   assert.equal(totals.average, 36000 / 33);
   assert.equal(summarizeArcadeRuns([]).average, null);
+});
+
+test('retains first-try outcomes alongside legacy times and weights scores by recorded question', async () => {
+  const disk = storage();
+  const legacy = run(1, [1000, 1000]);
+  const mixed = { ...run(2, [900, 1100, 350]), firstTries: [true, false, false] };
+  const clean = { ...run(3, [4200], 'frame:5:count'), firstTries: [true] };
+  for (const entry of [legacy, mixed, clean]) assert.equal((await saveArcadeRun(entry, disk, immediateLock)).warning, '');
+  for (const firstTries of [[true], [true, 'false', false]]) {
+    assert.match((await saveArcadeRun({ ...mixed, firstTries }, disk, immediateLock)).warning, /could not save/);
+  }
+  const { history } = loadArcadeHistory(disk);
+  assert.deepEqual(history.recent, [clean, mixed, legacy]);
+  const { firstTry, recorded, scoredRuns, rounds } = summarizeArcadeRuns(history.recent);
+  assert.deepEqual({ firstTry, recorded, scoredRuns, rounds }, { firstTry: 2, recorded: 4, scoredRuns: 2, rounds: 6 });
+  assert.equal(summarizeArcadeRuns([legacy]).recorded, 0);
+});
+
+test('suggests a supported lower setup after retries, keeps clean setups and treats unknowns neutrally', () => {
+  const suggestion = (category, firstTries) => suggestPractice({ ...run(1, [1000], category), firstTries });
+  assert.deepEqual(suggestion('quicksum:3:9', [false]).settings.quicksum, { addends: 2, maximum: 5 });
+  assert.deepEqual(suggestion('quicksum:2:4', [false]).settings.quicksum, { addends: 2, maximum: 3 });
+  assert.deepEqual(suggestion('grid:easy:perfect', [false]).settings.grid, { level: 'beginner', mode: 'perfect', timed: false });
+  assert.deepEqual(suggestion('frame:5:missing', [true]).settings.frame, { size: 5, mode: 'missing' });
+  assert.match(suggestion('frame:5:missing', [true]).reason, /consistency/);
+  assert.match(suggestion('quicksum:4:20').reason, /starting setup/);
+  assert.deepEqual(suggestion('multiply:9:4', [true]).settings.multiply, { maximum: 5, choiceCount: 5 });
+  assert.match(suggestion('multiply:9:4', [true]).reason, /starting setup/);
 });
 
 test('missing storage history is empty; damaged history is not overwritten and failed saves warn', async () => {

@@ -39,7 +39,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   const [frame, setFrame] = useState<Frame | null>(() => settings ? generateFrame(profile.mode, profile.size) : null);
   const [answer, setAnswer] = useState<CorrectAnswer | null>(null);
   const [feedback, setFeedback] = useState('');
-  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<number>();
+  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<number>(arcade?.onWrongAnswer);
   const [newBest, setNewBest] = useState<number | null>(null);
   const started = useRef(0);
   const firstChoice = useRef<HTMLButtonElement>(null);

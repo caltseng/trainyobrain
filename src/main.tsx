@@ -15,7 +15,8 @@ import { MissingNumber } from './MissingNumber.tsx';
 import { FirstLetter } from './FirstLetter.tsx';
 import { ArrayMultiply } from './ArrayMultiply.tsx';
 import { FractionSprint } from './FractionSprint.tsx';
-import { gameCatalog, gameIds, type GameId } from './arcade-stats.ts';
+import { gameCatalog, gameIds, loadArcadeHistory, type GameId } from './arcade-stats.ts';
+import { suggestPractice } from './practice-suggestion.ts';
 import './game.css';
 const gameComponents = {
   grid: GridSum,
@@ -32,6 +33,9 @@ const params = new URLSearchParams(location.search);
 const exercise = params.get('game');
 const showStats = params.get('view') === 'stats';
 const showSettings = params.get('view') === 'settings';
+const practiceId = params.get('practice');
+const practiceRun = practiceId ? loadArcadeHistory().history?.recent.find(({ id }) => id === practiceId) : undefined;
+const initialPractice = practiceRun && suggestPractice(practiceRun);
 const selected = gameIds.find((id) => gameCatalog[id].slug === exercise);
 const guides = document.getElementById('game-guides');
 if (guides) guides.hidden = showStats || showSettings || Boolean(selected) || exercise === 'arcade';
@@ -66,7 +70,9 @@ createRoot(document.getElementById('play')!).render(
           <GameSoundWarning />
           <GameWithRules game={selected} onQuit={goToLobby}><Game /></GameWithRules>
         </>
-      ) : exercise === 'arcade' ? <TrainingHome onActiveGame={markCurrentGame} initialMode="arcade" />
+      ) : practiceId ? <TrainingHome onActiveGame={markCurrentGame} initialPractice={initialPractice} initialMode="regular" focusLobby
+        entryWarning={initialPractice ? undefined : 'The suggested practice run is no longer available for this player.'} />
+        : exercise === 'arcade' ? <TrainingHome onActiveGame={markCurrentGame} initialMode="arcade" />
         : <FirstVisitLobby onActiveGame={markCurrentGame} />}
     </GameSoundProvider>
   ),

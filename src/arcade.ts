@@ -3,6 +3,7 @@ import type { GameId } from './arcade-stats.ts';
 export interface ArcadePlay<Settings> {
   settings: Settings;
   finished: boolean;
+  onWrongAnswer: () => void;
   onComplete: (milliseconds: number) => void;
 }
 

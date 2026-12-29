@@ -22,7 +22,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
   const [draft, setDraft] = useState(settings);
   const savedDraftBase = useRef(settings);
   const [problem, setProblem] = useState(() => generateQuicksum(settings));
-  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<number>();
+  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<number>(arcade?.onWrongAnswer);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const started = useRef(0);
   const firstChoice = useRef<HTMLButtonElement>(null);

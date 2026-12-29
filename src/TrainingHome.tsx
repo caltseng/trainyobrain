@@ -6,7 +6,7 @@ import { FractionNotation } from './FractionNotation.tsx';
 import { FractionSprint } from './FractionSprint.tsx';
 import { fractionArcadeCategory } from './fraction-sprint.ts';
 import { LobbyCustomize, type LobbySettings } from './LobbyCustomize.tsx';
-import { lobbyDifficulty } from './lobby-difficulty.ts';
+import { lobbyDifficulty, type DifficultySettings } from './lobby-difficulty.ts';
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { GameRules, GameWithRules } from './GameRules.tsx';
 import { gradeSuggestions } from './grades.ts';
@@ -25,7 +25,8 @@ import { FirstLetter } from './FirstLetter.tsx';
 import { firstLetterCategory } from './first-letter.ts';
 import { nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant } from './arcade.ts';
 import { averageTime, gameCatalog, gameIds, saveArcadeRun, type GameId } from './arcade-stats.ts';
-import { playerSettings, type PlayMode } from './player-settings.ts';
+import { playerSettings, type GameSettings, type PlayMode } from './player-settings.ts';
+import type { PracticeSuggestion } from './practice-suggestion.ts';
 import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, secondsLabel } from './timing.ts';
 import { PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
@@ -130,16 +131,22 @@ function ArcadeProgress({ completed, rounds }: { completed: number; rounds: numb
   );
 }
 
-export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarning }: {
+export function TrainingHome({ onActiveGame, initialMode, initialPractice, focusLobby, entryWarning }: {
   onActiveGame: (id?: string) => void;
   initialMode?: PlayMode;
+  initialPractice?: PracticeSuggestion;
   focusLobby?: boolean;
   entryWarning?: string;
 }) {
   const { prepare, cancel, release, reset } = useGameSound();
-  const [game, setGame] = useState(firstGame);
+  const [game, setGame] = useState(() => initialPractice?.game ?? firstGame());
+  const [practiceDraft, setPracticeDraft] = useState(initialPractice !== undefined);
   const [settings, setSettings] = useState(() => {
     const saved = loadSettings();
+    if (initialPractice) {
+      return { ...saved, ...initialPractice.settings, mode: 'regular' as const,
+        bonds: { ...saved.bonds, ...initialPractice.settings.bonds } };
+    }
     return initialMode ? { ...saved, mode: initialMode } : saved;
   });
   const { store, mode, grid, frame, bonds, quicksum, wordmix, multiply, fraction } = settings;
@@ -160,6 +167,8 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   const run = useRef<{
     category: string;
     times: number[];
+    firstTries: boolean[];
+    retried: boolean;
     player: ReturnType<typeof currentPlayer>;
     storage: ReturnType<typeof playerStorage>;
     record: ReturnType<typeof playSession>;
@@ -244,6 +253,8 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
     const current = run.current;
     if (!current || current.times.length >= rounds) return;
     current.times.push(milliseconds);
+    current.firstTries.push(!current.retried);
+    current.retried = false;
     if (current.times.length === rounds) {
       const id = newId();
       const average = averageTime(current.times);
@@ -263,7 +274,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
       window.addEventListener('beforeunload', warnBeforeLeaving);
       const date = Date.now();
       void Promise.all([
-        saveArcadeRun({ id, date, category: current.category, times: current.times }, current.storage),
+        saveArcadeRun({ id, date, category: current.category, times: current.times, firstTries: current.firstTries }, current.storage),
         current.record(date),
       ]).then(([saved, warning]) => {
         document.removeEventListener('click', deferLink);
@@ -276,6 +287,10 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   }
 
   function chooseGame(id: GameId) {
+    if (practiceDraft && id !== game) {
+      reloadSettings();
+      setPracticeDraft(false);
+    }
     setGame(id);
     setError('');
   }
@@ -294,7 +309,8 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
         setGame(featured.last ?? featured.suggested[0] ?? firstGame());
       }
     }
-    reloadSettings(samePlayer ? mode : undefined);
+    reloadSettings(samePlayer && !practiceDraft ? mode : undefined);
+    setPracticeDraft(false);
     setSaveWarning('');
     setError('');
   }
@@ -308,7 +324,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
 
   function backToLobby(reload = true) {
     release();
-    if (reload) reloadSettings(mode);
+    if (reload && !practiceDraft) reloadSettings(mode);
     returnFocus.current = 'picker';
     run.current = null;
     setSummaryCelebration(null);
@@ -353,7 +369,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
       fraction: fractionArcadeCategory(fraction),
     };
     const storage = playerStorage();
-    run.current = { category: categories[game], times: [], player: currentPlayer(), storage, record: playSession(game, storage) };
+    run.current = { category: categories[game], times: [], firstTries: [], retried: false, player: currentPlayer(), storage, record: playSession(game, storage) };
     setCompleted(0);
   }
 
@@ -402,7 +418,9 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   }
 
   if (playing) {
-    const play = completed !== null ? { finished, onComplete } : undefined;
+    const play = completed !== null ? { finished, onComplete, onWrongAnswer: () => {
+      if (run.current) run.current.retried = true;
+    } } : undefined;
     return (
       <>
         {(saveWarning || (!hasGameSettings && settings.warning)) && <p className="lobby-save-warning" role="status">{saveWarning || settings.warning}</p>}
@@ -439,7 +457,17 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
   }
   const featured = mixed ? [...(mixed.last ? [mixed.last] : []), ...mixed.suggested] : [];
   const visibleGames = mixed ? [...featured, ...lobbyGameIds.filter((id) => !featured.includes(id))] : shelf.games;
-  const difficulty = lobbyDifficulty(game, settings, store);
+  const difficulty = lobbyDifficulty(game, settings, (id, update) => {
+    if (!practiceDraft) return store.saveGame(id, update);
+    applyDifficulty(id, update);
+    return '';
+  });
+  function applyDifficulty<K extends keyof DifficultySettings>(id: K, update: (value: GameSettings[K]) => GameSettings[K]) {
+    setSettings((previous) => {
+      const current: GameSettings = { ...previous, missing: null, firstletter: null };
+      return { ...previous, [id]: update(current[id]) };
+    });
+  }
   const selectedDifficulty = difficulty.find((preset) => preset.selected);
   const modeSummary = mode === 'arcade' ? `Arcade · ${rounds} ${rounds === 1 ? 'round' : 'rounds'}` : 'Practice';
   const setupSummary = <p className="lobby-setup-summary" id="lobby-setup-summary" role="status">
@@ -525,7 +553,7 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
                     <input type="radio" name="difficulty" checked={selected} onChange={() => {
                       const warning = save();
                       setSaveWarning(warning ? `${cannotSave} The change was not applied.` : '');
-                      if (!warning) reloadSettings(mode);
+                      if (!warning && !practiceDraft) reloadSettings(mode);
                     }} />
                     <span>
                       <span className="difficulty-brains" aria-hidden="true">
@@ -549,7 +577,8 @@ export function TrainingHome({ onActiveGame, initialMode, focusLobby, entryWarni
           {(saveWarning || settings.warning) && <p className="lobby-save-warning" role="status">{saveWarning || settings.warning}</p>}
         </div>
       </form>
-      {customizing && <LobbyCustomize game={game} settings={settings} store={store} onClose={closeCustomize} onSaved={(mode) => {
+      {customizing && <LobbyCustomize game={game} settings={settings} store={store} onClose={closeCustomize}
+        onApply={practiceDraft ? (draft) => setSettings((previous) => ({ ...previous, ...draft })) : undefined} onSaved={(mode) => {
         reloadSettings(mode);
         setSaveWarning('');
         setError('');

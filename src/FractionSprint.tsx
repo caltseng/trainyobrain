@@ -18,7 +18,7 @@ export function FractionSprint({ arcade, initialLevel }: { arcade?: ArcadePlay<F
   const [warning, setWarning] = useState(profile.warning);
   const [puzzle, setPuzzle] = useState(() => arcade || initialLevel !== undefined ? generateFractionSprint(level) : null);
   const [solved, setSolved] = useState(false);
-  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<Fraction>();
+  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<Fraction>(arcade?.onWrongAnswer);
   const { prepare, play, cancel } = useGameSound();
   const now = useGameClock();
   const paused = useGamePaused();

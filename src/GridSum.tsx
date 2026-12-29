@@ -51,7 +51,7 @@ export function GridSum({ arcade, initialSettings }: {
   const [hint, setHint] = useState<number[]>([]);
   const [showCollected, setShowCollected] = useState(false);
   const [answer, setAnswer] = useState('');
-  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<string>();
+  const [wrongAnswer, retry, clearRetry] = useWrongAnswer<string>(arcade?.onWrongAnswer);
   const [feedback, setPromptMessage] = useState('');
   const [showRetry, setShowRetry] = useState(false);
   const [storageWarning, setStorageWarning] = useState(profile.warning);

@@ -71,6 +71,7 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
         arcade?.onComplete(duration);
         play('correct', { tile });
       } else {
+        arcade?.onWrongAnswer();
         play('retry', { tile });
       }
       return;

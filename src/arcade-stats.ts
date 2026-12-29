@@ -55,6 +55,7 @@ export interface ArcadeRun {
   date: number;
   category: string;
   times: number[];
+  firstTries?: boolean[];
 }
 
 interface CategoryStats {
@@ -122,7 +123,9 @@ function validRun(value: unknown): value is ArcadeRun {
     && typeof value.date === 'number' && Number.isSafeInteger(value.date) && value.date > 0 && value.date <= 8.64e15
     && typeof value.category === 'string' && describeCategory(value.category) !== undefined
     && Array.isArray(value.times) && validArcadeRounds(value.times.length)
-    && value.times.every((time) => validTime(time) && Number.isSafeInteger(time));
+    && value.times.every((time) => validTime(time) && Number.isSafeInteger(time))
+    && (value.firstTries === undefined || (Array.isArray(value.firstTries) && value.firstTries.length === value.times.length
+      && Array.from(value.firstTries).every((outcome) => typeof outcome === 'boolean')));
 }
 
 function validStats(value: unknown): value is CategoryStats {
@@ -167,6 +170,9 @@ export function summarizeArcadeRuns(runs: readonly ArcadeRun[]) {
   const byGame = new Map<GameId, { runs: number; rounds: number }>();
   let rounds = 0;
   let milliseconds = 0;
+  let firstTry = 0;
+  let recorded = 0;
+  let scoredRuns = 0;
   for (const run of runs) {
     const description = describeCategory(run.category);
     if (!description) continue;
@@ -176,8 +182,17 @@ export function summarizeArcadeRuns(runs: readonly ArcadeRun[]) {
     byGame.set(description.game, totals);
     rounds += run.times.length;
     milliseconds += run.times.reduce((sum, time) => sum + time, 0);
+    if (run.firstTries) {
+      firstTry += countFirstTries(run.firstTries);
+      recorded += run.firstTries.length;
+      scoredRuns++;
+    }
   }
-  return { byGame, rounds, milliseconds, average: rounds ? milliseconds / rounds : null };
+  return { byGame, rounds, milliseconds, average: rounds ? milliseconds / rounds : null, firstTry, recorded, scoredRuns };
+}
+
+export function countFirstTries(outcomes: readonly boolean[]) {
+  return outcomes.filter(Boolean).length;
 }
 
 export function loadArcadeHistory(storage?: ReadStorage) {
