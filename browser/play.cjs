@@ -3444,7 +3444,8 @@ async function playPlayers(page, touch, screenshots, width) {
 
   await press(page.getByRole('link', { name: 'Show stats', exact: true }));
   await page.getByRole('heading', { name: 'Arcade Stats' }).waitFor();
-  assert.equal(await nameOf(page.locator('.stats-player')), 'Tiger', 'this tab keeps Tiger after another tab chose Rocket');
+  assert.equal(await page.getByLabel('Player').locator('option:checked').textContent(),
+    'Tiger', 'this tab keeps Tiger after another tab chose Rocket');
   assert.equal(await page.getByRole('region', { name: 'Quicksum' }).locator('.stats-times > div')
     .filter({ has: page.getByText('Runs', { exact: true }) }).locator('dd').textContent(), '2');
   await assertFits(page);
