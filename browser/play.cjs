@@ -3172,7 +3172,14 @@ async function playPlayers(page, touch, screenshots, width) {
   assert(await page.evaluate(() => localStorage.getItem('trainyobrain.game-settings.v1') !== null), 'earlier data is not moved');
 
   await press(toggle);
-  await press(nameInput);
+  const addTrigger = panel.getByRole('button', { name: 'Add a player', exact: true });
+  assert.equal(await addTrigger.getAttribute('aria-expanded'), 'false');
+  assert.equal(await nameInput.isVisible(), false, 'the name field is hidden when a player exists');
+  assert.equal(await addPlayer.isVisible(), false, 'the submit button is hidden before opening the form');
+  if (touch) await press(addTrigger);
+  else await addTrigger.press('Enter');
+  assert.equal(await addTrigger.getAttribute('aria-expanded'), 'true');
+  assert(await nameInput.evaluate((input) => input.matches(':focus')), 'opening the form focuses the name field');
   await nameInput.fill('Tiger');
   await press(addPlayer);
   await status.getByText('Tiger added. Playing as Tiger.').waitFor();
@@ -3202,6 +3209,7 @@ async function playPlayers(page, touch, screenshots, width) {
   assert.equal(await headbandFill(toggle), '#ff7a6b', 'no selection still assigns the first unused look');
 
   await press(toggle);
+  assert.equal(await addTrigger.getAttribute('aria-expanded'), 'false', 'reopening the dialog collapses the form again');
   const choice = (name) => bar.getByRole('list', { name: 'Players' }).getByRole('button', { name, exact: true });
   assert.equal(await choice('Tiger').getAttribute('aria-pressed'), 'true');
   for (const button of await bar.locator('button:visible').all()) {

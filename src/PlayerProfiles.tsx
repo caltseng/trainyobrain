@@ -181,6 +181,7 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
   const [row, setRow] = useState<Row>(null);
   const [draft, setDraft] = useState('');
   const [editGrade, setEditGrade] = useState<Grade>();
+  const [addOpen, setAddOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [newLook, setNewLook] = useState<number>();
   const [grade, setGrade] = useState<Grade>();
@@ -212,6 +213,7 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
     setOpen(false);
     setRow(null);
     setPending(null);
+    setAddOpen(false);
     setTyped('');
     setNewLook(undefined);
     setGrade(undefined);
@@ -441,8 +443,19 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
             </div>
           ) : (
             <div className="player-add">
-              <h3 id="player-add-heading"><Icon name="addPlayer" /><span>Add a player</span></h3>
-              <form className="player-type" aria-labelledby="player-add-heading" onSubmit={submitTyped}>
+              {players.length === 0 ? (
+                <h3 id="player-add-heading"><Icon name="addPlayer" /><span>Add a player</span></h3>
+              ) : (
+                <button type="button" className="player-add-trigger" id="player-add-heading"
+                  aria-expanded={addOpen} aria-controls="player-add-form" onClick={() => {
+                    setAddOpen(!addOpen);
+                    if (!addOpen) focus('.player-add input');
+                  }}>
+                  <Icon name="addPlayer" /><span>Add a player</span>
+                </button>
+              )}
+              <form className="player-type" id="player-add-form" aria-labelledby="player-add-heading"
+                hidden={players.length > 0 && !addOpen} onSubmit={submitTyped}>
                 <label>
                   <span>Player name</span>
                   <input value={typed} maxLength={nameLimit} autoComplete="off" spellCheck={false}
