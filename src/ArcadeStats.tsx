@@ -466,6 +466,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
   const panel = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLButtonElement>(null);
   const gamePicker = useRef<HTMLSelectElement>(null);
+  const linkedRunId = useRef(initialRunId);
   useLayoutEffect(() => {
     const onPopState = () => {
       const next = readLocation();
@@ -481,7 +482,8 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
         const runs = [...savedRuns(loaded), ...loaded.pendingRuns];
         return runs.find(({ id }) => id === next.detailId) ?? runs.find(({ id }) => id === runId);
       }));
-      if (runId) setFinishId(next.detailId ?? runId);
+      if (runId || (linkedRunId.current && !next.detailId)) setFinishId(next.detailId ?? runId);
+      linkedRunId.current = runId;
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -573,6 +575,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
     url.searchParams.delete('detail');
     window.history.replaceState(window.history.state, '', url);
     setLocation({ detailId: null, playerId: id, grownups, day });
+    linkedRunId.current = null;
     setFinishId(null);
     setSaveMessage('');
     returnTo.current = null;
@@ -585,6 +588,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
     url.searchParams.delete('run');
     window.history.replaceState(window.history.state, '', url);
     setGameChoice(id);
+    linkedRunId.current = null;
     setFinishId(null);
   }
   function chooseTab(next: StatsTab, focusPanel = false) {

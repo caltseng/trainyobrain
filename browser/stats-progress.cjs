@@ -195,7 +195,10 @@ async function checkStatsProgress(browser, base, screenshots) {
       assert.equal(await game.inputValue(), 'quicksum');
       await audience('Parent').click();
       await assertGame('quicksum');
-      await game.selectOption('ten-frame');
+      await clearGame.press('Enter');
+      await assertGame('all');
+      const settings = page.getByRole('combobox', { name: 'Compare settings', exact: true });
+      assert.equal(await settings.inputValue(), 'frame:5:count');
       await page.goBack();
       await page.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
       assert.equal(await game.inputValue(), 'quicksum', 'Back restores the game inferred from the linked run');
@@ -203,7 +206,9 @@ async function checkStatsProgress(browser, base, screenshots) {
       assert.equal(await tab('Progress').getAttribute('aria-current'), 'page');
       await page.goForward();
       await page.getByRole('heading', { name: 'Grown-up stats', exact: true }).waitFor();
-      await assertGame('ten-frame');
+      await assertGame('all');
+      assert.equal(new URL(page.url()).searchParams.has('run'), false);
+      assert.equal(await settings.inputValue(), 'frame:5:count', 'Forward selects the latest run after Clear removes the linked run');
       await page.goto(`${home}?view=stats&game=all&run=${'a'.repeat(32)}`);
       const dailyBefore = await page.evaluate(() => JSON.stringify(localStorage));
       const day = page.getByRole('region', { name: 'Games on December 24, 2026', exact: true });
