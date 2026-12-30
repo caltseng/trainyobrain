@@ -36,9 +36,78 @@ async function checkStatsProgress(browser, base, screenshots) {
       await page.reload();
       await page.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
       assert.equal(await page.title(), 'My progress · TrainYoBrain');
+      const audience = (name) => page.getByRole('group', { name: 'Stats audience' }).getByRole('button', { name, exact: true });
+      const tab = (name) => page.getByRole('navigation', { name: 'Stats sections' }).getByRole('button', { name, exact: true });
+      const game = page.getByRole('combobox', { name: 'Game', exact: true });
+      const clearGame = page.getByRole('button', { name: 'Clear game filter' });
+      const assertGame = async (slug) => {
+        assert.equal(await game.inputValue(), slug);
+        assert.equal(new URL(page.url()).searchParams.get('game'), slug);
+      };
+      const pie = page.getByRole('group', { name: 'Game mix pie' });
+      const legend = page.getByRole('list', { name: 'Game counts and percentages' });
+      const before = await page.evaluate(() => JSON.stringify(localStorage));
+      assert.equal(await audience('Kid').getAttribute('aria-pressed'), 'true');
+      assert.equal(await game.inputValue(), 'all');
+      assert.deepEqual(await game.getByRole('option').allTextContents(), [
+        'All games', 'GridSum', 'Ten Frame', 'Number Bonds', 'Quicksum', 'WordMix',
+        'Missing Number', 'First Letter', 'Array Multiply', 'Fraction Sprint', 'Picture Pick',
+      ]);
+      const gameBox = await game.boundingBox();
+      assert(gameBox && gameBox.width >= 44 && gameBox.height >= 44, 'Game has a 44px touch target');
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= visualViewport.width), 'Overview fits the viewport');
+      assert.match(await legend.innerText(), /Quicksum: 7 runs \(100%\)/);
+      await page.screenshot({ path: path.join(screenshots, `stats-kids-${width}.png`), fullPage: true });
+      if (width < 500) await game.tap();
+      else {
+        await page.getByRole('button', { name: 'Games by day', exact: true }).focus();
+        await page.keyboard.press('Tab');
+        assert(await game.evaluate((el) => el === document.activeElement && el.matches(':focus-visible') &&
+          getComputedStyle(el).outlineStyle === 'solid'), 'Game follows Games by day with visible keyboard focus');
+        await page.keyboard.press('ArrowDown');
+        await assertGame('grid-sum');
+        await clearGame.click();
+      }
+      const slice = pie.getByRole('button', { name: 'Quicksum: 7 runs (100%)' });
+      if (width < 500) await slice.tap();
+      else {
+        await slice.hover();
+        assert.match(await page.locator('.stats-pie-label').innerText(), /Quicksum/);
+        await slice.focus();
+        await page.keyboard.press('Space');
+        assert(await slice.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).strokeWidth === '5px'));
+      }
+      await assertGame('quicksum');
+      await clearGame.click();
+      await assertGame('all');
+      await audience('Parent').click();
+      assert.equal(await page.locator('.stats-overview-grid details[open]').count(), 0);
+      await page.screenshot({ path: path.join(screenshots, `stats-grownups-${width}.png`), fullPage: true });
+      await page.locator('summary').getByText('Game mix', { exact: true }).click();
+      assert.match(await legend.innerText(), /Quicksum: 7 runs \(100%\)/);
+      await game.selectOption('quicksum');
+      await tab('History').click();
+      await assertGame('quicksum');
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= visualViewport.width), 'Filtered History fits the viewport');
+      await audience('Kid').click();
+      await assertGame('quicksum');
+      await tab('Progress').click();
+      await assertGame('quicksum');
+      await page.reload();
+      await assertGame('quicksum');
+      await page.goBack();
+      await page.getByRole('heading', { name: 'Grown-up stats', exact: true }).waitFor();
+      await assertGame('quicksum');
+      assert.equal(await tab('History').getAttribute('aria-current'), 'page');
+      await page.goForward();
+      await page.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
+      await assertGame('quicksum');
+      assert.equal(await tab('Progress').getAttribute('aria-current'), 'page');
+      await clearGame.press('Enter');
+      await assertGame('all');
+      assert(await game.evaluate((el) => el === document.activeElement), 'clearing with the keyboard restores focus to Game');
       const metrics = page.getByRole('region', { name: 'Saved progress' });
       assert.deepEqual((await metrics.locator('dt + dd').allTextContents()).slice(0, 3), ['70', '74.3%', '1 of 10']);
-      assert.equal(await page.getByRole('combobox', { name: 'Game', exact: true }).inputValue(), 'all');
       await page.getByText('Only one player available. Add a player from the lobby.').waitFor();
       const score = page.locator('.progress-score');
       assert.equal(await score.innerText(), '1 / 10');
@@ -48,7 +117,6 @@ async function checkStatsProgress(browser, base, screenshots) {
       assert.deepEqual(await chart.locator('strong').allTextContents(), scores.map((n) => `${n}/10`));
       const heights = await chart.locator('.progress-chart-track > span').evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().height));
       assert(heights[0] > heights[6] * 7.5 && heights[3] > heights[0], 'bar height represents accuracy, not response time');
-      const before = await page.evaluate(() => JSON.stringify(localStorage));
       const first = chart.locator('.progress-select').first();
       if (width < 500) await first.tap();
       else {
@@ -58,16 +126,22 @@ async function checkStatsProgress(browser, base, screenshots) {
       }
       assert.equal(await score.innerText(), '8 / 10');
       assert.equal(await first.getAttribute('aria-pressed'), 'true');
-      assert.equal(new URL(await page.getByRole('link', { name: /Grown-up stats/ }).getAttribute('href'), page.url())
-        .searchParams.get('run'), recent.at(-1).id, 'the selected run carries over to the grown-up page');
+      await audience('Parent').click();
+      assert.equal(await chart.locator('.progress-select').first().getAttribute('aria-pressed'), 'true');
+      await audience('Kid').click();
       await chart.locator('.progress-select').last().click();
       const opener = page.getByRole('button', { name: 'Look at your answers', exact: true });
       await opener.click();
       await page.getByRole('heading', { name: 'Your answers', exact: true }).waitFor();
+      const modal = page.getByRole('dialog', { name: 'Your answers' });
+      assert.equal(await modal.count(), 1);
+      assert(await page.locator('#stats-run-heading').evaluate((el) => el === document.activeElement));
+      await page.keyboard.press('Shift+Tab');
+      assert(await modal.evaluate((el) => el.contains(document.activeElement)));
       assert.equal(await page.locator('.stats-run-summary').getByText('Avg. time per question', { exact: true }).count(), 0);
       await page.locator('.stats-round-times summary').nth(1).click();
       assert.deepEqual(await page.locator('.stats-answer:visible dd').allTextContents(), ['1 + 1', '3', '2']);
-      await page.getByRole('button', { name: 'Back to Stats', exact: true }).click();
+      await page.keyboard.press('Escape');
       await opener.waitFor();
       await page.waitForFunction(() => document.activeElement?.textContent === 'Look at your answers');
       assert.equal(await score.innerText(), '1 / 10');
@@ -79,17 +153,14 @@ async function checkStatsProgress(browser, base, screenshots) {
         assert(box && box.width >= 44 && box.height >= 44, 'kid controls have 44px touch targets');
       }
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'kid page has no horizontal page scroll');
-      await page.evaluate(() => scrollTo(0, 0));
-      await page.screenshot({ path: path.join(screenshots, `stats-kids-${width}.png`), fullPage: true });
-      await page.getByRole('link', { name: /Grown-up stats/ }).click();
+      await audience('Parent').click();
       await page.getByRole('heading', { name: 'Grown-up stats', exact: true }).waitFor();
       assert.equal(new URL(page.url()).searchParams.get('audience'), 'grownups');
       assert.equal(await page.getByRole('button', { name: 'Reset stats', exact: true }).count(), 1);
-      await page.getByText('Earlier first-try accuracy', { exact: true }).waitFor();
+      await page.getByText(/Earlier first-try accuracy at these settings/).waitFor();
       assert.deepEqual(await chart.locator('strong').allTextContents(), scores.map((n) => `${n}/10`));
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'grown-up page has no horizontal page scroll');
-      await page.screenshot({ path: path.join(screenshots, `stats-grownups-${width}.png`), fullPage: true });
-      await page.getByRole('link', { name: /My progress/ }).click();
+      await audience('Kid').click();
       await page.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
       assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), before, 'browsing both pages never rewrites saved stats');
 
@@ -120,7 +191,25 @@ async function checkStatsProgress(browser, base, screenshots) {
           recent: [run('f', Date.UTC(2026, 11, 25, 4), 'picturepick', [2000], [true])],
         }));
       }, { statsKey, category });
-      await page.goto(`${home}?view=stats&game=quicksum&run=${'a'.repeat(32)}`);
+      await page.goto(`${home}?view=stats&run=${'a'.repeat(32)}`);
+      assert.equal(await game.inputValue(), 'quicksum');
+      await audience('Parent').click();
+      await assertGame('quicksum');
+      await clearGame.press('Enter');
+      await assertGame('all');
+      const settings = page.getByRole('combobox', { name: 'Compare settings', exact: true });
+      assert.equal(await settings.inputValue(), 'frame:5:count');
+      await page.goBack();
+      await page.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
+      assert.equal(await game.inputValue(), 'quicksum', 'Back restores the game inferred from the linked run');
+      assert.equal(new URL(page.url()).searchParams.has('game'), false);
+      assert.equal(await tab('Progress').getAttribute('aria-current'), 'page');
+      await page.goForward();
+      await page.getByRole('heading', { name: 'Grown-up stats', exact: true }).waitFor();
+      await assertGame('all');
+      assert.equal(new URL(page.url()).searchParams.has('run'), false);
+      assert.equal(await settings.inputValue(), 'frame:5:count', 'Forward selects the latest run after Clear removes the linked run');
+      await page.goto(`${home}?view=stats&game=all&run=${'a'.repeat(32)}`);
       const dailyBefore = await page.evaluate(() => JSON.stringify(localStorage));
       const day = page.getByRole('region', { name: 'Games on December 24, 2026', exact: true });
       const date = page.locator('.progress-caption .stats-date');
@@ -130,7 +219,7 @@ async function checkStatsProgress(browser, base, screenshots) {
         await page.keyboard.press('Enter');
       }
       await day.waitFor();
-      assert.equal(await page.locator('#stats-day-heading').evaluate((el) => el === document.activeElement), true);
+      await page.waitForFunction(() => document.activeElement?.id === 'stats-day-heading');
       assert.deepEqual(await day.locator(':scope > .stats-times dd').allTextContents(), ['4', '6', '3/4'],
         'daily totals span games and settings, exclude adjacent local days, and keep missing first-try records unknown');
       assert.equal(await day.getByRole('region').count(), 3);
@@ -138,24 +227,44 @@ async function checkStatsProgress(browser, base, screenshots) {
         .locator('.stats-times dd').allTextContents(), ['2', '4', '1/2']);
       await day.getByText('First-try scores were saved for 4 of 6 questions.', { exact: true }).waitFor();
       await day.getByRole('region', { name: 'Picture Pick on December 24, 2026', exact: true }).waitFor();
-      assert.deepEqual((await metrics.locator('dt + dd').allTextContents()).slice(0, 3), ['5', '66.7%', '1/1']);
-      await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('all');
-      assert.deepEqual((await metrics.locator('dt + dd').allTextContents()).slice(0, 3), ['8', '66.7%', '3 of 10']);
-      await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('quicksum');
-      await date.click();
+      await game.selectOption('quicksum');
+      assert.equal(await day.getByRole('region').count(), 1, 'day respects the game filter');
+      await game.selectOption('all');
       assert.equal(await day.getByText('Time per question', { exact: true }).count(), 0, 'kid day view has no speed metrics');
+      if (width === 1440) await page.evaluate(() => {
+        const url = new URL(location.href);
+        url.searchParams.delete('game');
+        history.replaceState(history.state, '', url);
+      });
       const review = day.getByRole('button', { name: 'Review Ten Frame game #1', exact: true });
       await review.click();
       await page.getByRole('heading', { name: 'Your answers', exact: true }).waitFor();
+      if (width === 1440) {
+        assert.equal(new URL(page.url()).searchParams.get('game'), 'all');
+        const shared = await context.newPage();
+        try {
+          await shared.goto(page.url());
+          await shared.getByRole('dialog').getByRole('button', { name: 'Back to Stats', exact: true }).click();
+          const sharedDay = shared.getByRole('region', { name: 'Games on December 24, 2026', exact: true });
+          assert.equal(await sharedDay.getByRole('region').count(), 3, 'closing a shared run link preserves the all-games day');
+        } finally {
+          await shared.close();
+        }
+      }
       await page.getByRole('button', { name: 'Back to Stats', exact: true }).click();
       await day.waitFor();
       await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Review Ten Frame game #1');
+      if (width === 1440) await page.evaluate(() => {
+        const url = new URL(location.href);
+        url.searchParams.set('game', 'all');
+        history.replaceState(history.state, '', url);
+      });
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'kid day fits the viewport');
       await page.screenshot({ path: path.join(screenshots, `stats-day-kids-${width}.png`), fullPage: true });
       await day.getByRole('button', { name: 'Close day', exact: true }).click();
-      assert.equal(await date.evaluate((el) => el === document.activeElement), true);
+      await page.waitForFunction(() => document.activeElement?.id === 'stats-heading');
       assert.equal(new URL(page.url()).searchParams.get('day'), null, 'closing the day removes it from the URL');
-      await date.click();
+      await page.getByRole('button', { name: 'Games played on December 24, 2026', exact: true }).first().click();
       await day.waitFor();
       assert.equal(new URL(page.url()).searchParams.get('day'), '2026-12-24', 'each day has its own link');
       const later = page.getByRole('region', { name: 'Games on December 25, 2026', exact: true });
@@ -168,7 +277,7 @@ async function checkStatsProgress(browser, base, screenshots) {
       await page.reload();
       await later.waitFor();
       assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), {
-        view: 'stats', game: 'quicksum', run: 'a'.repeat(32), day: '2026-12-25', player: 'guest',
+        view: 'stats', game: 'all', tab: 'Progress', day: '2026-12-25', player: 'guest',
       });
       await page.goBack();
       await day.waitFor();
@@ -202,11 +311,19 @@ async function checkStatsProgress(browser, base, screenshots) {
         'Games by day opens the latest recorded day');
       await later.getByRole('button', { name: 'Close day', exact: true }).click();
       await page.getByRole('button', { name: 'Games by day', exact: true }).waitFor();
-      await chart.locator('.stats-date').last().click();
+      await page.getByRole('button', { name: 'Games played on December 24, 2026', exact: true }).first().click();
       await day.waitFor();
       await day.getByRole('button', { name: 'Close day', exact: true }).click();
-      await page.getByRole('link', { name: /Grown-up stats/ }).click();
-      await page.locator('.stats-run-date .stats-date').filter({ hasText: 'Dec 24' }).first().click();
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Games played on December 24, 2026');
+      await audience('Parent').click();
+      if (width < 500) {
+        const { scroll, viewport } = await page.evaluate(() => ({
+          scroll: document.documentElement.scrollWidth, viewport: visualViewport.width,
+        }));
+        assert(scroll <= viewport, `Parent Progress spans ${scroll}px in a ${viewport}px visual viewport`);
+        await tab('History').tap();
+      } else await tab('History').click();
+      await page.getByRole('button', { name: /Games played on December 24, 2026/ }).first().click();
       await day.waitFor();
       assert.deepEqual(await day.locator(':scope > .stats-times dd').allTextContents(),
         ['4', '6', '3/4', '0 min 22 sec', '3.7 s', '75%']);
@@ -247,7 +364,8 @@ async function checkStatsProgress(browser, base, screenshots) {
       await archivedDay.getByText('No saved games for Guest on December 10, 2026.', { exact: true }).waitFor();
       await archivedDay.getByText(/Some older games are no longer saved/).waitFor();
       await archivedDay.getByRole('button', { name: 'Close day', exact: true }).click();
-      await page.getByRole('link', { name: /My progress/ }).click();
+      await audience('Kid').click();
+      await tab('Progress').click();
 
       await page.evaluate(({ statsKey, sampleHistory }) => {
         const history = structuredClone(sampleHistory);
@@ -263,9 +381,8 @@ async function checkStatsProgress(browser, base, screenshots) {
       assert.equal(await score.count(), 0, 'legacy scores are unknown, not zero');
       assert.equal(await chart.locator('.progress-select').count(), 6, 'different settings are not mixed into progress');
       assert.equal(await page.locator('.progress-answer-preview').count(), 0);
-      await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('frame');
+      await game.selectOption('ten-frame');
       await page.getByRole('heading', { name: 'Your progress starts here' }).waitFor();
-      const game = page.getByRole('combobox', { name: 'Game', exact: true });
       await game.selectOption('quicksum');
       await page.getByText('First-try scores were not saved for this game.', { exact: true }).waitFor();
 
@@ -293,10 +410,10 @@ async function checkStatsProgress(browser, base, screenshots) {
             recent: [{ id: 'c'.repeat(32), date: Date.now(), category: 'frame:5:count', times: [3500], firstTries: [true] }],
           }));
         });
-        await page.goto(`${home}?view=stats&player=${'b'.repeat(32)}&game=ten-frame`);
+        await page.goto(`${home}?view=stats&player=${'b'.repeat(32)}&game=ten-frame&tab=Progress`);
         await page.getByRole('group', { name: 'Change player' }).waitFor();
         assert.equal(await page.locator('#stats-player-name').textContent(), 'Tiger');
-        assert.equal(await game.inputValue(), 'frame');
+        await assertGame('ten-frame');
         assert.equal(await score.innerText(), '1 / 1');
         assert.equal(await page.locator('.progress-dots [data-correct=true]').count(), 1);
         await page.getByRole('button', { name: 'Previous player' }).click();
@@ -312,10 +429,10 @@ async function checkStatsProgress(browser, base, screenshots) {
         assert.equal(new URL(page.url()).searchParams.get('player'), 'a'.repeat(32));
         await page.getByRole('button', { name: 'Close day', exact: true }).click();
         await page.getByRole('button', { name: 'Next player' }).click();
-        await page.getByRole('link', { name: /Grown-up stats/ }).click();
+        await audience('Parent').click();
         assert.equal(await page.locator('#stats-player-name').textContent(), 'Tiger');
-        assert.equal(await page.getByRole('combobox', { name: 'Pick a game to see its runs' }).inputValue(), 'frame');
-        await page.getByRole('link', { name: /My progress/ }).click();
+        await assertGame('ten-frame');
+        await audience('Kid').click();
         assert.equal(await page.locator('#stats-player-name').textContent(), 'Tiger');
         assert.equal(await score.innerText(), '1 / 1');
         await game.selectOption('all');

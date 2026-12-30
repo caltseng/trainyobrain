@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  arcadeStatsKey, bestSavedScore, dayParam, loadArcadeHistory, localDay, missingSavedRuns, neighborDays, parseDayParam, recentRunLimit,
-  recordedDays, recordedDayStreak, resetArcadeHistory, saveArcadeRun, savedRuns, summarizeArcadeRuns, usualTime,
+  arcadeStatsKey, bestSavedScore, dayParam, loadArcadeHistory, localDay, neighborDays, parseDayParam, recentRunLimit,
+  recordedDays, recordedDayStreak, resetArcadeHistory, saveArcadeRun, savedRuns, summarizeArcadeRuns, updateArcadeStars, usualTime,
 } from '../src/arcade-stats.ts';
-import { arcadeArchiveKey, picturePickChoicesStatsKey, picturePickStatsKey } from '../src/players.ts';
+import { arcadeArchiveKey, arcadeStarsKey, picturePickChoicesStatsKey, picturePickStatsKey } from '../src/players.ts';
 import { suggestPractice } from '../src/practice-suggestion.ts';
 
 function storage() {
   const entries = new Map();
-  return { getItem: (key) => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value) };
+  return { getItem: (key) => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value),
+    removeItem: (key) => entries.delete(key) };
 }
 
 const quicksum = 'quicksum:2:9';
@@ -109,36 +110,35 @@ test('overlapping saves retain both runs and compare the second against the firs
   assert.equal(history.categories[quicksum].bestAverage, 800);
 });
 
-test('trims details and usual-time samples without losing old bests or counts', async () => {
+test('trims across games and removes bests and counts for discarded runs', async () => {
   const disk = storage();
   await saveArcadeRun(run(1, [300, 500], 'frame:5:count'), disk, immediateLock);
   for (let i = 2; i <= recentRunLimit + 1; i++) await saveArcadeRun(run(i, [2000]), disk, immediateLock);
   const { history } = loadArcadeHistory(disk);
   assert.equal(history.recent.length, recentRunLimit);
   assert.ok(history.recent.every(({ category }) => category === quicksum));
-  assert.deepEqual(history.categories['frame:5:count'], {
-    count: 1, bestAverage: 400, fastestQuestion: 300, recentAverages: [400],
-  });
+  assert.equal(history.categories['frame:5:count'], undefined);
   assert.equal(history.categories[quicksum].count, recentRunLimit);
   assert.equal(history.categories[quicksum].recentAverages.length, 10);
 });
 
 test('summarizes all retained histories once and weights time by recorded questions', async () => {
   const disk = storage();
-  await saveArcadeRun(run(1, [1000, 2000, 3000], 'wordmix:3'), disk, immediateLock);
+  const word = run(1, [1000, 2000, 3000], 'wordmix:3');
+  await saveArcadeRun(word, disk, immediateLock);
+  assert.equal((await updateArcadeStars(disk, { id: word.id, starred: true }, immediateLock)).warning, '');
   for (let i = 2; i <= recentRunLimit + 1; i++) {
     await saveArcadeRun(run(i, [1000], i % 2 ? quicksum : 'quicksum:2:20'), disk, immediateLock);
   }
-  await saveArcadeRun(run(recentRunLimit + 1, [1000], 'wordmix:3'), disk, immediateLock);
   const { history } = loadArcadeHistory(disk);
   assert.equal(history.recent.length, recentRunLimit + 1);
   assert.equal(history.recent.at(-1).category, 'wordmix:3');
   const totals = summarizeArcadeRuns(history.recent);
-  assert.deepEqual(totals.byGame.get('quicksum'), { runs: 30, rounds: 30 });
+  assert.deepEqual(totals.byGame.get('quicksum'), { runs: 10, rounds: 10 });
   assert.deepEqual(totals.byGame.get('wordmix'), { runs: 1, rounds: 3 });
-  assert.equal(totals.rounds, 33);
-  assert.equal(totals.milliseconds, 36000);
-  assert.equal(totals.average, 36000 / 33);
+  assert.equal(totals.rounds, 13);
+  assert.equal(totals.milliseconds, 16000);
+  assert.equal(totals.average, 16000 / 13);
   assert.equal(summarizeArcadeRuns([]).average, null);
 });
 
@@ -194,7 +194,7 @@ test('missing storage history is empty; damaged history is not overwritten and f
   assert.deepEqual(loadArcadeHistory(disk).history, { categories: {}, recent: [] });
   for (const damaged of ['{"', '{"categories":{"quicksum:2:9":{"count":1}},"recent":[]}']) {
     disk.setItem(arcadeStatsKey, damaged);
-    assert.ok(loadArcadeHistory(disk).warning);
+    assert.ok(loadArcadeHistory(disk).archiveWarning);
     assert.ok((await saveArcadeRun(run(1, [100]), disk, immediateLock)).warning);
     assert.equal(disk.getItem(arcadeStatsKey), damaged);
   }
@@ -320,62 +320,129 @@ test('day parameters round-trip local calendar days and reject impossible dates'
   }
 });
 
-test('runs trimmed from recent history stay available once for daily pages', async () => {
+function legacyStorage() {
   const disk = storage();
-  const total = recentRunLimit + 5;
-  for (let i = 1; i <= total; i++) {
-    const saved = { ...run(i, [1000]), firstTries: [true], answers: [[{ prompt: `${i}`, submitted: `${i}` }]] };
-    assert.equal((await saveArcadeRun(saved, disk, immediateLock)).warning, '');
-  }
-  await saveArcadeRun(run(2, [1000]), disk, immediateLock);
-  const loaded = loadArcadeHistory(disk);
-  assert.equal(loaded.history.recent.length, recentRunLimit, 'older builds still see the same recent window');
-  assert.equal(loaded.archived.length, 5);
-  const all = savedRuns(loaded);
-  assert.equal(all.length, total);
-  assert.equal(new Set(all.map(({ id }) => id)).size, total);
-  assert.deepEqual(all.at(-1).answers, [[{ prompt: '1', submitted: '1' }]]);
-  assert.equal(missingSavedRuns(loaded.history.categories, all), false);
-  assert.equal(missingSavedRuns(loaded.history.categories, loaded.history.recent), true);
-});
+  const runs = Array.from({ length: 35 }, (_, i) => run(i + 1, [i + 1])).reverse();
+  disk.setItem(arcadeStatsKey, JSON.stringify({
+    categories: { [quicksum]: { count: 35, bestAverage: 1, fastestQuestion: 1, recentAverages: runs.slice(0, 10).map(({ times }) => times[0]).reverse() } },
+    recent: runs.slice(0, 30),
+  }));
+  disk.setItem(arcadeArchiveKey, JSON.stringify({ runs: runs.slice(30) }));
+  return disk;
+}
 
-test('archived runs stay player-scoped, reset with stats and hide after an older build resets', async () => {
-  const disk = storage();
-  for (let i = 1; i <= recentRunLimit + 2; i++) await saveArcadeRun(run(i, [1000]), disk, immediateLock);
-  assert.equal(loadArcadeHistory(disk).archived.length, 2);
-  const other = storage();
-  assert.deepEqual(loadArcadeHistory(other).archived, []);
-
-  const archive = disk.getItem(arcadeArchiveKey);
-  disk.setItem(arcadeStatsKey, JSON.stringify({ categories: {}, recent: [] }));
-  assert.deepEqual(loadArcadeHistory(disk).archived, [], 'an older build reset leaves the archive but hides it');
-  await saveArcadeRun(run(100, [1000]), disk, immediateLock);
-  assert.deepEqual(loadArcadeHistory(disk).archived, [], 'new play after that reset does not resurface older runs');
-  assert.equal(disk.getItem(arcadeArchiveKey), archive);
-
-  assert.deepEqual(await resetArcadeHistory(disk, immediateLock), { warning: '' });
+test('previews legacy trim without writing and migrates archive only after update', async () => {
+  const disk = legacyStorage();
+  const before = [disk.getItem(arcadeStatsKey), disk.getItem(arcadeArchiveKey)];
+  const preview = loadArcadeHistory(disk);
+  assert.equal(preview.trimCount, 25);
+  assert.equal(preview.history.categories[quicksum].bestAverage, 26);
+  assert.deepEqual([disk.getItem(arcadeStatsKey), disk.getItem(arcadeArchiveKey)], before);
+  assert.match((await saveArcadeRun(run(36, [40], 'wordmix:3'), disk, immediateLock)).warning, /review the new history limit/);
+  assert.equal(loadArcadeHistory(disk).trimCount, 26);
+  assert.equal((await updateArcadeStars(disk, undefined, immediateLock)).warning, '');
   assert.deepEqual(JSON.parse(disk.getItem(arcadeArchiveKey)), { runs: [] });
-  const untouched = storage();
-  await resetArcadeHistory(untouched, immediateLock);
-  assert.equal(untouched.getItem(arcadeArchiveKey), null, 'reset creates no archive');
+  assert.equal(loadArcadeHistory(disk).trimCount, 0);
+  assert.deepEqual(savedRuns(loadArcadeHistory(disk)).map(({ id }) => id),
+    Array.from({ length: 10 }, (_, i) => run(36 - i, [1]).id));
 });
 
-test('archive failures keep the new run and warn without discarding unreadable archives', async () => {
+test('star survives legacy pruning and destructive unstar requires confirmation', async () => {
   const disk = storage();
-  for (let i = 1; i <= recentRunLimit; i++) await saveArcadeRun(run(i, [1000]), disk, immediateLock);
-  const full = { getItem: disk.getItem, setItem: (key, value) => {
-    if (key === arcadeArchiveKey) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+  const old = { ...run(1, [10]), answers: [[{ prompt: '2+2', submitted: '4' }]] };
+  await saveArcadeRun(old, disk, immediateLock);
+  await updateArcadeStars(disk, { id: old.id, starred: true }, immediateLock);
+  disk.setItem(arcadeStatsKey, JSON.stringify({ categories: {}, recent: [] }));
+  for (let i = 2; i <= 11; i++) await saveArcadeRun(run(i, [100]), disk, immediateLock);
+  assert.deepEqual(savedRuns(loadArcadeHistory(disk)).at(-1), old);
+  const change = { id: old.id, starred: false };
+  assert.equal((await updateArcadeStars(disk, change, immediateLock)).needsConfirmation, true);
+  assert.equal(loadArcadeHistory(disk).starred.has(old.id), true);
+  assert.equal((await updateArcadeStars(disk, { ...change, allowDrop: true }, immediateLock)).warning, '');
+  assert.equal(savedRuns(loadArcadeHistory(disk)).some(({ id }) => id === old.id), false);
+  const latest = run(11, [100]);
+  await updateArcadeStars(disk, { id: latest.id, starred: true }, immediateLock);
+  const other = storage();
+  await saveArcadeRun(old, other, immediateLock);
+  await resetArcadeHistory(disk, immediateLock);
+  assert.deepEqual(JSON.parse(disk.getItem(arcadeStarsKey)), { runs: [] });
+  assert.deepEqual(savedRuns(loadArcadeHistory(disk)), []);
+  assert.deepEqual(savedRuns(loadArcadeHistory(other)), [old]);
+});
+
+test('starring and confirmed unstar leave unrelated legacy runs pending migration', async () => {
+  const disk = legacyStorage();
+  const oldest = run(1, [1]);
+  const recent = run(35, [35]);
+  assert.equal((await updateArcadeStars(disk, { id: recent.id, starred: true }, immediateLock)).warning, '');
+  assert.equal(loadArcadeHistory(disk).trimCount, 24);
+  await updateArcadeStars(disk, { id: oldest.id, starred: true }, immediateLock);
+  const change = { id: oldest.id, starred: false };
+  assert.equal((await updateArcadeStars(disk, change, immediateLock)).needsConfirmation, true);
+  assert.equal((await updateArcadeStars(disk, { ...change, allowDrop: true }, immediateLock)).warning, '');
+  const after = loadArcadeHistory(disk);
+  assert.equal(after.trimCount, 23);
+  assert.deepEqual([...after.starred], [recent.id]);
+  assert.deepEqual(JSON.parse(disk.getItem(arcadeArchiveKey)).runs.map(({ id }) => id),
+    [5, 4, 3, 2].map((index) => run(index, [index]).id));
+});
+
+test('failed star migration rolls back legacy writes and corrupt archives are not overwritten', async () => {
+  const disk = legacyStorage();
+  const before = [disk.getItem(arcadeStatsKey), disk.getItem(arcadeArchiveKey)];
+  const full = { ...disk, setItem: (key, value) => {
+    if (key === arcadeStarsKey) throw new DOMException('Quota exceeded', 'QuotaExceededError');
     disk.setItem(key, value);
   } };
-  const saved = await saveArcadeRun(run(recentRunLimit + 1, [1000]), full, immediateLock);
-  assert.match(saved.warning, /could not be kept for daily stats/);
-  assert.equal(loadArcadeHistory(disk).history.recent[0].id, run(recentRunLimit + 1, [1000]).id);
+  assert.ok((await updateArcadeStars(full, { id: run(35, [1]).id, starred: true }, immediateLock)).warning);
+  assert.deepEqual([disk.getItem(arcadeStatsKey), disk.getItem(arcadeArchiveKey)], before);
+  assert.equal(disk.getItem(arcadeStarsKey), null);
 
   disk.setItem(arcadeArchiveKey, '{"runs":[{"id":"broken"}]}');
-  assert.match((await saveArcadeRun(run(recentRunLimit + 2, [1000]), disk, immediateLock)).warning, /daily stats/);
+  const existingStars = JSON.stringify({ runs: [run(1, [1])] });
+  disk.setItem(arcadeStarsKey, existingStars);
+  const newest = { ...run(36, [1000]), answers: [[{ prompt: '2 + 3', submitted: '5' }]] };
+  assert.match((await saveArcadeRun(newest, disk, immediateLock)).warning, /times were saved.*oldest run in this history was replaced/);
   assert.equal(disk.getItem(arcadeArchiveKey), '{"runs":[{"id":"broken"}]}');
+  assert.equal(disk.getItem(arcadeStarsKey), existingStars);
   const loaded = loadArcadeHistory(disk);
   assert.equal(loaded.warning, '');
   assert.ok(loaded.archiveWarning);
-  assert.equal(loaded.history.recent.length, recentRunLimit);
+  assert.equal(loaded.history.recent.length, 31);
+  assert.deepEqual(loaded.history.recent[0], newest);
+  assert.equal(loaded.history.recent.at(-1).id, run(1, [1]).id);
+  assert.deepEqual([...loaded.starred], [run(1, [1]).id]);
+});
+
+test('an unreadable game history does not block saves to another game', async () => {
+  const disk = storage();
+  const wordMixKey = 'trainyobrain.wordmix-arcade.v1';
+  disk.setItem(wordMixKey, 'corrupt');
+  const newest = run(4, [1000]);
+  assert.match((await saveArcadeRun(newest, disk, immediateLock)).warning, /times were saved/);
+  const loaded = loadArcadeHistory(disk);
+  assert.deepEqual(savedRuns(loaded), [newest]);
+  assert.ok(loaded.archiveWarning);
+  assert.match((await saveArcadeRun(run(5, [1000], 'wordmix:3'), disk, immediateLock)).warning, /could not save/);
+  assert.equal(disk.getItem(wordMixKey), 'corrupt');
+  assert.ok((await updateArcadeStars(disk, { id: newest.id, starred: true }, immediateLock)).warning);
+  assert.equal(disk.getItem(arcadeStarsKey), null);
+});
+
+test('partial saves at capacity preserve displaced runs in a readable archive', async () => {
+  const disk = legacyStorage();
+  const wordMixKey = 'trainyobrain.wordmix-arcade.v1';
+  disk.setItem(wordMixKey, 'corrupt');
+  const before = [disk.getItem(arcadeStatsKey), disk.getItem(arcadeArchiveKey)];
+  const newest = run(36, [1000]);
+  const blocked = { ...disk, setItem: (key, value) => {
+    if (key === arcadeArchiveKey) throw new Error('Blocked archive');
+    disk.setItem(key, value);
+  } };
+  assert.match((await saveArcadeRun(newest, blocked, immediateLock)).warning, /could not save/);
+  assert.deepEqual([disk.getItem(arcadeStatsKey), disk.getItem(arcadeArchiveKey)], before);
+  assert.match((await saveArcadeRun(newest, disk, immediateLock)).warning, /times were saved/);
+  assert.equal(disk.getItem(wordMixKey), 'corrupt');
+  assert.deepEqual(JSON.parse(disk.getItem(arcadeArchiveKey)).runs, [...JSON.parse(before[1]).runs, run(6, [6])]);
+  assert.deepEqual(savedRuns(loadArcadeHistory(disk)), [newest, ...Array.from({ length: 35 }, (_, i) => run(35 - i, [35 - i]))]);
 });

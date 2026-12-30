@@ -1,9 +1,86 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
+async function checkParentSettings(page, home, screenshots, width, hasTouch) {
+  const parentUrl = new URL('?view=stats&audience=grownups', home).href;
+  const opener = page.getByRole('button', { name: 'Parent settings', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Parent settings', exact: true });
+  const close = dialog.getByRole('button', { name: 'Close', exact: true });
+  const sound = dialog.getByRole('checkbox', { name: 'Game sounds' });
+  const mostPlayed = dialog.getByRole('checkbox', { name: 'Most played' });
+  const previews = dialog.getByRole('checkbox', { name: 'Animated game previews' });
+  const category = dialog.getByRole('combobox', { name: 'Preferred lobby category' });
+  const press = (control) => hasTouch ? control.tap() : control.click();
+  const focused = (control) => control.evaluate((element) => element === document.activeElement);
+
+  await page.goto(parentUrl);
+  await opener.waitFor();
+  assert((await opener.boundingBox()).height >= 44);
+  await page.screenshot({ path: path.join(screenshots, `stats-parent-after-${width}.png`) });
+  if (hasTouch) await opener.tap();
+  else await opener.press('Enter');
+  await dialog.waitFor();
+  assert(await focused(close));
+  assert((await close.boundingBox()).height >= 44);
+  assert(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth));
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.screenshot({ path: path.join(screenshots, `stats-parent-settings-${width}.png`) });
+  for (const preference of [sound, mostPlayed, previews, category]) {
+    await page.keyboard.press('Tab');
+    assert(await preference.evaluate((element) => element === document.activeElement && element.matches(':focus-visible')));
+  }
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.activeElement?.textContent === 'Parent settings');
+  assert.equal(page.url(), parentUrl);
+  await press(page.getByRole('button', { name: 'Kid', exact: true }));
+  assert.equal(await opener.count(), 0);
+  await page.goBack();
+  await opener.waitFor();
+
+  if (width !== 1440) return;
+  const rocket = { id: 'a'.repeat(32), name: 'Rocket', look: 0, existing: false };
+  const tiger = { id: 'b'.repeat(32), name: 'Tiger', look: 1, existing: false };
+  await page.evaluate(({ rocket, tiger }) => {
+    localStorage.setItem('trainyobrain.players.v1', JSON.stringify({ players: [rocket, tiger], current: rocket.id }));
+  }, { rocket, tiger });
+  await page.goto(new URL(`?view=stats&audience=grownups&player=${tiger.id}&tab=History&game=quicksum&day=2026-01-01`, home).href);
+  const statsUrl = page.url();
+  await opener.click();
+  await dialog.getByText('Player: Tiger', { exact: true }).waitFor();
+  await sound.uncheck();
+  await mostPlayed.uncheck();
+  await previews.uncheck();
+  await category.selectOption('Reading');
+  await close.click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert(await focused(opener));
+  assert.equal(page.url(), statsUrl);
+  await page.reload();
+  await opener.click();
+  assert.equal(await sound.isChecked(), false);
+  assert.equal(await mostPlayed.isChecked(), false);
+  assert.equal(await previews.isChecked(), false);
+  assert.equal(await category.inputValue(), 'Reading');
+
+  await page.goto(new URL('?view=settings', home).href);
+  const settings = page.getByRole('region', { name: 'Settings', exact: true });
+  await settings.getByText('Player: Rocket', { exact: true }).waitFor();
+  assert(await settings.getByRole('checkbox', { name: 'Game sounds' }).isChecked());
+  assert(await settings.getByRole('checkbox', { name: 'Most played' }).isChecked());
+  assert(await settings.getByRole('checkbox', { name: 'Animated game previews' }).isChecked());
+  assert.equal(await settings.getByRole('combobox', { name: 'Preferred lobby category' }).inputValue(), 'All');
+}
+
 module.exports = async function checkSettings(browser, home, screenshots) {
   for (const [width, height, deviceScaleFactor] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 720, 1]]) {
     const hasTouch = width < 721;
+    const parentPage = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch });
+    try {
+      await checkParentSettings(parentPage, home, screenshots, width, hasTouch);
+    } finally {
+      await parentPage.close();
+    }
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch });
     try {
       const url = new URL('?view=settings', home).href;
@@ -78,12 +155,6 @@ module.exports = async function checkSettings(browser, home, screenshots) {
       await quickSound.click();
       await page.goto(url);
       assert.equal(await sound.isChecked(), false);
-      if (width === 320) {
-        await page.goto(new URL('?view=stats&audience=grownups', home).href);
-        await page.getByRole('link', { name: 'Parent settings', exact: true }).click();
-        assert.equal(page.url(), url);
-        assert.equal(await settings.getByRole('combobox', { name: 'Preferred lobby category' }).inputValue(), 'Reading');
-      }
     } finally {
       await page.close();
     }

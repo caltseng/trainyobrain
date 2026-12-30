@@ -2,7 +2,7 @@ import { validArcadeRounds } from './arcade.ts';
 import { levels, modes } from './board.ts';
 import { isKey, isObject } from './guards.ts';
 import { validBondSettings } from './number-bonds.ts';
-import { arcadeArchiveKey, fractionStatsKey, picturePickChoicesStatsKey, picturePickStatsKey, playerStorage } from './players.ts';
+import { arcadeArchiveKey, arcadeStarsKey, fractionStatsKey, picturePickChoicesStatsKey, picturePickStatsKey, playerStorage } from './players.ts';
 import { isPicturePickChoices, picturePickArcadeCategory, picturePickCategory } from './picture-pick.ts';
 import { addendCounts, validQuicksumMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode } from './ten-frame.ts';
@@ -51,7 +51,8 @@ function historyKey(game: GameId, category: string) {
   }
   return arcadeStatsKey;
 }
-export const recentRunLimit = 30;
+const legacyKeyLimit = 30;
+export const recentRunLimit = 10;
 const usualRunLimit = 10;
 
 export interface ArcadeRun {
@@ -93,7 +94,7 @@ interface ArcadeHistory {
 }
 
 type ReadStorage = Pick<Storage, 'getItem'>;
-type WriteStorage = Pick<Storage, 'getItem' | 'setItem'>;
+type WriteStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export function describeCategory(category: string): { game: GameId; label: string } | undefined {
   if (category === missingNumberCategory) return { game: 'missing', label: 'Numbers 1 to 10' };
@@ -170,7 +171,7 @@ function readHistory(storage: ReadStorage, key: string): ArcadeHistory {
   if (raw === null) return { categories: {}, recent: [] };
   const value: unknown = JSON.parse(raw);
   if (isObject(value) && isObject(value.categories)
-    && Array.isArray(value.recent) && value.recent.length <= recentRunLimit && value.recent.every(validRun)) {
+    && Array.isArray(value.recent) && value.recent.length <= legacyKeyLimit && value.recent.every(validRun)) {
     const categories: ArcadeHistory['categories'] = {};
     for (const [category, stats] of Object.entries(value.categories)) {
       const description = describeCategory(category);
@@ -191,17 +192,15 @@ function withValidAnswers({ answers, ...run }: Omit<ArcadeRun, 'answers'> & { an
   return validAnswers(answers, run.times.length) ? { ...run, answers } : run;
 }
 
-// Runs trimmed from a recent-history key are kept here so daily pages can still show them.
-// Older builds neither read nor write this key, so their own saves and trims stay unchanged.
-function readArchive(storage: ReadStorage): ArcadeRun[] {
-  const raw = storage.getItem(arcadeArchiveKey);
+function readRunList(storage: ReadStorage, key: string): ArcadeRun[] {
+  const raw = storage.getItem(key);
   if (raw === null) return [];
   const value: unknown = JSON.parse(raw);
   if (isObject(value) && Array.isArray(value.runs) && value.runs.every(validRun)) {
     const seen = new Set<string>();
     return value.runs.filter(({ id }) => !seen.has(id) && seen.add(id)).map(withValidAnswers);
   }
-  throw new Error('Invalid arcade archive');
+  throw new Error(`Invalid arcade run list: ${key}`);
 }
 
 // An archived run only counts while its settings' saved count still covers it, so a reset made by an
@@ -289,31 +288,76 @@ export function bestSavedScore(runs: readonly ArcadeRun[], category: string) {
   return best;
 }
 
+function uniqueRuns(runs: ArcadeRun[]) {
+  const seen = new Set<string>();
+  return runs.filter(({ id }) => !seen.has(id) && seen.add(id)).sort((a, b) => b.date - a.date);
+}
+
+function retainRuns(runs: ArcadeRun[], stars: ReadonlySet<string>) {
+  let unstarred = 0;
+  return runs.filter(({ id }) => stars.has(id) || unstarred++ < recentRunLimit);
+}
+
+function categoryRecords(runs: readonly ArcadeRun[]) {
+  const categories: ArcadeHistory['categories'] = {};
+  for (const run of runs.slice().reverse()) {
+    const prior = categories[run.category];
+    const average = averageTime(run.times);
+    categories[run.category] = {
+      count: (prior?.count ?? 0) + 1,
+      bestAverage: Math.min(prior?.bestAverage ?? Infinity, average),
+      fastestQuestion: Math.min(prior?.fastestQuestion ?? Infinity, ...run.times),
+      recentAverages: [...(prior?.recentAverages ?? []), average].slice(-usualRunLimit),
+    };
+  }
+  return categories;
+}
+
+function readStats(target: ReadStorage) {
+  let incomplete = false;
+  function read<T>(load: () => T): T | undefined {
+    try {
+      return load();
+    } catch {
+      incomplete = true;
+      return undefined;
+    }
+  }
+  const byKey = new Map<string, ArcadeHistory>();
+  for (const key of historyKeys) {
+    const value = read(() => readHistory(target, key));
+    if (value) byKey.set(key, value);
+  }
+  const histories = [...byKey.values()];
+  const history = {
+    categories: Object.assign({}, ...histories.map(({ categories }) => categories)),
+    recent: uniqueRuns(histories.flatMap(({ recent }) => recent)),
+  };
+  const stars = read(() => readRunList(target, arcadeStarsKey)) ?? [];
+  const archive = read(() => readRunList(target, arcadeArchiveKey));
+  const archived = visibleArchive(archive ?? [], history);
+  return { history, stars, archive, byKey, incomplete, runs: uniqueRuns([...stars, ...history.recent, ...archived]) };
+}
+
 export function loadArcadeHistory(storage?: ReadStorage) {
   try {
     const target = storage ?? playerStorage();
-    const [original, ...extra] = historyKeys.map((key) => readHistory(target, key));
-    const seen = new Set<string>();
-    const recent = [original, ...extra].flatMap(({ recent }) => recent).sort((a, b) => b.date - a.date)
-      .filter(({ id }) => {
-        if (seen.has(id)) return false;
-        seen.add(id);
-        return true;
-      });
-    const history: ArcadeHistory = {
-      categories: Object.assign({ ...original.categories }, ...extra.map(({ categories }) => categories)),
-      recent,
-    };
-    let archived: ArcadeRun[] = [];
-    let archiveWarning = '';
-    try {
-      archived = visibleArchive(readArchive(target), history);
-    } catch {
-      archiveWarning = 'Some older daily stats could not be loaded.';
+    const { history, stars, runs, incomplete } = readStats(target);
+    const starred = new Set(stars.map(({ id }) => id));
+    if (incomplete) {
+      return { history: { categories: { ...categoryRecords(runs), ...history.categories }, recent: runs }, archived: [], starred,
+        pendingRuns: [], trimCount: 0, incomplete,
+        archiveWarning: 'Some saved runs could not be loaded. Saved history was not changed.', warning: '' };
     }
-    return { history, archived, archiveWarning, warning: '' };
+    const kept = retainRuns(runs, starred);
+    const keptIds = new Set(kept.map(({ id }) => id));
+    const pendingRuns = runs.filter(({ id }) => !keptIds.has(id));
+    return { history: { categories: categoryRecords(kept), recent: kept }, archived: [],
+      starred, pendingRuns, trimCount: pendingRuns.length, incomplete: missingSavedRuns(history.categories, kept),
+      archiveWarning: '', warning: '' };
   } catch {
-    return { history: null, archived: [], archiveWarning: '', warning: 'Arcade stats are unavailable in this browser.' };
+    return { history: null, archived: [], starred: new Set<string>(), pendingRuns: [], trimCount: 0, incomplete: false,
+      archiveWarning: '', warning: 'Arcade stats are unavailable in this browser.' };
   }
 }
 
@@ -352,6 +396,98 @@ export function neighborDays(days: readonly number[], day: number) {
   return { previous: days.filter((candidate) => candidate < day).at(-1), next: days.find((candidate) => candidate > day) };
 }
 
+function writeStats(target: WriteStorage, values: Map<string, string>) {
+  const changes = [...values].map(([key, value]) => ({ key, value, old: target.getItem(key) }))
+    .filter(({ value, old }) => value !== old)
+    .sort((a, b) => (a.value.length - (a.old?.length ?? -a.key.length))
+      - (b.value.length - (b.old?.length ?? -b.key.length)));
+  const applied: typeof changes = [];
+  try {
+    for (const change of changes) {
+      target.setItem(change.key, change.value);
+      applied.push(change);
+    }
+  } catch (error) {
+    // Undo growth before restoring larger old values, so quota failures can be rolled back.
+    const failures = [];
+    for (const { key, old } of applied.reverse()) {
+      try {
+        if (old === null) target.removeItem(key);
+        else target.setItem(key, old);
+      } catch (failure) {
+        failures.push(failure);
+      }
+    }
+    if (failures.length) {
+      console.error('Could not restore previous arcade storage', new AggregateError([error, ...failures]));
+    }
+    throw error;
+  }
+}
+
+function writeRetained(target: WriteStorage, runs: ArcadeRun[], starred: ReadonlySet<string>) {
+  const values = new Map<string, string>();
+  const groups = new Map<string, ArcadeRun[]>();
+  for (const run of runs) {
+    const description = describeCategory(run.category);
+    if (!description) throw new Error('Invalid arcade category');
+    const key = historyKey(description.game, run.category);
+    const group = groups.get(key) ?? [];
+    group.push(run);
+    groups.set(key, group);
+  }
+  const overflow: ArcadeRun[] = [];
+  for (const key of historyKeys) {
+    const group = groups.get(key) ?? [];
+    if (group.length || target.getItem(key) !== null) {
+      values.set(key, JSON.stringify({ categories: categoryRecords(group), recent: group.slice(0, legacyKeyLimit) }));
+      overflow.push(...group.slice(legacyKeyLimit));
+    }
+  }
+  // Keep the old reader's archive format, but protect complete starred runs in a key it never edits.
+  if (overflow.length || target.getItem(arcadeArchiveKey) !== null) {
+    values.set(arcadeArchiveKey, JSON.stringify({ runs: overflow }));
+  }
+  const stars = runs.filter(({ id }) => starred.has(id));
+  if (stars.length || target.getItem(arcadeStarsKey) !== null) {
+    values.set(arcadeStarsKey, JSON.stringify({ runs: stars }));
+  }
+  writeStats(target, values);
+}
+
+export async function updateArcadeStars(
+  target: WriteStorage,
+  change?: { id: string; starred: boolean; allowDrop?: boolean },
+  locks: Pick<LockManager, 'request'> | undefined = globalThis.navigator?.locks,
+) {
+  try {
+    if (!locks) throw new Error('Arcade storage locking is unavailable');
+    return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
+      const { runs, stars, incomplete } = readStats(target);
+      if (incomplete) throw new Error('Cannot update incomplete arcade history');
+      const starred = new Set(stars.map(({ id }) => id));
+      const pendingMigration = retainRuns(runs, starred).length < runs.length;
+      if (change) {
+        if (!runs.some(({ id }) => id === change.id)) throw new Error('This run is no longer saved');
+        if (change.starred) starred.add(change.id);
+        else starred.delete(change.id);
+      }
+      const kept = retainRuns(runs, starred);
+      const dropped = change && !change.starred && !kept.some(({ id }) => id === change.id);
+      if (dropped && !change.allowDrop) {
+        return { needsConfirmation: true, warning: '' };
+      }
+      // A star action must not silently remove other legacy runs.
+      writeRetained(target, change && pendingMigration
+        ? dropped ? runs.filter(({ id }) => id !== change.id) : runs
+        : kept, starred);
+      return { needsConfirmation: false, warning: '' };
+    });
+  } catch {
+    return { needsConfirmation: false, warning: 'This browser could not update your saved arcade runs. Please try again.' };
+  }
+}
+
 export async function resetArcadeHistory(
   storage?: WriteStorage,
   locks: Pick<LockManager, 'request'> | undefined = globalThis.navigator?.locks,
@@ -360,12 +496,14 @@ export async function resetArcadeHistory(
     if (!locks) throw new Error('Arcade storage locking is unavailable');
     const target = storage ?? playerStorage();
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
-      const empty = JSON.stringify({ categories: {}, recent: [] });
-      target.setItem(arcadeStatsKey, empty);
-      for (const key of historyKeys.slice(1)) {
-        if (target.getItem(key) !== null) target.setItem(key, empty);
+      const values = new Map([[arcadeStatsKey, JSON.stringify({ categories: {}, recent: [] })]]);
+      for (const key of [...historyKeys.slice(1), arcadeArchiveKey, arcadeStarsKey]) {
+        if (target.getItem(key) !== null) {
+          values.set(key, key === arcadeArchiveKey || key === arcadeStarsKey
+            ? JSON.stringify({ runs: [] }) : JSON.stringify({ categories: {}, recent: [] }));
+        }
       }
-      if (target.getItem(arcadeArchiveKey) !== null) target.setItem(arcadeArchiveKey, JSON.stringify({ runs: [] }));
+      writeStats(target, values);
       return { warning: '' };
     });
   } catch {
@@ -382,46 +520,54 @@ export async function saveArcadeRun(
     if (!validRun(run)) throw new Error('Invalid arcade run');
     const { answers, ...timedRun } = run;
     const reviewMissing = answers !== undefined && !validAnswers(answers, run.times.length);
-    const description = describeCategory(run.category);
-    if (!description) throw new Error('Invalid arcade category');
-    const key = historyKey(description.game, run.category);
     if (!locks) throw new Error('Arcade storage locking is unavailable');
     const target = storage ?? playerStorage();
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
-      const { categories, recent } = readHistory(target, key);
-      if (recent.some(({ id }) => id === run.id)) return { best: false, warning: '' };
-      let archive: ArcadeRun[] | null = null;
-      try {
-        archive = readArchive(target);
-      } catch {
-        // An unreadable archive is left as it is; the run itself can still be saved.
-      }
-      if (archive?.some(({ id }) => id === run.id)) return { best: false, warning: '' };
-
-      const previous = categories[run.category];
-      const average = averageTime(run.times);
-      categories[run.category] = {
-        count: (previous?.count ?? 0) + 1,
-        bestAverage: Math.min(previous?.bestAverage ?? average, average),
-        fastestQuestion: Math.min(previous?.fastestQuestion ?? Infinity, ...run.times),
-        recentAverages: [...(previous?.recentAverages ?? []), average].slice(-usualRunLimit),
-      };
-      const kept = [reviewMissing ? timedRun : run, ...recent];
-      const trimmed = kept.slice(recentRunLimit);
-      let archiveFailed = false;
-      if (trimmed.length) {
-        try {
-          if (!archive) throw new Error('Unreadable arcade archive');
-          const ids = new Set(archive.map(({ id }) => id));
-          target.setItem(arcadeArchiveKey, JSON.stringify({ runs: [...archive, ...trimmed.filter(({ id }) => !ids.has(id))] }));
-        } catch {
-          archiveFailed = true;
+      const { incomplete, runs, stars, archive, byKey } = readStats(target);
+      if (runs.some(({ id }) => id === run.id)) return { best: false, warning: '' };
+      if (incomplete) {
+        const description = describeCategory(run.category);
+        if (!description) throw new Error('Invalid arcade category');
+        const key = historyKey(description.game, run.category);
+        const current = byKey.get(key);
+        if (!current) throw new Error('Cannot save over unreadable arcade history');
+        const { recent, categories } = current;
+        const previous = categories[run.category];
+        const average = averageTime(run.times);
+        categories[run.category] = {
+          count: (previous?.count ?? 0) + 1,
+          bestAverage: Math.min(previous?.bestAverage ?? Infinity, average),
+          fastestQuestion: Math.min(previous?.fastestQuestion ?? Infinity, ...run.times),
+          recentAverages: [...(previous?.recentAverages ?? []), average].slice(-usualRunLimit),
+        };
+        const next = uniqueRuns([reviewMissing ? timedRun : run, ...recent]);
+        const overflow = next.slice(legacyKeyLimit);
+        const values = new Map([[key, JSON.stringify({ categories, recent: next.slice(0, legacyKeyLimit) })]]);
+        const savedIds = new Set([...(archive ?? []), ...stars].map(({ id }) => id));
+        const displaced = overflow.filter(({ id }) => !savedIds.has(id));
+        if (!archive && displaced.some(({ id }) => id === run.id)) throw new Error('Cannot archive this older arcade run');
+        if (archive && displaced.length) {
+          values.set(arcadeArchiveKey, JSON.stringify({ runs: [...archive, ...displaced] }));
         }
+        writeStats(target, values);
+        return { best: previous !== undefined && average < previous.bestAverage,
+          warning: `Arcade times were saved, but older history could not be updated.${!archive && displaced.length
+            ? ' The oldest run in this history was replaced.' : ''}${reviewMissing ? ' Answer review is unavailable for this run.' : ''}` };
       }
-      target.setItem(key, JSON.stringify({ categories, recent: kept.slice(0, recentRunLimit) }));
-      return { best: previous !== undefined && average < previous.bestAverage,
-        warning: archiveFailed ? 'Arcade times were saved, but an older run could not be kept for daily stats.'
-          : reviewMissing ? 'Arcade times were saved, but answer review is unavailable for this run.' : '' };
+      const starred = new Set(stars.map(({ id }) => id));
+      const retainedBefore = retainRuns(runs, starred);
+      const previous = categoryRecords(retainedBefore)[run.category];
+      const average = averageTime(run.times);
+      const next = uniqueRuns([reviewMissing ? timedRun : run, ...runs]);
+      const pendingMigration = retainedBefore.length < runs.length;
+      // Don't delete legacy history before the player has seen the migration notice.
+      const kept = pendingMigration ? next : retainRuns(next, starred);
+      if (!kept.some(({ id }) => id === run.id)) throw new Error('This run is outside recent history');
+      writeRetained(target, kept, starred);
+      const notices = [];
+      if (pendingMigration) notices.push('Open Stats to review the new history limit and update older saved runs.');
+      if (reviewMissing) notices.push('Arcade times were saved, but answer review is unavailable for this run.');
+      return { best: previous !== undefined && average < previous.bestAverage, warning: notices.join(' ') };
     });
   } catch {
     return { best: false, warning: 'This browser could not save your arcade run.' };

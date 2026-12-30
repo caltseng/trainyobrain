@@ -30,7 +30,7 @@ export function ProgressMetrics({ runs, allGames, selected }: {
       <div><dt>Recorded-day streak</dt><dd>{streak} {streak === 1 ? 'day' : 'days'}</dd>
         <dd className="stats-metric-note">Consecutive local days through today or yesterday</dd></div>
     </dl>
-    <p className="stats-note">Saved Arcade runs only (up to {recentRunLimit} per storage key), not all-time totals.</p>
+    <p className="stats-note">Stats use the {recentRunLimit} latest unstarred runs and all starred runs, not all-time totals.</p>
   </section>;
 }
 

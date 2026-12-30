@@ -39,8 +39,10 @@ const SoundContext = createContext<{
   reset: () => void;
 } | null>(null);
 
-export function GameSoundProvider({ children }: { children: ReactNode }) {
-  const [enabled, setEnabled] = useState(() => readProfile().preferences.sound);
+export function GameSoundProvider({ children, storage }: {
+  children: ReactNode; storage?: Pick<Storage, 'getItem' | 'setItem'>;
+}) {
+  const [enabled, setEnabled] = useState(() => readProfile(storage).preferences.sound);
   const [warning, setWarning] = useState('');
   const soundOn = useRef(enabled);
   const audio = useRef<{ context: AudioContext | null; feedback: CueChannel; tile: CueChannel }>({
@@ -117,18 +119,18 @@ export function GameSoundProvider({ children }: { children: ReactNode }) {
   function changeSound(next: boolean) {
     soundOn.current = next;
     setEnabled(next);
-    setWarning(saveSoundPreference(next));
+    setWarning(saveSoundPreference(next, storage));
     if (next) void play();
     else cancel();
   }
 
   const reset = useCallback(() => {
     release();
-    const next = readProfile().preferences.sound;
+    const next = readProfile(storage).preferences.sound;
     soundOn.current = next;
     setEnabled(next);
     setWarning('');
-  }, [release]);
+  }, [release, storage]);
 
   useEffect(() => {
     const restoreSound = (event: PageTransitionEvent) => {

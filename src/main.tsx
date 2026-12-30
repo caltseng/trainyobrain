@@ -38,8 +38,9 @@ const showStats = params.get('view') === 'stats';
 const showSettings = params.get('view') === 'settings';
 const practiceId = params.get('practice');
 const practicePlayer = practiceId ? statsPlayer(params.get('player')) : undefined;
-const practiceRun = practicePlayer !== undefined
-  ? savedRuns(loadArcadeHistory(playerStorage(undefined, practicePlayer))).find(({ id }) => id === practiceId) : undefined;
+const practiceHistory = practicePlayer !== undefined ? loadArcadeHistory(playerStorage(undefined, practicePlayer)) : undefined;
+const practiceRun = practiceHistory && (savedRuns(practiceHistory).find(({ id }) => id === practiceId)
+  ?? practiceHistory.pendingRuns.find(({ id }) => id === practiceId));
 const initialPractice = practiceRun && suggestPractice(practiceRun);
 const selected = gameIds.find((id) => gameCatalog[id].slug === exercise);
 function goToLobby() {
@@ -65,7 +66,7 @@ if (showStats || showSettings) {
 }
 const Game = selected && gameComponents[selected];
 createRoot(document.getElementById('play')!).render(
-  showStats ? <ArcadeStats initialGame={selected} initialRunId={params.get('run')} /> : (
+  showStats ? <ArcadeStats initialRunId={params.get('run')} /> : (
     <GameSoundProvider>
       {showSettings ? <SettingsPage /> : selected && Game ? (
         <>
