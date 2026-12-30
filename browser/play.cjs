@@ -4267,7 +4267,6 @@ async function run() {
     }
     if (process.argv.includes('--grid-sound-only')) {
       await checkGridSound(browser, base, screenshots);
-      await checkPracticeSaveRetries(browser, home, screenshots);
       console.log('GridSum sound checks passed.');
       return;
     }
@@ -4330,6 +4329,7 @@ async function run() {
       await checkGridColors(browser, base, screenshots);
       await checkGridControls(browser, base, screenshots);
       await checkGridSound(browser, base, screenshots);
+      await checkPracticeSaveRetries(browser, home, screenshots);
       await checkQuit(browser, base, screenshots);
     }
 
