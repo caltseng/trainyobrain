@@ -26,6 +26,7 @@ import {
   renamePlayer,
   resetPlayerSession,
   statsWriteStorage,
+  withPlayerRosterWrite,
 } from '../src/players.ts';
 
 const statsKey = 'trainyobrain.arcade-stats.v1';
@@ -451,6 +452,38 @@ test('destructive Stats operations reverify the selected scope after waiting for
 
   disk.setItem(playersKey, JSON.stringify({ players: [player, { id: 'd'.repeat(32) }], current: player.id }));
   assert.throws(target, /ownership could not be verified/, 'do not infer ownership from a partial roster');
+});
+
+test('profile actions do not discard a malformed legacy claim, but switching still works in this tab', () => {
+  const disk = fresh({ [statsKey]: 'claimed history' });
+  const { player: owner } = addPlayer('Rocket', true, disk);
+  const { player: other } = addPlayer('Tiger', false, disk);
+  const roster = JSON.stringify({ players: [{ ...owner, id: 'invalid' }, other], current: other.id });
+  disk.setItem(playersKey, roster);
+
+  assert.equal(choosePlayer(other.id, disk).ok, true);
+  assert.equal(currentPlayer().id, other.id);
+  assert.equal(addPlayer('Owl', false, disk).ok, false);
+  assert.equal(renamePlayer(other.id, 'New name', disk).ok, false);
+  assert.equal(removePlayer(other.id, disk).ok, false);
+  assert.equal(disk.getItem(playersKey), roster);
+  assert.equal(disk.getItem(statsKey), 'claimed history');
+  assert.throws(() => statsWriteStorage(null, disk), /ownership could not be verified/);
+});
+
+test('a roster claim queued ahead of reset owns the shared Stats keys before reset enters', async () => {
+  const disk = fresh({ [statsKey]: 'legacy history' });
+  const pending = new Map();
+  const locks = { request(name, _options, callback) {
+    const next = (pending.get(name) ?? Promise.resolve()).then(callback);
+    pending.set(name, next);
+    return next;
+  } };
+  const claim = withPlayerRosterWrite(() => addPlayer('Rocket', true, disk), locks);
+  const reset = resetArcadeHistory(() => statsWriteStorage(null, disk), locks);
+  assert.equal((await claim).player.existing, true);
+  assert.match((await reset).warning, /ownership could not be verified/);
+  assert.equal(disk.getItem(statsKey), 'legacy history');
 });
 
 test('another tab choosing a player does not redirect this tab', () => {

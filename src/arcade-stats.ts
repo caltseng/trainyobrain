@@ -2,7 +2,7 @@ import { validArcadeRounds } from './arcade.ts';
 import { levels, modes } from './board.ts';
 import { isKey, isObject } from './guards.ts';
 import { validBondSettings } from './number-bonds.ts';
-import { arcadeArchiveKey, arcadeStarsKey, currentPlayer, fractionStatsKey, picturePickStatsKey, playerStorage, StatsOwnershipError, statsWriteStorage } from './players.ts';
+import { arcadeArchiveKey, arcadeStarsKey, arcadeStatsKey, currentPlayer, fractionStatsKey, picturePickStatsKey, playerStorage, StatsOwnershipError, statsWriteStorage } from './players.ts';
 import { picturePickCategory } from './picture-pick.ts';
 import { addendCounts, validQuicksumMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode } from './ten-frame.ts';
@@ -26,7 +26,7 @@ export const gameCatalog = {
 };
 export type GameId = keyof typeof gameCatalog;
 export const gameIds = Object.keys(gameCatalog) as GameId[];
-export const arcadeStatsKey = 'trainyobrain.arcade-stats.v1';
+export { arcadeStatsKey };
 // Older builds reject unrecognized categories in their shared history.
 const wordMixStatsKey = 'trainyobrain.wordmix-arcade.v1';
 const missingNumberStatsKey = 'trainyobrain.missing-number-arcade.v1';

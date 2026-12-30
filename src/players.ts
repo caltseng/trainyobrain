@@ -17,6 +17,7 @@ export const picturePickPlayHistoryKey = 'trainyobrain.picture-pick-play-history
 export const picturePickStatsKey = 'trainyobrain.picture-pick-arcade.v1';
 export const arcadeArchiveKey = 'trainyobrain.arcade-archive.v1';
 export const arcadeStarsKey = 'trainyobrain.arcade-stars.v1';
+export const arcadeStatsKey = 'trainyobrain.arcade-stats.v1';
 const profileOnlyKeys = [mostPlayedFlightKey, animatedPreviewsFlightKey, playHistoryKey, firstLetterPlayHistoryKey, arrayMultiplyPlayHistoryKey, fractionPlayHistoryKey, picturePickPlayHistoryKey] as const;
 // Keys saved before profiles existed. They are never moved or rewritten: with no players they are
 // used as before, and a first player who takes the existing times simply owns them.
@@ -25,7 +26,7 @@ const dataKeys = [
   'trainyobrain.make-10.v1',
   'trainyobrain.ten-frame.v1',
   'trainyobrain.number-bonds.v1',
-  'trainyobrain.arcade-stats.v1',
+  arcadeStatsKey,
   'trainyobrain.wordmix-arcade.v1',
   'trainyobrain.missing-number-arcade.v1',
   'trainyobrain.first-letter-arcade.v1',
@@ -71,6 +72,18 @@ type Result = { ok: true; player?: Player; warning: string } | { ok: false; warn
 
 const unreadable = 'Players could not be loaded in this browser.';
 const unsaved = 'This browser could not save players.';
+
+// Serialize browser roster changes with arcade history writes, including claims and removals.
+export async function withPlayerRosterWrite(
+  write: () => Result, locks: Pick<LockManager, 'request'> | undefined = globalThis.navigator?.locks,
+): Promise<Result> {
+  try {
+    if (!locks) return write();
+    return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, write);
+  } catch {
+    return { ok: false, warning: 'This browser could not save players right now. Please try again.' };
+  }
+}
 
 function isLook(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < looks.length;
@@ -305,7 +318,7 @@ export function addPlayer(rawName: string, takeEarlier: boolean, storage?: Write
   let disk: WriteStorage;
   try {
     disk = storage ?? localStorage;
-    roster = readRoster(disk);
+    roster = parseRoster(disk, true);
   } catch {
     return { ok: false, warning: unreadable };
   }
@@ -346,7 +359,7 @@ export function changePlayerLook(id: string, look: number, storage?: WriteStorag
 function updatePlayer(id: string, change: Partial<Pick<Player, 'name' | 'grade' | 'look'>>, storage?: WriteStorage): Result {
   try {
     const disk = storage ?? localStorage;
-    const roster = readRoster(disk);
+    const roster = parseRoster(disk, true);
     const player = roster.players.find((candidate) => candidate.id === id);
     if (!player) return { ok: false, warning: 'That player is no longer here.' };
     const updated = { ...player, ...change };
@@ -372,7 +385,7 @@ export function choosePlayer(id: string, storage?: WriteStorage): Result {
   session = { player, warning: '' };
   rememberTab(player);
   try {
-    writeRoster({ ...roster, current: id }, disk);
+    writeRoster({ ...parseRoster(disk, true), current: id }, disk);
     return { ok: true, player, warning: '' };
   } catch {
     // The switch still applies in this tab; only remembering it after a reload failed.
@@ -385,7 +398,7 @@ export function removePlayer(id: string, storage?: WriteStorage): Result {
   let disk: WriteStorage;
   try {
     disk = storage ?? localStorage;
-    roster = readRoster(disk);
+    roster = parseRoster(disk, true);
   } catch {
     return { ok: false, warning: unreadable };
   }

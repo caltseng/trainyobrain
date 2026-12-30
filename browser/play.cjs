@@ -3312,6 +3312,7 @@ async function playPlayers(page, touch, screenshots, width) {
   await press(changeHeadband('Tiger'));
   await press(panel.getByRole('radio', { name: 'blue moon' }).locator('..'));
   await press(saveHeadband);
+  await notice.getByText('Headband saved for Tiger.').waitFor();
   assert.equal(await headbandFill(toggle), '#59d8ff', 'saving the active player refreshes the lobby badge');
   await page.reload();
   await lobby.waitFor();

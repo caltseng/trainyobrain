@@ -14,6 +14,7 @@ import {
   readPlayerRoster,
   removePlayer,
   editPlayer,
+  withPlayerRosterWrite,
   type Player,
 } from './players.ts';
 
@@ -204,6 +205,7 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
   const players = roster?.players ?? [];
   const canAdd = typed.trim().length > 0;
   const invalidName = typed.length > 0 && !canAdd;
+  const creating = useRef(false);
 
   function refresh() {
     setLoaded(readRoster());
@@ -222,8 +224,8 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
     focus('#player-toggle');
   }
 
-  function choose(id: string) {
-    const result = choosePlayer(id);
+  async function choose(id: string) {
+    const result = await withPlayerRosterWrite(() => choosePlayer(id));
     refresh();
     if (!result.ok) {
       close(result.warning, true);
@@ -233,8 +235,11 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
     close(message, Boolean(result.warning));
     onChange(message);
   }
-  function create(name: string, takeEarlier: boolean) {
-    const result = addPlayer(name, takeEarlier, undefined, newLook, grade);
+  async function create(name: string, takeEarlier: boolean) {
+    if (creating.current) return;
+    creating.current = true;
+    const result = await withPlayerRosterWrite(() => addPlayer(name, takeEarlier, undefined, newLook, grade));
+    creating.current = false;
     refresh();
     if (!result.ok) {
       setPending(null);
@@ -260,9 +265,9 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
     if (canAdd) pick(typed);
   }
 
-  function submitEdit(event: FormEvent, entry: Player) {
+  async function submitEdit(event: FormEvent, entry: Player) {
     event.preventDefault();
-    const result = editPlayer(entry.id, { name: draft, grade: editGrade });
+    const result = await withPlayerRosterWrite(() => editPlayer(entry.id, { name: draft, grade: editGrade }));
     refresh();
     const savedName = result.ok ? result.player?.name : undefined;
     setNotice(!result.ok ? result.warning : savedName && savedName !== entry.name ? `Renamed to ${savedName}.` : 'Profile saved.');
@@ -273,8 +278,8 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
     }
   }
 
-  function confirmRemove(target: Player) {
-    const result = removePlayer(target.id);
+  async function confirmRemove(target: Player) {
+    const result = await withPlayerRosterWrite(() => removePlayer(target.id));
     refresh();
     setRow(null);
     if (result.ok) onChange();
@@ -287,9 +292,9 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
     focus(`[data-player="${id}"] .player-color-trigger`);
   }
 
-  function submitColor(event: FormEvent, entry: Player) {
+  async function submitColor(event: FormEvent, entry: Player) {
     event.preventDefault();
-    const result = changePlayerLook(entry.id, editLook);
+    const result = await withPlayerRosterWrite(() => changePlayerLook(entry.id, editLook));
     setNotice(result.ok ? `Headband saved for ${entry.name}.` : result.warning);
     if (result.ok) {
       refresh();

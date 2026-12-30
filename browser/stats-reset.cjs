@@ -57,6 +57,17 @@ async function checkOwnership(page, home) {
   assert.equal(await page.locator('.stats-star[aria-disabled="true"]').count(), 10);
   assert.deepEqual(await snapshot(), before, 'opening Stats with an unreadable roster leaves all storage intact');
 
+  await setRoster(JSON.stringify({ players: [{ ...rocket, id: 'invalid' }, tiger, owl], current: tiger.id }));
+  await page.goto(home);
+  const damaged = await snapshot();
+  await page.locator('#player-toggle').click();
+  await page.locator(`[data-player="${owl.id}"] .player-choice`).click();
+  await page.locator('#player-toggle').filter({ hasText: owl.name }).waitFor();
+  assert.deepEqual(await snapshot(), damaged, 'switching players leaves the damaged roster and claimed history intact');
+  await page.goto(url);
+  await warning.waitFor();
+  assert.equal(await reset.isDisabled(), true);
+
   await page.evaluate(([key, value]) => {
     localStorage.clear();
     sessionStorage.clear();
