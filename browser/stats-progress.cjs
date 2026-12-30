@@ -377,6 +377,10 @@ async function checkStatsProgress(browser, base, screenshots) {
         localStorage.removeItem('trainyobrain.picture-pick-arcade.v1');
       }, { statsKey, sampleHistory });
       await page.reload();
+      await page.getByRole('heading', { name: 'This run is unavailable', exact: true }).waitFor();
+      const legacyProgress = new URL(page.url());
+      legacyProgress.searchParams.delete('run');
+      await page.goto(legacyProgress.href);
       await page.getByText('First-try scores were not saved for this game.', { exact: true }).waitFor();
       assert.equal(await score.count(), 0, 'legacy scores are unknown, not zero');
       assert.equal(await chart.locator('.progress-select').count(), 6, 'different settings are not mixed into progress');

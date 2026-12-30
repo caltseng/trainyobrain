@@ -3070,6 +3070,8 @@ async function checkGuestHandoff(browser, home, screenshots) {
     await answer.click();
     const recap = guest.locator('#arcade-summary');
     await recap.waitFor();
+    const showStats = guest.getByRole('link', { name: 'Show stats', exact: true });
+    const firstRunId = new URL(await showStats.getAttribute('href'), guest.url()).searchParams.get('run');
 
     const guestLobby = await context.newPage();
     await guestLobby.goto(home);
@@ -3108,6 +3110,17 @@ async function checkGuestHandoff(browser, home, screenshots) {
     });
     assert.deepEqual(await records(guest), { guestRuns: 2, guestPlays: 2, other: [] }, 'both runs belong only to the guest');
 
+    const statsUrl = new URL(await showStats.getAttribute('href'), guest.url());
+    assert.equal(statsUrl.searchParams.get('player'), 'guest');
+    const stats = await context.newPage();
+    await stats.goto(statsUrl.href);
+    assert.equal(await stats.locator('#stats-player-name').textContent(), 'Guest');
+    await stats.getByRole('heading', { name: 'Your latest game', exact: true }).waitFor();
+    statsUrl.searchParams.set('run', firstRunId);
+    await stats.goto(statsUrl.href);
+    await stats.getByRole('heading', { name: 'A past game', exact: true }).waitFor();
+    await stats.getByRole('button', { name: 'Review run #1', exact: true }).waitFor();
+
     await lobbyToggle.press('Enter');
     const lobbyPicker = guestLobby.getByRole('dialog', { name: 'Players', exact: true });
     const newPlayer = lobbyPicker.getByRole('button', { name: 'New player', exact: true });
@@ -3126,6 +3139,37 @@ async function checkGuestHandoff(browser, home, screenshots) {
     await guestLobby.locator('#arcade-summary').waitFor();
     assert.equal(await guestLobby.locator('.summary-player').count(), 0, 'the reloaded tab plays as Guest');
     assert.deepEqual(await records(guestLobby), { guestRuns: 3, guestPlays: 3, other: [] }, 'the reloaded tab saves only to Guest storage');
+
+    await guest.getByRole('button', { name: 'Play again', exact: true }).click();
+    await guest.evaluate(() => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'trainyobrain.arcade-stats.v1') throw new DOMException('Storage full', 'QuotaExceededError');
+        return setItem.call(this, key, value);
+      };
+    });
+    await answer.click();
+    await recap.waitFor();
+    await guest.getByText('This browser could not save your arcade run.', { exact: true }).waitFor();
+    const failedUrl = new URL(await showStats.getAttribute('href'), guest.url());
+    assert.equal(failedUrl.searchParams.get('player'), 'guest');
+    await stats.goto(failedUrl.href);
+    await stats.reload();
+    const unavailable = stats.getByRole('heading', { name: 'This run is unavailable', exact: true });
+    await unavailable.waitFor();
+    assert.equal(await stats.locator('#stats-player-name').textContent(), 'Guest');
+    assert.equal(await stats.getByRole('heading', { name: 'Your latest game', exact: true }).count(), 0);
+    await stats.getByRole('button', { name: 'Parent', exact: true }).click();
+    await unavailable.waitFor();
+    const noRunUrl = new URL(failedUrl);
+    noRunUrl.searchParams.delete('run');
+    noRunUrl.searchParams.set('tab', 'Progress');
+    await stats.goto(noRunUrl.href);
+    await stats.getByRole('heading', { name: 'Your latest game', exact: true }).waitFor();
+    failedUrl.searchParams.set('player', 'missing-player');
+    await stats.goto(failedUrl.href);
+    await stats.getByText('This player is no longer available.', { exact: true }).waitFor();
+    await stats.close();
 
     await switchPlayer.press('Enter');
     await picker.getByRole('button', { name: 'New player', exact: true }).click();
@@ -4102,6 +4146,11 @@ async function run() {
     if (process.argv.includes('--retry-only')) {
       await checkRetryCue(browser, home);
       console.log('Wrong-answer cue checks passed.');
+      return;
+    }
+    if (process.argv.includes('--guest-handoff-only')) {
+      await checkGuestHandoff(browser, home);
+      console.log('Guest handoff checks passed.');
       return;
     }
     if (process.argv.includes('--array-multiply-only')) {

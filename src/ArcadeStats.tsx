@@ -414,16 +414,13 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
       day: parseDayParam(params.get('day')) };
   }
   const [{ detailId, playerId, grownups, day }, setLocation] = useState(readLocation);
-  function playerForLocation({ playerId, detailId }: Pick<ReturnType<typeof readLocation>, 'playerId' | 'detailId'>) {
-    const requested = statsPlayer(playerId, roster);
-    return requested === undefined && detailId === null ? roster.active : requested;
-  }
-  const player = playerForLocation({ playerId, detailId });
-  const playerName = roster.warning ? 'Unverified player' : player?.name ?? 'Guest';
+  const player = statsPlayer(playerId, roster);
+  const playerName = roster.warning ? 'Unverified player'
+    : player === undefined ? 'Unavailable player' : player?.name ?? 'Guest';
   const canChangeStats = player !== undefined && roster.snapshot !== undefined;
   const selectedPlayerId = player?.id ?? guestStatsId;
   const playerIds = roster.players.map(({ id }) => id);
-  if (roster.guest) playerIds.push(guestStatsId);
+  if (roster.guest || player === null) playerIds.push(guestStatsId);
   const [reload, setReload] = useState(0);
   const retentionReview = useRef<HTMLDetailsElement>(null);
   const loaded = useMemo(() => player === undefined
@@ -443,7 +440,6 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
     return result;
   }, [allRuns, pendingRuns]);
   const detail = allRuns.find(({ id }) => id === detailId) ?? pendingRuns.find(({ id }) => id === detailId);
-  const pendingEntry = pendingRuns.find(({ id }) => id === initialRunId);
   function gameFromUrl(params: URLSearchParams, isDay: boolean, findLinkedRun: () => ArcadeRun | undefined): GameFilter | undefined {
     const explicitGame = gameFromSlug(params.get('game'));
     if (explicitGame) return explicitGame;
@@ -453,15 +449,16 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
   }
   const [gameChoice, setGameChoice] = useState(() =>
     gameFromUrl(new URLSearchParams(window.location.search), day !== null,
-      () => detail ?? allRuns.find(({ id }) => id === initialRunId) ?? pendingEntry));
+      () => detail ?? allRuns.find(({ id }) => id === initialRunId) ?? pendingRuns.find(({ id }) => id === initialRunId)));
   function tabFromUrl(params: URLSearchParams): StatsTab {
     const tab = params.get('tab');
     if (tab === 'Overview' || tab === 'Progress' || tab === 'History') return tab;
-    return params.get('run') ? 'Progress' : 'Overview';
+    return params.has('run') ? 'Progress' : 'Overview';
   }
   const [tab, setTab] = useState(() => tabFromUrl(new URLSearchParams(window.location.search)));
   const [progressMode, setProgressMode] = useState<'Accuracy' | 'Timing'>('Accuracy');
   const [finishId, setFinishId] = useState(detail?.id ?? initialRunId);
+  const [linkedRunId, setLinkedRunId] = useState(initialRunId);
   const [resetting, setResetting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
@@ -470,7 +467,6 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
   const panel = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLButtonElement>(null);
   const gamePicker = useRef<HTMLSelectElement>(null);
-  const linkedRunId = useRef(initialRunId);
   useLayoutEffect(() => {
     const onPopState = () => {
       const next = readLocation();
@@ -480,18 +476,19 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
       setTab(tabFromUrl(params));
       setGameChoice(gameFromUrl(params, next.day !== null, () => {
         if (!next.detailId && !runId) return;
-        const nextPlayer = playerForLocation(next);
+        const nextPlayer = statsPlayer(next.playerId, roster);
         if (nextPlayer === undefined) return;
         const loaded = loadArcadeHistory(playerStorage(undefined, nextPlayer));
         const runs = [...savedRuns(loaded), ...loaded.pendingRuns];
         return runs.find(({ id }) => id === next.detailId) ?? runs.find(({ id }) => id === runId);
       }));
-      if (runId || (linkedRunId.current && !next.detailId)) setFinishId(next.detailId ?? runId);
-      linkedRunId.current = runId;
+      if (runId !== null) setFinishId(next.detailId ?? runId);
+      else if (!next.detailId && linkedRunId !== null) setFinishId(null);
+      setLinkedRunId(runId);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [linkedRunId]);
 
   useLayoutEffect(() => {
     if (detailId || !returnTo.current) return;
@@ -579,7 +576,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
     url.searchParams.delete('detail');
     window.history.replaceState(window.history.state, '', url);
     setLocation({ detailId: null, playerId: id, grownups, day });
-    linkedRunId.current = null;
+    setLinkedRunId(null);
     setFinishId(null);
     setSaveMessage('');
     returnTo.current = null;
@@ -592,7 +589,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
     url.searchParams.delete('run');
     window.history.replaceState(window.history.state, '', url);
     setGameChoice(id);
-    linkedRunId.current = null;
+    setLinkedRunId(null);
     setFinishId(null);
   }
   function chooseTab(next: StatsTab, focusPanel = false) {
@@ -669,7 +666,9 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
   const allTotals = useMemo(() => summarizeArcadeRuns(allRuns), [allRuns]);
   const totals = useMemo(() => summarizeArcadeRuns(scopedRuns), [scopedRuns]);
   const latest = scopedRuns.at(-1);
-  const selected = scopedRuns.find(({ id }) => id === finishId) ?? latest;
+  const selected = scopedRuns.find(({ id }) => id === finishId) ?? (linkedRunId === null ? latest : undefined);
+  const pendingEntry = pendingRuns.find((run) => run.id === linkedRunId && run.id === finishId
+    && (game === 'all' || describeCategory(run.category)?.game === game));
   const latestDescription = latest && describeCategory(latest.category);
   const earlier = selected && summarizeArcadeRuns(scopedRuns.filter((run) => run.category === selected.category && run.date < selected.date));
   const detailNumber = detail && numbers.get(detail.id);
@@ -783,11 +782,13 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
               </OverviewSection>
             </div>
           </>}
-          {tab === 'Progress' && pendingEntry && finishId === pendingEntry.id && <section className="stats-section">
+          {tab === 'Progress' && !selected && pendingEntry ? <section className="stats-section">
             <p>This linked run is outside recent history and still available until saved history is updated.</p>
             <button type="button" onClick={(event) => openRun(pendingEntry, event.currentTarget)}>View linked run</button>
-          </section>}
-          {tab === 'Progress' && (grownups ? <>
+          </section> : tab === 'Progress' && !selected && linkedRunId !== null ? <section className="card progress-empty">
+            <h3>This run is unavailable</h3>
+            <p role="status">This run is no longer available for this player.</p>
+          </section> : tab === 'Progress' && (grownups ? <>
             <div className="stats-switch" role="group" aria-label="Progress view">
               <button type="button" aria-pressed={progressMode === 'Accuracy'} onClick={() => setProgressMode('Accuracy')}>Accuracy</button>
               <button type="button" aria-pressed={progressMode === 'Timing'} onClick={() => setProgressMode('Timing')}>Timing</button>
@@ -810,7 +811,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
               <button type="button" onClick={(event) => openRun(selected, event.currentTarget)}>View selected run</button>
             </> : <p className="stats-note">No saved runs yet.</p>}
           </> : <MyProgress key={`${selectedPlayerId}:${game}:${reload}`} runs={scopedRuns} allGames={game === 'all'} numbers={numbers}
-            initialRunId={finishId} playerId={selectedPlayerId} chooseRun={setFinishId} openRun={openRun} openDay={openDay} />)}
+            selected={selected} playerId={selectedPlayerId} chooseRun={setFinishId} openRun={openRun} openDay={openDay} />)}
           {tab === 'History' && <RunHistory key={selectedPlayerId} runs={scopedRuns} numbers={numbers} starred={starred} busy={!canChangeStats || saving || resetting}
             toggleStar={(run) => changeRetention({ id: run.id, starred: !starred.has(run.id) })} openRun={openRun} openDay={openDay} />}
         </div>}

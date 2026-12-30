@@ -9,6 +9,13 @@ const tiger = { id: 'b'.repeat(32), name: 'Tiger', look: 1, existing: false };
 const owl = { id: 'd'.repeat(32), name: 'Owl', look: 2, existing: false };
 const tigerKey = `trainyobrain.player.${tiger.id}.arcade-stats.v1`;
 const tigerStars = `trainyobrain.player.${tiger.id}.arcade-stars.v1`;
+const grid = { level: 'easy', mode: 'leftovers', timed: true };
+const tigerPractice = [
+  [`trainyobrain.player.${tiger.id}.make-10.v1`, JSON.stringify({
+    preferences: { ...grid, sound: true }, records: { boards: 1, groups: 3, best: { 'easy:leftovers:board': 800 } },
+  })],
+  [`trainyobrain.player.${tiger.id}.game-settings.v1`, JSON.stringify({ mode: 'regular', rounds: {}, games: { grid } })],
+];
 const category = 'quicksum:2:9';
 const runs = Array.from({ length: 12 }, (_, index) => {
   const settings = index === 1 ? 'quicksum:2:20' : index === 7 ? 'frame:5:count' : category;
@@ -71,12 +78,16 @@ async function checkOwnership(page, home) {
   await warning.waitFor();
   assert.equal(await reset.isDisabled(), true);
 
+  await page.goto(`${home}?view=stats&player=guest&run=${runs.at(-1).id}`);
+  await page.getByRole('status').filter({ hasText: 'This player is no longer available.' }).waitFor();
+  assert.deepEqual(await snapshot(), damaged, 'an explicit Guest link cannot use or change history with unverified ownership');
+
   await page.evaluate(([key, value]) => {
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem(key, value);
   }, [statsKey, legacy]);
-  await page.reload();
+  await page.goto(url);
   assert.equal(await page.locator('#stats-player-name').textContent(), 'Guest');
   await review.click();
   await setRoster(JSON.stringify({ players: [tiger], current: tiger.id }));
@@ -151,15 +162,15 @@ module.exports = async function checkStatsReset(browser, base, screenshots, root
         await checkCancelledRemoval(page, home);
       }
       await page.goto(`${home}?view=stats&audience=grownups`);
-      await page.evaluate(({ statsKey, rosterKey, tigerKey, rocket, tiger, owl, legacy, category, first }) => {
+      await page.evaluate(({ statsKey, rosterKey, tigerKey, rocket, tiger, owl, legacy, category, first, tigerPractice }) => {
         localStorage.setItem(rosterKey, JSON.stringify({ players: [rocket, tiger, owl], current: rocket.id }));
         localStorage.setItem(statsKey, legacy);
         localStorage.setItem(tigerKey, JSON.stringify({
           categories: { [category]: { count: 1, bestAverage: 500, fastestQuestion: 500, recentAverages: [500] } },
           recent: [first],
         }));
-        localStorage.setItem('regular-play', '{"settings":"saved","best":800}');
-      }, { statsKey, rosterKey, tigerKey, rocket, tiger, owl, legacy, category, first: runs[0] });
+        for (const [key, value] of tigerPractice) localStorage.setItem(key, value);
+      }, { statsKey, rosterKey, tigerKey, rocket, tiger, owl, legacy, category, first: runs[0], tigerPractice });
       await page.goto(`${home}?view=stats&audience=grownups`);
       const press = (control) => width < 500 ? control.tap() : control.click();
       const tab = (name) => page.getByRole('navigation', { name: 'Stats sections' }).getByRole('button', { name, exact: true });
@@ -339,7 +350,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots, root
       assert.deepEqual(JSON.parse(await saved(tigerStars)), { runs: [] });
       assert.equal(await saved(statsKey), rocketBefore);
       assert.equal(JSON.parse(await saved(rosterKey)).current, rocket.id);
-      assert.equal(await saved('regular-play'), '{"settings":"saved","best":800}');
+      for (const [key, value] of tigerPractice) assert.equal(await saved(key), value, key);
       await page.reload();
       assert(await reset.isDisabled(), 'empty history persists after reload');
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Stats fits without horizontal scrolling');

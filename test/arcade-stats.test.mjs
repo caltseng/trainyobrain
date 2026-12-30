@@ -5,8 +5,8 @@ import {
   recordedDays, recordedDayStreak, resetArcadeHistory, saveArcadeRun, savedRuns, summarizeArcadeRuns, updateArcadeStars, usualTime,
 } from '../src/arcade-stats.ts';
 import {
-  arcadeArchiveKey, arcadeStarsKey, picturePickChoicesArchiveKey, picturePickChoicesStarsKey,
-  picturePickChoicesStatsKey, picturePickStatsKey,
+  arcadeArchiveKey, arcadeStarsKey, gameSettingsKey, picturePickChoicesArchiveKey, picturePickChoicesStarsKey,
+  picturePickChoicesStatsKey, picturePickStatsKey, playersKey, playerStorage,
 } from '../src/players.ts';
 import { suggestPractice } from '../src/practice-suggestion.ts';
 
@@ -234,15 +234,25 @@ test('each arcade game sets and beats its own personal best', async () => {
   assert.deepEqual(games.map((category) => history.categories[category].bestAverage), [3900, 2900, 1900, 900]);
 });
 
-test('reset clears all arcade totals and bests, preserves unrelated data, and accepts fresh runs', async () => {
-  const disk = storage();
-  disk.setItem('regular-play', '{"settings":"saved","best":800}');
+test('reset clears arcade totals and bests, preserves player Practice data, and accepts fresh runs', async () => {
+  const raw = storage();
+  const player = { id: 'b'.repeat(32), name: 'Tiger', look: 1, existing: false };
+  raw.setItem(playersKey, JSON.stringify({ players: [player], current: player.id }));
+  const disk = playerStorage(raw, player);
+  const grid = { level: 'easy', mode: 'leftovers', timed: true };
+  const practice = [
+    ['trainyobrain.make-10.v1', JSON.stringify({
+      preferences: { ...grid, sound: true }, records: { boards: 1, groups: 3, best: { 'easy:leftovers:board': 800 } },
+    })],
+    [gameSettingsKey, JSON.stringify({ mode: 'regular', rounds: {}, games: { grid } })],
+  ];
+  for (const [key, value] of practice) disk.setItem(key, value);
   for (const [index, category] of ['grid:easy:leftovers', 'frame:5:count', 'bonds:5:20', quicksum].entries()) {
-    assert.equal((await saveArcadeRun(run(index + 1, [1000]), disk, immediateLock)).warning, '');
+    assert.equal((await saveArcadeRun(run(index + 1, [1000], category), disk, immediateLock)).warning, '');
   }
   assert.deepEqual(await resetArcadeHistory(disk, immediateLock), { warning: '' });
   assert.deepEqual(loadArcadeHistory(disk).history, { categories: {}, recent: [] });
-  assert.equal(disk.getItem('regular-play'), '{"settings":"saved","best":800}');
+  for (const [key, value] of practice) assert.equal(disk.getItem(key), value, key);
   assert.deepEqual(await saveArcadeRun(run(5, [2000]), disk, immediateLock), { best: false, warning: '' });
   assert.equal(loadArcadeHistory(disk).history.categories[quicksum].count, 1);
 });
@@ -459,12 +469,19 @@ test('starring and confirmed unstar leave unrelated legacy runs pending migratio
 
 test('failed star migration rolls back legacy writes and corrupt archives are not overwritten', async () => {
   const disk = legacyStorage();
+  const compact = disk.getItem(arcadeStatsKey);
+  disk.setItem(arcadeStatsKey, JSON.stringify(JSON.parse(compact), null, 2));
   const before = [disk.getItem(arcadeStatsKey), disk.getItem(arcadeArchiveKey)];
+  let statsAtFailure;
   const full = { ...disk, setItem: (key, value) => {
-    if (key === arcadeStarsKey) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    if (key === arcadeStarsKey) {
+      statsAtFailure = disk.getItem(arcadeStatsKey);
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    }
     disk.setItem(key, value);
   } };
   assert.ok((await updateArcadeStars(full, { id: run(35, [1]).id, starred: true }, immediateLock)).warning);
+  assert.equal(statsAtFailure, compact, 'the stats write reached storage before the stars write failed');
   assert.deepEqual([disk.getItem(arcadeStatsKey), disk.getItem(arcadeArchiveKey)], before);
   assert.equal(disk.getItem(arcadeStarsKey), null);
 
