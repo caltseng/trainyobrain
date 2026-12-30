@@ -748,10 +748,11 @@ svg.arcade-runner { width: 28px; height: 28px; }
   overflow-wrap: anywhere;
 }
 .lobby-menu-list > li > a { text-decoration: none; }
+.lobby-menu-list > li > button { width: 100%; border: 0; background: transparent; text-align: start; }
 .lobby-menu-list :is(.lobby-menu-row, a):hover,
 .lobby-menu-list details[open] > summary { background: var(--tyb-page); }
 .lobby-menu-list :is(.lobby-menu-row, a):focus-visible,
-.settings-preference:has(input:focus-visible) { outline: 3px solid var(--tyb-lime); outline-offset: -3px; }
+.settings-preference:has(:is(input, select):focus-visible) { outline: 3px solid var(--tyb-lime); outline-offset: -3px; }
 .lobby-menu-list summary::after { flex: none; margin-inline-end: 3px; }
 .lobby-menu-icon {
   display: grid;
@@ -794,6 +795,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .settings-preference:hover { background: var(--tyb-page); }
 .settings-preference small { display: block; color: var(--tyb-muted); font-size: .875rem; font-weight: 400; }
 .settings-preference input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--tyb-lime); cursor: pointer; }
+.settings-preference select {
+  min-height: 44px; padding-inline: 8px; border: 1px solid var(--tyb-border);
+  border-radius: var(--tyb-radius-s); background: var(--tyb-page); color: inherit; font: inherit;
+}
 .stats-note { margin: 6px 0 0; color: var(--tyb-muted); font-size: .9rem; }
 .stats-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; }
 .stats-filters label { flex: 1 1 205px; min-width: 0; max-width: 340px; display: grid; gap: 4px; font-weight: 750; }
@@ -1153,7 +1158,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .game .rules-trigger:hover, .game .quit-game:hover:enabled { background: var(--tyb-accent-deep); }
 .game .quit-game:disabled { opacity: .5; cursor: default; }
 /* Modal dialogs share one surface above the page. */
-.game-rules, .player-panel, .lobby-customize {
+.game-rules, .player-panel, .lobby-customize, .parent-settings-panel {
   box-sizing: border-box;
   width: min(28rem, calc(100% - 2rem));
   max-height: calc(100% - 2rem);
@@ -1167,7 +1172,17 @@ svg.arcade-runner { width: 28px; height: 28px; }
   touch-action: auto;
   user-select: text;
 }
-.game-rules::backdrop, .player-panel::backdrop, .quit-dialog::backdrop, .lobby-customize::backdrop { background: rgb(0 0 0 / .72); }
+.game-rules::backdrop, .player-panel::backdrop, .quit-dialog::backdrop, .lobby-customize::backdrop, .parent-settings-panel::backdrop { background: rgb(0 0 0 / .72); }
+.parent-settings-panel {
+  inset: 0 0 0 auto;
+  width: min(28rem, 100%);
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  border-radius: 0;
+  border-width: 0 0 0 2px;
+}
+.parent-settings-close { display: block; margin-inline-start: auto; margin-bottom: 12px; }
 .game .quit-dialog {
   box-sizing: border-box;
   width: min(360px, calc(100% - 2rem));
@@ -1220,8 +1235,22 @@ svg.arcade-runner { width: 28px; height: 28px; }
 [data-game=multiply] .game-art span { border-radius: 50%; }
 [data-game=fraction] .game-art { grid-template-columns: repeat(2, 1.15em); }
 [data-game=fraction] .game-art .fraction-notation { font-size: .55em; }
+[data-game=picturepick] .game-art { grid-template-columns: 2.6em; }
 [data-game=picturepick] .game-art img { width: 85%; height: auto; }
 
+.game-filter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.game-filter label { position: relative; cursor: pointer; }
+.game-filter label > span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border: 1px solid var(--tyb-border);
+  border-radius: var(--tyb-radius-pill);
+  font-size: .875rem;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+.game-filter input:checked + span { background: var(--tyb-lime); color: var(--tyb-on-lime); border-color: var(--tyb-lime); }
 .lobby-form .game-shelf {
   margin-block: 6px 2px;
 }

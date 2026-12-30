@@ -212,6 +212,23 @@ test('Array Multiply keeps the saved numeric maximum and scopes choice counts to
   assert.deepEqual(playerSettings(disk).read().game('multiply').value, { maximum: 12, choiceCount: 5 });
 });
 
+test('Picture Pick preserves legacy settings, stays rollback-readable, and saves difficulty per player', () => {
+  const disk = fresh({ [gameSettingsKey]: JSON.stringify({ rounds: {}, games: { picturepick: null, wordmix: 6 } }) });
+  const guest = playerSettings(disk);
+  assert.equal(guest.read().game('picturepick').value, 4);
+  assert.equal(guest.saveGame('picturepick', () => 2), '');
+  const saved = JSON.parse(disk.getItem(gameSettingsKey));
+  assert.deepEqual(saved.games, { picturepick: null, picturePickChoices: 2, wordmix: 6 });
+  assert.equal(guest.saveGame('picturepick', () => 5), cannotSave);
+  assert.equal(guest.read().game('wordmix').value, 6);
+  const ada = addPlayer('Ada', true, disk).player;
+  addPlayer('Bo', false, disk);
+  assert.equal(playerSettings(disk).read().game('picturepick').value, 4);
+  assert.equal(playerSettings(disk).saveGame('picturepick', () => 3), '');
+  choosePlayer(ada.id, disk);
+  assert.equal(playerSettings(disk).read().game('picturepick').value, 2);
+});
+
 test('Array Multiply plays saved 4-choice settings with 5 and keeps 8 choices readable by older builds', () => {
   const disk = fresh({ [gameSettingsKey]: JSON.stringify({ rounds: {}, games: { multiply: 9, multiplyChoices: 4 } }) });
   const guest = playerSettings(disk);

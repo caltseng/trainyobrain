@@ -132,4 +132,6 @@ Open `?game=first-letter` for Practice, or choose Practice or Arcade from the lo
 
 Open `?game=picture-pick` for a 10-picture untimed Practice set, or select Arcade and a round count from the lobby. Choose the word that matches the picture. Wrong choices allow a retry; only the first choice counts toward the score. Arcade also records time and shows the first submitted word and correct word in Stats.
 
-The 28 pictures span animals, food, transport, everyday things, and play and music. Pictures are shuffled without repeats until the bank is exhausted, and the four choices are shuffled each round. Descriptive alt text gives a clue without naming the answer. Picture Pick reuses the bundled [First Letter illustrations](../public/first-letter/credits.md).
+Choose **Easy** (2 word choices), **Medium** (3), or **Hard** (4) using the shared lobby difficulty picker or **Customize**. In Practice, **Game settings** also lets you change difficulty and start a fresh set. The choice is saved per player. Existing four-choice settings and scores remain Hard, and Arcade records compare runs at the same choice count.
+
+The 28 pictures span animals, food, transport, everyday things, and play and music. Pictures are shuffled without repeats until the bank is exhausted, and the word choices are shuffled each round. Descriptive alt text gives a clue without naming the answer. Picture Pick reuses the bundled [First Letter illustrations](../public/first-letter/credits.md).

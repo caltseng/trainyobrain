@@ -554,6 +554,7 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
       <header className="stats-header">
         <h2 id="stats-heading" ref={overview} tabIndex={-1}>{grownups ? 'Grown-up stats' : 'My progress'}</h2>
         <a className="stats-link" href="./">Back to lobby</a>
+        {grownups && <a className="stats-link" href="?view=settings">Parent settings</a>}
       </header>
       <div className="stats-filters stats-top-controls">
         <div className="stats-player" role="group" aria-labelledby="stats-player-label">

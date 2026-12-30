@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadAnimatedPreviews, loadMostPlayed, saveAnimatedPreviews } from './display-preferences.ts';
+import { gameFilters, loadAnimatedPreviews, loadMostPlayed, loadPreferredGameFilter, saveAnimatedPreviews, savePreferredGameFilter } from './display-preferences.ts';
 import { GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { flightWarning, saveMostPlayedFlight } from './most-played.ts';
 import { PlayerTag } from './PlayerProfiles.tsx';
@@ -28,15 +28,19 @@ function readDisplay() {
   return { mostPlayed: loadMostPlayed(), previews: loadAnimatedPreviews() };
 }
 
-export function SettingsPage() {
+export function SettingsPage({ panel = false }: { panel?: boolean }) {
   const { enabled, changeSound } = useGameSound();
   const [display, setDisplay] = useState(readDisplay);
+  const [category, setCategory] = useState(loadPreferredGameFilter);
   const player = currentPlayer();
-  const warning = display.mostPlayed.warning || display.previews.warning;
+  const warning = display.mostPlayed.warning || display.previews.warning || category.warning;
 
   useEffect(() => {
     const restoreDisplay = (event: PageTransitionEvent) => {
-      if (event.persisted) setDisplay(readDisplay());
+      if (event.persisted) {
+        setDisplay(readDisplay());
+        setCategory(loadPreferredGameFilter());
+      }
     };
     window.addEventListener('pageshow', restoreDisplay);
     return () => window.removeEventListener('pageshow', restoreDisplay);
@@ -54,9 +58,9 @@ export function SettingsPage() {
   return (
     <section className="settings-page" aria-labelledby="settings-heading">
       <header className="stats-header">
-        <h2 id="settings-heading">Settings</h2>
+        <h2 id="settings-heading" tabIndex={panel ? -1 : undefined}>{panel ? 'Parent settings' : 'Settings'}</h2>
         {player ? <PlayerTag player={player} className="stats-player" /> : <p className="stats-player stats-note">This browser</p>}
-        <a className="stats-link" href="./">Back to lobby</a>
+        {!panel && <a className="stats-link" href="./">Back to lobby</a>}
       </header>
       <fieldset>
         <legend>Sound</legend>
@@ -66,12 +70,23 @@ export function SettingsPage() {
       </fieldset>
       <fieldset>
         <legend>Display options</legend>
-        {!player?.grade && <Preference id="settings-most-played" name="Most played"
-          description="Put your most played games first in the lobby."
-          enabled={display.mostPlayed.enabled} onChange={(next) => changeDisplay('mostPlayed', next, saveMostPlayedFlight)} />}
+        <Preference id="settings-most-played" name="Most played"
+          description={player?.grade ? 'Sort other games by play frequency after your grade suggestions.' : 'Put your most played games first in the lobby.'}
+          enabled={display.mostPlayed.enabled} onChange={(next) => changeDisplay('mostPlayed', next, saveMostPlayedFlight)} />
         <Preference id="settings-previews" name="Animated game previews"
           description="Show a short, silent demo in the lobby when reduced motion is off."
           enabled={display.previews.enabled} onChange={(next) => changeDisplay('previews', next, saveAnimatedPreviews)} />
+        <label className="settings-preference">
+          <span>Preferred lobby category</span>
+          <select value={category.value} onChange={(event) => {
+            const value = gameFilters.find((filter) => filter === event.target.value);
+            if (!value) return;
+            const warning = savePreferredGameFilter(value);
+            setCategory({ value: warning ? category.value : value, warning });
+          }}>
+            {gameFilters.map((filter) => <option key={filter}>{filter}</option>)}
+          </select>
+        </label>
         {warning && <p className="lobby-save-warning" role="status">{warning}</p>}
       </fieldset>
     </section>

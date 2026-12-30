@@ -90,11 +90,11 @@ Look at a picture and choose the letter its name starts with. [Play First Letter
 
 ### Picture Pick
 
-Look at the picture and pick its name from four words. Try again if you miss; your score counts the pictures you get right on the first try. [Play Picture Pick](https://trainyobrain.com/?game=picture-pick).
+Look at the picture and pick its name. Choose **Easy** (2 words), **Medium** (3 words), or **Hard** (4 words) in the lobby or under **Game settings** in Practice. Try again if you miss; your score counts the pictures you get right on the first try. [Play Picture Pick](https://trainyobrain.com/?game=picture-pick).
 
 ## Choose how to play
 
-In the lobby, pick any of the nine games. Games with adjustable difficulty offer **Easy**, **Medium**, and **Hard**. Open **Customize** to adjust individual settings, switch to unlimited **Practice**, or choose the number of **Arcade** rounds. Select **Done** to save, then **Let's play**. Arcade shows your average time per question at the end.
+In the lobby, filter the game picker with **All**, **Numbers**, or **Reading**. Changing filters selects a visible game if the current game is outside that group. Games with adjustable difficulty offer **Easy**, **Medium**, and **Hard**. Open **Customize** to adjust individual settings, switch to **Practice**, or choose the number of **Arcade** rounds. Select **Done** to save, then **Let's play**. Arcade shows your average time per question at the end.
 
 On phones, **Let's play** stays at the bottom while you browse games or adjust settings.
 
@@ -104,11 +104,11 @@ When adding or editing a player, choose a grade for suggested games and starting
 
 When you keep earlier guest data, some older saves include difficulty settings even if you never changed them. To use the Adult Number Bonds challenge instead of an older saved difficulty, select **8 tiles** and a maximum of **50** in the game's **Settings**. This keeps your earlier scores.
 
-**Menu → Settings** holds general preferences, separate from each game's **Customize** controls. Change **Game sounds** there or use the quick sound button in the lobby or a game.
+**Menu → Parent settings** opens a side panel for the active player's preferences, separate from each game's **Customize** controls. Change **Game sounds** there or use the quick sound button in the lobby or a game. Set a **Preferred lobby category** to start on All, Numbers, or Reading without saving temporary filter changes. If the new category hides the selected game, the lobby selects a game in the new category. The same preferences are available from **Grown-up stats** and the standalone `?view=settings` page.
 
-**Most played** is on by default for guests and General profiles. After three play sessions in the past 28 days, it reorders the full game picker for that player. A finished Arcade run counts once; in Practice, only the first solved puzzle per visit counts. Turn it off under **Settings → Display options**. It doesn't replace grade suggestions.
+**Most played** is on by default for guests and General profiles. After three play sessions in the past 28 days, it reorders the game picker for that player. A finished Arcade run counts once; in Practice, only the first solved puzzle per visit counts. Grade profiles can turn it on under **Parent settings → Display options** to sort the remaining games without replacing the grade suggestions or last-played game.
 
-By default, the selected game's lobby artwork demonstrates a move once, without sound. Turn off **Animated game previews** under **Settings → Display options** to keep the artwork still. Reduced-motion settings always keep the artwork still. The choice is saved in this browser for the current player and does not affect **How to play**.
+By default, the selected game's lobby artwork demonstrates a move once, without sound. Turn off **Animated game previews** under **Parent settings → Display options** to keep the artwork still. Reduced-motion settings always keep the artwork still. The choice is saved in this browser for the current player and does not affect **How to play**.
 
 ## Replay and track progress
 

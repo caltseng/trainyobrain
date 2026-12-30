@@ -4,7 +4,7 @@ import {
   arcadeStatsKey, bestSavedScore, dayParam, loadArcadeHistory, localDay, missingSavedRuns, neighborDays, parseDayParam, recentRunLimit,
   recordedDays, recordedDayStreak, resetArcadeHistory, saveArcadeRun, savedRuns, summarizeArcadeRuns, usualTime,
 } from '../src/arcade-stats.ts';
-import { arcadeArchiveKey } from '../src/players.ts';
+import { arcadeArchiveKey, picturePickChoicesStatsKey, picturePickStatsKey } from '../src/players.ts';
 import { suggestPractice } from '../src/practice-suggestion.ts';
 
 function storage() {
@@ -65,6 +65,24 @@ test('saves completed runs once and compares per-run averages only at matching s
   assert.equal(history.categories[quicksum].fastestQuestion, 1000);
   assert.equal(usualTime(history.categories[quicksum].recentAverages), 1500);
   assert.equal(usualTime([2000, 1500]), 1750);
+});
+
+test('Picture Pick difficulty records are isolated from legacy scores and suggest the matching practice', async () => {
+  const disk = storage();
+  await saveArcadeRun({ ...run(1, [2000], 'picturepick'), firstTries: [false] }, disk, immediateLock);
+  const legacy = disk.getItem(picturePickStatsKey);
+  for (const count of [2, 3]) {
+    const current = { ...run(count, [1000], `picturepick:${count}`), firstTries: [true] };
+    assert.equal((await saveArcadeRun(current, disk, immediateLock)).warning, '');
+    assert.equal(suggestPractice(current).settings.picturepick, count);
+  }
+  assert.equal(disk.getItem(picturePickStatsKey), legacy, 'older builds can read the original history unchanged');
+  assert.equal(JSON.parse(disk.getItem(picturePickChoicesStatsKey)).recent.length, 2);
+  assert.equal(loadArcadeHistory(disk).history.recent.length, 3);
+  assert.equal(suggestPractice({ ...run(4, [2000], 'picturepick'), firstTries: [false] }).settings.picturepick, 3);
+  assert.equal(suggestPractice({ ...run(5, [2000], 'picturepick:3'), firstTries: [false] }).settings.picturepick, 2);
+  assert.equal((await resetArcadeHistory(disk, immediateLock)).warning, '');
+  assert.equal(loadArcadeHistory(disk).history.recent.length, 0);
 });
 
 test('overlapping saves retain both runs and compare the second against the first', async () => {

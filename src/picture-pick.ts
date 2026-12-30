@@ -2,6 +2,17 @@ import { shuffle } from './shuffle.ts';
 
 export const picturePickCategory = 'picturepick';
 export const picturePickPracticeRounds = 10;
+export const picturePickChoiceCounts = [2, 3, 4] as const;
+export type PicturePickChoices = typeof picturePickChoiceCounts[number];
+export const defaultPicturePickChoices: PicturePickChoices = 4;
+
+export function isPicturePickChoices(value: unknown): value is PicturePickChoices {
+  return picturePickChoiceCounts.some((count) => count === value);
+}
+
+export function picturePickArcadeCategory(choices: PicturePickChoices) {
+  return choices === 4 ? picturePickCategory : `${picturePickCategory}:${choices}`;
+}
 
 const pictures = {
   Animals: {
@@ -48,7 +59,7 @@ const groups = Object.entries(pictures).map(([category, entries]) =>
   Object.entries(entries).map(([word, description]) => ({ category, word, description })));
 const bank = groups.flatMap((group) => group.map((picture) => ({ picture, group })));
 
-export function picturePickSet(rounds: number, random = Math.random) {
+export function picturePickSet(rounds: number, random = Math.random, choiceCount: PicturePickChoices = defaultPicturePickChoices) {
   let deck: typeof bank = [];
   return Array.from({ length: rounds }, (_, index) => {
     if (index % bank.length === 0) {
@@ -57,7 +68,7 @@ export function picturePickSet(rounds: number, random = Math.random) {
       if (deck[0] === last) [deck[0], deck[1]] = [deck[1], deck[0]];
     }
     const { picture, group } = deck[index % bank.length];
-    const distractors = shuffle(group.filter(({ word }) => word !== picture.word), random).slice(0, 3);
+    const distractors = shuffle(group.filter(({ word }) => word !== picture.word), random).slice(0, choiceCount - 1);
     return { ...picture, choices: shuffle([picture.word, ...distractors.map(({ word }) => word)], random) };
   });
 }
