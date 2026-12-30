@@ -34,6 +34,58 @@ async function assertFits(page, context = 'page') {
   );
 }
 
+async function checkGameplayLayout(browser, home, screenshots) {
+  const problems = [];
+  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 568, 1]]) {
+    const phone = width < 500;
+    const page = await browser.newPage({
+      viewport: { width, height }, deviceScaleFactor: scale, hasTouch: phone, isMobile: phone,
+      reducedMotion: 'reduce',
+    });
+    try {
+      const picker = page.getByRole('group', { name: 'Choose a game' });
+      await page.goto(home);
+      const games = await picker.getByRole('radio').evaluateAll((radios) =>
+        radios.map((radio) => radio.getAttribute('aria-label')));
+      assert.equal(games.length, 10);
+      const panelStates = new Set();
+      for (const name of games) {
+        await page.goto(home);
+        const tile = picker.getByRole('radio', { name, exact: true }).locator('..');
+        const play = page.getByRole('button', { name: "Let's play", exact: true });
+        await (phone ? tile.tap() : tile.click());
+        await (phone ? play.tap() : play.click());
+        const board = page.locator('.game > .play-area');
+        await board.waitFor();
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+        const { offset, overflow, panels, sideBelow, game } = await board.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const sides = [...element.parentElement.querySelectorAll(':scope > .side')];
+          return {
+            offset: box.left + box.width / 2 - innerWidth / 2,
+            overflow: document.documentElement.scrollWidth > innerWidth + 1,
+            panels: sides.length,
+            sideBelow: sides.every((side) => {
+              const rect = side.getBoundingClientRect();
+              return rect.width > 0 && rect.height > 0 && rect.top >= box.bottom - 1;
+            }),
+            game: element.dataset.game,
+          };
+        });
+        panelStates.add(Boolean(panels));
+        if (Math.abs(offset) > 1 || overflow || !sideBelow) {
+          problems.push(`${name} at ${width}px: center offset ${offset}px, overflow=${overflow}, panels below=${sideBelow}`);
+        }
+        if (screenshots) await page.screenshot({ path: path.join(screenshots, `${width}-${game}.jpg`), quality: 85 });
+      }
+      assert.equal(panelStates.size, 2, 'layout covers games with and without side panels');
+    } finally {
+      await page.close();
+    }
+  }
+  assert.deepEqual(problems, [], 'gameplay stays centered and fits with accessible panels below');
+}
+
 async function checkLobbyPlayBar(browser, home) {
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 568, 1]]) {
     const phone = width < 500;
@@ -4003,6 +4055,11 @@ async function run() {
       newPage: (options) => actualBrowser.newPage({ storageState, ...options }),
       newContext: (options) => actualBrowser.newContext({ storageState, ...options }),
     };
+    if (process.argv.includes('--gameplay-layout-only')) {
+      await checkGameplayLayout(browser, home, process.env.TYB_GAMEPLAY_SCREENSHOTS);
+      console.log('Gameplay layout checks passed.');
+      return;
+    }
     if (process.argv.includes('--settings-only')) {
       await require('./settings.cjs')(browser, home, screenshots);
       console.log('Settings checks passed.');
@@ -4109,6 +4166,7 @@ async function run() {
       await checkHeaderAndQuicksum(browser, base);
       if (headerOnly) return;
       await checkLobbyPlayBar(browser, home);
+      await checkGameplayLayout(browser, home);
       await checkRetryCue(browser, home);
       await checkLobbyFeedback(browser, base, screenshots);
       await checkGameRules(browser, base, screenshots);

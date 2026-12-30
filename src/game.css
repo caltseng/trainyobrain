@@ -50,6 +50,12 @@
   color: var(--tyb-ink);
   font: var(--tyb-body);
 }
+.tyb:has(.game > .play-area) { scrollbar-gutter: stable both-edges; }
+.game:has(> .play-area) {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 600px;
+  gap: 12px;
+}
 .game h2 { font-family: var(--tyb-display); font-weight: 850; letter-spacing: -.02em; }
 
 /* Standalone header. The lobby lockup, Quit and Back to Home replace its link strip, so only the
@@ -1571,7 +1577,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 780px) {
-  .game:has(> .play-area[data-game=grid]) { width: min(520px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .game:has(> .play-area[data-game=grid]) { width: min(520px, calc(100% - 16px)); }
 }
 
 @media (max-width: 420px) {
@@ -1608,10 +1614,6 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 375px) {
-  .game:has(> .play-area[data-game=grid]) {
-    width: calc(100% - 16px);
-    max-width: calc(100% - 4px);
-  }
   .grid-sum-board { column-gap: 1px; }
 }
 
