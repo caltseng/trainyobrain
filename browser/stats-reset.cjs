@@ -23,6 +23,116 @@ const categories = Object.fromEntries([...new Set(runs.map((run) => run.category
 }));
 const legacy = JSON.stringify({ categories, recent: runs.slice().reverse() });
 
+async function checkOwnership(page, home) {
+  const url = `${home}?view=stats&audience=grownups&tab=History`;
+  await page.goto(url);
+  const setRoster = (value) => page.evaluate(([key, value]) => localStorage.setItem(key, value), [rosterKey, value]);
+  const roster = JSON.stringify({ players: [rocket], current: rocket.id });
+  await setRoster(roster);
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [statsKey, legacy]);
+  const snapshot = () => page.evaluate(() => Object.keys(localStorage).sort().map((key) => [key, localStorage.getItem(key)]));
+  const reset = page.getByRole('button', { name: 'Reset stats', exact: true });
+  const update = page.getByRole('button', { name: 'Update saved history' });
+  const warning = page.getByRole('status').filter({ hasText: 'player ownership could not be verified' });
+
+  await page.reload();
+  assert.equal(await reset.isEnabled(), true);
+  assert.equal(await update.isEnabled(), true);
+  await setRoster('{broken');
+  const before = await snapshot();
+  await update.click();
+  await warning.waitFor();
+  assert.deepEqual(await snapshot(), before, 'a stale retention control leaves all storage intact');
+  page.once('dialog', (dialog) => dialog.accept());
+  await reset.click();
+  await warning.waitFor();
+  assert.deepEqual(await snapshot(), before, 'a stale reset leaves all storage intact');
+  await page.reload();
+  await warning.waitFor();
+  assert.equal(await page.locator('#stats-player-name').textContent(), 'Unverified player');
+  assert.equal(await reset.isDisabled(), true);
+  assert.equal(await update.isDisabled(), true);
+  const stars = page.locator('.stats-star');
+  assert.equal(await stars.count(), 10);
+  assert.equal(await page.locator('.stats-star[aria-disabled="true"]').count(), 10);
+  assert.deepEqual(await snapshot(), before, 'opening Stats with an unreadable roster leaves all storage intact');
+
+  await setRoster(JSON.stringify({ players: [{ ...rocket, id: 'invalid' }, tiger, owl], current: tiger.id }));
+  await page.goto(home);
+  const damaged = await snapshot();
+  await page.locator('#player-toggle').click();
+  await page.locator(`[data-player="${owl.id}"] .player-choice`).click();
+  await page.locator('#player-toggle').filter({ hasText: owl.name }).waitFor();
+  assert.deepEqual(await snapshot(), damaged, 'switching players leaves the damaged roster and claimed history intact');
+  await page.goto(url);
+  await warning.waitFor();
+  assert.equal(await reset.isDisabled(), true);
+
+  await page.evaluate(([key, value]) => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem(key, value);
+  }, [statsKey, legacy]);
+  await page.reload();
+  assert.equal(await page.locator('#stats-player-name').textContent(), 'Guest');
+  await setRoster(JSON.stringify({ players: [tiger], current: tiger.id }));
+  const changed = await snapshot();
+  const stale = page.getByRole('status').filter({ hasText: 'The saved player list changed.' });
+  await update.click();
+  await stale.waitFor();
+  assert.deepEqual(await snapshot(), changed, 'a valid roster change blocks retention even when Guest still owns the records');
+  page.once('dialog', (dialog) => dialog.accept());
+  await reset.click();
+  await stale.waitFor();
+  assert.deepEqual(await snapshot(), changed, 'a valid roster change also blocks a stale Guest reset');
+  await page.evaluate((key) => localStorage.removeItem(key), rosterKey);
+  await page.reload();
+  page.once('dialog', (dialog) => dialog.accept());
+  await reset.click();
+  await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();
+  assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), statsKey), { categories: {}, recent: [] });
+  await page.evaluate(() => localStorage.clear());
+}
+
+async function checkCancelledRemoval(page, home) {
+  await page.addInitScript(() => { AbortSignal.any = undefined; });
+  const roster = JSON.stringify({ players: [rocket], current: rocket.id });
+  await page.goto(home);
+  await page.evaluate(({ rosterKey, statsKey, roster, legacy }) => {
+    localStorage.setItem(rosterKey, roster);
+    localStorage.setItem(statsKey, legacy);
+  }, { rosterKey, statsKey, roster, legacy });
+  await page.reload();
+  await page.locator('#player-toggle').click();
+  const remove = page.getByRole('button', { name: 'Remove Rocket' });
+  const profile = page.locator(`[data-player="${rocket.id}"]`);
+  await remove.click();
+  await page.evaluate((key) => new Promise((held) => {
+    navigator.locks.request(key, () => new Promise((release) => {
+      window.releaseRosterLock = release;
+      held();
+    }));
+  }), statsKey);
+  try {
+    await remove.click();
+    await page.waitForFunction(async (key) => (await navigator.locks.query()).pending.some((lock) => lock.name === key), statsKey);
+    await page.getByRole('button', { name: 'Keep Rocket' }).click();
+  } finally {
+    await page.evaluate((key) => {
+      window.releaseRosterLock();
+      return navigator.locks.request(key, () => {});
+    }, statsKey);
+  }
+  const saved = () => page.evaluate((keys) => keys.map((key) => localStorage.getItem(key)), [rosterKey, statsKey]);
+  assert.deepEqual(await saved(), [roster, legacy], 'Keep cancels a queued removal of a player and their claimed history');
+  await profile.locator('.player-choice').waitFor();
+
+  await remove.click();
+  await remove.click();
+  await profile.waitFor({ state: 'detached' });
+  assert.equal((await saved())[1], null, 'confirming removal still erases the claimed history');
+}
+
 module.exports = async function checkStatsReset(browser, base, screenshots, rootHome) {
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
     const context = await browser.newContext({
@@ -32,6 +142,10 @@ module.exports = async function checkStatsReset(browser, base, screenshots, root
     try {
       const page = await context.newPage();
       const home = width === 1440 ? rootHome : `${base}/trainyobrain/`;
+      if (width === 1440) {
+        await checkOwnership(page, home);
+        await checkCancelledRemoval(page, home);
+      }
       await page.goto(`${home}?view=stats&audience=grownups`);
       await page.evaluate(({ statsKey, rosterKey, tigerKey, rocket, tiger, owl, legacy, category, first }) => {
         localStorage.setItem(rosterKey, JSON.stringify({ players: [rocket, tiger, owl], current: rocket.id }));

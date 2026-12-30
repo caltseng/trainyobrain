@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resetArcadeHistory } from '../src/arcade-stats.ts';
+import { resetArcadeHistory, updateArcadeStars } from '../src/arcade-stats.ts';
 import { defaultArcadeRounds } from '../src/arcade.ts';
 import { arrayProfileKey } from '../src/array-multiply.ts';
 import { playerSettings } from '../src/player-settings.ts';
@@ -27,6 +27,8 @@ import {
   removePlayer,
   renamePlayer,
   resetPlayerSession,
+  statsWriteStorage,
+  withPlayerRosterWrite,
 } from '../src/players.ts';
 
 const statsKey = 'trainyobrain.arcade-stats.v1';
@@ -480,6 +482,64 @@ test('a player removed in another tab cannot be saved to', () => {
   disk.setItem(playersKey, JSON.stringify({ players: other.players.filter(({ id }) => id !== ada.player.id), current: null }));
   assert.throws(() => playerStorage(disk).setItem(statsKey, 'lost'));
   assert.equal([...disk.stored.keys()].filter((key) => key.includes(ada.player.id)).length, 0);
+});
+
+test('destructive Stats operations reverify the selected scope after waiting for the lock', async () => {
+  const disk = fresh({ [statsKey]: '{"recent":[],"categories":{}}' });
+  const { player } = addPlayer('Rocket', true, disk);
+  let enterLock;
+  const locks = { request: (_name, _options, callback) => new Promise((resolve) => {
+    enterLock = () => resolve(Promise.resolve().then(callback));
+  }) };
+  const target = () => statsWriteStorage(player, disk);
+  const reset = resetArcadeHistory(target, locks);
+  disk.setItem(playersKey, '{invalid');
+  const before = [...disk.stored];
+  enterLock();
+  assert.match((await reset).warning, /ownership could not be verified/);
+  assert.deepEqual([...disk.stored], before);
+
+  const update = updateArcadeStars(target, undefined, locks);
+  disk.setItem(playersKey, JSON.stringify({ players: [{ ...player, existing: false }], current: player.id }));
+  const reassigned = [...disk.stored];
+  enterLock();
+  assert.match((await update).warning, /ownership could not be verified/);
+  assert.deepEqual([...disk.stored], reassigned);
+
+  disk.setItem(playersKey, JSON.stringify({ players: [player, { id: 'd'.repeat(32) }], current: player.id }));
+  assert.throws(target, /ownership could not be verified/, 'do not infer ownership from a partial roster');
+});
+
+test('profile actions do not discard a malformed legacy claim, but switching still works in this tab', () => {
+  const disk = fresh({ [statsKey]: 'claimed history' });
+  const { player: owner } = addPlayer('Rocket', true, disk);
+  const { player: other } = addPlayer('Tiger', false, disk);
+  const roster = JSON.stringify({ players: [{ ...owner, id: 'invalid' }, other], current: other.id });
+  disk.setItem(playersKey, roster);
+
+  assert.equal(choosePlayer(other.id, disk).ok, true);
+  assert.equal(currentPlayer().id, other.id);
+  assert.equal(addPlayer('Owl', false, disk).ok, false);
+  assert.equal(renamePlayer(other.id, 'New name', disk).ok, false);
+  assert.equal(removePlayer(other.id, disk).ok, false);
+  assert.equal(disk.getItem(playersKey), roster);
+  assert.equal(disk.getItem(statsKey), 'claimed history');
+  assert.throws(() => statsWriteStorage(null, disk), /ownership could not be verified/);
+});
+
+test('a roster claim queued ahead of reset owns the shared Stats keys before reset enters', async () => {
+  const disk = fresh({ [statsKey]: 'legacy history' });
+  const pending = new Map();
+  const locks = { request(name, _options, callback) {
+    const next = (pending.get(name) ?? Promise.resolve()).then(callback);
+    pending.set(name, next);
+    return next;
+  } };
+  const claim = withPlayerRosterWrite(() => addPlayer('Rocket', true, disk), locks);
+  const reset = resetArcadeHistory(() => statsWriteStorage(null, disk), locks);
+  assert.equal((await claim).player.existing, true);
+  assert.match((await reset).warning, /ownership could not be verified/);
+  assert.equal(disk.getItem(statsKey), 'legacy history');
 });
 
 test('another tab choosing a player does not redirect this tab', () => {
