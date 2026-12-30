@@ -75,6 +75,18 @@ async function checkOwnership(page, home) {
   }, [statsKey, legacy]);
   await page.reload();
   assert.equal(await page.locator('#stats-player-name').textContent(), 'Guest');
+  await setRoster(JSON.stringify({ players: [tiger], current: tiger.id }));
+  const changed = await snapshot();
+  const stale = page.getByRole('status').filter({ hasText: 'The saved player list changed.' });
+  await update.click();
+  await stale.waitFor();
+  assert.deepEqual(await snapshot(), changed, 'a valid roster change blocks retention even when Guest still owns the records');
+  page.once('dialog', (dialog) => dialog.accept());
+  await reset.click();
+  await stale.waitFor();
+  assert.deepEqual(await snapshot(), changed, 'a valid roster change also blocks a stale Guest reset');
+  await page.evaluate((key) => localStorage.removeItem(key), rosterKey);
+  await page.reload();
   page.once('dialog', (dialog) => dialog.accept());
   await reset.click();
   await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();

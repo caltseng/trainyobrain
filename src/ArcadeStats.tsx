@@ -420,7 +420,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
   }
   const player = playerForLocation({ playerId, detailId });
   const playerName = roster.warning ? 'Unverified player' : player?.name ?? 'Guest';
-  const canChangeStats = player !== undefined && !roster.warning;
+  const canChangeStats = player !== undefined && roster.snapshot !== undefined;
   const selectedPlayerId = player?.id ?? guestStatsId;
   const playerIds = roster.players.map(({ id }) => id);
   if (roster.guest) playerIds.push(guestStatsId);
@@ -553,7 +553,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
     if (!window.confirm(question)) return;
     setResetting(true);
     setSaveMessage('');
-    const result = await resetArcadeHistory(() => statsWriteStorage(player));
+    const result = await resetArcadeHistory(() => statsWriteStorage(player, undefined, roster.snapshot));
     if (!result.warning) {
       setReload((revision) => revision + 1);
       setGameChoice(undefined);
@@ -616,7 +616,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
     if (player === undefined || !canChangeStats || saving || resetting) return;
     setSaving(true);
     setSaveMessage('');
-    const target = () => statsWriteStorage(player);
+    const target = () => statsWriteStorage(player, undefined, roster.snapshot);
     let result = await updateArcadeStars(target, change);
     if (result.needsConfirmation && change && window.confirm('Remove this star? This run is older than the 10 most recent unstarred runs and will be deleted.')) {
       result = await updateArcadeStars(target, { ...change, allowDrop: true });

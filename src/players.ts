@@ -117,11 +117,10 @@ function readPlayer(value: unknown, index: number): Player | undefined {
 
 // Throws when the roster cannot be read; callers then leave it untouched.
 export function readRoster(storage: ReadStorage = localStorage): Roster {
-  return parseRoster(storage, false);
+  return parseRoster(storage.getItem(playersKey), false);
 }
 
-function parseRoster(storage: ReadStorage, verifyOwnership: boolean): Roster {
-  const raw = storage.getItem(playersKey);
+function parseRoster(raw: string | null, verifyOwnership: boolean): Roster {
   if (raw === null) return { players: [], current: null };
   const data: unknown = JSON.parse(raw);
   if (!isObject(data) || !Array.isArray(data.players)) throw new Error('Invalid players');
@@ -230,19 +229,25 @@ export const guestStatsId = 'guest';
 export const statsOwnershipWarning = 'Stats changes are unavailable because player ownership could not be verified.';
 export class StatsOwnershipError extends Error {}
 
-export function statsWriteStorage(player: Player | null, storage?: WriteStorage): WriteStorage {
+export function statsWriteStorage(player: Player | null, storage?: WriteStorage, expectedRoster?: string | null): WriteStorage {
   function verify() {
+    let disk: WriteStorage;
+    let raw: string | null;
     try {
-      const disk = storage ?? localStorage;
-      const { players } = parseRoster(disk, true);
+      disk = storage ?? localStorage;
+      raw = disk.getItem(playersKey);
+      const { players } = parseRoster(raw, true);
       const valid = player
         ? players.some(({ id, existing }) => id === player.id && existing === player.existing)
         : !players.some(({ existing }) => existing);
       if (!valid) throw new Error('Stats player or storage scope changed');
-      return disk;
     } catch (cause) {
       throw new StatsOwnershipError(statsOwnershipWarning, { cause });
     }
+    if (expectedRoster !== undefined && raw !== expectedRoster) {
+      throw new StatsOwnershipError('The saved player list changed. Reload Stats before changing saved records.');
+    }
+    return disk;
   }
   return scopedStorage(player, verify(), verify);
 }
@@ -250,12 +255,14 @@ export function statsWriteStorage(player: Player | null, storage?: WriteStorage)
 export function statsPlayers() {
   const active = currentPlayer();
   try {
-    const { players } = parseRoster(localStorage, true);
+    const snapshot = localStorage.getItem(playersKey);
+    const { players } = parseRoster(snapshot, true);
     return {
       active,
       players,
       guest: !players.some(({ existing }) => existing) && (!active || hasGuestData()),
       warning: '',
+      snapshot,
     };
   } catch {
     return { active, players: active ? [active] : [], guest: !active, warning: unreadable };
@@ -318,7 +325,7 @@ export function addPlayer(rawName: string, takeEarlier: boolean, storage?: Write
   let disk: WriteStorage;
   try {
     disk = storage ?? localStorage;
-    roster = parseRoster(disk, true);
+    roster = parseRoster(disk.getItem(playersKey), true);
   } catch {
     return { ok: false, warning: unreadable };
   }
@@ -359,7 +366,7 @@ export function changePlayerLook(id: string, look: number, storage?: WriteStorag
 function updatePlayer(id: string, change: Partial<Pick<Player, 'name' | 'grade' | 'look'>>, storage?: WriteStorage): Result {
   try {
     const disk = storage ?? localStorage;
-    const roster = parseRoster(disk, true);
+    const roster = parseRoster(disk.getItem(playersKey), true);
     const player = roster.players.find((candidate) => candidate.id === id);
     if (!player) return { ok: false, warning: 'That player is no longer here.' };
     const updated = { ...player, ...change };
@@ -385,7 +392,7 @@ export function choosePlayer(id: string, storage?: WriteStorage): Result {
   session = { player, warning: '' };
   rememberTab(player);
   try {
-    writeRoster({ ...parseRoster(disk, true), current: id }, disk);
+    writeRoster({ ...parseRoster(disk.getItem(playersKey), true), current: id }, disk);
     return { ok: true, player, warning: '' };
   } catch {
     // The switch still applies in this tab; only remembering it after a reload failed.
@@ -398,7 +405,7 @@ export function removePlayer(id: string, storage?: WriteStorage): Result {
   let disk: WriteStorage;
   try {
     disk = storage ?? localStorage;
-    roster = parseRoster(disk, true);
+    roster = parseRoster(disk.getItem(playersKey), true);
   } catch {
     return { ok: false, warning: unreadable };
   }
