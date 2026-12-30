@@ -289,7 +289,7 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
     if (removal.current) return;
     const request = new AbortController();
     removal.current = request;
-    const result = await withPlayerRosterWrite(() => removePlayer(target.id), undefined, request.signal);
+    const result = await withPlayerRosterWrite(() => removePlayer(target.id), undefined, request);
     if (removal.current !== request) return;
     removal.current = null;
     refresh();

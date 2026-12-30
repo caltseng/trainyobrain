@@ -95,6 +95,7 @@ async function checkOwnership(page, home) {
 }
 
 async function checkCancelledRemoval(page, home) {
+  await page.addInitScript(() => { AbortSignal.any = undefined; });
   const roster = JSON.stringify({ players: [rocket], current: rocket.id });
   await page.goto(home);
   await page.evaluate(({ rosterKey, statsKey, roster, legacy }) => {
@@ -122,9 +123,9 @@ async function checkCancelledRemoval(page, home) {
       return navigator.locks.request(key, () => {});
     }, statsKey);
   }
-  await profile.locator('.player-choice').waitFor();
   const saved = () => page.evaluate((keys) => keys.map((key) => localStorage.getItem(key)), [rosterKey, statsKey]);
   assert.deepEqual(await saved(), [roster, legacy], 'Keep cancels a queued removal of a player and their claimed history');
+  await profile.locator('.player-choice').waitFor();
 
   await remove.click();
   await remove.click();
