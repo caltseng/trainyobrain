@@ -37,7 +37,7 @@ export function timeCategory(prefs: Pick<Preferences, 'level' | 'mode'>, split: 
 export function readProfile(storage?: Pick<Storage, 'getItem'>) {
   try {
     const raw = (storage ?? playerStorage()).getItem(key);
-    if (!raw) return { preferences: initialPreferences, records: initialRecords, warning: '' };
+    if (raw === null) return { preferences: initialPreferences, records: initialRecords, warning: '' };
     const data: unknown = JSON.parse(raw);
     if (!isObject(data) || !isObject(data.preferences) || !isObject(data.records)) {
       throw new Error('Invalid saved profile');

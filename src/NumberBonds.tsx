@@ -19,9 +19,9 @@ import {
   type BondRound,
   type BondSettings,
 } from './number-bonds.ts';
-import { cannotSave } from './storage-warnings.ts';
+import { createPracticeProgress, mergeBestTimes } from './practice-progress.ts';
 import { mergeEditedSettings } from './player-settings.ts';
-import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, timeSince, type BestTimes } from './timing.ts';
+import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { bestLabel } from './players.ts';
 import { useGameSettings } from './use-game-settings.ts';
@@ -38,6 +38,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   const settings = arcade?.settings ?? initialSettings;
   const preferences = useGameSettings('bonds');
   const [profile, setProfile] = useState(() => ({ ...readBondProfile(), settings: settings ?? preferences.value }));
+  const [saveProgress] = useState(() => createPracticeProgress({}, mergeBestTimes, (update) => updateBondProfile(undefined, update)));
   const [draft, setDraft] = useState(profile.settings);
   const savedDraftBase = useRef(profile.settings);
   const [round, setRound] = useState(() => settings ? newRound(generateBonds(profile.settings).values) : null);
@@ -93,17 +94,9 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   }
 
   function persist(solved: BondRound, duration: number) {
-    const updateBest = (best: BestTimes) => recordBond(best, profile.settings, solved, duration);
-    // After a failed write, this tab's best times hold progress the save is missing.
-    const unsaved = profile.warning === cannotSave;
-    const result = updateBondProfile(undefined, (latest) => updateBest(unsaved ? profile.best : latest));
-    if (result.status === 'unreadable') {
-      // Keep playing from memory; never replace an unreadable save with these records.
-      setProfile({ ...profile, best: updateBest(profile.best), warning: result.warning });
-      return profile.best;
-    }
-    setProfile({ ...profile, best: result.profile.best, warning: result.status === 'saved' ? '' : cannotSave });
-    return unsaved ? profile.best : result.previous;
+    const { previous, records, warning } = saveProgress(profile.best, (best) => recordBond(best, profile.settings, solved, duration));
+    setProfile({ ...profile, best: records, warning });
+    return previous;
   }
 
   function pick(index: number) {
