@@ -725,8 +725,8 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
               </li>;
             })}
           </ul>
+          <button type="button" onClick={() => changeRetention()} disabled={saving || resetting}>Update saved history</button>
         </details>
-        <button type="button" onClick={() => changeRetention()} disabled={saving || resetting}>Update saved history</button>
       </section>}
       {saveMessage && <p role="status">{saveMessage}</p>}
       {!history ? <p role="status">{warning}</p> :

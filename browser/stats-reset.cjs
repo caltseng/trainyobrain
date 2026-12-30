@@ -138,15 +138,17 @@ module.exports = async function checkStatsReset(browser, base, screenshots, root
         await deepLink.close();
       }
       assert.equal(await saved(statsKey), legacy, 'Stats browsing only previews the migration');
+      const update = page.getByRole('button', { name: 'Update saved history' });
+      assert.equal(await update.isVisible(), false, 'history update requires opening the review');
+      await press(page.getByText('Review older runs before updating', { exact: true }));
       if (width === 1440) {
-        await page.getByText('Review older runs before updating', { exact: true }).click();
         const older = page.getByRole('list', { name: 'Older runs' });
         assert.equal(await older.getByRole('listitem').count(), 2);
         await older.getByRole('button', { name: 'Star run' }).first().click();
         await page.getByRole('region', { name: 'Saved history update' }).getByText(/permanently removes 1 run/).waitFor();
         assert.equal(JSON.parse(await saved(statsKey)).recent.length, 12, 'starring an older run does not remove any legacy run');
       }
-      await page.getByRole('button', { name: 'Update saved history' }).click();
+      await press(update);
       await page.getByRole('status').filter({ hasText: 'Updated saved history' }).waitFor();
       assert.equal(JSON.parse(await saved(statsKey)).recent.length, width === 1440 ? 11 : 10);
       await press(prev);
