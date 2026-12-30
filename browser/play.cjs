@@ -4149,7 +4149,7 @@ async function run() {
       return;
     }
     if (process.argv.includes('--guest-handoff-only')) {
-      await checkGuestHandoff(browser, home);
+      await checkGuestHandoff(browser, home, screenshots);
       console.log('Guest handoff checks passed.');
       return;
     }
