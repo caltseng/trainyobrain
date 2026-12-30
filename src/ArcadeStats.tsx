@@ -613,6 +613,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
 
   async function changeRetention(change?: { id: string; starred: boolean }) {
     if (player === undefined || saving || resetting) return;
+    const startedInReview = retentionReview.current?.contains(document.activeElement);
     setSaving(true);
     setSaveMessage('');
     const target = playerStorage(undefined, player);
@@ -633,19 +634,26 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
       }
       result = await updateArcadeStars(target, { ...change, reviewedIds: result.review.map(({ id }) => id) });
     }
-    if (result.review !== null) {
+    if (result.review !== null || !result.warning) {
+      const review = retentionReview.current;
+      if (review?.open) {
+        const restoreFocus = startedInReview && (document.activeElement === document.body || review.contains(document.activeElement));
+        review.open = false;
+        if (restoreFocus) {
+          requestAnimationFrame(() => (retentionReview.current?.querySelector('summary') ?? overview.current)?.focus());
+        }
+      }
       setReload((revision) => revision + 1);
+    }
+    if (result.review !== null) {
       if (change) {
         setSaveMessage('Saved history changed. No runs were removed. Try removing the star again.');
       } else {
-        if (retentionReview.current) retentionReview.current.open = false;
-        requestAnimationFrame(() => (retentionReview.current?.querySelector('summary') ?? overview.current)?.focus());
         setSaveMessage(result.review.length
           ? 'Saved history changed. No runs were removed. Reopen the review to see the refreshed list before updating again.'
           : 'Saved history changed. No runs were removed, and none need updating now.');
       }
     } else if (!result.warning) {
-      setReload((revision) => revision + 1);
       if (!change) setSaveMessage('Updated saved history. The 10 latest unstarred runs and all starred runs are kept.');
     }
     if (result.warning) setSaveMessage(result.warning);
@@ -718,7 +726,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
       {roster.warning && <p role="status">{roster.warning}</p>}
       {trimCount > 0 && <section className="stats-section stats-retention" aria-label="Saved history update">
         <p>Stats now show the 10 latest unstarred runs per player, plus all starred runs. Updating history permanently removes {runsLabel(trimCount)} outside that limit.</p>
-        <details ref={retentionReview}>
+        <details key={selectedPlayerId} ref={retentionReview}>
           <summary>Review older runs before updating</summary>
           <ul className="stats-history-cards" aria-label="Older runs">
             {pendingRuns.map((run) => {

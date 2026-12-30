@@ -145,29 +145,38 @@ module.exports = async function checkStatsReset(browser, base, screenshots, root
       if (width === 1440) {
         const older = page.getByRole('list', { name: 'Older runs' });
         assert.equal(await older.getByRole('listitem').count(), 2);
-        await older.getByRole('button', { name: 'Star run' }).first().click();
-        await page.getByRole('region', { name: 'Saved history update' }).getByText(/permanently removes 1 run/).waitFor();
-        assert.equal(JSON.parse(await saved(statsKey)).recent.length, 12, 'starring an older run does not remove any legacy run');
-        const migrated = JSON.parse(await saved(statsKey));
-        migrated.recent.unshift({ ...runs.at(-1), id: id(13), date: runs.at(-1).date + 86_400_000 });
-        migrated.categories[category].count += 1;
-        const beforeUpdate = JSON.stringify(migrated);
-        const other = await context.newPage();
-        try {
-          await other.goto(home);
-          await other.evaluate(({ key, value }) => navigator.locks.request(key,
-            () => localStorage.setItem(key, value)), { key: statsKey, value: beforeUpdate });
-        } finally {
-          await other.close();
+        async function saveInOtherTab(runNumber) {
+          const migrated = JSON.parse(await saved(statsKey));
+          migrated.recent.unshift({ ...runs.at(-1), id: id(runNumber), date: runs.at(-1).date + (runNumber - 12) * 86_400_000 });
+          migrated.categories[category].count += 1;
+          const value = JSON.stringify(migrated);
+          const other = await context.newPage();
+          try {
+            await other.goto(home);
+            await other.evaluate(({ key, value }) => navigator.locks.request(key,
+              () => localStorage.setItem(key, value)), { key: statsKey, value });
+          } finally {
+            await other.close();
+          }
+          await page.bringToFront();
+          return value;
         }
-        await page.bringToFront();
+        const beforeUpdate = await saveInOtherTab(13);
         await press(update);
         await page.getByRole('status').filter({ hasText: 'No runs were removed' }).waitFor();
         assert.equal(await saved(statsKey), beforeUpdate, 'stale update does not write to storage');
         assert.equal(await update.isVisible(), false, 'refreshed review must be reopened');
         await page.waitForFunction(() => document.activeElement === document.querySelector('.stats-retention summary'));
         await press(review);
-        assert.equal(await older.getByRole('listitem').count(), 2);
+        assert.equal(await older.getByRole('listitem').count(), 3);
+        const beforeStar = await saveInOtherTab(14);
+        await press(older.getByRole('button', { name: 'Star run' }).first());
+        await update.waitFor({ state: 'hidden' });
+        await page.waitForFunction(() => document.activeElement === document.querySelector('.stats-retention summary'));
+        assert.deepEqual(JSON.parse(await saved(statsKey)).recent, JSON.parse(beforeStar).recent,
+          'starring an older run does not remove any legacy run');
+        await press(review);
+        assert.equal(await older.getByRole('listitem').count(), 3);
       }
       await press(update);
       await page.getByRole('status').filter({ hasText: 'Updated saved history' }).waitFor();
