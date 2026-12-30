@@ -615,11 +615,29 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
     setSaving(true);
     setSaveMessage('');
     const target = playerStorage(undefined, player);
-    let result = await updateArcadeStars(target, change);
-    if (result.needsConfirmation && change && window.confirm('Remove this star? This run is older than the 10 most recent unstarred runs and will be deleted.')) {
-      result = await updateArcadeStars(target, { ...change, allowDrop: true });
+    let result = await updateArcadeStars(target, change ?? { reviewedIds: pendingRuns.map(({ id }) => id) });
+    if (change && result.review?.length) {
+      const runs = result.review.map((run) => {
+        const description = describeCategory(run.category);
+        const gameName = description ? gameCatalog[description.game].name : 'Arcade';
+        const number = numbers.get(run.id);
+        return `${gameName} run${number === undefined ? '' : ` #${number}`} from ${dateLabel.format(run.date)}`;
+      });
+      const removesChosenRun = result.review.some(({ id }) => id === change.id);
+      const question = removesChosenRun ? 'Remove this star and permanently delete this run?'
+        : 'Remove this star? This keeps the run you unstarred but permanently deletes an older run.';
+      if (!window.confirm(`${question}\n\n${runs.join('\n')}`)) {
+        setSaving(false);
+        return;
+      }
+      result = await updateArcadeStars(target, { ...change, reviewedIds: result.review.map(({ id }) => id) });
     }
-    if (!result.needsConfirmation && !result.warning) {
+    if (result.review !== null) {
+      setReload((revision) => revision + 1);
+      setSaveMessage(change ? 'Saved history changed. No runs were removed. Try removing the star again.'
+        : result.review.length ? 'Saved history changed. No runs were removed. Review the refreshed list before updating again.'
+          : 'Saved history changed. No runs were removed, and none need updating now.');
+    } else if (!result.warning) {
       setReload((revision) => revision + 1);
       if (!change) setSaveMessage('Updated saved history. The 10 latest unstarred runs and all starred runs are kept.');
     }

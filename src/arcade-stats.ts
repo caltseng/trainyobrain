@@ -449,7 +449,7 @@ function writeRetained(target: WriteStorage, runs: ArcadeRun[], starred: Readonl
 
 export async function updateArcadeStars(
   target: WriteStorage,
-  change?: { id: string; starred: boolean; allowDrop?: boolean },
+  update: { reviewedIds: readonly string[] } | { id: string; starred: boolean; reviewedIds?: readonly string[] },
   locks: Pick<LockManager, 'request'> | undefined = globalThis.navigator?.locks,
 ) {
   try {
@@ -458,25 +458,27 @@ export async function updateArcadeStars(
       const { runs, stars, incomplete } = readStats(target);
       if (incomplete) throw new Error('Cannot update incomplete arcade history');
       const starred = new Set(stars.map(({ id }) => id));
-      const pendingMigration = retainRuns(runs, starred).length < runs.length;
-      if (change) {
-        if (!runs.some(({ id }) => id === change.id)) throw new Error('This run is no longer saved');
-        if (change.starred) starred.add(change.id);
-        else starred.delete(change.id);
+      const before = new Set(retainRuns(runs, starred).map(({ id }) => id));
+      if ('id' in update) {
+        if (!runs.some(({ id }) => id === update.id)) {
+          if (update.reviewedIds) return { review: [], warning: '' };
+          throw new Error('This run is no longer saved');
+        }
+        if (update.starred) starred.add(update.id);
+        else starred.delete(update.id);
       }
-      const kept = retainRuns(runs, starred);
-      const dropped = change && !change.starred && !kept.some(({ id }) => id === change.id);
-      if (dropped && !change.allowDrop) {
-        return { needsConfirmation: true, warning: '' };
+      const retained = new Set(retainRuns(runs, starred).map(({ id }) => id));
+      // A star change must leave pre-existing migration candidates for the separate history review.
+      const dropped = runs.filter(({ id }) => !retained.has(id) && (!('id' in update) || before.has(id)));
+      const reviewed = new Set(update.reviewedIds);
+      if (reviewed.size !== dropped.length || dropped.some(({ id }) => !reviewed.has(id))) {
+        return { review: dropped, warning: '' };
       }
-      // A star action must not silently remove other legacy runs.
-      writeRetained(target, change && pendingMigration
-        ? dropped ? runs.filter(({ id }) => id !== change.id) : runs
-        : kept, starred);
-      return { needsConfirmation: false, warning: '' };
+      writeRetained(target, runs.filter(({ id }) => !reviewed.has(id)), starred);
+      return { review: null, warning: '' };
     });
   } catch {
-    return { needsConfirmation: false, warning: 'This browser could not update your saved arcade runs. Please try again.' };
+    return { review: null, warning: 'This browser could not update your saved arcade runs. Please try again.' };
   }
 }
 
