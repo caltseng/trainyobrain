@@ -2,7 +2,7 @@ import { validArcadeRounds } from './arcade.ts';
 import { levels, modes } from './board.ts';
 import { isKey, isObject } from './guards.ts';
 import { validBondSettings } from './number-bonds.ts';
-import { arcadeArchiveKey, arcadeStarsKey, fractionStatsKey, picturePickChoicesStatsKey, picturePickStatsKey, playerStorage } from './players.ts';
+import { arcadeArchiveKey, arcadeStarsKey, fractionStatsKey, picturePickChoicesArchiveKey, picturePickChoicesStarsKey, picturePickChoicesStatsKey, picturePickStatsKey, playerStorage } from './players.ts';
 import { isPicturePickChoices, picturePickArcadeCategory, picturePickCategory } from './picture-pick.ts';
 import { addendCounts, validQuicksumMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode } from './ten-frame.ts';
@@ -37,6 +37,13 @@ const arrayMultiplyEightChoicesStatsKey = 'trainyobrain.array-multiply-eight-cho
 const historyKeys = [arcadeStatsKey, wordMixStatsKey, missingNumberStatsKey, firstLetterStatsKey,
   arrayMultiplyStatsKey, arrayMultiplyExtraChoicesStatsKey, arrayMultiplyEightChoicesStatsKey, fractionStatsKey, picturePickStatsKey,
   picturePickChoicesStatsKey];
+const archiveKeys = [arcadeArchiveKey, picturePickChoicesArchiveKey] as const;
+const starKeys = [arcadeStarsKey, picturePickChoicesStarsKey] as const;
+
+function runListIndex(category: string) {
+  // Older readers reject an entire run list if any category in it is unknown.
+  return category.startsWith(`${picturePickCategory}:`) ? 1 : 0;
+}
 
 function historyKey(game: GameId, category: string) {
   if (game === 'wordmix') return wordMixStatsKey;
@@ -333,10 +340,10 @@ function readStats(target: ReadStorage) {
     categories: Object.assign({}, ...histories.map(({ categories }) => categories)),
     recent: uniqueRuns(histories.flatMap(({ recent }) => recent)),
   };
-  const stars = read(() => readRunList(target, arcadeStarsKey)) ?? [];
-  const archive = read(() => readRunList(target, arcadeArchiveKey));
-  const archived = visibleArchive(archive ?? [], history);
-  return { history, stars, archive, byKey, incomplete, runs: uniqueRuns([...stars, ...history.recent, ...archived]) };
+  const stars = starKeys.flatMap((key) => read(() => readRunList(target, key)) ?? []);
+  const archives = archiveKeys.map((key) => read(() => readRunList(target, key)));
+  const archived = visibleArchive(archives.flatMap((archive) => archive ?? []), history);
+  return { history, stars, archives, byKey, incomplete, runs: uniqueRuns([...stars, ...history.recent, ...archived]) };
 }
 
 export function loadArcadeHistory(storage?: ReadStorage) {
@@ -444,13 +451,14 @@ function writeRetained(target: WriteStorage, runs: ArcadeRun[], starred: Readonl
       overflow.push(...group.slice(legacyKeyLimit));
     }
   }
-  // Keep the old reader's archive format, but protect complete starred runs in a key it never edits.
-  if (overflow.length || target.getItem(arcadeArchiveKey) !== null) {
-    values.set(arcadeArchiveKey, JSON.stringify({ runs: overflow }));
-  }
   const stars = runs.filter(({ id }) => starred.has(id));
-  if (stars.length || target.getItem(arcadeStarsKey) !== null) {
-    values.set(arcadeStarsKey, JSON.stringify({ runs: stars }));
+  for (const [keys, list] of [[archiveKeys, overflow], [starKeys, stars]] as const) {
+    keys.forEach((key, index) => {
+      const runsForKey = list.filter(({ category }) => runListIndex(category) === index);
+      if (runsForKey.length || target.getItem(key) !== null) {
+        values.set(key, JSON.stringify({ runs: runsForKey }));
+      }
+    });
   }
   writeStats(target, values);
 }
@@ -497,10 +505,14 @@ export async function resetArcadeHistory(
     const target = storage ?? playerStorage();
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
       const values = new Map([[arcadeStatsKey, JSON.stringify({ categories: {}, recent: [] })]]);
-      for (const key of [...historyKeys.slice(1), arcadeArchiveKey, arcadeStarsKey]) {
+      for (const key of historyKeys.slice(1)) {
         if (target.getItem(key) !== null) {
-          values.set(key, key === arcadeArchiveKey || key === arcadeStarsKey
-            ? JSON.stringify({ runs: [] }) : JSON.stringify({ categories: {}, recent: [] }));
+          values.set(key, JSON.stringify({ categories: {}, recent: [] }));
+        }
+      }
+      for (const key of [...archiveKeys, ...starKeys]) {
+        if (target.getItem(key) !== null) {
+          values.set(key, JSON.stringify({ runs: [] }));
         }
       }
       writeStats(target, values);
@@ -523,7 +535,7 @@ export async function saveArcadeRun(
     if (!locks) throw new Error('Arcade storage locking is unavailable');
     const target = storage ?? playerStorage();
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
-      const { incomplete, runs, stars, archive, byKey } = readStats(target);
+      const { incomplete, runs, stars, archives, byKey } = readStats(target);
       if (runs.some(({ id }) => id === run.id)) return { best: false, warning: '' };
       if (incomplete) {
         const description = describeCategory(run.category);
@@ -543,11 +555,13 @@ export async function saveArcadeRun(
         const next = uniqueRuns([reviewMissing ? timedRun : run, ...recent]);
         const overflow = next.slice(legacyKeyLimit);
         const values = new Map([[key, JSON.stringify({ categories, recent: next.slice(0, legacyKeyLimit) })]]);
+        const archiveIndex = runListIndex(run.category);
+        const archive = archives[archiveIndex];
         const savedIds = new Set([...(archive ?? []), ...stars].map(({ id }) => id));
         const displaced = overflow.filter(({ id }) => !savedIds.has(id));
         if (!archive && displaced.some(({ id }) => id === run.id)) throw new Error('Cannot archive this older arcade run');
         if (archive && displaced.length) {
-          values.set(arcadeArchiveKey, JSON.stringify({ runs: [...archive, ...displaced] }));
+          values.set(archiveKeys[archiveIndex], JSON.stringify({ runs: [...archive, ...displaced] }));
         }
         writeStats(target, values);
         return { best: previous !== undefined && average < previous.bestAverage,

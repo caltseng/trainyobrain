@@ -4,7 +4,10 @@ import {
   arcadeStatsKey, bestSavedScore, dayParam, loadArcadeHistory, localDay, neighborDays, parseDayParam, recentRunLimit,
   recordedDays, recordedDayStreak, resetArcadeHistory, saveArcadeRun, savedRuns, summarizeArcadeRuns, updateArcadeStars, usualTime,
 } from '../src/arcade-stats.ts';
-import { arcadeArchiveKey, arcadeStarsKey, picturePickChoicesStatsKey, picturePickStatsKey } from '../src/players.ts';
+import {
+  arcadeArchiveKey, arcadeStarsKey, picturePickChoicesArchiveKey, picturePickChoicesStarsKey,
+  picturePickChoicesStatsKey, picturePickStatsKey,
+} from '../src/players.ts';
 import { suggestPractice } from '../src/practice-suggestion.ts';
 
 function storage() {
@@ -330,6 +333,40 @@ function legacyStorage() {
   disk.setItem(arcadeArchiveKey, JSON.stringify({ runs: runs.slice(30) }));
   return disk;
 }
+
+test('Picture Pick separates new stars and archive overflow from rollback-readable lists', async () => {
+  const disk = legacyStorage();
+  const hard = run(36, [1], 'picturepick');
+  const choices = Array.from({ length: 31 }, (_, i) => run(i + 37, [1], `picturepick:${i % 2 + 2}`));
+  await saveArcadeRun(hard, disk, immediateLock);
+  for (const choice of choices) await saveArcadeRun(choice, disk, immediateLock);
+  for (const { id } of [hard, ...choices.slice(0, 2)]) {
+    assert.equal((await updateArcadeStars(disk, { id, starred: true }, immediateLock)).warning, '');
+  }
+  assert.deepEqual(JSON.parse(disk.getItem(arcadeStarsKey)).runs, [hard]);
+  assert.deepEqual(JSON.parse(disk.getItem(arcadeArchiveKey)).runs.map(({ category }) => category),
+    Array(5).fill(quicksum));
+  assert.deepEqual(JSON.parse(disk.getItem(picturePickChoicesArchiveKey)).runs, choices.slice(0, 1));
+  assert.deepEqual(JSON.parse(disk.getItem(picturePickChoicesStarsKey)).runs, choices.slice(0, 2).reverse());
+  assert.deepEqual(loadArcadeHistory(disk).starred, new Set([hard.id, ...choices.slice(0, 2).map(({ id }) => id)]));
+  assert.equal((await resetArcadeHistory(disk, immediateLock)).warning, '');
+  assert.deepEqual(loadArcadeHistory(disk).history.recent, []);
+  for (const key of [picturePickChoicesArchiveKey, picturePickChoicesStarsKey]) {
+    assert.deepEqual(JSON.parse(disk.getItem(key)), { runs: [] });
+  }
+});
+
+test('partial Picture Pick saves archive displaced choice runs without touching the legacy archive', async () => {
+  const disk = legacyStorage();
+  disk.setItem('trainyobrain.wordmix-arcade.v1', 'corrupt');
+  const legacy = disk.getItem(arcadeArchiveKey);
+  const choices = Array.from({ length: 31 }, (_, i) => run(i + 36, [1], `picturepick:${i % 2 + 2}`));
+  for (const choice of choices) {
+    assert.match((await saveArcadeRun(choice, disk, immediateLock)).warning, /times were saved/);
+  }
+  assert.deepEqual(JSON.parse(disk.getItem(picturePickChoicesArchiveKey)).runs, choices.slice(0, 1));
+  assert.equal(disk.getItem(arcadeArchiveKey), legacy);
+});
 
 test('previews legacy trim without writing and migrates archive only after update', async () => {
   const disk = legacyStorage();

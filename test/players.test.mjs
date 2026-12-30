@@ -18,6 +18,8 @@ import {
   gameSettingsKey,
   hasEarlierData,
   loadPlayers,
+  picturePickChoicesArchiveKey,
+  picturePickChoicesStarsKey,
   playHistoryKey,
   playersKey,
   playerStorage,
@@ -399,9 +401,12 @@ test('removing a player erases only that player\'s data', (t) => {
   const disk = fresh({ [statsKey]: 'earlier', [gridKey]: 'earlier grid', [arcadeArchiveKey]: 'earlier archive' });
   const ada = addPlayer('Ada', true, disk);
   playerStorage(disk).setItem(playHistoryKey, 'ada history');
+  playerStorage(disk).setItem(picturePickChoicesStarsKey, 'ada stars');
   const bo = addPlayer('Bo', false, disk);
   playerStorage(disk).setItem(statsKey, 'bo');
   playerStorage(disk).setItem(arcadeArchiveKey, 'bo archive');
+  playerStorage(disk).setItem(picturePickChoicesArchiveKey, 'bo choices archive');
+  playerStorage(disk).setItem(picturePickChoicesStarsKey, 'bo stars');
   playerStorage(disk).setItem(playHistoryKey, 'bo history');
   const removals = t.mock.method(disk, 'removeItem');
   const removed = removePlayer(bo.player.id, disk);
@@ -414,11 +419,13 @@ test('removing a player erases only that player\'s data', (t) => {
   assert.equal(disk.getItem(statsKey), 'earlier');
   assert.equal(disk.getItem(arcadeArchiveKey), 'earlier archive');
   assert.equal(playerStorage(disk).getItem(playHistoryKey), 'ada history');
+  assert.equal(playerStorage(disk).getItem(picturePickChoicesStarsKey), 'ada stars');
   assert(![...disk.stored.keys()].some((key) => key.includes(bo.player.id)));
 
   removePlayer(ada.player.id, disk);
   assert.equal(disk.getItem(statsKey), null, 'the owner of the earlier times takes them along');
   assert.equal(disk.getItem(arcadeArchiveKey), null);
+  assert.equal(disk.getItem(picturePickChoicesStarsKey), null);
   assert.equal(disk.getItem(gridKey), null);
   assert(![...disk.stored.keys()].some((key) => key.includes(ada.player.id)));
   assert.deepEqual(readRoster(disk), { players: [], current: null });

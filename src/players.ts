@@ -17,6 +17,8 @@ export const fractionStatsKey = 'trainyobrain.fraction-sprint-arcade.v1';
 export const picturePickPlayHistoryKey = 'trainyobrain.picture-pick-play-history.v1';
 export const picturePickStatsKey = 'trainyobrain.picture-pick-arcade.v1';
 export const picturePickChoicesStatsKey = 'trainyobrain.picture-pick-choices-arcade.v1';
+export const picturePickChoicesArchiveKey = 'trainyobrain.picture-pick-choices-arcade-archive.v1';
+export const picturePickChoicesStarsKey = 'trainyobrain.picture-pick-choices-arcade-stars.v1';
 export const arcadeArchiveKey = 'trainyobrain.arcade-archive.v1';
 export const arcadeStarsKey = 'trainyobrain.arcade-stars.v1';
 const profileOnlyKeys = [mostPlayedFlightKey, animatedPreviewsFlightKey, preferredGameFilterKey, playHistoryKey, firstLetterPlayHistoryKey, arrayMultiplyPlayHistoryKey, fractionPlayHistoryKey, picturePickPlayHistoryKey] as const;
@@ -38,6 +40,8 @@ const dataKeys = [
   fractionStatsKey,
   picturePickStatsKey,
   picturePickChoicesStatsKey,
+  picturePickChoicesArchiveKey,
+  picturePickChoicesStarsKey,
   arcadeArchiveKey,
   arcadeStarsKey,
 ] as const;
