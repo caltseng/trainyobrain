@@ -284,7 +284,7 @@ export function statsPlayers() {
 
 export function statsPlayer(id: string | null, roster = statsPlayers()) {
   if (id === null) return roster.active;
-  if (id === guestStatsId) return roster.players.some(({ existing }) => existing) ? undefined : null;
+  if (id === guestStatsId) return roster.warning || roster.players.some(({ existing }) => existing) ? undefined : null;
   return roster.players.find((player) => player.id === id);
 }
 
