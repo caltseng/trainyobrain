@@ -5,7 +5,7 @@ import {
   neighborDays, parseDayParam, recordedDays, recordedDayStreak, resetArcadeHistory, savedRuns, summarizeArcadeRuns, updateArcadeStars, usualTime,
   type ArcadeRun, type GameId,
 } from './arcade-stats.ts';
-import { guestStatsId, playerStorage, statsPlayer, statsPlayers } from './players.ts';
+import { guestStatsId, playerStorage, statsOwnershipWarning, statsPlayer, statsPlayers, statsWriteStorage } from './players.ts';
 import { suggestPractice } from './practice-suggestion.ts';
 import { MyProgress } from './MyProgress.tsx';
 import { FirstTryChart } from './StatsProgress.tsx';
@@ -419,6 +419,8 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
     return requested === undefined && detailId === null ? roster.active : requested;
   }
   const player = playerForLocation({ playerId, detailId });
+  const playerName = roster.warning ? 'Unverified player' : player?.name ?? 'Guest';
+  const canChangeStats = player !== undefined && roster.snapshot !== undefined;
   const selectedPlayerId = player?.id ?? guestStatsId;
   const playerIds = roster.players.map(({ id }) => id);
   if (roster.guest) playerIds.push(guestStatsId);
@@ -544,7 +546,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
     requestAnimationFrame(() => (day !== null ? document.getElementById('stats-day-heading') : overview.current)?.focus());
   }
   async function resetStats() {
-    if (player === undefined) return;
+    if (player === undefined || !canChangeStats || resetting || saving) return;
     const name = player?.name;
     const question = name
       ? `Reset ${name}'s arcade stats? This permanently deletes ${name}'s finished runs, including starred runs, and arcade best times in this browser. Practice records, settings and other players' stats stay.`
@@ -552,7 +554,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
     if (!window.confirm(question)) return;
     setResetting(true);
     setSaveMessage('');
-    const result = await resetArcadeHistory(playerStorage(undefined, player));
+    const result = await resetArcadeHistory(() => statsWriteStorage(player, undefined, roster.snapshot));
     if (!result.warning) {
       setReload((revision) => revision + 1);
       setGameChoice(undefined);
@@ -612,11 +614,11 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
   }
 
   async function changeRetention(change?: { id: string; starred: boolean }) {
-    if (player === undefined || saving || resetting) return;
+    if (player === undefined || !canChangeStats || saving || resetting) return;
     const startedInReview = retentionReview.current?.contains(document.activeElement);
     setSaving(true);
     setSaveMessage('');
-    const target = playerStorage(undefined, player);
+    const target = () => statsWriteStorage(player, undefined, roster.snapshot);
     let result = await updateArcadeStars(target, change ?? { reviewedIds: pendingRuns.map(({ id }) => id) });
     if (change && result.review?.length) {
       const runs = result.review.map((run) => {
@@ -688,7 +690,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
           <p id="stats-player-label" className="stats-player-label">{!roster.warning && playerIds.length > 1 ? 'Change player' : 'Player'}</p>
           {!roster.warning && playerIds.length > 1 && <button type="button" aria-label="Previous player"
             className="stats-player-prev" disabled={resetting || saving} onClick={() => movePlayer(-1)}>←</button>}
-          <h3 id="stats-player-name" aria-live="polite">{player?.name ?? 'Guest'}</h3>
+          <h3 id="stats-player-name" aria-live="polite">{playerName}</h3>
           {!roster.warning && playerIds.length > 1 && <button type="button" aria-label="Next player"
             className="stats-player-next" disabled={resetting || saving} onClick={() => movePlayer(1)}>→</button>}
           {!roster.warning && playerIds.length === 1 && <p className="stats-player-help stats-note">Only one player available. Add a player from the lobby.</p>}
@@ -720,10 +722,10 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
         </button>)}
       </nav>
       {history && day !== null && <DayStats day={day} allRuns={scopedRuns} days={days} numbers={numbers}
-        playerName={player?.name ?? 'Guest'} grownups={grownups} incomplete={incomplete}
+        playerName={playerName} grownups={grownups} incomplete={incomplete}
         goToDay={goToDay} close={closeDay} openRun={openRun} />}
       {archiveWarning && <p role="status">{archiveWarning}</p>}
-      {roster.warning && <p role="status">{roster.warning}</p>}
+      {roster.warning && <p role="status">{roster.warning} {statsOwnershipWarning}</p>}
       {trimCount > 0 && <section className="stats-section stats-retention" aria-label="Saved history update">
         <p>Stats now show the 10 latest unstarred runs per player, plus all starred runs. Updating history permanently removes {runsLabel(trimCount)} outside that limit.</p>
         <details key={selectedPlayerId} ref={retentionReview}>
@@ -735,12 +737,12 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
                 <strong>{description && gameCatalog[description.game].name}</strong>
                 <p className="stats-note"><time dateTime={new Date(run.date).toISOString()}>{dateLabel.format(run.date)}</time></p>
                 <button type="button" onClick={(event) => openRun(run, event.currentTarget)}>View run</button>{' '}
-                <button type="button" disabled={saving || resetting}
+                <button type="button" disabled={!canChangeStats || saving || resetting}
                   onClick={() => changeRetention({ id: run.id, starred: true })}>Star run</button>
               </li>;
             })}
           </ul>
-          <button type="button" onClick={() => changeRetention()} disabled={saving || resetting}>Update saved history</button>
+          <button type="button" onClick={() => changeRetention()} disabled={!canChangeStats || saving || resetting}>Update saved history</button>
         </details>
       </section>}
       {saveMessage && <p role="status">{saveMessage}</p>}
@@ -809,19 +811,19 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
             </> : <p className="stats-note">No saved runs yet.</p>}
           </> : <MyProgress key={`${selectedPlayerId}:${game}:${reload}`} runs={scopedRuns} allGames={game === 'all'} numbers={numbers}
             initialRunId={finishId} playerId={selectedPlayerId} chooseRun={setFinishId} openRun={openRun} openDay={openDay} />)}
-          {tab === 'History' && <RunHistory key={selectedPlayerId} runs={scopedRuns} numbers={numbers} starred={starred} busy={saving || resetting}
+          {tab === 'History' && <RunHistory key={selectedPlayerId} runs={scopedRuns} numbers={numbers} starred={starred} busy={!canChangeStats || saving || resetting}
             toggleStar={(run) => changeRetention({ id: run.id, starred: !starred.has(run.id) })} openRun={openRun} openDay={openDay} />}
         </div>}
       {grownups &&
       <footer className="stats-footer">
-        <button type="button" onClick={resetStats} disabled={resetting || saving || (!archiveWarning && !allRuns.length)}>
+        <button type="button" onClick={resetStats} disabled={!canChangeStats || resetting || saving || (!archiveWarning && !allRuns.length)}>
           {resetting ? 'Resetting stats...' : 'Reset stats'}
         </button>
       </footer>}
     </section>
     {detailId !== null && <StatsDialog back={back}>{detail && detailNumber !== undefined
       ? <RunDetail key={`${selectedPlayerId}:${detail.id}`} run={detail} number={detailNumber}
-        playerName={player?.name ?? 'Guest'} playerId={selectedPlayerId} grownups={grownups} back={back} />
+        playerName={playerName} playerId={selectedPlayerId} grownups={grownups} back={back} />
       : <section className="stats-page stats-section">
         <h2 id="stats-run-heading" tabIndex={-1}>More Stats</h2>
         <p role="status">{warning || 'This run is no longer available for this player.'}</p>

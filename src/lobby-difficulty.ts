@@ -4,10 +4,11 @@ import { levels } from './board.ts';
 import { fractionLevels } from './fraction-sprint.ts';
 import { bondMaximumPresets } from './number-bonds.ts';
 import type { GameSettings } from './player-settings.ts';
+import { picturePickChoiceCounts } from './picture-pick.ts';
 import { defaultQuicksumSettings } from './quicksum.ts';
 import { defaultWordMixMaximum, maxWordLength, minWordLength } from './wordmix.ts';
 
-export type DifficultySettings = Omit<GameSettings, 'missing' | 'firstletter' | 'picturepick'>;
+export type DifficultySettings = Omit<GameSettings, 'missing' | 'firstletter'>;
 export const difficultyLabels = ['Easy', 'Medium', 'Hard'] as const;
 export const difficultyPresets = {
   grid: ['easy', 'medium', 'hard'] as const,
@@ -15,6 +16,7 @@ export const difficultyPresets = {
   bonds: bondMaximumPresets.map((maximum, index) => ({ tiles: 5 + index, maximum })),
   quicksum: [{ addends: 2, maximum: 5 }, defaultQuicksumSettings, { addends: 4, maximum: 20 }],
   wordmix: [minWordLength, defaultWordMixMaximum, maxWordLength],
+  picturepick: picturePickChoiceCounts,
   fraction: ['easy', 'medium', 'hard'] as const,
   multiply: arrayMaximumPresets.map((maximum, index) => ({ maximum, choiceCount: arrayChoicePresets[index] })),
 };
@@ -56,6 +58,9 @@ export function lobbyDifficulty(
     case 'wordmix':
       return choices(settings.wordmix, difficultyPresets.wordmix,
         (value) => `Up to ${value} letters`, (value) => saveGame(game, () => value));
+    case 'picturepick':
+      return choices(settings.picturepick, difficultyPresets.picturepick,
+        (value) => `${value} word choices`, (value) => saveGame(game, () => value));
     case 'fraction':
       return choices(settings.fraction, difficultyPresets.fraction,
         (level) => fractionLevels[level].hint, (level) => saveGame(game, () => level));

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resetArcadeHistory } from '../src/arcade-stats.ts';
+import { resetArcadeHistory, updateArcadeStars } from '../src/arcade-stats.ts';
 import { defaultArcadeRounds } from '../src/arcade.ts';
 import { arrayProfileKey } from '../src/array-multiply.ts';
 import { playerSettings } from '../src/player-settings.ts';
@@ -18,6 +18,8 @@ import {
   gameSettingsKey,
   hasEarlierData,
   loadPlayers,
+  picturePickChoicesArchiveKey,
+  picturePickChoicesStarsKey,
   playHistoryKey,
   playersKey,
   playerStorage,
@@ -25,6 +27,8 @@ import {
   removePlayer,
   renamePlayer,
   resetPlayerSession,
+  statsWriteStorage,
+  withPlayerRosterWrite,
 } from '../src/players.ts';
 
 const statsKey = 'trainyobrain.arcade-stats.v1';
@@ -212,6 +216,23 @@ test('Array Multiply keeps the saved numeric maximum and scopes choice counts to
   assert.deepEqual(playerSettings(disk).read().game('multiply').value, { maximum: 12, choiceCount: 5 });
 });
 
+test('Picture Pick preserves legacy settings, stays rollback-readable, and saves difficulty per player', () => {
+  const disk = fresh({ [gameSettingsKey]: JSON.stringify({ rounds: {}, games: { picturepick: null, wordmix: 6 } }) });
+  const guest = playerSettings(disk);
+  assert.equal(guest.read().game('picturepick').value, 4);
+  assert.equal(guest.saveGame('picturepick', () => 2), '');
+  const saved = JSON.parse(disk.getItem(gameSettingsKey));
+  assert.deepEqual(saved.games, { picturepick: null, picturePickChoices: 2, wordmix: 6 });
+  assert.equal(guest.saveGame('picturepick', () => 5), cannotSave);
+  assert.equal(guest.read().game('wordmix').value, 6);
+  const ada = addPlayer('Ada', true, disk).player;
+  addPlayer('Bo', false, disk);
+  assert.equal(playerSettings(disk).read().game('picturepick').value, 4);
+  assert.equal(playerSettings(disk).saveGame('picturepick', () => 3), '');
+  choosePlayer(ada.id, disk);
+  assert.equal(playerSettings(disk).read().game('picturepick').value, 2);
+});
+
 test('Array Multiply plays saved 4-choice settings with 5 and keeps 8 choices readable by older builds', () => {
   const disk = fresh({ [gameSettingsKey]: JSON.stringify({ rounds: {}, games: { multiply: 9, multiplyChoices: 4 } }) });
   const guest = playerSettings(disk);
@@ -382,9 +403,12 @@ test('removing a player erases only that player\'s data', (t) => {
   const disk = fresh({ [statsKey]: 'earlier', [gridKey]: 'earlier grid', [arcadeArchiveKey]: 'earlier archive' });
   const ada = addPlayer('Ada', true, disk);
   playerStorage(disk).setItem(playHistoryKey, 'ada history');
+  playerStorage(disk).setItem(picturePickChoicesStarsKey, 'ada stars');
   const bo = addPlayer('Bo', false, disk);
   playerStorage(disk).setItem(statsKey, 'bo');
   playerStorage(disk).setItem(arcadeArchiveKey, 'bo archive');
+  playerStorage(disk).setItem(picturePickChoicesArchiveKey, 'bo choices archive');
+  playerStorage(disk).setItem(picturePickChoicesStarsKey, 'bo stars');
   playerStorage(disk).setItem(playHistoryKey, 'bo history');
   const removals = t.mock.method(disk, 'removeItem');
   const removed = removePlayer(bo.player.id, disk);
@@ -397,11 +421,13 @@ test('removing a player erases only that player\'s data', (t) => {
   assert.equal(disk.getItem(statsKey), 'earlier');
   assert.equal(disk.getItem(arcadeArchiveKey), 'earlier archive');
   assert.equal(playerStorage(disk).getItem(playHistoryKey), 'ada history');
+  assert.equal(playerStorage(disk).getItem(picturePickChoicesStarsKey), 'ada stars');
   assert(![...disk.stored.keys()].some((key) => key.includes(bo.player.id)));
 
   removePlayer(ada.player.id, disk);
   assert.equal(disk.getItem(statsKey), null, 'the owner of the earlier times takes them along');
   assert.equal(disk.getItem(arcadeArchiveKey), null);
+  assert.equal(disk.getItem(picturePickChoicesStarsKey), null);
   assert.equal(disk.getItem(gridKey), null);
   assert(![...disk.stored.keys()].some((key) => key.includes(ada.player.id)));
   assert.deepEqual(readRoster(disk), { players: [], current: null });
@@ -456,6 +482,64 @@ test('a player removed in another tab cannot be saved to', () => {
   disk.setItem(playersKey, JSON.stringify({ players: other.players.filter(({ id }) => id !== ada.player.id), current: null }));
   assert.throws(() => playerStorage(disk).setItem(statsKey, 'lost'));
   assert.equal([...disk.stored.keys()].filter((key) => key.includes(ada.player.id)).length, 0);
+});
+
+test('destructive Stats operations reverify the selected scope after waiting for the lock', async () => {
+  const disk = fresh({ [statsKey]: '{"recent":[],"categories":{}}' });
+  const { player } = addPlayer('Rocket', true, disk);
+  let enterLock;
+  const locks = { request: (_name, _options, callback) => new Promise((resolve) => {
+    enterLock = () => resolve(Promise.resolve().then(callback));
+  }) };
+  const target = () => statsWriteStorage(player, disk);
+  const reset = resetArcadeHistory(target, locks);
+  disk.setItem(playersKey, '{invalid');
+  const before = [...disk.stored];
+  enterLock();
+  assert.match((await reset).warning, /ownership could not be verified/);
+  assert.deepEqual([...disk.stored], before);
+
+  const update = updateArcadeStars(target, { reviewedIds: [] }, locks);
+  disk.setItem(playersKey, JSON.stringify({ players: [{ ...player, existing: false }], current: player.id }));
+  const reassigned = [...disk.stored];
+  enterLock();
+  assert.match((await update).warning, /ownership could not be verified/);
+  assert.deepEqual([...disk.stored], reassigned);
+
+  disk.setItem(playersKey, JSON.stringify({ players: [player, { id: 'd'.repeat(32) }], current: player.id }));
+  assert.throws(target, /ownership could not be verified/, 'do not infer ownership from a partial roster');
+});
+
+test('profile actions do not discard a malformed legacy claim, but switching still works in this tab', () => {
+  const disk = fresh({ [statsKey]: 'claimed history' });
+  const { player: owner } = addPlayer('Rocket', true, disk);
+  const { player: other } = addPlayer('Tiger', false, disk);
+  const roster = JSON.stringify({ players: [{ ...owner, id: 'invalid' }, other], current: other.id });
+  disk.setItem(playersKey, roster);
+
+  assert.equal(choosePlayer(other.id, disk).ok, true);
+  assert.equal(currentPlayer().id, other.id);
+  assert.equal(addPlayer('Owl', false, disk).ok, false);
+  assert.equal(renamePlayer(other.id, 'New name', disk).ok, false);
+  assert.equal(removePlayer(other.id, disk).ok, false);
+  assert.equal(disk.getItem(playersKey), roster);
+  assert.equal(disk.getItem(statsKey), 'claimed history');
+  assert.throws(() => statsWriteStorage(null, disk), /ownership could not be verified/);
+});
+
+test('a roster claim queued ahead of reset owns the shared Stats keys before reset enters', async () => {
+  const disk = fresh({ [statsKey]: 'legacy history' });
+  const pending = new Map();
+  const locks = { request(name, _options, callback) {
+    const next = (pending.get(name) ?? Promise.resolve()).then(callback);
+    pending.set(name, next);
+    return next;
+  } };
+  const claim = withPlayerRosterWrite(() => addPlayer('Rocket', true, disk), locks);
+  const reset = resetArcadeHistory(() => statsWriteStorage(null, disk), locks);
+  assert.equal((await claim).player.existing, true);
+  assert.match((await reset).warning, /ownership could not be verified/);
+  assert.equal(disk.getItem(statsKey), 'legacy history');
 });
 
 test('another tab choosing a player does not redirect this tab', () => {
