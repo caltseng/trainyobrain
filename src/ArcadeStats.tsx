@@ -425,6 +425,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
   const playerIds = roster.players.map(({ id }) => id);
   if (roster.guest) playerIds.push(guestStatsId);
   const [reload, setReload] = useState(0);
+  const retentionReview = useRef<HTMLDetailsElement>(null);
   const loaded = useMemo(() => player === undefined
     ? { history: null, archived: [], starred: new Set<string>(), pendingRuns: [], trimCount: 0, incomplete: false, archiveWarning: '', warning: 'This player is no longer available.' }
     : loadArcadeHistory(playerStorage(undefined, player)), [player, reload]);
@@ -614,15 +615,47 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
 
   async function changeRetention(change?: { id: string; starred: boolean }) {
     if (player === undefined || !canChangeStats || saving || resetting) return;
+    const startedInReview = retentionReview.current?.contains(document.activeElement);
     setSaving(true);
     setSaveMessage('');
     const target = () => statsWriteStorage(player, undefined, roster.snapshot);
-    let result = await updateArcadeStars(target, change);
-    if (result.needsConfirmation && change && window.confirm('Remove this star? This run is older than the 10 most recent unstarred runs and will be deleted.')) {
-      result = await updateArcadeStars(target, { ...change, allowDrop: true });
+    let result = await updateArcadeStars(target, change ?? { reviewedIds: pendingRuns.map(({ id }) => id) });
+    if (change && result.review?.length) {
+      const runs = result.review.map((run) => {
+        const description = describeCategory(run.category);
+        const gameName = description ? gameCatalog[description.game].name : 'Arcade';
+        const number = numbers.get(run.id);
+        return `${gameName} run${number === undefined ? '' : ` #${number}`} from ${dateLabel.format(run.date)}`;
+      });
+      const removesChosenRun = result.review.some(({ id }) => id === change.id);
+      const question = removesChosenRun ? 'Remove this star and permanently delete this run?'
+        : 'Remove this star? This keeps the run you unstarred but permanently deletes an older run.';
+      if (!window.confirm(`${question}\n\n${runs.join('\n')}`)) {
+        setSaving(false);
+        return;
+      }
+      result = await updateArcadeStars(target, { ...change, reviewedIds: result.review.map(({ id }) => id) });
     }
-    if (!result.needsConfirmation && !result.warning) {
+    if (result.review !== null || !result.warning) {
+      const review = retentionReview.current;
+      if (review?.open) {
+        const restoreFocus = startedInReview && (document.activeElement === document.body || review.contains(document.activeElement));
+        review.open = false;
+        if (restoreFocus) {
+          requestAnimationFrame(() => (retentionReview.current?.querySelector('summary') ?? overview.current)?.focus());
+        }
+      }
       setReload((revision) => revision + 1);
+    }
+    if (result.review !== null) {
+      if (change) {
+        setSaveMessage('Saved history changed. No runs were removed. Try removing the star again.');
+      } else {
+        setSaveMessage(result.review.length
+          ? 'Saved history changed. No runs were removed. Reopen the review to see the refreshed list before updating again.'
+          : 'Saved history changed. No runs were removed, and none need updating now.');
+      }
+    } else if (!result.warning) {
       if (!change) setSaveMessage('Updated saved history. The 10 latest unstarred runs and all starred runs are kept.');
     }
     if (result.warning) setSaveMessage(result.warning);
@@ -695,7 +728,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
       {roster.warning && <p role="status">{roster.warning} {statsOwnershipWarning}</p>}
       {trimCount > 0 && <section className="stats-section stats-retention" aria-label="Saved history update">
         <p>Stats now show the 10 latest unstarred runs per player, plus all starred runs. Updating history permanently removes {runsLabel(trimCount)} outside that limit.</p>
-        <details>
+        <details key={selectedPlayerId} ref={retentionReview}>
           <summary>Review older runs before updating</summary>
           <ul className="stats-history-cards" aria-label="Older runs">
             {pendingRuns.map((run) => {
@@ -709,8 +742,8 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
               </li>;
             })}
           </ul>
+          <button type="button" onClick={() => changeRetention()} disabled={!canChangeStats || saving || resetting}>Update saved history</button>
         </details>
-        <button type="button" onClick={() => changeRetention()} disabled={!canChangeStats || saving || resetting}>Update saved history</button>
       </section>}
       {saveMessage && <p role="status">{saveMessage}</p>}
       {!history ? <p role="status">{warning}</p> :
