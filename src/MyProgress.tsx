@@ -24,6 +24,10 @@ export function MyProgress({ runs, allGames, numbers, selected, playerId, choose
   const previousAccuracy = previous.recorded ? previous.firstTry / previous.recorded : undefined;
   const accuracy = firstTries ? countFirstTries(firstTries) / firstTries.length : undefined;
   const answerPreview = selected.answers?.slice(0, 2);
+  const questionCount = selected.times.length;
+  const reviewAction = answerPreview
+    ? `See all ${questionCount} ${questionCount === 1 ? 'answer' : 'answers'}` : 'See this game';
+  const runContext = `${description ? `${gameCatalog[description.game].name} ` : ''}run #${selectedNumber}`;
 
   return <div className="progress-content" data-game={description?.game}>
     <ProgressMetrics runs={runs} allGames={allGames} selected={selected} />
@@ -83,10 +87,8 @@ export function MyProgress({ runs, allGames, numbers, selected, playerId, choose
             </div>)}
           </li>)}
         </ol> : <p className="stats-note">Answer details were not saved for this game.</p>}
-        <button type="button" className="progress-text-button" aria-label={`Review run #${selectedNumber}`}
-          onClick={(event) => openRun(selected, event.currentTarget)}>
-          {answerPreview ? `See all ${selected.times.length} ${selected.times.length === 1 ? 'answer' : 'answers'}` : 'See this game'}
-        </button>
+        <button type="button" className="progress-text-button" aria-label={`${reviewAction}, ${runContext}`}
+          onClick={(event) => openRun(selected, event.currentTarget)}>{reviewAction}</button>
       </section>
       <section className="card progress-recent" aria-labelledby="progress-recent-heading">
         <h3 id="progress-recent-heading">Recent play</h3>

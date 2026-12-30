@@ -222,7 +222,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots, root
       assert.equal(await recent.getByRole('listitem').count(), 10);
       await search.fill('Ten Frame');
       assert.equal(await recent.getByRole('listitem').count(), 1);
-      const opener = recent.getByRole('button', { name: 'View Ten Frame run #1' });
+      const opener = recent.getByRole('button', { name: 'View run, Ten Frame run #1', exact: true });
       await press(opener);
       const modal = page.getByRole('dialog', { name: 'More Stats: Run #1' });
       await modal.waitFor();
@@ -231,7 +231,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots, root
       const detailUrl = page.url();
       await page.goBack();
       await modal.waitFor({ state: 'hidden' });
-      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'View Ten Frame run #1');
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'View run, Ten Frame run #1');
       assert.equal(await search.inputValue(), 'Ten Frame');
       await page.goForward();
       await modal.waitFor();
