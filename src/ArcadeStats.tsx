@@ -423,6 +423,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
   const playerIds = roster.players.map(({ id }) => id);
   if (roster.guest) playerIds.push(guestStatsId);
   const [reload, setReload] = useState(0);
+  const retentionReview = useRef<HTMLDetailsElement>(null);
   const loaded = useMemo(() => player === undefined
     ? { history: null, archived: [], starred: new Set<string>(), pendingRuns: [], trimCount: 0, incomplete: false, archiveWarning: '', warning: 'This player is no longer available.' }
     : loadArcadeHistory(playerStorage(undefined, player)), [player, reload]);
@@ -634,9 +635,15 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
     }
     if (result.review !== null) {
       setReload((revision) => revision + 1);
-      setSaveMessage(change ? 'Saved history changed. No runs were removed. Try removing the star again.'
-        : result.review.length ? 'Saved history changed. No runs were removed. Review the refreshed list before updating again.'
+      if (change) {
+        setSaveMessage('Saved history changed. No runs were removed. Try removing the star again.');
+      } else {
+        if (retentionReview.current) retentionReview.current.open = false;
+        requestAnimationFrame(() => (retentionReview.current?.querySelector('summary') ?? overview.current)?.focus());
+        setSaveMessage(result.review.length
+          ? 'Saved history changed. No runs were removed. Reopen the review to see the refreshed list before updating again.'
           : 'Saved history changed. No runs were removed, and none need updating now.');
+      }
     } else if (!result.warning) {
       setReload((revision) => revision + 1);
       if (!change) setSaveMessage('Updated saved history. The 10 latest unstarred runs and all starred runs are kept.');
@@ -711,7 +718,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
       {roster.warning && <p role="status">{roster.warning}</p>}
       {trimCount > 0 && <section className="stats-section stats-retention" aria-label="Saved history update">
         <p>Stats now show the 10 latest unstarred runs per player, plus all starred runs. Updating history permanently removes {runsLabel(trimCount)} outside that limit.</p>
-        <details>
+        <details ref={retentionReview}>
           <summary>Review older runs before updating</summary>
           <ul className="stats-history-cards" aria-label="Older runs">
             {pendingRuns.map((run) => {
