@@ -94,6 +94,44 @@ async function checkOwnership(page, home) {
   await page.evaluate(() => localStorage.clear());
 }
 
+async function checkCancelledRemoval(page, home) {
+  const roster = JSON.stringify({ players: [rocket], current: rocket.id });
+  await page.goto(home);
+  await page.evaluate(({ rosterKey, statsKey, roster, legacy }) => {
+    localStorage.setItem(rosterKey, roster);
+    localStorage.setItem(statsKey, legacy);
+  }, { rosterKey, statsKey, roster, legacy });
+  await page.reload();
+  await page.locator('#player-toggle').click();
+  const remove = page.getByRole('button', { name: 'Remove Rocket' });
+  const profile = page.locator(`[data-player="${rocket.id}"]`);
+  await remove.click();
+  await page.evaluate((key) => new Promise((held) => {
+    navigator.locks.request(key, () => new Promise((release) => {
+      window.releaseRosterLock = release;
+      held();
+    }));
+  }), statsKey);
+  try {
+    await remove.click();
+    await page.waitForFunction(async (key) => (await navigator.locks.query()).pending.some((lock) => lock.name === key), statsKey);
+    await page.getByRole('button', { name: 'Keep Rocket' }).click();
+  } finally {
+    await page.evaluate((key) => {
+      window.releaseRosterLock();
+      return navigator.locks.request(key, () => {});
+    }, statsKey);
+  }
+  await profile.locator('.player-choice').waitFor();
+  const saved = () => page.evaluate((keys) => keys.map((key) => localStorage.getItem(key)), [rosterKey, statsKey]);
+  assert.deepEqual(await saved(), [roster, legacy], 'Keep cancels a queued removal of a player and their claimed history');
+
+  await remove.click();
+  await remove.click();
+  await profile.waitFor({ state: 'detached' });
+  assert.equal((await saved())[1], null, 'confirming removal still erases the claimed history');
+}
+
 module.exports = async function checkStatsReset(browser, base, screenshots, rootHome) {
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
     const context = await browser.newContext({
@@ -103,7 +141,10 @@ module.exports = async function checkStatsReset(browser, base, screenshots, root
     try {
       const page = await context.newPage();
       const home = width === 1440 ? rootHome : `${base}/trainyobrain/`;
-      if (width === 1440) await checkOwnership(page, home);
+      if (width === 1440) {
+        await checkOwnership(page, home);
+        await checkCancelledRemoval(page, home);
+      }
       await page.goto(`${home}?view=stats&audience=grownups`);
       await page.evaluate(({ statsKey, rosterKey, tigerKey, rocket, tiger, owl, legacy, category, first }) => {
         localStorage.setItem(rosterKey, JSON.stringify({ players: [rocket, tiger, owl], current: rocket.id }));

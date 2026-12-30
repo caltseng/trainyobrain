@@ -82,11 +82,13 @@ const unsaved = 'This browser could not save players.';
 
 // Serialize browser roster changes with arcade history writes, including claims and removals.
 export async function withPlayerRosterWrite(
-  write: () => Result, locks: Pick<LockManager, 'request'> | undefined = globalThis.navigator?.locks,
+  write: () => Result, locks: Pick<LockManager, 'request'> | undefined = globalThis.navigator?.locks, cancel?: AbortSignal,
 ): Promise<Result> {
   try {
+    cancel?.throwIfAborted();
     if (!locks) return write();
-    return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, write);
+    const timeout = AbortSignal.timeout(2000);
+    return await locks.request(arcadeStatsKey, { signal: cancel ? AbortSignal.any([timeout, cancel]) : timeout }, write);
   } catch {
     return { ok: false, warning: 'This browser could not save players right now. Please try again.' };
   }
