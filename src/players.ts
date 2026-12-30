@@ -222,7 +222,8 @@ export function statsPlayers() {
 
 export function statsPlayer(id: string | null, roster = statsPlayers()) {
   if (id === null) return roster.active;
-  return id === guestStatsId && roster.guest ? null : roster.players.find((player) => player.id === id);
+  if (id === guestStatsId) return roster.players.some(({ existing }) => existing) ? undefined : null;
+  return roster.players.find((player) => player.id === id);
 }
 
 // For tests: forget this tab's player, as a fresh page load would, with an optional sessionStorage.

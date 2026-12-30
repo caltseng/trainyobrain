@@ -32,7 +32,7 @@ import type { PracticeSuggestion } from './practice-suggestion.ts';
 import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, secondsLabel } from './timing.ts';
 import { PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
-import { currentPlayer, newId, playerStorage } from './players.ts';
+import { currentPlayer, guestStatsId, newId, playerStorage } from './players.ts';
 
 const games = {
   grid: { tiles: ['7', '2', '5', '3', '8', '1', '9', '4', '6'], hint: 'Find 10s to lock in' },
@@ -167,7 +167,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   const [saveWarning, setSaveWarning] = useState('');
   const [playerMessage, setPlayerMessage] = useState('');
   const [completed, setCompleted] = useState<number | null>(null);
-  const [result, setResult] = useState<{ id: string; average: number; best: boolean; warning: string } | null>(null);
+  const [result, setResult] = useState<{ id: string; playerId: string; average: number; best: boolean; warning: string } | null>(null);
   const run = useRef<{
     category: string;
     times: number[];
@@ -285,7 +285,8 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
       ]).then(([saved, warning]) => {
         document.removeEventListener('click', deferLink);
         window.removeEventListener('beforeunload', warnBeforeLeaving);
-        setResult({ id, average, best: saved.best, warning: [saved.warning, warning].filter(Boolean).join(' ') });
+        setResult({ id, playerId: current.player?.id ?? guestStatsId, average, best: saved.best,
+          warning: [saved.warning, warning].filter(Boolean).join(' ') });
         if (destination && !saved.warning) window.location.assign(destination);
       });
     }
@@ -417,7 +418,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
             setResult(null);
           }}>Play again</button>
           <button type="button" onClick={() => backToLobby()}>Pick another game</button>
-          <a className="stats-link" href={`?view=stats&game=${gameCatalog[game].slug}&run=${result.id}`}>Show stats</a>
+          <a className="stats-link" href={`?view=stats&game=${gameCatalog[game].slug}&run=${result.id}&player=${result.playerId}`}>Show stats</a>
           <GameSoundToggle />
         </div>
         <div className="switch-player">

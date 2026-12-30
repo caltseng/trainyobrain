@@ -1,16 +1,13 @@
-import { useState } from 'react';
 import { countFirstTries, describeCategory, gameCatalog, summarizeArcadeRuns, type ArcadeRun } from './arcade-stats.ts';
 import { suggestPractice } from './practice-suggestion.ts';
 import { DayButton, FirstTryChart, ProgressMetrics } from './StatsProgress.tsx';
 
-export function MyProgress({ runs, allGames, numbers, initialRunId, playerId, chooseRun, openRun, openDay }: {
-  runs: ArcadeRun[]; allGames: boolean; numbers: ReadonlyMap<string, number>; initialRunId: string | null; playerId: string;
+export function MyProgress({ runs, allGames, numbers, selected, playerId, chooseRun, openRun, openDay }: {
+  runs: ArcadeRun[]; allGames: boolean; numbers: ReadonlyMap<string, number>; selected: ArcadeRun | undefined; playerId: string;
   chooseRun: (id: string) => void;
   openRun: (run: ArcadeRun, opener: HTMLButtonElement) => void;
   openDay: (date: number, opener: HTMLButtonElement) => void;
 }) {
-  const [selectedId, setSelectedId] = useState(initialRunId);
-  const selected = runs.find(({ id }) => id === selectedId) ?? runs.at(-1);
   if (!selected) return <section className="card progress-empty">
     <h3>Your progress starts here</h3>
     <p>Finish an Arcade game to see your score here.</p>
@@ -67,10 +64,7 @@ export function MyProgress({ runs, allGames, numbers, initialRunId, playerId, ch
         <a className="progress-practice" href={`./?practice=${selected.id}&player=${playerId}`}>Let's practice</a>
       </section>}
     </div>
-    <FirstTryChart runs={runs} selected={selected} chooseRun={(id) => {
-      setSelectedId(id);
-      chooseRun(id);
-    }} openDay={openDay}>
+    <FirstTryChart runs={runs} selected={selected} chooseRun={chooseRun} openDay={openDay}>
       {accuracy !== undefined && previousAccuracy !== undefined && <p className="stats-note progress-comparison">
         {accuracy < previousAccuracy ? 'A smaller share right on the first try than in earlier games at these settings.'
           : accuracy > previousAccuracy ? 'A bigger share right on the first try than in earlier games at these settings.'
