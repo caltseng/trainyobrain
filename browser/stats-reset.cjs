@@ -47,7 +47,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots, root
       const tab = (name) => page.getByRole('navigation', { name: 'Stats sections' }).getByRole('button', { name, exact: true });
       const player = page.locator('#stats-player-name');
       const reset = page.getByRole('button', { name: 'Reset stats', exact: true });
-      const picker = page.getByRole('group', { name: 'Filter stats by game' });
+      const picker = page.getByRole('combobox', { name: 'Game', exact: true });
       const prev = page.getByRole('button', { name: 'Previous player' });
       const next = page.getByRole('button', { name: 'Next player' });
       const saved = (key) => page.evaluate((key) => localStorage.getItem(key), key);
@@ -76,7 +76,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots, root
       }
       assert.equal(await smallSlice.getAttribute('aria-pressed'), 'true');
       assert.equal(await pie.getByRole('button').count(), 2, 'filtering does not remove other slices');
-      assert.equal(await picker.getByRole('button', { name: 'Ten Frame' }).getAttribute('aria-pressed'), 'true');
+      assert.equal(await picker.inputValue(), 'ten-frame');
       await page.getByRole('button', { name: 'Clear game filter' }).click();
       await press(tab('Progress'));
       const timing = page.getByRole('button', { name: 'Timing', exact: true });

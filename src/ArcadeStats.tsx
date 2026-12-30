@@ -29,11 +29,15 @@ type Categories = NonNullable<ReturnType<typeof loadArcadeHistory>['history']>['
 type GameFilter = GameId | 'all';
 type StatsTab = 'Overview' | 'Progress' | 'History';
 const statsTabs = { Overview: '\u2302', Progress: '\u25a5', History: '\u25f7' } satisfies Record<StatsTab, string>;
-const gameIcons: Record<GameFilter, string> = {
-  all: '\u25a6', grid: '\u25a6', frame: '\u25a4', bonds: '\u25c8', quicksum: '+',
+const gameIcons: Record<GameId, string> = {
+  grid: '\u25a6', frame: '\u25a4', bonds: '\u25c8', quicksum: '+',
   wordmix: 'ABC', missing: '?', firstletter: 'A', multiply: '\u00d7', fraction: '\u00bd', picturepick: '\u25c9',
 };
 const pieColors = ['#69eaff', '#ffbd71', '#cab1ff', '#b9f271', '#fca5da', '#77beff', '#ff8d83', '#70dfb2', '#eed872', '#e69fff'];
+
+function gameFromSlug(slug: string | null): GameFilter | undefined {
+  return slug === 'all' ? 'all' : gameIds.find((id) => gameCatalog[id].slug === slug);
+}
 
 function piePoint(turn: number) {
   const angle = (turn - .25) * 2 * Math.PI;
@@ -435,8 +439,7 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
   const pendingEntry = pendingRuns.find(({ id }) => id === initialRunId);
   const entryRun = detail ?? allRuns.find(({ id }) => id === initialRunId) ?? pendingEntry;
   function gameFromUrl(fallback?: GameFilter): GameFilter | undefined {
-    const slug = new URLSearchParams(window.location.search).get('game');
-    return slug === 'all' ? 'all' : gameIds.find((id) => gameCatalog[id].slug === slug) ?? fallback;
+    return gameFromSlug(new URLSearchParams(window.location.search).get('game')) ?? fallback;
   }
   const [gameChoice, setGameChoice] = useState(() =>
     gameFromUrl(day !== null ? 'all' : entryRun ? describeCategory(entryRun.category)?.game : initialGame));
@@ -637,12 +640,18 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
           goToDay(days.at(-1) ?? localDay(Date.now()));
         }}>Games by day</button>}
       </div>
-      <div className="stats-game-picker" role="group" aria-label="Filter stats by game">
-        {(['all', ...gameIds] as const).map((id) => <button key={id} type="button" aria-pressed={game === id}
-          onClick={() => chooseGame(id)}><span className="stats-game-icon" aria-hidden="true">{gameIcons[id]}</span>
-          {id === 'all' ? 'All games' : gameCatalog[id].name}</button>)}
+      <div className="stats-game-picker">
+        <label>Game
+          <select value={game === 'all' ? game : gameCatalog[game].slug} onChange={(event) => {
+            const next = gameFromSlug(event.currentTarget.value);
+            if (next) chooseGame(next);
+          }}>
+            <option value="all">All games</option>
+            {gameIds.map((id) => <option key={id} value={gameCatalog[id].slug}>{gameCatalog[id].name}</option>)}
+          </select>
+        </label>
+        {game !== 'all' && <button type="button" onClick={() => chooseGame('all')}>Clear game filter</button>}
       </div>
-      {game !== 'all' && <button type="button" className="stats-clear-filter" onClick={() => chooseGame('all')}>Clear game filter</button>}
       <nav className="stats-tabs" aria-label="Stats sections">
         {(Object.keys(statsTabs) as StatsTab[]).map((name) => <button key={name} type="button" aria-current={tab === name ? 'page' : undefined}
           aria-controls="stats-tab-panel" onClick={() => { if (day !== null) showDay(null); chooseTab(name, true); }}>

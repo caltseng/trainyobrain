@@ -38,14 +38,36 @@ async function checkStatsProgress(browser, base, screenshots) {
       assert.equal(await page.title(), 'My progress · TrainYoBrain');
       const audience = (name) => page.getByRole('group', { name: 'Stats audience' }).getByRole('button', { name, exact: true });
       const tab = (name) => page.getByRole('navigation', { name: 'Stats sections' }).getByRole('button', { name, exact: true });
-      const game = (name) => page.getByRole('group', { name: 'Filter stats by game' }).getByRole('button', { name, exact: true });
+      const game = page.getByRole('combobox', { name: 'Game', exact: true });
+      const clearGame = page.getByRole('button', { name: 'Clear game filter' });
+      const assertGame = async (slug) => {
+        assert.equal(await game.inputValue(), slug);
+        assert.equal(new URL(page.url()).searchParams.get('game'), slug);
+      };
       const pie = page.getByRole('group', { name: 'Game mix pie' });
       const legend = page.getByRole('list', { name: 'Game counts and percentages' });
       const before = await page.evaluate(() => JSON.stringify(localStorage));
       assert.equal(await audience('Kid').getAttribute('aria-pressed'), 'true');
-      assert.equal(await game('All games').getAttribute('aria-pressed'), 'true');
+      assert.equal(await game.inputValue(), 'all');
+      assert.deepEqual(await game.getByRole('option').allTextContents(), [
+        'All games', 'GridSum', 'Ten Frame', 'Number Bonds', 'Quicksum', 'WordMix',
+        'Missing Number', 'First Letter', 'Array Multiply', 'Fraction Sprint', 'Picture Pick',
+      ]);
+      const gameBox = await game.boundingBox();
+      assert(gameBox && gameBox.width >= 44 && gameBox.height >= 44, 'Game has a 44px touch target');
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= visualViewport.width), 'Overview fits the viewport');
       assert.match(await legend.innerText(), /Quicksum: 7 runs \(100%\)/);
       await page.screenshot({ path: path.join(screenshots, `stats-kids-${width}.png`), fullPage: true });
+      if (width < 500) await game.tap();
+      else {
+        await page.getByRole('button', { name: 'Games by day', exact: true }).focus();
+        await page.keyboard.press('Tab');
+        assert(await game.evaluate((el) => el === document.activeElement && el.matches(':focus-visible') &&
+          getComputedStyle(el).outlineStyle === 'solid'), 'Game follows Games by day with visible keyboard focus');
+        await page.keyboard.press('ArrowDown');
+        await assertGame('grid-sum');
+        await clearGame.click();
+      }
       const slice = pie.getByRole('button', { name: 'Quicksum: 7 runs (100%)' });
       if (width < 500) await slice.tap();
       else {
@@ -55,15 +77,33 @@ async function checkStatsProgress(browser, base, screenshots) {
         await page.keyboard.press('Space');
         assert(await slice.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).strokeWidth === '5px'));
       }
-      assert.equal(await game('Quicksum').getAttribute('aria-pressed'), 'true');
-      await page.getByRole('button', { name: 'Clear game filter' }).click();
+      await assertGame('quicksum');
+      await clearGame.click();
+      await assertGame('all');
       await audience('Parent').click();
       assert.equal(await page.locator('.stats-overview-grid details[open]').count(), 0);
       await page.screenshot({ path: path.join(screenshots, `stats-grownups-${width}.png`), fullPage: true });
       await page.locator('summary').getByText('Game mix', { exact: true }).click();
       assert.match(await legend.innerText(), /Quicksum: 7 runs \(100%\)/);
+      await game.selectOption('quicksum');
+      await tab('History').click();
+      await assertGame('quicksum');
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= visualViewport.width), 'Filtered History fits the viewport');
       await audience('Kid').click();
+      await assertGame('quicksum');
       await tab('Progress').click();
+      await assertGame('quicksum');
+      await page.reload();
+      await assertGame('quicksum');
+      await page.goBack();
+      await page.getByRole('heading', { name: 'Grown-up stats', exact: true }).waitFor();
+      await assertGame('quicksum');
+      assert.equal(await tab('History').getAttribute('aria-current'), 'page');
+      await page.goForward();
+      await page.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
+      await assertGame('quicksum');
+      assert.equal(await tab('Progress').getAttribute('aria-current'), 'page');
+      await clearGame.click();
       const metrics = page.getByRole('region', { name: 'Saved progress' });
       assert.deepEqual((await metrics.locator('dt + dd').allTextContents()).slice(0, 3), ['70', '74.3%', '1 of 10']);
       await page.getByText('Only one player available. Add a player from the lobby.').waitFor();
@@ -167,9 +207,9 @@ async function checkStatsProgress(browser, base, screenshots) {
         .locator('.stats-times dd').allTextContents(), ['2', '4', '1/2']);
       await day.getByText('First-try scores were saved for 4 of 6 questions.', { exact: true }).waitFor();
       await day.getByRole('region', { name: 'Picture Pick on December 24, 2026', exact: true }).waitFor();
-      await game('Quicksum').click();
+      await game.selectOption('quicksum');
       assert.equal(await day.getByRole('region').count(), 1, 'day respects the game filter');
-      await game('All games').click();
+      await game.selectOption('all');
       assert.equal(await day.getByText('Time per question', { exact: true }).count(), 0, 'kid day view has no speed metrics');
       if (width === 1440) await page.evaluate(() => {
         const url = new URL(location.href);
@@ -321,9 +361,9 @@ async function checkStatsProgress(browser, base, screenshots) {
       assert.equal(await score.count(), 0, 'legacy scores are unknown, not zero');
       assert.equal(await chart.locator('.progress-select').count(), 6, 'different settings are not mixed into progress');
       assert.equal(await page.locator('.progress-answer-preview').count(), 0);
-      await game('Ten Frame').click();
+      await game.selectOption('ten-frame');
       await page.getByRole('heading', { name: 'Your progress starts here' }).waitFor();
-      await game('Quicksum').click();
+      await game.selectOption('quicksum');
       await page.getByText('First-try scores were not saved for this game.', { exact: true }).waitFor();
 
       await page.evaluate(({ statsKey, category }) => {
@@ -353,7 +393,7 @@ async function checkStatsProgress(browser, base, screenshots) {
         await page.goto(`${home}?view=stats&player=${'b'.repeat(32)}&game=ten-frame&tab=Progress`);
         await page.getByRole('group', { name: 'Change player' }).waitFor();
         assert.equal(await page.locator('#stats-player-name').textContent(), 'Tiger');
-        assert.equal(await game('Ten Frame').getAttribute('aria-pressed'), 'true');
+        await assertGame('ten-frame');
         assert.equal(await score.innerText(), '1 / 1');
         assert.equal(await page.locator('.progress-dots [data-correct=true]').count(), 1);
         await page.getByRole('button', { name: 'Previous player' }).click();
@@ -371,11 +411,11 @@ async function checkStatsProgress(browser, base, screenshots) {
         await page.getByRole('button', { name: 'Next player' }).click();
         await audience('Parent').click();
         assert.equal(await page.locator('#stats-player-name').textContent(), 'Tiger');
-        assert.equal(await game('Ten Frame').getAttribute('aria-pressed'), 'true');
+        await assertGame('ten-frame');
         await audience('Kid').click();
         assert.equal(await page.locator('#stats-player-name').textContent(), 'Tiger');
         assert.equal(await score.innerText(), '1 / 1');
-        await game('All games').click();
+        await game.selectOption('all');
         await page.getByRole('button', { name: 'Next player' }).click();
         assert.equal(await page.locator('#stats-player-name').textContent(), 'Guest');
         assert.equal(await score.innerText(), '0 / 99', 'Guest keeps separate unclaimed records');

@@ -1974,8 +1974,7 @@ async function playArcade(page, touch, screenshots, width) {
   const statsLink = () => page.getByRole('link', { name: 'Stats', exact: true });
   const statsHeading = page.getByRole('heading', { name: 'Grown-up stats', exact: true });
   const timingStats = page.getByRole('region', { name: 'Same-settings timing' });
-  const statsGame = (name) => page.getByRole('group', { name: 'Filter stats by game' })
-    .getByRole('button', { name, exact: true });
+  const statsGame = page.getByRole('combobox', { name: 'Game', exact: true });
   const showTiming = async () => {
     await activate(page.getByRole('button', { name: 'Progress', exact: true }));
     await page.getByRole('button', { name: 'Timing', exact: true }).click();
@@ -1988,7 +1987,7 @@ async function playArcade(page, touch, screenshots, width) {
     await page.getByRole('button', { name: 'Parent', exact: true }).click();
     await statsHeading.waitFor();
     await page.reload();
-    await statsGame('Quicksum').click();
+    await statsGame.selectOption('quicksum');
     await showTiming();
     const chart = timingStats.getByRole('list', { name: 'Run times, oldest first' });
     const settings = page.getByRole('combobox', { name: 'Compare settings' });
@@ -2329,7 +2328,7 @@ async function playArcade(page, touch, screenshots, width) {
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await checkSavedStats(statsLink());
   for (const name of ['GridSum', 'Ten Frame', 'Number Bonds']) {
-    await statsGame(name).click();
+    await statsGame.selectOption({ label: name });
     assert.equal(await runCount(timingStats).textContent(), '2');
   }
 
@@ -2370,7 +2369,7 @@ async function playArcade(page, touch, screenshots, width) {
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await statsLink().click();
   await page.getByRole('button', { name: 'Parent', exact: true }).click();
-  await statsGame('Ten Frame').click();
+  await statsGame.selectOption('ten-frame');
   await showTiming();
   await timingStats.getByText(/Five-frame.*Missing/i).waitFor();
   assert.equal(await runCount(timingStats).textContent(), '3');
