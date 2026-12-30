@@ -1672,7 +1672,13 @@ async function playLobby(page, touch, screenshots, width) {
   assert.equal(await numberPicker(page, 'Rounds').count(), 0);
   await closeCustomize(page);
   await activate(start);
-  await page.getByRole('heading', { name: 'How many more make 5?' }).waitFor();
+  const practiceQuestion = page.getByRole('heading', { name: 'How many more make 5?' });
+  const questionPosition = () => practiceQuestion.evaluate((element) => {
+    const { x, y } = element.getBoundingClientRect();
+    return { x: x + scrollX, y: y + scrollY };
+  });
+  await practiceQuestion.waitFor();
+  const normalQuestionPosition = width === 1440 ? await questionPosition() : null;
   assert.equal(await page.getByRole('status').filter({ hasText: 'rounds completed' }).count(), 0);
   await page.goto(new URL('./', page.url()).href);
   await lobby.waitFor();
@@ -1693,9 +1699,7 @@ async function playLobby(page, touch, screenshots, width) {
     await page.getByRole('alert').filter({ hasText: 'This browser cannot save your progress.' }).waitFor();
     await closeCustomize(page, 'Cancel');
     await activate(start);
-    const question = await page.getByRole('heading', { name: 'How many more make 5?' }).boundingBox();
-    const settings = await page.getByText('Game settings', { exact: true }).boundingBox();
-    assert(question && settings && question.x + question.width <= settings.x, 'the warning must not displace play');
+    assert.deepEqual(await questionPosition(), normalQuestionPosition, 'the warning must not displace play');
   } else await closeCustomize(page, 'Cancel');
 }
 
