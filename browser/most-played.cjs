@@ -108,6 +108,7 @@ async function checkMixedRow(browser, home, screenshots) {
         assert.equal(await last.count(), 0);
         await player.click();
         await page.getByRole('button', { name: 'Ada Second Grade', exact: true }).click();
+        await player.filter({ hasText: 'Ada' }).waitFor();
         await page.evaluate(({ rosterKey, mostPlayedFlightKey, historyKey }) => {
           const { current } = JSON.parse(localStorage.getItem(rosterKey));
           const key = (name) => name.replace('trainyobrain.', `trainyobrain.player.${current}.`);
@@ -258,8 +259,10 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
     await adaToggle.uncheck();
     await page.goBack();
     async function switchTo(name) {
-      await page.locator('#player-toggle').click();
+      const player = page.locator('#player-toggle');
+      await player.click();
       await page.getByRole('list', { name: 'Players' }).getByRole('button', { name, exact: true }).click();
+      await player.filter({ hasText: name }).waitFor();
     }
     await switchTo('Bo');
     assert.equal(await (await flightToggle(page)).isChecked(), true);
