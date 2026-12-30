@@ -288,7 +288,7 @@ async function checkGameRules(browser, base, screenshots) {
       assert.equal(await savedPreviews(), null, 'loading the default does not save a preference');
       assert.deepEqual(requestedDemos, [], 'default lobby does not request gameplay media');
       const menu = page.getByRole('button', { name: 'Menu', exact: true });
-      const settings = page.getByRole('link', { name: 'Settings', exact: true });
+      const settings = page.getByRole('button', { name: 'Parent settings', exact: true });
       const preference = page.getByRole('checkbox', { name: 'Animated game previews' });
       const togglePreviews = async (wasEnabled) => {
         if (touch) {
@@ -305,7 +305,7 @@ async function checkGameRules(browser, base, screenshots) {
           await page.keyboard.press('Space');
         }
         assert.equal(await preference.isChecked(), !wasEnabled);
-        await page.goBack();
+        await page.getByRole('dialog', { name: 'Parent settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
       };
       await togglePreviews(true);
       await assertStaticHero(['1', '+', '4', '?']);
@@ -3878,8 +3878,9 @@ async function checkLobbyFeedback(browser, base, screenshots) {
       assert.equal(await feedback.count(), 0, 'feedback waits in the closed menu');
       if (hasTouch) await menu.tap();
       else await menu.press('Enter');
-      const topLevel = page.locator('#lobby-menu-list > li > a');
-      assert.deepEqual(await topLevel.allTextContents(), ['Stats', 'Feedback and requests', 'Settings']);
+      const topLevel = page.locator('#lobby-menu-list > li > :is(a, button)');
+      assert.deepEqual(await topLevel.allTextContents(), ['Stats', 'Feedback and requests', 'Parent settings']);
+      assert.equal(await topLevel.last().getAttribute('aria-haspopup'), 'dialog');
       assert.equal(await feedback.getAttribute('href'), destination);
       const box = await feedback.boundingBox();
       assert(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= width

@@ -7,6 +7,7 @@ import type { Grade } from './grades.ts';
 import { isKey, isObject } from './guards.ts';
 import { bondSettingsError, defaultBondSettings, isBondLayout, readBondProfile, validBondSettings, type BondSettings } from './number-bonds.ts';
 import { currentPlayer, gameSettingsKey, playerStorage } from './players.ts';
+import { defaultPicturePickChoices, isPicturePickChoices, type PicturePickChoices } from './picture-pick.ts';
 import { initialPreferences, readProfile, type BoardSettings } from './profile.ts';
 import { addendCounts, defaultQuicksumSettings, largestMaximum, validQuicksumMaximum } from './quicksum.ts';
 import { initialFrameSettings, isFrameMode, readFrameProfile } from './ten-frame.ts';
@@ -31,7 +32,7 @@ export interface GameSettings {
   wordmix: number;
   missing: null;
   firstletter: null;
-  picturepick: null;
+  picturepick: PicturePickChoices;
   multiply: ArraySettings;
   fraction: FractionLevel;
 }
@@ -115,8 +116,12 @@ const rules: { [K in GameId]: Rule<GameSettings[K]> } = {
     valid: (value): value is null => value === null,
   },
   picturepick: {
-    defaults: null,
-    valid: (value): value is null => value === null,
+    defaults: defaultPicturePickChoices,
+    valid: isPicturePickChoices,
+    // Older builds still expect null and ignore the additional choice-count field.
+    decode: ({ picturepick, picturePickChoices }) => picturePickChoices === undefined
+      ? picturepick === null ? defaultPicturePickChoices : picturepick : picturePickChoices,
+    encode: (picturePickChoices) => ({ picturepick: null, picturePickChoices }),
   },
   fraction: { defaults: defaultFractionLevel, valid: isFractionLevel },
   multiply: {
