@@ -3,18 +3,51 @@ import type { ArcadePlay } from './arcade.ts';
 import { CorrectCelebration } from './CorrectCelebration.tsx';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
-import { picturePickPracticeRounds, picturePickSet } from './picture-pick.ts';
+import { PicturePickSettings } from './GameSettings.tsx';
+import { picturePickPracticeRounds, picturePickSet, type PicturePickChoices } from './picture-pick.ts';
 import { RetryFeedback, useWrongAnswer } from './RetryFeedback.tsx';
 import { advanceDelay, preventRepeatActivation, timeSince } from './timing.ts';
+import { useGameSettings } from './use-game-settings.ts';
 
 type Play = Omit<ArcadePlay<never>, 'settings'>;
 
-export function PicturePick({ arcade, rounds = picturePickPracticeRounds, focusOnStart = false }: {
-  arcade?: Play;
+export function PicturePick({ arcade, initialSettings, rounds = picturePickPracticeRounds, focusOnStart = false }: {
+  arcade?: ArcadePlay<PicturePickChoices>;
+  initialSettings?: PicturePickChoices;
   rounds?: number;
   focusOnStart?: boolean;
 }) {
-  const [pictures, setPictures] = useState(() => picturePickSet(rounds));
+  const preferences = useGameSettings('picturepick');
+  const [choiceCount, setChoiceCount] = useState(arcade?.settings ?? initialSettings ?? preferences.value);
+  const [draft, setDraft] = useState(choiceCount);
+  const { cancel } = useGameSound();
+  return <>
+    <PictureSet key={choiceCount} arcade={arcade} rounds={rounds} choiceCount={choiceCount} focusOnStart={focusOnStart} />
+    {!arcade && <aside className="side">
+      <details className="card">
+        <summary>Game settings</summary>
+        <form className="settings" onSubmit={(event) => {
+          event.preventDefault();
+          if (preferences.save(() => draft)) return;
+          cancel();
+          setChoiceCount(draft);
+        }}>
+          <PicturePickSettings value={draft} onChange={setDraft} />
+          <button type="submit">Apply settings</button>
+        </form>
+      </details>
+    </aside>}
+    {preferences.warning && <p role="status">{preferences.warning}</p>}
+  </>;
+}
+
+function PictureSet({ arcade, rounds, choiceCount, focusOnStart }: {
+  arcade?: Play;
+  rounds: number;
+  choiceCount: PicturePickChoices;
+  focusOnStart: boolean;
+}) {
+  const [pictures, setPictures] = useState(() => picturePickSet(rounds, Math.random, choiceCount));
   const [index, setIndex] = useState(0);
   const [firstTries, setFirstTries] = useState(0);
   const [replaying, setReplaying] = useState(false);
@@ -31,7 +64,7 @@ export function PicturePick({ arcade, rounds = picturePickPracticeRounds, focusO
       <p>Correct on the first try: <strong>{firstTries} of {pictures.length}</strong></p>
       <div className="arcade-summary-actions">
         <button type="button" className="primary" onClick={() => {
-          setPictures(picturePickSet(rounds));
+          setPictures(picturePickSet(rounds, Math.random, choiceCount));
           setFirstTries(0);
           setReplaying(true);
           setIndex(0);

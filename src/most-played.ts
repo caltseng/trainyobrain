@@ -10,9 +10,10 @@ const historyKeys = [playHistoryKey, firstLetterPlayHistoryKey, arrayMultiplyPla
 export const historyWarning = 'Recent plays could not be loaded or saved.';
 export const flightWarning = 'Feature flights could not be loaded or saved.';
 
-export function readMostPlayedFlight(storage = playerStorage()) {
+export function readMostPlayedFlight(storage = playerStorage(), defaultEnabled = true) {
   const saved = storage.getItem(mostPlayedFlightKey);
-  if (saved === null || saved === 'on') return true;
+  if (saved === null) return defaultEnabled;
+  if (saved === 'on') return true;
   if (saved === 'off') return false;
   throw new Error('Invalid Most played setting');
 }

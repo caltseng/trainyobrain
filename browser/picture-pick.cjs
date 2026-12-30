@@ -36,7 +36,30 @@ module.exports = async function checkPicturePick(browser, home, screenshots) {
       const fits = async () => assert(await page.evaluate(() =>
         document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${width}px page overflowed`);
 
+      const filters = page.getByRole('group', { name: 'Filter games' });
+      const picker = page.getByRole('group', { name: 'Choose a game' });
+      await activate(filters.getByRole('radio', { name: 'Reading', exact: true }).locator('..'));
+      assert.deepEqual((await picker.getByRole('radio').evaluateAll((radios) => radios.map((radio) => radio.getAttribute('aria-label')))).sort(),
+        ['First Letter', 'Picture Pick', 'WordMix']);
       await choosePicturePick();
+      const icon = picker.getByRole('radio', { name: 'Picture Pick', exact: true }).locator('..').locator('.shelf-art img');
+      const iconBox = await icon.boundingBox();
+      const tileBox = await icon.locator('..').boundingBox();
+      assert(Math.abs(iconBox.x + iconBox.width / 2 - tileBox.x - tileBox.width / 2) <= 1, 'Picture Pick icon is centered');
+      assert(iconBox.width >= 24, 'Picture Pick icon fills its tile rather than one of three empty columns');
+      const difficulty = page.getByRole('group', { name: 'Difficulty', exact: true });
+      for (const [label, count] of [['Easy', 2], ['Medium', 3], ['Hard', 4]]) {
+        await activate(difficulty.getByRole('radio', { name: label, exact: true }).locator('..'));
+        assert.match(await page.locator('.lobby-setup-summary').textContent(), new RegExp(`${count} word choices`));
+      }
+      await activate(filters.getByRole('radio', { name: 'Numbers', exact: true }).locator('..'));
+      assert.equal(await picker.getByRole('radio').count(), 7);
+      assert.equal(await picker.getByRole('radio', { name: 'Picture Pick', exact: true }).count(), 0);
+      assert(await picker.locator('input:checked').count(), 'changing filter keeps a visible game selected');
+      await activate(filters.getByRole('radio', { name: 'All', exact: true }).locator('..'));
+      assert.equal(await picker.getByRole('radio').count(), 10);
+      await choosePicturePick();
+      assert(await difficulty.getByRole('radio', { name: 'Hard', exact: true }).isChecked());
       await fits();
       await page.screenshot({ path: path.join(screenshots, `picture-pick-lobby-${width}.png`), fullPage: true });
       await customize(page, (dialog) => dialog.getByRole('combobox', { name: 'Rounds' }).selectOption('2'));
@@ -83,6 +106,17 @@ module.exports = async function checkPicturePick(browser, home, screenshots) {
       if (width === 320) {
         await page.goto(new URL('?game=picture-pick', home).href);
         await page.addStyleTag({ content: scrollbar });
+        await page.getByText('Game settings', { exact: true }).click();
+        const difficulty = page.getByRole('combobox', { name: 'Difficulty', exact: true });
+        for (const count of [2, 3, 4]) {
+          await difficulty.selectOption(String(count));
+          await button('Apply settings').click();
+          await answer();
+          assert.equal(await buttons.count(), count);
+        }
+        await page.reload();
+        await answer();
+        assert.equal(await buttons.count(), 4);
         const rules = button('How to play');
         await activate(rules);
         const dialog = page.getByRole('dialog');

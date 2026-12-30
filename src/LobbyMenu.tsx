@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { SettingsPage } from './SettingsPage.tsx';
 
 const menuIcons = {
   stats: 'M3 13h2v4H3zM8 9h2v8H8zM13 4h2v13h-2z',
@@ -18,11 +19,26 @@ function MenuIcon({ name }: { name: keyof typeof menuIcons }) {
   );
 }
 
-export function LobbyMenu() {
+export function LobbyMenu({ onSettingsClose }: { onSettingsClose?: () => void }) {
   const [open, setOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLUListElement>(null);
+  const settings = useRef<HTMLDialogElement>(null);
+
+  useLayoutEffect(() => {
+    if (!settingsOpen) return;
+    settings.current?.showModal();
+    settings.current?.querySelector('h2')?.focus();
+  }, [settingsOpen]);
+
+  function closeSettings() {
+    settings.current?.close();
+    setSettingsOpen(false);
+    onSettingsClose?.();
+    toggle.current?.focus();
+  }
 
   useLayoutEffect(() => {
     const anchor = root.current;
@@ -96,8 +112,19 @@ export function LobbyMenu() {
         <li><a className="lobby-menu-row" href="https://github.com/caltseng/trainyobrain/issues/new">
           <MenuIcon name="feedback" /><span>Feedback and requests</span>
         </a></li>
-        <li><a className="lobby-menu-row" href="?view=settings" onClick={() => setOpen(false)}><MenuIcon name="settings" />Settings</a></li>
+        <li><button type="button" className="lobby-menu-row" aria-haspopup="dialog" onClick={() => {
+          setOpen(false);
+          setSettingsOpen(true);
+        }}><MenuIcon name="settings" />Parent settings</button></li>
       </ul>
+      {settingsOpen && <dialog className="parent-settings-panel" ref={settings} aria-labelledby="settings-heading"
+        onCancel={(event) => {
+          event.preventDefault();
+          closeSettings();
+        }}>
+        <button type="button" className="parent-settings-close" onClick={closeSettings}>Close</button>
+        <SettingsPage panel />
+      </dialog>}
     </div>
   );
 }

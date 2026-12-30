@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrayMultiplySettings, BondSettings, FractionLevelSettings, FrameSettings, GridSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
+import { ArrayMultiplySettings, BondSettings, FractionLevelSettings, FrameSettings, GridSettings, PicturePickSettings, QuicksumSettings, WordMixSettings } from './GameSettings.tsx';
 import { NumberOptions } from './NumberOptions.tsx';
 import { gameCatalog, type GameId } from './arcade-stats.ts';
 import { bondSettingsError } from './number-bonds.ts';
 import { mergeEditedSettings, type GameSettings, type PlayMode, type playerSettings } from './player-settings.ts';
 
-export type LobbySettings = Omit<GameSettings, 'firstletter' | 'missing' | 'picturepick'> & { mode: PlayMode; rounds: Record<string, number> };
+export type LobbySettings = Omit<GameSettings, 'firstletter' | 'missing'> & { mode: PlayMode; rounds: Record<string, number> };
 
 function editedFields<T extends object>(previous: T, draft: T) {
   for (const key in draft) {
@@ -25,7 +25,7 @@ export function LobbyCustomize({ game, settings, store, onSaved, onClose, onAppl
   const heading = useRef<HTMLHeadingElement>(null);
   const [draft, setDraft] = useState(settings);
   const [error, setError] = useState('');
-  const hasControls = game !== 'missing' && game !== 'firstletter' && game !== 'picturepick';
+  const hasControls = game !== 'missing' && game !== 'firstletter';
 
   useLayoutEffect(() => {
     dialog.current?.showModal();
@@ -59,6 +59,7 @@ export function LobbyCustomize({ game, settings, store, onSaved, onClose, onAppl
       case 'bonds': warning = store.saveLobby(game, { ...common, edit: editedFields(settings.bonds, draft.bonds) }); break;
       case 'quicksum': warning = store.saveLobby(game, { ...common, edit: editedFields(settings.quicksum, draft.quicksum) }); break;
       case 'wordmix': warning = store.saveLobby(game, { ...common, edit: settings.wordmix === draft.wordmix ? undefined : () => draft.wordmix }); break;
+      case 'picturepick': warning = store.saveLobby(game, { ...common, edit: settings.picturepick === draft.picturepick ? undefined : () => draft.picturepick }); break;
       case 'multiply': warning = store.saveLobby(game, { ...common, edit: editedFields(settings.multiply, draft.multiply) }); break;
       case 'fraction': warning = store.saveLobby(game, { ...common, edit: settings.fraction === draft.fraction ? undefined : () => draft.fraction }); break;
       default: warning = store.saveLobby(game, common);
@@ -102,6 +103,7 @@ export function LobbyCustomize({ game, settings, store, onSaved, onClose, onAppl
             {game === 'bonds' && <BondSettings value={draft.bonds} onChange={(bonds) => setDraft({ ...draft, bonds })} />}
             {game === 'quicksum' && <QuicksumSettings value={draft.quicksum} onChange={(quicksum) => setDraft({ ...draft, quicksum })} />}
             {game === 'wordmix' && <WordMixSettings value={draft.wordmix} onChange={(wordmix) => setDraft({ ...draft, wordmix })} />}
+            {game === 'picturepick' && <PicturePickSettings value={draft.picturepick} onChange={(picturepick) => setDraft({ ...draft, picturepick })} />}
             {game === 'multiply' && <ArrayMultiplySettings value={draft.multiply} onChange={(changes) => setDraft({ ...draft, multiply: { ...draft.multiply, ...changes } })} />}
             {game === 'fraction' && <FractionLevelSettings value={draft.fraction} onChange={(fraction) => setDraft({ ...draft, fraction })} />}
           </fieldset>}
