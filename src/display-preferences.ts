@@ -9,19 +9,19 @@ function loadPreference(read: () => boolean) {
   }
 }
 
-export function loadMostPlayed() {
-  return currentPlayer()?.grade ? { enabled: false, warning: '' } : loadPreference(readMostPlayedFlight);
+export function loadMostPlayed(player = currentPlayer(), storage = playerStorage(undefined, player)) {
+  return player?.grade ? { enabled: false, warning: '' } : loadPreference(() => readMostPlayedFlight(storage));
 }
 
-export function loadAnimatedPreviews() {
+export function loadAnimatedPreviews(storage = playerStorage()) {
   return loadPreference(() => {
-    const saved = playerStorage().getItem(animatedPreviewsFlightKey);
+    const saved = storage.getItem(animatedPreviewsFlightKey);
     if (saved === null || saved === 'on') return true;
     if (saved === 'off') return false;
     throw new Error('Invalid Animated game previews setting');
   });
 }
 
-export function saveAnimatedPreviews(enabled: boolean) {
-  playerStorage().setItem(animatedPreviewsFlightKey, enabled ? 'on' : 'off');
+export function saveAnimatedPreviews(enabled: boolean, storage = playerStorage()) {
+  storage.setItem(animatedPreviewsFlightKey, enabled ? 'on' : 'off');
 }

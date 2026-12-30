@@ -118,6 +118,8 @@ Beat your best average for the same game and settings to earn a personal-best cr
 
 Stats opens in **Kid** view. Use the **Kid / Parent** switch and the **Overview**, **Progress**, and **History** sections in either view. In Overview, select a game in the pie or legend to filter the stats; the legend shows run counts and percentages. **Clear game filter** returns to all games.
 
+In **Parent** view, open **Parent settings** to change sound and display preferences for the player shown in Stats without switching the lobby player. **Close** or **Escape** returns to the same Stats view. **Menu → Settings** still opens the standalone settings page for the lobby player.
+
 Progress compares first-try accuracy at the selected game's exact settings. Best scores use the highest first-try percentage; ties favor longer runs. Older runs without first-try results don't count toward accuracy. Switch to **Parent** and choose **Timing** in Progress to compare saved times. Open a run for question times and answer review. **Let's practice** and **Suggest practice** offer an editable, untimed setup without changing saved preferences.
 
 History keeps each player's **10 latest unstarred runs plus all starred runs** across games. Search History and use the star on a run to keep it. Removing a star asks for confirmation if it would delete the run. If older history exceeds the limit, open **Review older runs before updating** to view or star runs before **Update saved history** permanently removes the remaining older runs. **Reset stats** in Parent deletes that player's runs and stars, not practice records or settings. All records stay in this browser.

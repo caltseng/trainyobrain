@@ -1005,6 +1005,11 @@ svg.arcade-runner { width: 28px; height: 28px; }
   border-radius: var(--tyb-radius-s); overscroll-behavior: contain;
 }
 .stats-dialog::backdrop { background: rgb(0 0 0 / 74%); }
+.parent-settings-dialog { inline-size: min(36rem, calc(100% - 20px)); padding: 16px; }
+.parent-settings-dialog .stats-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.parent-settings-dialog .stats-header > button { grid-area: 1 / 2; }
+.parent-settings-dialog .stats-player { grid-column: 1 / -1; }
+.parent-settings-dialog p.stats-note { display: block; }
 @media (max-width: 600px) {
   html:has(.stats-redesign) { scroll-padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
   .stats-redesign { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }

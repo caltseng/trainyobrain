@@ -112,10 +112,10 @@ export function saveBoardProfile(
   return { status: written ? 'saved' : 'failed', previous: saved.records, records };
 }
 
-export function saveSoundPreference(sound: boolean) {
-  const saved = readProfile();
+export function saveSoundPreference(sound: boolean, storage?: Pick<Storage, 'getItem' | 'setItem'>) {
+  const saved = readProfile(storage);
   if (saved.warning) return `${saved.warning} The sound setting was not saved.`;
-  return saveProfile({ ...saved.preferences, sound, soundChosen: true }, saved.records)
+  return saveProfile({ ...saved.preferences, sound, soundChosen: true }, saved.records, storage)
     ? ''
     : cannotSave;
 }
