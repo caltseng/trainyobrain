@@ -62,32 +62,39 @@ function PictureSet({ arcade, rounds, choiceCount, focusOnStart }: {
     focusSummary.current = false;
   }, [index, pictures.length]);
 
-  if (index === pictures.length) return (
-    <section className="card arcade-panel arcade-summary" data-game="picturepick" aria-labelledby="picture-pick-summary">
-      <h2 id="picture-pick-summary" ref={heading} tabIndex={-1}>Practice complete!</h2>
-      <p>Correct on the first try: <strong>{firstTries} of {pictures.length}</strong></p>
-      <div className="arcade-summary-actions">
-        <button type="button" className="primary" onClick={() => {
-          setPictures(picturePickSet(rounds, Math.random, choiceCount));
-          setFirstTries(0);
-          setReplaying(true);
-          setIndex(0);
-        }}>Play again</button>
+  const complete = index === pictures.length;
+  return (
+    <section className={complete ? 'card arcade-panel arcade-summary' : 'play-area picture-pick'} data-game="picturepick"
+      aria-labelledby={complete ? 'picture-pick-summary' : 'picture-pick-prompt'} onKeyDown={preventRepeatActivation}>
+      <div className="game-prompt">
+        {complete
+          ? <h2 id="picture-pick-summary" ref={heading} tabIndex={-1}>Practice complete!</h2>
+          : <h2 id="picture-pick-prompt">What is in the picture?</h2>}
+        <GameSoundToggle />
       </div>
+      {complete ? <>
+        <p>Correct on the first try: <strong>{firstTries} of {pictures.length}</strong></p>
+        <div className="arcade-summary-actions">
+          <button type="button" className="primary" onClick={() => {
+            setPictures(picturePickSet(rounds, Math.random, choiceCount));
+            setFirstTries(0);
+            setReplaying(true);
+            setIndex(0);
+          }}>Play again</button>
+        </div>
+      </> : <PictureRound prompt={pictures[index]} arcade={arcade}
+        focusOnStart={focusOnStart || replaying} progress={arcade ? undefined : `${index + 1} of ${pictures.length}`}
+        onSolved={(firstTry) => {
+          if (arcade) return;
+          if (firstTry) setFirstTries((count) => count + 1);
+          if (index + 1 === pictures.length) practiceComplete?.();
+        }}
+        onAdvance={(heldFeedbackFocus) => {
+          if (index + 1 === pictures.length) focusSummary.current = heldFeedbackFocus;
+          setIndex(index + 1);
+        }} />}
     </section>
   );
-
-  return <PictureRound prompt={pictures[index]} arcade={arcade}
-    focusOnStart={focusOnStart || replaying} progress={arcade ? undefined : `${index + 1} of ${pictures.length}`}
-    onSolved={(firstTry) => {
-      if (arcade) return;
-      if (firstTry) setFirstTries((count) => count + 1);
-      if (index + 1 === pictures.length) practiceComplete?.();
-    }}
-    onAdvance={(heldFeedbackFocus) => {
-      if (index + 1 === pictures.length) focusSummary.current = heldFeedbackFocus;
-      setIndex(index + 1);
-    }} />;
 }
 
 function PictureRound({ prompt, arcade, focusOnStart, progress, onSolved, onAdvance }: {
@@ -143,12 +150,7 @@ function PictureRound({ prompt, arcade, focusOnStart, progress, onSolved, onAdva
   }, [solved, paused, finished, onAdvance, cancel]);
 
   return (
-    <section className="play-area picture-pick" data-game="picturepick"
-      aria-labelledby="picture-pick-prompt" onKeyDown={preventRepeatActivation}>
-      <div className="game-prompt">
-        <h2 id="picture-pick-prompt">What is in the picture?</h2>
-        <GameSoundToggle />
-      </div>
+    <>
       {progress && <p className="picture-pick-progress">Picture {progress}</p>}
       <div className="first-letter-picture picture-pick-image correct-host">
         {imageStatus === 'failed'
@@ -184,6 +186,6 @@ function PictureRound({ prompt, arcade, focusOnStart, progress, onSolved, onAdva
       <div className="frame-feedback" role="status" tabIndex={-1} ref={feedback}>
         {solved ? <strong>Correct!</strong> : wrongAnswer && <RetryFeedback key={wrongAnswer.revision} />}
       </div>
-    </section>
+    </>
   );
 }

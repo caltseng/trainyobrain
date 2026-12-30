@@ -137,8 +137,15 @@ module.exports = async function checkPicturePick(browser, home, screenshots) {
           await page.getByText('Correct!', { exact: true }).waitFor();
           assert.equal(await page.locator('.picture-pick .frame-feedback').textContent(), 'Correct!');
           if (i < 9) word = await next(word);
+          else if (width === 1440) {
+            await page.keyboard.press('Shift+Tab');
+            const sound = page.getByRole('switch', { name: 'Sound' });
+            assert(await sound.evaluate((el) => el.matches(':focus')));
+          }
         }
         await page.getByRole('heading', { name: 'Practice complete!' }).waitFor();
+        if (width === 1440) assert(await page.getByRole('switch', { name: 'Sound' }).evaluate((el) => el.matches(':focus')),
+          'Practice completion dropped focus from Sound');
         assert.match(await page.locator('.arcade-summary').textContent(), /Correct on the first try: 9 of 10/);
         await button('Play again').press('Enter');
         await page.getByText('Picture 1 of 10', { exact: true }).waitFor();

@@ -31,6 +31,7 @@ import { playerSettings, type GameSettings, type PlayMode } from './player-setti
 import type { PracticeSuggestion } from './practice-suggestion.ts';
 import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, secondsLabel } from './timing.ts';
+import { isInGameViewport } from './focus.ts';
 import { PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
 import { currentPlayer, newId, playerStorage } from './players.ts';
 
@@ -193,6 +194,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   const [paused, setPaused] = useState(false);
   const [handoffGame, setHandoffGame] = useState<GameId | null>(null);
   const summary = useRef<HTMLHeadingElement>(null);
+  const focusArcadeSummary = useRef(false);
   const handoffHeading = useRef<HTMLHeadingElement>(null);
   const lobbyHeading = useRef<HTMLHeadingElement>(null);
   const setupHeading = useRef<HTMLHeadingElement>(null);
@@ -245,11 +247,16 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
 
   // A best run gets one combined celebration without advancing the ordinary rotation.
   useEffect(() => {
-    if (!paused && summaryDue && result && !summaryCelebration) setSummaryCelebration(result.best ? 'best' : nextArcadeCelebration());
-  }, [paused, summaryDue, result, summaryCelebration]);
+    if (paused || !summaryDue || !result || summaryCelebration) return;
+    focusArcadeSummary.current = document.activeElement?.matches(`.play-area[data-game="${game}"] .frame-feedback`) ?? false;
+    setSummaryCelebration(result.best ? 'best' : nextArcadeCelebration());
+  }, [paused, summaryDue, result, summaryCelebration, game]);
 
   useLayoutEffect(() => {
-    if (summaryCelebration && result) summary.current?.focus();
+    if (summaryCelebration && result) {
+      if (game !== 'quicksum' && game !== 'wordmix' && game !== 'firstletter' && game !== 'picturepick') summary.current?.focus();
+      else if (focusArcadeSummary.current && isInGameViewport(summary.current)) summary.current.focus({ preventScroll: true });
+    }
     else if (handoffGame) handoffHeading.current?.focus();
     else if (!playing && returnFocus.current) {
       if (returnFocus.current === 'setup') setupHeading.current?.focus();

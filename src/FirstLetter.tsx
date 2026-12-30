@@ -77,7 +77,9 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
         {solved && <CorrectCelebration board="firstletter" />}
       </div>
       <div className="first-letter-name">
-        <button type="button" disabled={imageStatus !== 'loaded'} onClick={() => setRevealed(true)}
+        <button type="button" aria-disabled={imageStatus !== 'loaded'} onClick={() => {
+          if (imageStatus === 'loaded') setRevealed(true);
+        }}
           aria-controls="first-letter-word">Show word</button>
         <span id="first-letter-word" role="status">{revealed ? prompt.word : ''}</span>
       </div>
