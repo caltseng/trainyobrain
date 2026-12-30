@@ -378,7 +378,7 @@ function RunDetail({ run, number, playerName, playerId, grownups, back }: {
             <dl className="stats-times">
               <div><dt>Difficulty</dt><dd>{suggestion.difficulty}</dd></div>
               <div><dt>Settings</dt><dd>{suggestion.label}</dd></div>
-              <div><dt>Mode</dt><dd>Untimed Practice</dd></div>
+              <div><dt>Mode</dt><dd>Practice, no time limit</dd></div>
             </dl>
             <a className="stats-link" href={`./?practice=${run.id}&player=${playerId}`}>Use these settings</a>
           </section>
