@@ -103,7 +103,9 @@ async function checkStatsProgress(browser, base, screenshots) {
       await page.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
       await assertGame('quicksum');
       assert.equal(await tab('Progress').getAttribute('aria-current'), 'page');
-      await clearGame.click();
+      await clearGame.press('Enter');
+      await assertGame('all');
+      assert(await game.evaluate((el) => el === document.activeElement), 'clearing with the keyboard restores focus to Game');
       const metrics = page.getByRole('region', { name: 'Saved progress' });
       assert.deepEqual((await metrics.locator('dt + dd').allTextContents()).slice(0, 3), ['70', '74.3%', '1 of 10']);
       await page.getByText('Only one player available. Add a player from the lobby.').waitFor();
@@ -189,6 +191,19 @@ async function checkStatsProgress(browser, base, screenshots) {
           recent: [run('f', Date.UTC(2026, 11, 25, 4), 'picturepick', [2000], [true])],
         }));
       }, { statsKey, category });
+      await page.goto(`${home}?view=stats&run=${'a'.repeat(32)}`);
+      assert.equal(await game.inputValue(), 'quicksum');
+      await audience('Parent').click();
+      await assertGame('quicksum');
+      await game.selectOption('ten-frame');
+      await page.goBack();
+      await page.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
+      assert.equal(await game.inputValue(), 'quicksum', 'Back restores the game inferred from the linked run');
+      assert.equal(new URL(page.url()).searchParams.has('game'), false);
+      assert.equal(await tab('Progress').getAttribute('aria-current'), 'page');
+      await page.goForward();
+      await page.getByRole('heading', { name: 'Grown-up stats', exact: true }).waitFor();
+      await assertGame('ten-frame');
       await page.goto(`${home}?view=stats&game=all&run=${'a'.repeat(32)}`);
       const dailyBefore = await page.evaluate(() => JSON.stringify(localStorage));
       const day = page.getByRole('region', { name: 'Games on December 24, 2026', exact: true });

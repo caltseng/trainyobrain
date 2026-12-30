@@ -161,7 +161,7 @@ module.exports = async function checkWordMix(browser, base, screenshots, trackSo
       assert.equal(finishedId, storedId);
       await activate(showStats);
       await page.getByRole('button', { name: 'Parent', exact: true }).click();
-      assert.equal(await page.getByRole('button', { name: 'WordMix', exact: true }).getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.getByRole('combobox', { name: 'Game', exact: true }).inputValue(), 'wordmix');
       await page.getByRole('button', { name: 'Progress', exact: true }).click();
       await page.getByRole('button', { name: 'Timing', exact: true }).click();
       const stats = page.getByRole('region', { name: 'Same-settings timing', exact: true });

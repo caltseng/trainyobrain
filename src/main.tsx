@@ -66,7 +66,7 @@ if (showStats || showSettings) {
 }
 const Game = selected && gameComponents[selected];
 createRoot(document.getElementById('play')!).render(
-  showStats ? <ArcadeStats initialGame={selected} initialRunId={params.get('run')} /> : (
+  showStats ? <ArcadeStats initialRunId={params.get('run')} /> : (
     <GameSoundProvider>
       {showSettings ? <SettingsPage /> : selected && Game ? (
         <>

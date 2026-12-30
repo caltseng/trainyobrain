@@ -405,7 +405,7 @@ function RunDetail({ run, number, playerName, playerId, grownups, back }: {
   );
 }
 
-export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameId; initialRunId: string | null }) {
+export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
   const [roster] = useState(statsPlayers);
   function readLocation() {
     const params = new URLSearchParams(window.location.search);
@@ -413,8 +413,11 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
       day: parseDayParam(params.get('day')) };
   }
   const [{ detailId, playerId, grownups, day }, setLocation] = useState(readLocation);
-  const requestedPlayer = statsPlayer(playerId, roster);
-  const player = requestedPlayer === undefined && detailId === null ? roster.active : requestedPlayer;
+  function playerForLocation({ playerId, detailId }: Pick<ReturnType<typeof readLocation>, 'playerId' | 'detailId'>) {
+    const requested = statsPlayer(playerId, roster);
+    return requested === undefined && detailId === null ? roster.active : requested;
+  }
+  const player = playerForLocation({ playerId, detailId });
   const selectedPlayerId = player?.id ?? guestStatsId;
   const playerIds = roster.players.map(({ id }) => id);
   if (roster.guest) playerIds.push(guestStatsId);
@@ -437,18 +440,22 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
   }, [allRuns, pendingRuns]);
   const detail = allRuns.find(({ id }) => id === detailId) ?? pendingRuns.find(({ id }) => id === detailId);
   const pendingEntry = pendingRuns.find(({ id }) => id === initialRunId);
-  const entryRun = detail ?? allRuns.find(({ id }) => id === initialRunId) ?? pendingEntry;
-  function gameFromUrl(fallback?: GameFilter): GameFilter | undefined {
-    return gameFromSlug(new URLSearchParams(window.location.search).get('game')) ?? fallback;
+  function gameFromUrl(params: URLSearchParams, isDay: boolean, findLinkedRun: () => ArcadeRun | undefined): GameFilter | undefined {
+    const explicitGame = gameFromSlug(params.get('game'));
+    if (explicitGame) return explicitGame;
+    if (isDay) return 'all';
+    const run = findLinkedRun();
+    return run && describeCategory(run.category)?.game;
   }
   const [gameChoice, setGameChoice] = useState(() =>
-    gameFromUrl(day !== null ? 'all' : entryRun ? describeCategory(entryRun.category)?.game : initialGame));
-  function tabFromUrl(): StatsTab {
-    const tab = new URLSearchParams(window.location.search).get('tab');
+    gameFromUrl(new URLSearchParams(window.location.search), day !== null,
+      () => detail ?? allRuns.find(({ id }) => id === initialRunId) ?? pendingEntry));
+  function tabFromUrl(params: URLSearchParams): StatsTab {
+    const tab = params.get('tab');
     if (tab === 'Overview' || tab === 'Progress' || tab === 'History') return tab;
-    return initialRunId ? 'Progress' : 'Overview';
+    return params.get('run') ? 'Progress' : 'Overview';
   }
-  const [tab, setTab] = useState(tabFromUrl);
+  const [tab, setTab] = useState(() => tabFromUrl(new URLSearchParams(window.location.search)));
   const [progressMode, setProgressMode] = useState<'Accuracy' | 'Timing'>('Accuracy');
   const [finishId, setFinishId] = useState(detail?.id ?? initialRunId);
   const [resetting, setResetting] = useState(false);
@@ -458,11 +465,23 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
   const overview = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLButtonElement>(null);
+  const gamePicker = useRef<HTMLSelectElement>(null);
   useLayoutEffect(() => {
     const onPopState = () => {
-      setLocation(readLocation());
-      setTab(tabFromUrl());
-      setGameChoice(gameFromUrl());
+      const next = readLocation();
+      const params = new URLSearchParams(window.location.search);
+      const runId = params.get('run');
+      setLocation(next);
+      setTab(tabFromUrl(params));
+      setGameChoice(gameFromUrl(params, next.day !== null, () => {
+        if (!next.detailId && !runId) return;
+        const nextPlayer = playerForLocation(next);
+        if (nextPlayer === undefined) return;
+        const loaded = loadArcadeHistory(playerStorage(undefined, nextPlayer));
+        const runs = [...savedRuns(loaded), ...loaded.pendingRuns];
+        return runs.find(({ id }) => id === next.detailId) ?? runs.find(({ id }) => id === runId);
+      }));
+      if (runId) setFinishId(next.detailId ?? runId);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -642,7 +661,7 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
       </div>
       <div className="stats-game-picker">
         <label>Game
-          <select value={game === 'all' ? game : gameCatalog[game].slug} onChange={(event) => {
+          <select ref={gamePicker} value={game === 'all' ? game : gameCatalog[game].slug} onChange={(event) => {
             const next = gameFromSlug(event.currentTarget.value);
             if (next) chooseGame(next);
           }}>
@@ -650,7 +669,10 @@ export function ArcadeStats({ initialGame, initialRunId }: { initialGame?: GameI
             {gameIds.map((id) => <option key={id} value={gameCatalog[id].slug}>{gameCatalog[id].name}</option>)}
           </select>
         </label>
-        {game !== 'all' && <button type="button" onClick={() => chooseGame('all')}>Clear game filter</button>}
+        {game !== 'all' && <button type="button" onClick={() => {
+          chooseGame('all');
+          gamePicker.current?.focus();
+        }}>Clear game filter</button>}
       </div>
       <nav className="stats-tabs" aria-label="Stats sections">
         {(Object.keys(statsTabs) as StatsTab[]).map((name) => <button key={name} type="button" aria-current={tab === name ? 'page' : undefined}
