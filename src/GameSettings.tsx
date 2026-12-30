@@ -7,6 +7,22 @@ import type { BoardSettings } from './profile.ts';
 import { addendCounts, defaultQuicksumSettings, largestMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode, type FrameMode, type FrameSize } from './ten-frame.ts';
 import { maxWordLength, minWordLength } from './wordmix.ts';
+import { isPicturePickChoices, picturePickChoiceCounts, type PicturePickChoices } from './picture-pick.ts';
+import { difficultyLabels } from './lobby-difficulty.ts';
+
+export function PicturePickSettings({ value, onChange }: { value: PicturePickChoices; onChange: (value: PicturePickChoices) => void }) {
+  return <label>
+    Difficulty
+    <select value={value} onChange={(event) => {
+      const count = Number(event.target.value);
+      if (!isPicturePickChoices(count)) throw new Error(`Unknown Picture Pick choice count: ${count}`);
+      onChange(count);
+    }}>
+      {picturePickChoiceCounts.map((count, index) =>
+        <option key={count} value={count}>{difficultyLabels[index]} - {count} word choices</option>)}
+    </select>
+  </label>;
+}
 
 export function ArrayMultiplySettings({ value, onChange }: { value: ArraySettings; onChange: (changes: Partial<ArraySettings>) => void }) {
   return (

@@ -2,8 +2,8 @@ import { validArcadeRounds } from './arcade.ts';
 import { levels, modes } from './board.ts';
 import { isKey, isObject } from './guards.ts';
 import { validBondSettings } from './number-bonds.ts';
-import { arcadeArchiveKey, arcadeStarsKey, fractionStatsKey, picturePickStatsKey, playerStorage } from './players.ts';
-import { picturePickCategory } from './picture-pick.ts';
+import { arcadeArchiveKey, arcadeStarsKey, arcadeStatsKey, currentPlayer, fractionStatsKey, picturePickChoicesArchiveKey, picturePickChoicesStarsKey, picturePickChoicesStatsKey, picturePickStatsKey, playerStorage, StatsOwnershipError, statsWriteStorage } from './players.ts';
+import { isPicturePickChoices, picturePickArcadeCategory, picturePickCategory } from './picture-pick.ts';
 import { addendCounts, validQuicksumMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode } from './ten-frame.ts';
 import { validWordMixMaximum } from './wordmix.ts';
@@ -26,7 +26,7 @@ export const gameCatalog = {
 };
 export type GameId = keyof typeof gameCatalog;
 export const gameIds = Object.keys(gameCatalog) as GameId[];
-export const arcadeStatsKey = 'trainyobrain.arcade-stats.v1';
+export { arcadeStatsKey };
 // Older builds reject unrecognized categories in their shared history.
 const wordMixStatsKey = 'trainyobrain.wordmix-arcade.v1';
 const missingNumberStatsKey = 'trainyobrain.missing-number-arcade.v1';
@@ -35,14 +35,22 @@ const arrayMultiplyStatsKey = 'trainyobrain.array-multiply-arcade.v1';
 const arrayMultiplyExtraChoicesStatsKey = 'trainyobrain.array-multiply-choices-arcade.v1';
 const arrayMultiplyEightChoicesStatsKey = 'trainyobrain.array-multiply-eight-choices-arcade.v1';
 const historyKeys = [arcadeStatsKey, wordMixStatsKey, missingNumberStatsKey, firstLetterStatsKey,
-  arrayMultiplyStatsKey, arrayMultiplyExtraChoicesStatsKey, arrayMultiplyEightChoicesStatsKey, fractionStatsKey, picturePickStatsKey];
+  arrayMultiplyStatsKey, arrayMultiplyExtraChoicesStatsKey, arrayMultiplyEightChoicesStatsKey, fractionStatsKey, picturePickStatsKey,
+  picturePickChoicesStatsKey];
+const archiveKeys = [arcadeArchiveKey, picturePickChoicesArchiveKey] as const;
+const starKeys = [arcadeStarsKey, picturePickChoicesStarsKey] as const;
+
+function runListIndex(category: string) {
+  // Older readers reject an entire run list if any category in it is unknown.
+  return category.startsWith(`${picturePickCategory}:`) ? 1 : 0;
+}
 
 function historyKey(game: GameId, category: string) {
   if (game === 'wordmix') return wordMixStatsKey;
   if (game === 'missing') return missingNumberStatsKey;
   if (game === 'firstletter') return firstLetterStatsKey;
   if (game === 'fraction') return fractionStatsKey;
-  if (game === 'picturepick') return picturePickStatsKey;
+  if (game === 'picturepick') return category === picturePickCategory ? picturePickStatsKey : picturePickChoicesStatsKey;
   if (game === 'multiply') {
     const choices = category.split(':')[2];
     return choices === undefined ? arrayMultiplyStatsKey
@@ -94,12 +102,21 @@ interface ArcadeHistory {
 
 type ReadStorage = Pick<Storage, 'getItem'>;
 type WriteStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+// Resolve the Stats target inside the lock, not while the action is waiting for it.
+type StatsWriteTarget = WriteStorage | (() => WriteStorage);
 
 export function describeCategory(category: string): { game: GameId; label: string } | undefined {
   if (category === missingNumberCategory) return { game: 'missing', label: 'Numbers 1 to 10' };
   if (category === firstLetterCategory) return { game: 'firstletter', label: 'Picture to letter' };
-  if (category === picturePickCategory) return { game: 'picturepick', label: 'Picture to word' };
+  if (category === picturePickCategory) return { game: 'picturepick', label: '4 word choices' };
   const [game, first, second, extra] = category.split(':');
+  if (game === 'picturepick') {
+    const count = Number(first);
+    if (isPicturePickChoices(count) && category === picturePickArcadeCategory(count)) {
+      return { game, label: `${count} word choices` };
+    }
+    return;
+  }
   if (game === 'fraction' && second === undefined && isFractionLevel(first)) {
     const { label, hint } = fractionLevels[first];
     return { game, label: `${label} / ${hint}` };
@@ -325,10 +342,10 @@ function readStats(target: ReadStorage) {
     categories: Object.assign({}, ...histories.map(({ categories }) => categories)),
     recent: uniqueRuns(histories.flatMap(({ recent }) => recent)),
   };
-  const stars = read(() => readRunList(target, arcadeStarsKey)) ?? [];
-  const archive = read(() => readRunList(target, arcadeArchiveKey));
-  const archived = visibleArchive(archive ?? [], history);
-  return { history, stars, archive, byKey, incomplete, runs: uniqueRuns([...stars, ...history.recent, ...archived]) };
+  const stars = starKeys.flatMap((key) => read(() => readRunList(target, key)) ?? []);
+  const archives = archiveKeys.map((key) => read(() => readRunList(target, key)));
+  const archived = visibleArchive(archives.flatMap((archive) => archive ?? []), history);
+  return { history, stars, archives, byKey, incomplete, runs: uniqueRuns([...stars, ...history.recent, ...archived]) };
 }
 
 export function loadArcadeHistory(storage?: ReadStorage) {
@@ -436,25 +453,27 @@ function writeRetained(target: WriteStorage, runs: ArcadeRun[], starred: Readonl
       overflow.push(...group.slice(legacyKeyLimit));
     }
   }
-  // Keep the old reader's archive format, but protect complete starred runs in a key it never edits.
-  if (overflow.length || target.getItem(arcadeArchiveKey) !== null) {
-    values.set(arcadeArchiveKey, JSON.stringify({ runs: overflow }));
-  }
   const stars = runs.filter(({ id }) => starred.has(id));
-  if (stars.length || target.getItem(arcadeStarsKey) !== null) {
-    values.set(arcadeStarsKey, JSON.stringify({ runs: stars }));
+  for (const [keys, list] of [[archiveKeys, overflow], [starKeys, stars]] as const) {
+    keys.forEach((key, index) => {
+      const runsForKey = list.filter(({ category }) => runListIndex(category) === index);
+      if (runsForKey.length || target.getItem(key) !== null) {
+        values.set(key, JSON.stringify({ runs: runsForKey }));
+      }
+    });
   }
   writeStats(target, values);
 }
 
 export async function updateArcadeStars(
-  target: WriteStorage,
+  storage: StatsWriteTarget,
   change?: { id: string; starred: boolean; allowDrop?: boolean },
   locks: Pick<LockManager, 'request'> | undefined = globalThis.navigator?.locks,
 ) {
   try {
     if (!locks) throw new Error('Arcade storage locking is unavailable');
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
+      const target = typeof storage === 'function' ? storage() : storage;
       const { runs, stars, incomplete } = readStats(target);
       if (incomplete) throw new Error('Cannot update incomplete arcade history');
       const starred = new Set(stars.map(({ id }) => id));
@@ -475,31 +494,38 @@ export async function updateArcadeStars(
         : kept, starred);
       return { needsConfirmation: false, warning: '' };
     });
-  } catch {
-    return { needsConfirmation: false, warning: 'This browser could not update your saved arcade runs. Please try again.' };
+  } catch (error) {
+    return { needsConfirmation: false, warning: error instanceof StatsOwnershipError
+      ? error.message : 'This browser could not update your saved arcade runs. Please try again.' };
   }
 }
 
 export async function resetArcadeHistory(
-  storage?: WriteStorage,
+  storage?: StatsWriteTarget,
   locks: Pick<LockManager, 'request'> | undefined = globalThis.navigator?.locks,
 ) {
   try {
     if (!locks) throw new Error('Arcade storage locking is unavailable');
-    const target = storage ?? playerStorage();
+    const player = storage === undefined ? currentPlayer() : null;
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
+      const target = typeof storage === 'function' ? storage() : storage ?? statsWriteStorage(player);
       const values = new Map([[arcadeStatsKey, JSON.stringify({ categories: {}, recent: [] })]]);
-      for (const key of [...historyKeys.slice(1), arcadeArchiveKey, arcadeStarsKey]) {
+      for (const key of historyKeys.slice(1)) {
         if (target.getItem(key) !== null) {
-          values.set(key, key === arcadeArchiveKey || key === arcadeStarsKey
-            ? JSON.stringify({ runs: [] }) : JSON.stringify({ categories: {}, recent: [] }));
+          values.set(key, JSON.stringify({ categories: {}, recent: [] }));
+        }
+      }
+      for (const key of [...archiveKeys, ...starKeys]) {
+        if (target.getItem(key) !== null) {
+          values.set(key, JSON.stringify({ runs: [] }));
         }
       }
       writeStats(target, values);
       return { warning: '' };
     });
-  } catch {
-    return { warning: 'This browser could not reset your arcade stats. Please try again.' };
+  } catch (error) {
+    return { warning: error instanceof StatsOwnershipError
+      ? error.message : 'This browser could not reset your arcade stats. Please try again.' };
   }
 }
 
@@ -515,7 +541,7 @@ export async function saveArcadeRun(
     if (!locks) throw new Error('Arcade storage locking is unavailable');
     const target = storage ?? playerStorage();
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
-      const { incomplete, runs, stars, archive, byKey } = readStats(target);
+      const { incomplete, runs, stars, archives, byKey } = readStats(target);
       if (runs.some(({ id }) => id === run.id)) return { best: false, warning: '' };
       if (incomplete) {
         const description = describeCategory(run.category);
@@ -535,11 +561,13 @@ export async function saveArcadeRun(
         const next = uniqueRuns([reviewMissing ? timedRun : run, ...recent]);
         const overflow = next.slice(legacyKeyLimit);
         const values = new Map([[key, JSON.stringify({ categories, recent: next.slice(0, legacyKeyLimit) })]]);
+        const archiveIndex = runListIndex(run.category);
+        const archive = archives[archiveIndex];
         const savedIds = new Set([...(archive ?? []), ...stars].map(({ id }) => id));
         const displaced = overflow.filter(({ id }) => !savedIds.has(id));
         if (!archive && displaced.some(({ id }) => id === run.id)) throw new Error('Cannot archive this older arcade run');
         if (archive && displaced.length) {
-          values.set(arcadeArchiveKey, JSON.stringify({ runs: [...archive, ...displaced] }));
+          values.set(archiveKeys[archiveIndex], JSON.stringify({ runs: [...archive, ...displaced] }));
         }
         writeStats(target, values);
         return { best: previous !== undefined && average < previous.bestAverage,

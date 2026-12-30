@@ -9,8 +9,9 @@ on:
 permissions: {}
 
 concurrency:
-  group: publish-${{ github.event.workflow_run.head_sha }}
-  cancel-in-progress: false
+  # Keep the Latest read and release creation in the same serialized operation.
+  group: publish-build-main
+  queue: max
 
 jobs:
   publish:
@@ -48,7 +49,19 @@ jobs:
           tag="build-$SHA"
           name="trainyobrain-$SHA.tar.gz"
           sha256sum -c "$name.sha256"
-          if gh release view "$tag" > /dev/null 2>&1; then
+
+          release_tag() {
+            local result
+            if result="$(gh api "repos/$GH_REPO/releases/$1" --jq "$2" 2>&1)"; then
+              printf '%s' "$result"
+            elif [[ "$result" != *' (HTTP 404)' ]]; then
+              printf '%s\n' "$result" >&2
+              return 1
+            fi
+          }
+
+          existing="$(release_tag "tags/$tag" '.tag_name')"
+          if [[ -n "$existing" ]]; then
             echo "::notice::$tag is already published and is never replaced."
             exit 0
           fi
@@ -59,15 +72,40 @@ jobs:
           if [[ -z "$title" ]]; then
             title="$(gh api "repos/$GH_REPO/commits/$SHA" --jq '.commit.message | split("\n")[0]')"
           fi
-          # List the merged PRs since the previous build release.
-          previous="$(gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name' 2> /dev/null || true)"
-          args=(-f "tag_name=$tag" -f "target_commitish=$SHA")
-          if [[ "$previous" == build-* ]]; then
-            args+=(-f "previous_tag_name=$previous")
+          latest="$(release_tag latest '.tag_name')"
+          previous=""
+          promote=true
+          if [[ -n "$latest" ]]; then
+            if [[ ! "$latest" =~ ^build-([0-9a-f]{40})$ ]]; then
+              echo "::error::Latest is not a build release: $latest"
+              exit 1
+            fi
+            latest_sha="${BASH_REMATCH[1]}"
+            # Walk only the gap to the nearest published first-parent ancestor.
+            parent="$SHA"
+            while [[ -n "$parent" ]]; do
+              parent="$(gh api "repos/$GH_REPO/git/commits/$parent" --jq '.parents[0].sha // empty')"
+              [[ -n "$parent" ]] || break
+              if [[ "build-$parent" == "$latest" ]]; then
+                previous="$latest"
+              else
+                previous="$(release_tag "tags/build-$parent" 'select(.draft == false and .prerelease == false) | .tag_name')"
+              fi
+              [[ -z "$previous" ]] || break
+            done
+            if [[ "$previous" != "$latest" ]]; then
+              status="$(gh api "repos/$GH_REPO/compare/$latest_sha...$SHA?per_page=1" --jq '.status')"
+              [[ "$status" == ahead ]] || promote=false
+            fi
           fi
-          changes="$(gh api --method POST "repos/$GH_REPO/releases/generate-notes" "${args[@]}" --jq '.body')"
+          if [[ -n "$previous" ]]; then
+            changes="$(gh api --method POST "repos/$GH_REPO/releases/generate-notes" \
+              -f "tag_name=$tag" -f "target_commitish=$SHA" -f "previous_tag_name=$previous" --jq '.body')"
+          else
+            changes="No earlier published build on this commit's first-parent history."
+          fi
           server="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           notes="$(printf '%s\n\n---\n\nCommit [`%s`](%s/commit/%s) · [CI run](%s) · SHA-256 of `%s`: `%s` · [Verify and unpack](%s#build-and-release)\n' \
             "$changes" "${SHA:0:12}" "$server" "$SHA" "$RUN_URL" "$name" "$checksum" "$server")"
           gh release create "$tag" "$name" "$name.sha256" \
-            --target "$SHA" --title "$title" --notes "$notes" --latest
+            --target "$SHA" --title "$title" --notes "$notes" --latest="$promote"

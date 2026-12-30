@@ -14,6 +14,7 @@ import {
   readPlayerRoster,
   removePlayer,
   editPlayer,
+  withPlayerRosterWrite,
   type Player,
 } from './players.ts';
 
@@ -204,12 +205,20 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
   const players = roster?.players ?? [];
   const canAdd = typed.trim().length > 0;
   const invalidName = typed.length > 0 && !canAdd;
+  const creating = useRef(false);
+  const removal = useRef<AbortController | null>(null);
+
+  function cancelRemoval() {
+    removal.current?.abort();
+    removal.current = null;
+  }
 
   function refresh() {
     setLoaded(readRoster());
   }
 
   function close(message = '', shown = false) {
+    cancelRemoval();
     setOpen(false);
     setRow(null);
     setPending(null);
@@ -222,8 +231,8 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
     focus('#player-toggle');
   }
 
-  function choose(id: string) {
-    const result = choosePlayer(id);
+  async function choose(id: string) {
+    const result = await withPlayerRosterWrite(() => choosePlayer(id));
     refresh();
     if (!result.ok) {
       close(result.warning, true);
@@ -233,8 +242,11 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
     close(message, Boolean(result.warning));
     onChange(message);
   }
-  function create(name: string, takeEarlier: boolean) {
-    const result = addPlayer(name, takeEarlier, undefined, newLook, grade);
+  async function create(name: string, takeEarlier: boolean) {
+    if (creating.current) return;
+    creating.current = true;
+    const result = await withPlayerRosterWrite(() => addPlayer(name, takeEarlier, undefined, newLook, grade));
+    creating.current = false;
     refresh();
     if (!result.ok) {
       setPending(null);
@@ -260,9 +272,9 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
     if (canAdd) pick(typed);
   }
 
-  function submitEdit(event: FormEvent, entry: Player) {
+  async function submitEdit(event: FormEvent, entry: Player) {
     event.preventDefault();
-    const result = editPlayer(entry.id, { name: draft, grade: editGrade });
+    const result = await withPlayerRosterWrite(() => editPlayer(entry.id, { name: draft, grade: editGrade }));
     refresh();
     const savedName = result.ok ? result.player?.name : undefined;
     setNotice(!result.ok ? result.warning : savedName && savedName !== entry.name ? `Renamed to ${savedName}.` : 'Profile saved.');
@@ -273,8 +285,13 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
     }
   }
 
-  function confirmRemove(target: Player) {
-    const result = removePlayer(target.id);
+  async function confirmRemove(target: Player) {
+    if (removal.current) return;
+    const request = new AbortController();
+    removal.current = request;
+    const result = await withPlayerRosterWrite(() => removePlayer(target.id), undefined, request);
+    if (removal.current !== request) return;
+    removal.current = null;
     refresh();
     setRow(null);
     if (result.ok) onChange();
@@ -287,9 +304,9 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
     focus(`[data-player="${id}"] .player-color-trigger`);
   }
 
-  function submitColor(event: FormEvent, entry: Player) {
+  async function submitColor(event: FormEvent, entry: Player) {
     event.preventDefault();
-    const result = changePlayerLook(entry.id, editLook);
+    const result = await withPlayerRosterWrite(() => changePlayerLook(entry.id, editLook));
     setNotice(result.ok ? `Headband saved for ${entry.name}.` : result.warning);
     if (result.ok) {
       refresh();
@@ -384,6 +401,7 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
                           title={`Remove ${entry.name}`} onClick={() => confirmRemove(entry)}><Icon name="remove" /></button>
                         <button type="button" className="icon-button" aria-label={`Keep ${entry.name}`} title={`Keep ${entry.name}`}
                           onClick={() => {
+                            cancelRemoval();
                             setRow(null);
                             focus(`[data-player="${entry.id}"] .player-choice`);
                           }}><Icon name="cancel" /></button>
@@ -399,6 +417,7 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
                       <div className="player-row-actions">
                         <button type="button" className="icon-button player-color-trigger" aria-label={`Change headband color for ${entry.name}`}
                           title={`Change headband color for ${entry.name}`} onClick={() => {
+                            cancelRemoval();
                             setRow({ id: entry.id, mode: 'color' });
                             setEditLook(entry.look);
                             setNotice('');
@@ -406,6 +425,7 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
                           }}><Icon name="color" /></button>
                         <button type="button" className="icon-button" aria-label={`Edit ${entry.name}`}
                           title={`Edit ${entry.name}`} onClick={() => {
+                            cancelRemoval();
                             setRow({ id: entry.id, mode: 'edit' });
                             setDraft(entry.name);
                             setEditGrade(entry.grade);
@@ -414,6 +434,7 @@ export function PlayerBar({ onChange, message = '', switchPlayer = false }: {
                           }}><Icon name="rename" /></button>
                         <button type="button" className="icon-button" aria-label={`Remove ${entry.name}`}
                           title={`Remove ${entry.name}`} onClick={() => {
+                            cancelRemoval();
                             setRow({ id: entry.id, mode: 'remove' });
                             setNotice('');
                             focus(`#remove-${entry.id}`);

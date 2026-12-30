@@ -10,7 +10,7 @@ import { lobbyDifficulty, type DifficultySettings } from './lobby-difficulty.ts'
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { GameRules, GameWithRules } from './GameRules.tsx';
 import { gradeSuggestions } from './grades.ts';
-import { loadAnimatedPreviews, loadMostPlayed } from './display-preferences.ts';
+import { gameFilters, loadAnimatedPreviews, loadMostPlayed, loadPreferredGameFilter, type GameFilter } from './display-preferences.ts';
 import { GridSum } from './GridSum.tsx';
 import { LivingArtwork } from './LivingArtwork.tsx';
 import { LobbyMenu } from './LobbyMenu.tsx';
@@ -24,7 +24,7 @@ import { missingNumberCategory } from './missing-number.ts';
 import { FirstLetter } from './FirstLetter.tsx';
 import { firstLetterCategory } from './first-letter.ts';
 import { PicturePick } from './PicturePick.tsx';
-import { picturePickCategory } from './picture-pick.ts';
+import { picturePickArcadeCategory } from './picture-pick.ts';
 import { nextArcadeCelebration, validArcadeRounds, type ArcadeCelebrationVariant } from './arcade.ts';
 import { averageTime, countFirstTries, gameCatalog, gameIds, saveArcadeRun, type AnswerReview, type GameId } from './arcade-stats.ts';
 import { playerSettings, type GameSettings, type PlayMode } from './player-settings.ts';
@@ -47,10 +47,16 @@ const games = {
   fraction: { tiles: ['+', ''], hint: 'Add or subtract fractions' },
 };
 const lobbyGameIds: GameId[] = ['quicksum', ...gameIds.filter((id) => id !== 'quicksum')];
+const readingGames: GameId[] = ['wordmix', 'firstletter', 'picturepick'];
 
-function firstGame() {
+function matchesFilter(id: GameId, filter: GameFilter) {
+  return filter === 'All' || readingGames.includes(id) === (filter === 'Reading');
+}
+
+function firstGame(filter: GameFilter = 'All') {
   const grade = currentPlayer()?.grade;
-  return grade ? gradeSuggestions[grade].find((id) => lobbyGameIds.includes(id)) ?? lobbyGameIds[0] : lobbyGameIds[0];
+  return (grade && gradeSuggestions[grade].find((id) => matchesFilter(id, filter)))
+    || lobbyGameIds.find((id) => matchesFilter(id, filter)) || lobbyGameIds[0];
 }
 
 function loadSettings(): LobbySettings & { store: ReturnType<typeof playerSettings>; warning: string } {
@@ -69,6 +75,7 @@ function loadSettings(): LobbySettings & { store: ReturnType<typeof playerSettin
     bonds: bonds.value,
     quicksum: saved.game('quicksum').value,
     wordmix: saved.game('wordmix').value,
+    picturepick: saved.game('picturepick').value,
     multiply: multiply.value,
     fraction: saved.game('fraction').value,
     warning: saved.warning || grid.warning || frame.warning || bonds.warning || multiply.warning,
@@ -143,7 +150,10 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   entryWarning?: string;
 }) {
   const { prepare, cancel, release, reset } = useGameSound();
-  const [game, setGame] = useState(() => initialPractice?.game ?? firstGame());
+  const [preferredFilter, setPreferredFilter] = useState(loadPreferredGameFilter);
+  const [gameFilter, setGameFilter] = useState<GameFilter>(() =>
+    initialPractice && !matchesFilter(initialPractice.game, preferredFilter.value) ? 'All' : preferredFilter.value);
+  const [game, setGame] = useState(() => initialPractice?.game ?? firstGame(gameFilter));
   const [practiceDraft, setPracticeDraft] = useState(initialPractice !== undefined);
   const [settings, setSettings] = useState(() => {
     const saved = loadSettings();
@@ -153,14 +163,14 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
     }
     return initialMode ? { ...saved, mode: initialMode } : saved;
   });
-  const { store, mode, grid, frame, bonds, quicksum, wordmix, multiply, fraction } = settings;
+  const { store, mode, grid, frame, bonds, quicksum, wordmix, multiply, fraction, picturepick } = settings;
   const settingsPlayer = useRef(currentPlayer()?.id);
   const settingsGrade = useRef(currentPlayer()?.grade);
   const [playing, setPlaying] = useState(false);
   const [flight, setFlight] = useState(loadMostPlayed);
   const [animatedPreviews, setAnimatedPreviews] = useState(loadAnimatedPreviews);
   const rounds = settings.rounds[game];
-  const hasGameSettings = game !== 'missing' && game !== 'firstletter' && game !== 'picturepick';
+  const hasGameSettings = game !== 'missing' && game !== 'firstletter';
   const [customizing, setCustomizing] = useState(false);
   const customizeTrigger = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState('');
@@ -215,12 +225,13 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   useEffect(() => {
     const restorePreferences = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
+      reloadPreferredFilter();
       setFlight(loadMostPlayed());
       setAnimatedPreviews(loadAnimatedPreviews());
     };
     window.addEventListener('pageshow', restorePreferences);
     return () => window.removeEventListener('pageshow', restorePreferences);
-  }, []);
+  }, [preferredFilter.value, game, practiceDraft, mode]);
 
   useLayoutEffect(() => {
     onActiveGame(playing ? gameCatalog[game].slug : undefined);
@@ -302,18 +313,29 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
     setError('');
   }
 
+  function reloadPreferredFilter() {
+    const next = loadPreferredGameFilter();
+    setPreferredFilter(next);
+    if (next.value === preferredFilter.value) return;
+    setGameFilter(next.value);
+    if (!matchesFilter(game, next.value)) chooseGame(firstGame(next.value));
+  }
+
   function loadPlayerSettings() {
     reset();
+    const next = loadPreferredGameFilter();
+    setPreferredFilter(next);
+    setGameFilter(next.value);
     setFlight(loadMostPlayed());
     setAnimatedPreviews(loadAnimatedPreviews());
     const player = currentPlayer();
     const samePlayer = settingsPlayer.current === player?.id;
     const gradeChanged = samePlayer && settingsGrade.current !== player?.grade;
-    if (!samePlayer && player?.grade) setGame(firstGame());
+    if ((!samePlayer && player?.grade) || !matchesFilter(game, next.value)) setGame(firstGame(next.value));
     else if (gradeChanged && player?.grade) {
       const featured = mixedRow(player.grade, lobbyGameIds);
       if (featured.last !== game && !featured.suggested.includes(game)) {
-        setGame(featured.last ?? featured.suggested[0] ?? firstGame());
+        setGame([featured.last, ...featured.suggested].find((id) => id && matchesFilter(id, next.value)) ?? firstGame(next.value));
       }
     }
     reloadSettings(samePlayer && !practiceDraft ? mode : undefined);
@@ -350,7 +372,8 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   }
 
   function continueHandoff(game: GameId | null) {
-    chooseGame(game ?? firstGame());
+    if (game && !matchesFilter(game, gameFilter)) setGameFilter('All');
+    chooseGame(game ?? firstGame(gameFilter));
     if (game) {
       returnFocus.current = 'setup';
     }
@@ -372,7 +395,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
       wordmix: `wordmix:${wordmix}`,
       missing: missingNumberCategory,
       firstletter: firstLetterCategory,
-      picturepick: picturePickCategory,
+      picturepick: picturePickArcadeCategory(picturepick),
       multiply: arrayArcadeCategory(multiply),
       fraction: fractionArcadeCategory(fraction),
     };
@@ -458,7 +481,8 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
           {game === 'wordmix' && <WordMix initialSettings={wordmix} arcade={play && { ...play, settings: wordmix }} />}
           {game === 'missing' && <MissingNumber practice arcade={play && { ...play, settings: undefined }} />}
           {game === 'firstletter' && <FirstLetter arcade={play} focusOnStart />}
-          {game === 'picturepick' && <PicturePick arcade={play} rounds={play ? rounds : undefined} focusOnStart />}
+          {game === 'picturepick' && <PicturePick arcade={play && { ...play, settings: picturepick }} initialSettings={picturepick}
+            rounds={play ? rounds : undefined} focusOnStart />}
           {game === 'multiply' && <ArrayMultiply initialSettings={multiply} arcade={play && { ...play, settings: multiply }} />}
           {game === 'fraction' && <FractionSprint initialLevel={fraction} arcade={play && { ...play, settings: fraction }} />}
         </GameWithRules>
@@ -470,7 +494,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   const mixed = grade ? mixedRow(grade, lobbyGameIds) : undefined;
   let shelf: ReturnType<typeof mostPlayed> = { personalized: false, games: lobbyGameIds };
   let shelfWarning = mixed?.warning ?? '';
-  if (!mixed && flight.enabled) {
+  if (flight.enabled) {
     try {
       shelf = mostPlayed(lobbyGameIds);
     } catch {
@@ -478,7 +502,8 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
     }
   }
   const featured = mixed ? [...(mixed.last ? [mixed.last] : []), ...mixed.suggested] : [];
-  const visibleGames = mixed ? [...featured, ...lobbyGameIds.filter((id) => !featured.includes(id))] : shelf.games;
+  const visibleGames = [...featured, ...shelf.games.filter((id) => !featured.includes(id))];
+  const filteredGames = visibleGames.filter((id) => matchesFilter(id, gameFilter));
   const difficulty = lobbyDifficulty(game, settings, (id, update) => {
     if (!practiceDraft) return store.saveGame(id, update);
     applyDifficulty(id, update);
@@ -486,7 +511,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   });
   function applyDifficulty<K extends keyof DifficultySettings>(id: K, update: (value: GameSettings[K]) => GameSettings[K]) {
     setSettings((previous) => {
-      const current: GameSettings = { ...previous, missing: null, firstletter: null, picturepick: null };
+      const current: GameSettings = { ...previous, missing: null, firstletter: null };
       return { ...previous, [id]: update(current[id]) };
     });
   }
@@ -495,7 +520,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   const setupSummary = <p className="lobby-setup-summary" id="lobby-setup-summary" role="status">
     {difficulty.length > 0 ? `${selectedDifficulty?.hint ?? 'Custom difficulty'} · ${modeSummary}` : modeSummary}
   </p>;
-  const preferenceWarning = flight.warning || animatedPreviews.warning;
+  const preferenceWarning = flight.warning || animatedPreviews.warning || preferredFilter.warning;
 
   return (
     <section className="training-home" aria-labelledby="training-lobby">
@@ -509,7 +534,11 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
         </div>
         <PlayerBar onChange={loadPlayerSettings} message={playerMessage} />
         <GameSoundToggle />
-        <LobbyMenu />
+        <LobbyMenu onSettingsClose={() => {
+          reloadPreferredFilter();
+          setFlight(loadMostPlayed());
+          setAnimatedPreviews(loadAnimatedPreviews());
+        }} />
         {entryWarning && <p className="lobby-save-warning" role="status">{entryWarning}</p>}
         {preferenceWarning && <p className="lobby-save-warning" role="status">{preferenceWarning}</p>}
       </div>
@@ -537,11 +566,21 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
           <GameRules game={game} />
         </div>
         <div className="lobby-controls">
+          <fieldset className="game-filter">
+            <legend className="visually-hidden">Filter games</legend>
+            {gameFilters.map((filter) => <label key={filter}>
+              <input type="radio" name="game-filter" checked={gameFilter === filter} onChange={() => {
+                setGameFilter(filter);
+                if (!matchesFilter(game, filter)) chooseGame(visibleGames.find((id) => matchesFilter(id, filter)) ?? firstGame(filter));
+              }} />
+              <span>{filter}</span>
+            </label>)}
+          </fieldset>
           <fieldset className="game-shelf" ref={gamePicker}>
             <legend className="visually-hidden">Choose a game</legend>
-            <h3 className="game-shelf-heading">{shelf.personalized ? 'Most played' : 'Pick a game'}</h3>
+            <h3 className="game-shelf-heading">{!mixed && shelf.personalized ? 'Most played' : 'Pick a game'}</h3>
             <div className="game-shelf-tiles">
-              {visibleGames.map((id) => {
+              {filteredGames.map((id) => {
                 const note = mixed?.last === id ? 'Last played' : mixed?.suggested.includes(id) ? 'Suggested' : undefined;
                 return (
                   <label key={id} data-game={id}>

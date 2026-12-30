@@ -8,6 +8,7 @@ export const playersKey = 'trainyobrain.players.v1';
 export const gameSettingsKey = 'trainyobrain.game-settings.v1';
 export const mostPlayedFlightKey = 'trainyobrain.most-played-flight.v1';
 export const animatedPreviewsFlightKey = 'trainyobrain.animated-previews-flight.v1';
+export const preferredGameFilterKey = 'trainyobrain.preferred-game-filter.v1';
 export const playHistoryKey = 'trainyobrain.play-history.v1';
 export const firstLetterPlayHistoryKey = 'trainyobrain.first-letter-play-history.v1';
 export const arrayMultiplyPlayHistoryKey = 'trainyobrain.array-multiply-play-history.v1';
@@ -15,9 +16,13 @@ export const fractionPlayHistoryKey = 'trainyobrain.fraction-sprint-play-history
 export const fractionStatsKey = 'trainyobrain.fraction-sprint-arcade.v1';
 export const picturePickPlayHistoryKey = 'trainyobrain.picture-pick-play-history.v1';
 export const picturePickStatsKey = 'trainyobrain.picture-pick-arcade.v1';
+export const picturePickChoicesStatsKey = 'trainyobrain.picture-pick-choices-arcade.v1';
+export const picturePickChoicesArchiveKey = 'trainyobrain.picture-pick-choices-arcade-archive.v1';
+export const picturePickChoicesStarsKey = 'trainyobrain.picture-pick-choices-arcade-stars.v1';
 export const arcadeArchiveKey = 'trainyobrain.arcade-archive.v1';
 export const arcadeStarsKey = 'trainyobrain.arcade-stars.v1';
-const profileOnlyKeys = [mostPlayedFlightKey, animatedPreviewsFlightKey, playHistoryKey, firstLetterPlayHistoryKey, arrayMultiplyPlayHistoryKey, fractionPlayHistoryKey, picturePickPlayHistoryKey] as const;
+export const arcadeStatsKey = 'trainyobrain.arcade-stats.v1';
+const profileOnlyKeys = [mostPlayedFlightKey, animatedPreviewsFlightKey, preferredGameFilterKey, playHistoryKey, firstLetterPlayHistoryKey, arrayMultiplyPlayHistoryKey, fractionPlayHistoryKey, picturePickPlayHistoryKey] as const;
 // Keys saved before profiles existed. They are never moved or rewritten: with no players they are
 // used as before, and a first player who takes the existing times simply owns them.
 const dataKeys = [
@@ -25,7 +30,7 @@ const dataKeys = [
   'trainyobrain.make-10.v1',
   'trainyobrain.ten-frame.v1',
   'trainyobrain.number-bonds.v1',
-  'trainyobrain.arcade-stats.v1',
+  arcadeStatsKey,
   'trainyobrain.wordmix-arcade.v1',
   'trainyobrain.missing-number-arcade.v1',
   'trainyobrain.first-letter-arcade.v1',
@@ -35,6 +40,9 @@ const dataKeys = [
   'trainyobrain.array-multiply-eight-choices-arcade.v1',
   fractionStatsKey,
   picturePickStatsKey,
+  picturePickChoicesStatsKey,
+  picturePickChoicesArchiveKey,
+  picturePickChoicesStarsKey,
   arcadeArchiveKey,
   arcadeStarsKey,
 ] as const;
@@ -72,6 +80,24 @@ type Result = { ok: true; player?: Player; warning: string } | { ok: false; warn
 const unreadable = 'Players could not be loaded in this browser.';
 const unsaved = 'This browser could not save players.';
 
+// Serialize browser roster changes with arcade history writes, including claims and removals.
+export async function withPlayerRosterWrite(
+  write: () => Result, locks: Pick<LockManager, 'request'> | undefined = globalThis.navigator?.locks,
+  controller = new AbortController(),
+): Promise<Result> {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    if (controller.signal.aborted) throw controller.signal.reason;
+    if (!locks) return write();
+    timeout = setTimeout(() => controller.abort(), 2000);
+    return await locks.request(arcadeStatsKey, { signal: controller.signal }, write);
+  } catch {
+    return { ok: false, warning: 'This browser could not save players right now. Please try again.' };
+  } finally {
+    if (timeout !== undefined) clearTimeout(timeout);
+  }
+}
+
 function isLook(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < looks.length;
 }
@@ -104,16 +130,25 @@ function readPlayer(value: unknown, index: number): Player | undefined {
 
 // Throws when the roster cannot be read; callers then leave it untouched.
 export function readRoster(storage: ReadStorage = localStorage): Roster {
-  const raw = storage.getItem(playersKey);
+  return parseRoster(storage.getItem(playersKey), false);
+}
+
+function parseRoster(raw: string | null, verifyOwnership: boolean): Roster {
   if (raw === null) return { players: [], current: null };
   const data: unknown = JSON.parse(raw);
   if (!isObject(data) || !Array.isArray(data.players)) throw new Error('Invalid players');
+  if (verifyOwnership && data.players.length > playerLimit) throw new Error('Too many players');
   const players: Player[] = [];
   data.players.forEach((value, index) => {
     const player = readPlayer(value, index);
-    if (!player || players.some(({ id }) => id === player.id)) return;
+    const duplicate = player && players.some(({ id }) => id === player.id);
+    const duplicateClaim = player?.existing && players.some(({ existing }) => existing);
+    if (verifyOwnership && (!player || duplicate || duplicateClaim || !isObject(value) || typeof value.existing !== 'boolean')) {
+      throw new Error('Invalid player ownership');
+    }
+    if (!player || duplicate) return;
     // Only one player can own the earlier data.
-    if (player.existing && players.some(({ existing }) => existing)) player.existing = false;
+    if (duplicateClaim) player.existing = false;
     players.push(player);
   });
   const current = players.find(({ id }) => id === data.current)?.id ?? players[0]?.id ?? null;
@@ -204,16 +239,43 @@ export function currentPlayer() {
 }
 
 export const guestStatsId = 'guest';
+export const statsOwnershipWarning = 'Stats changes are unavailable because player ownership could not be verified.';
+export class StatsOwnershipError extends Error {}
+
+export function statsWriteStorage(player: Player | null, storage?: WriteStorage, expectedRoster?: string | null): WriteStorage {
+  function verify() {
+    let disk: WriteStorage;
+    let raw: string | null;
+    try {
+      disk = storage ?? localStorage;
+      raw = disk.getItem(playersKey);
+      const { players } = parseRoster(raw, true);
+      const valid = player
+        ? players.some(({ id, existing }) => id === player.id && existing === player.existing)
+        : !players.some(({ existing }) => existing);
+      if (!valid) throw new Error('Stats player or storage scope changed');
+    } catch (cause) {
+      throw new StatsOwnershipError(statsOwnershipWarning, { cause });
+    }
+    if (expectedRoster !== undefined && raw !== expectedRoster) {
+      throw new StatsOwnershipError('The saved player list changed. Reload Stats before changing saved records.');
+    }
+    return disk;
+  }
+  return scopedStorage(player, verify(), verify);
+}
 
 export function statsPlayers() {
   const active = currentPlayer();
   try {
-    const { players } = readRoster();
+    const snapshot = localStorage.getItem(playersKey);
+    const { players } = parseRoster(snapshot, true);
     return {
       active,
       players,
       guest: !players.some(({ existing }) => existing) && (!active || hasGuestData()),
       warning: '',
+      snapshot,
     };
   } catch {
     return { active, players: active ? [active] : [], guest: !active, warning: unreadable };
@@ -234,20 +296,23 @@ export function resetPlayerSession(tabStore: Pick<Storage, 'getItem' | 'setItem'
 
 // Bind saves to the current player, and don't recreate removed data or write into claimed guest data.
 export function playerStorage(storage?: WriteStorage, player = currentPlayer()): WriteStorage {
-  function writableDisk(key: string) {
-      const disk = storage ?? localStorage;
-      let roster: Roster | null = null;
-      try {
-        roster = readRoster(disk);
-      } catch (error) {
-        if (key === gameSettingsKey || profileOnlyKeys.some((candidate) => key === candidate)) throw error;
-        // An unreadable roster keeps saving as before rather than stopping the game.
-      }
-      if (roster && (player ? !roster.players.some(({ id }) => id === player.id) : roster.players.some(({ existing }) => existing))) {
-        throw new Error('The current player is no longer available');
-      }
-      return disk;
-  }
+  return scopedStorage(player, storage, (key) => {
+    const disk = storage ?? localStorage;
+    let roster: Roster | null = null;
+    try {
+      roster = readRoster(disk);
+    } catch (error) {
+      if (key === gameSettingsKey || profileOnlyKeys.some((candidate) => key === candidate)) throw error;
+      // An unreadable roster keeps saving as before rather than stopping the game.
+    }
+    if (roster && (player ? !roster.players.some(({ id }) => id === player.id) : roster.players.some(({ existing }) => existing))) {
+      throw new Error('The current player is no longer available');
+    }
+    return disk;
+  });
+}
+
+function scopedStorage(player: Player | null, storage: WriteStorage | undefined, writableDisk: (key: string) => WriteStorage): WriteStorage {
   return {
     getItem: (key) => (storage ?? localStorage).getItem(scopedKey(key, player)),
     setItem: (key, value) => writableDisk(key).setItem(scopedKey(key, player), value),
@@ -274,7 +339,7 @@ export function addPlayer(rawName: string, takeEarlier: boolean, storage?: Write
   let disk: WriteStorage;
   try {
     disk = storage ?? localStorage;
-    roster = readRoster(disk);
+    roster = parseRoster(disk.getItem(playersKey), true);
   } catch {
     return { ok: false, warning: unreadable };
   }
@@ -315,7 +380,7 @@ export function changePlayerLook(id: string, look: number, storage?: WriteStorag
 function updatePlayer(id: string, change: Partial<Pick<Player, 'name' | 'grade' | 'look'>>, storage?: WriteStorage): Result {
   try {
     const disk = storage ?? localStorage;
-    const roster = readRoster(disk);
+    const roster = parseRoster(disk.getItem(playersKey), true);
     const player = roster.players.find((candidate) => candidate.id === id);
     if (!player) return { ok: false, warning: 'That player is no longer here.' };
     const updated = { ...player, ...change };
@@ -341,7 +406,7 @@ export function choosePlayer(id: string, storage?: WriteStorage): Result {
   session = { player, warning: '' };
   rememberTab(player);
   try {
-    writeRoster({ ...roster, current: id }, disk);
+    writeRoster({ ...parseRoster(disk.getItem(playersKey), true), current: id }, disk);
     return { ok: true, player, warning: '' };
   } catch {
     // The switch still applies in this tab; only remembering it after a reload failed.
@@ -354,7 +419,7 @@ export function removePlayer(id: string, storage?: WriteStorage): Result {
   let disk: WriteStorage;
   try {
     disk = storage ?? localStorage;
-    roster = readRoster(disk);
+    roster = parseRoster(disk.getItem(playersKey), true);
   } catch {
     return { ok: false, warning: unreadable };
   }
@@ -378,12 +443,12 @@ export function removePlayer(id: string, storage?: WriteStorage): Result {
     } catch {
       warning = `Some of ${player.name}'s saved times could not be erased.`;
     }
-    for (const key of profileOnlyKeys) {
-      try {
-        disk.removeItem(scopedKey(key, player));
-      } catch {
-        warning = `Some of ${player.name}'s saved data could not be erased.`;
-      }
+  }
+  for (const key of profileOnlyKeys) {
+    try {
+      disk.removeItem(scopedKey(key, player));
+    } catch {
+      warning = `Some of ${player.name}'s saved data could not be erased.`;
     }
   }
   return { ok: true, player, warning };

@@ -7,8 +7,9 @@ import { difficultyLabels, difficultyPresets } from './lobby-difficulty.ts';
 import { bondSettingsError } from './number-bonds.ts';
 import type { GameSettings } from './player-settings.ts';
 import { isFrameMode } from './ten-frame.ts';
+import { isPicturePickChoices, picturePickArcadeCategory } from './picture-pick.ts';
 
-type Settings = Partial<Omit<GameSettings, 'firstletter' | 'missing' | 'picturepick' | 'bonds'>> & {
+type Settings = Partial<Omit<GameSettings, 'firstletter' | 'missing' | 'bonds'>> & {
   bonds?: Pick<GameSettings['bonds'], 'tiles' | 'maximum'>;
 };
 
@@ -78,6 +79,11 @@ export function suggestPractice(run: ArcadeRun): PracticeSuggestion | undefined 
     case 'wordmix':
       return choice(Number(first), difficultyPresets.wordmix, (value) => `wordmix:${value}`, (wordmix) => ({ wordmix }),
         (a, b) => a < b);
+    case 'picturepick': {
+      const count = first === undefined ? 4 : Number(first);
+      return choice(isPicturePickChoices(count) ? count : undefined, difficultyPresets.picturepick,
+        picturePickArcadeCategory, (picturepick) => ({ picturepick }), (a, b) => a < b);
+    }
     case 'fraction':
       return choice(isFractionLevel(first) ? first : undefined, difficultyPresets.fraction, fractionArcadeCategory,
         (fraction) => ({ fraction }), (a, b) => difficultyPresets.fraction.indexOf(a) < difficultyPresets.fraction.indexOf(b));

@@ -38,8 +38,12 @@ function menu(page) {
 
 async function openSettings(page) {
   await menu(page).click();
-  await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.getByRole('region', { name: 'Settings', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Parent settings', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Parent settings', exact: true }).waitFor();
+}
+
+async function closeSettings(page) {
+  await page.getByRole('dialog', { name: 'Parent settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
 }
 
 async function flightToggle(page) {
@@ -108,6 +112,7 @@ async function checkMixedRow(browser, home, screenshots) {
         assert.equal(await last.count(), 0);
         await player.click();
         await page.getByRole('button', { name: 'Ada Second Grade', exact: true }).click();
+        await player.filter({ hasText: 'Ada' }).waitFor();
         await page.evaluate(({ rosterKey, mostPlayedFlightKey, historyKey }) => {
           const { current } = JSON.parse(localStorage.getItem(rosterKey));
           const key = (name) => name.replace('trainyobrain.', `trainyobrain.player.${current}.`);
@@ -120,13 +125,38 @@ async function checkMixedRow(browser, home, screenshots) {
         }, { rosterKey, mostPlayedFlightKey, historyKey });
         await page.reload();
         await last.waitFor();
-        assert.deepEqual(await ids(mixed), first('missing', 'quicksum', 'grid', 'wordmix', 'bonds'));
+        assert.deepEqual(await ids(mixed), first('missing', 'quicksum', 'grid', 'wordmix', 'bonds', 'frame'));
         await openSettings(page);
-        assert(await page.getByRole('checkbox', { name: 'Animated game previews' }).isVisible());
-        assert.equal(await page.getByRole('checkbox', { name: 'Most played' }).count(), 0);
-        await page.goBack();
+        const previews = page.getByRole('checkbox', { name: 'Animated game previews' });
+        const mostPlayed = page.getByRole('checkbox', { name: 'Most played' });
+        const sound = page.getByRole('checkbox', { name: 'Game sounds' });
+        const category = page.getByRole('combobox', { name: 'Preferred lobby category' });
+        assert(await mostPlayed.isChecked());
+        await mostPlayed.uncheck();
+        await previews.uncheck();
+        await sound.uncheck();
+        await category.selectOption('Numbers');
+        await closeSettings(page);
         await last.waitFor();
-        assert.deepEqual(await ids(mixed), first('missing', 'quicksum', 'grid', 'wordmix', 'bonds'));
+        await player.click();
+        await page.getByRole('button', { name: 'Bo Pre-K', exact: true }).click();
+        await openSettings(page);
+        assert(await previews.isChecked());
+        assert(await sound.isChecked());
+        assert.equal(await mostPlayed.isChecked(), false, 'a grade profile opts in independently');
+        await mostPlayed.check();
+        assert.equal(await category.inputValue(), 'All');
+        await closeSettings(page);
+        await player.click();
+        await page.getByRole('button', { name: 'Ada Second Grade', exact: true }).click();
+        await openSettings(page);
+        assert.equal(await previews.isChecked(), false);
+        assert.equal(await sound.isChecked(), false);
+        assert.equal(await mostPlayed.isChecked(), false);
+        assert.equal(await category.inputValue(), 'Numbers');
+        await closeSettings(page);
+        assert.deepEqual(await ids(mixed), first('missing', 'quicksum', 'grid', 'bonds')
+          .filter((id) => !['wordmix', 'firstletter', 'picturepick'].includes(id)));
         await mixed.locator('label[data-game=grid]').click();
         await openCustomize(page);
         assert.equal(await level.inputValue(), 'easy');
@@ -163,7 +193,7 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       if (width === 390) {
         await page.locator('.settings-page').screenshot({ path: path.join(screenshots, 'feature-flights-390.png') });
       }
-      await page.goBack();
+      await closeSettings(page);
       await shelf.getByRole('heading', { name: 'Pick a game' }).waitFor();
       assert.deepEqual(await names(), order);
 
@@ -182,7 +212,7 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       await page.locator('.training-home').screenshot({ path: path.join(screenshots, `most-played-${width}.png`) });
 
       await (await flightToggle(page)).uncheck();
-      await page.goBack();
+      await closeSettings(page);
       await shelf.getByRole('heading', { name: 'Pick a game' }).waitFor();
       assert.deepEqual(await names(), order);
       await label.click();
@@ -191,7 +221,7 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
       await closeCustomize(page, 'Cancel');
       await page.reload();
       assert.equal(await (await flightToggle(page)).isChecked(), false);
-      await page.goBack();
+      await closeSettings(page);
       await shelf.getByRole('heading', { name: 'Pick a game' }).waitFor();
       assert.deepEqual(await names(), order);
     } finally {
@@ -256,17 +286,20 @@ module.exports = async function checkMostPlayed(browser, base, screenshots) {
     const adaToggle = await flightToggle(page);
     assert.equal(await adaToggle.isChecked(), true);
     await adaToggle.uncheck();
-    await page.goBack();
+    await closeSettings(page);
     async function switchTo(name) {
-      await page.locator('#player-toggle').click();
+      const player = page.locator('#player-toggle');
+      await player.click();
       await page.getByRole('list', { name: 'Players' }).getByRole('button', { name, exact: true }).click();
+      await player.filter({ hasText: name }).waitFor();
     }
     await switchTo('Bo');
     assert.equal(await (await flightToggle(page)).isChecked(), true);
-    await page.goBack();
+    await closeSettings(page);
     await switchTo('Ada');
     assert.equal(await (await flightToggle(page)).isChecked(), false);
     await page.reload();
+    await openSettings(page);
     assert.equal(await page.getByRole('checkbox', { name: 'Most played' }).isChecked(), false);
   } finally {
     await page.close();
