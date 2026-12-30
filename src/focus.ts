@@ -5,12 +5,14 @@ export function focusGameControl(control: HTMLElement | null | undefined) {
 
 export function isInGameViewport(control: HTMLElement | null | undefined): control is HTMLElement {
   if (!control) return false;
-  const { top, bottom } = control.getBoundingClientRect();
-  return top >= 0 && bottom <= window.innerHeight;
+  const { top, right, bottom, left, width, height } = control.getBoundingClientRect();
+  return width > 0 && height > 0 && top >= 0 && bottom <= window.innerHeight
+    && left >= 0 && right <= document.documentElement.clientWidth;
 }
 
-export function focusVisibleGameControl(group: HTMLElement | null) {
-  if (!group || document.activeElement !== group) return;
-  const control = Array.from(group.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')).find(isInGameViewport);
+export function focusVisibleGameControl(group: HTMLElement | null, from = group) {
+  if (!group || !from || document.activeElement !== from) return;
+  const control = Array.from(group.querySelectorAll<HTMLButtonElement>('button:not(:disabled):not([aria-disabled="true"])'))
+    .find(isInGameViewport);
   control?.focus({ preventScroll: true });
 }

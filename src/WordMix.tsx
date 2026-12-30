@@ -8,6 +8,7 @@ import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
 import { useGameSettings } from './use-game-settings.ts';
 import { drawWordMixArcade, generateWordMix } from './wordmix.ts';
+import { focusVisibleGameControl } from './focus.ts';
 
 export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<number>; initialSettings?: number }) {
   const { play, cancel } = useGameSound();
@@ -24,7 +25,7 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
   const [picked, setPicked] = useState<number[]>([]);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const started = useRef(0);
-  const focusTile = useRef<number | null>(arcade || initialSettings ? 0 : null);
+  const focusTile = useRef<number | 'advance' | null>(arcade || initialSettings ? 0 : null);
   const pointerPuzzle = useRef<typeof puzzle | null>(null);
   const tiles = useRef<HTMLDivElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
@@ -36,14 +37,15 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
   }, [puzzle, now]);
 
   useLayoutEffect(() => {
-    if (solved) feedback.current?.focus();
+    if (solved) feedback.current?.focus({ preventScroll: true });
+    else if (focusTile.current === 'advance') focusVisibleGameControl(tiles.current, feedback.current);
     else if (focusTile.current !== null) tiles.current?.querySelectorAll('button')[focusTile.current]?.focus();
     focusTile.current = null;
   }, [puzzle, picked, solved]);
 
-  function start(cap: number) {
+  function start(cap: number, focus: 0 | 'advance' = 0) {
     cancel();
-    focusTile.current = 0;
+    focusTile.current = focus;
     setRound(used
       ? drawWordMixArcade(cap, used)
       : { puzzle: generateWordMix(cap, puzzle.word), used: undefined });
@@ -54,7 +56,7 @@ export function WordMix({ arcade, initialSettings }: { arcade?: ArcadePlay<numbe
 
   useEffect(() => {
     if (paused || !solved || arcade?.finished) return;
-    const timer = window.setTimeout(() => start(maximum), advanceDelay);
+    const timer = window.setTimeout(() => start(maximum, 'advance'), advanceDelay);
     return () => window.clearTimeout(timer);
   }, [paused, solved, maximum, arcade?.finished, puzzle]);
 

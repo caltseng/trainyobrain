@@ -4060,6 +4060,11 @@ async function run() {
       newPage: (options) => actualBrowser.newPage({ storageState, ...options }),
       newContext: (options) => actualBrowser.newContext({ storageState, ...options }),
     };
+    if (process.argv.includes('--advance-focus-only')) {
+      await require('./advance-focus.cjs')(browser, home, screenshots, process.argv.includes('--baseline'));
+      console.log('Automatic advance focus checks passed.');
+      return;
+    }
     if (process.argv.includes('--gameplay-layout-only')) {
       await checkGameplayLayout(browser, home, process.env.TYB_GAMEPLAY_SCREENSHOTS);
       console.log('Gameplay layout checks passed.');
@@ -4170,6 +4175,7 @@ async function run() {
     if (!playersOnly) {
       await checkHeaderAndQuicksum(browser, base);
       if (headerOnly) return;
+      await require('./advance-focus.cjs')(browser, home);
       await checkLobbyPlayBar(browser, home);
       await checkGameplayLayout(browser, home);
       await checkRetryCue(browser, home);
