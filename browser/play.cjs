@@ -3878,8 +3878,9 @@ async function checkLobbyFeedback(browser, base, screenshots) {
       assert.equal(await feedback.count(), 0, 'feedback waits in the closed menu');
       if (hasTouch) await menu.tap();
       else await menu.press('Enter');
-      const topLevel = page.locator('#lobby-menu-list > li > a');
-      assert.deepEqual(await topLevel.allTextContents(), ['Stats', 'Feedback and requests', 'Settings']);
+      const topLevel = page.locator('#lobby-menu-list > li > :is(a, button)');
+      assert.deepEqual(await topLevel.allTextContents(), ['Stats', 'Feedback and requests', 'Parent settings']);
+      assert.equal(await topLevel.last().getAttribute('aria-haspopup'), 'dialog');
       assert.equal(await feedback.getAttribute('href'), destination);
       const box = await feedback.boundingBox();
       assert(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= width
