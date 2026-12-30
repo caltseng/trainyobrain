@@ -934,18 +934,19 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .stats-back-lobby:hover { text-decoration: underline; }
 .stats-switch, .stats-game-picker, .stats-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .game .stats-redesign button, .game .stats-dialog button { min-block-size: 44px; min-inline-size: 44px; }
-.game :is(.stats-switch, .stats-game-picker, .stats-tabs) button { padding: 5px 10px; }
+.game :is(.stats-switch, .stats-tabs) button { padding: 5px 10px; }
 .game .stats-switch button[aria-pressed="true"] { background: var(--tyb-ink); color: var(--tyb-page); }
-.game :is(.stats-game-picker, .stats-legend) button[aria-pressed="true"],
+.game .stats-legend button[aria-pressed="true"],
 .game .stats-tabs button[aria-current="page"] { border-color: var(--tyb-lime); }
-.stats-game-picker button, .stats-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.stats-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.stats-game-picker label { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 750; }
+.game .stats-game-picker select { min-width: 0; padding-inline: 10px; }
 .stats-game-icon {
   display: inline-grid; place-items: center; min-inline-size: 1.65em; min-block-size: 1.65em;
   padding-inline: .15em; border-radius: 6px; background: var(--tyb-page); color: #69eaff;
   font-weight: 850; font-size: .93em;
 }
 .stats-tabs button span { font-size: 1.35em; line-height: 1; }
-.stats-clear-filter { justify-self: start; }
 .stats-tab-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .stats-tab-panel[hidden] { display: none; }
 .stats-overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
