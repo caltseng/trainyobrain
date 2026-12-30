@@ -210,8 +210,9 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
     }
   }
 
-  const page = await browser.newPage();
+  const returningContext = await browser.newContext();
   try {
+    const page = await returningContext.newPage();
     await page.goto(`${home}?game=quicksum`);
     await page.locator('.play-area').waitFor();
     assert.equal(await welcome(page).count(), 0);
@@ -222,13 +223,14 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
     const id = 'a'.repeat(32);
     const roster = { players: [{ id, name: 'Returning player', look: 2, grade: 'Kindergarten', existing: false }], current: id };
     await page.evaluate(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [playersKey, roster]);
-    await page.goto(home);
-    await page.locator('#training-lobby').waitFor();
-    assert.equal(await welcome(page).count(), 0);
-    assert.deepEqual(await saved(page), roster);
-    assert.equal(await page.getByRole('button', { name: /Returning player/ }).count(), 1);
+    const returning = await returningContext.newPage();
+    await returning.goto(home);
+    await returning.locator('#training-lobby').waitFor();
+    assert.equal(await welcome(returning).count(), 0);
+    assert.deepEqual(await saved(returning), roster);
+    assert.equal(await returning.getByRole('button', { name: /Returning player/ }).count(), 1);
   } finally {
-    await page.close();
+    await returningContext.close();
   }
 
   const guest = await browser.newPage();
