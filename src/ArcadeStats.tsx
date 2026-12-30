@@ -9,6 +9,7 @@ import { guestStatsId, playerStorage, statsPlayer, statsPlayers } from './player
 import { suggestPractice } from './practice-suggestion.ts';
 import { MyProgress } from './MyProgress.tsx';
 import { FirstTryChart } from './StatsProgress.tsx';
+import { ParentSettings } from './SettingsPage.tsx';
 
 const dateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const dayLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' });
@@ -646,6 +647,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
           <button type="button" aria-pressed={!grownups} onClick={() => { if (grownups) chooseAudience(false); }}>Kid</button>
           <button type="button" aria-pressed={grownups} onClick={() => { if (!grownups) chooseAudience(true); }}>Parent</button>
         </div>
+        {grownups && player !== undefined && !roster.warning && <ParentSettings key={selectedPlayerId} player={player} />}
         <a className="stats-link stats-back-lobby" href="./"><span aria-hidden="true">←</span> Back to lobby</a>
       </header>
       <div className="stats-filters stats-top-controls">

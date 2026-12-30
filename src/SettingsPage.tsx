@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadAnimatedPreviews, loadMostPlayed, saveAnimatedPreviews } from './display-preferences.ts';
-import { GameSoundWarning, useGameSound } from './GameSound.tsx';
+import { GameSoundProvider, GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { flightWarning, saveMostPlayedFlight } from './most-played.ts';
 import { PlayerTag } from './PlayerProfiles.tsx';
-import { currentPlayer } from './players.ts';
+import { currentPlayer, playerStorage } from './players.ts';
+
+type SettingsPlayer = ReturnType<typeof currentPlayer>;
+type SettingsStorage = ReturnType<typeof playerStorage>;
 
 function Preference({ id, name, description, enabled, onChange }: {
   id: string;
@@ -24,23 +27,24 @@ function Preference({ id, name, description, enabled, onChange }: {
   );
 }
 
-function readDisplay() {
-  return { mostPlayed: loadMostPlayed(), previews: loadAnimatedPreviews() };
+function readDisplay(player: SettingsPlayer, storage?: SettingsStorage) {
+  return { mostPlayed: loadMostPlayed(player, storage), previews: loadAnimatedPreviews(storage) };
 }
 
-export function SettingsPage() {
+function SettingsPanel({ title, player, action, storage }: {
+  title: string; player: SettingsPlayer; action: ReactNode; storage?: SettingsStorage;
+}) {
   const { enabled, changeSound } = useGameSound();
-  const [display, setDisplay] = useState(readDisplay);
-  const player = currentPlayer();
+  const [display, setDisplay] = useState(() => readDisplay(player, storage));
   const warning = display.mostPlayed.warning || display.previews.warning;
 
   useEffect(() => {
     const restoreDisplay = (event: PageTransitionEvent) => {
-      if (event.persisted) setDisplay(readDisplay());
+      if (event.persisted) setDisplay(readDisplay(player, storage));
     };
     window.addEventListener('pageshow', restoreDisplay);
     return () => window.removeEventListener('pageshow', restoreDisplay);
-  }, []);
+  }, [player, storage]);
 
   function changeDisplay(key: keyof typeof display, next: boolean, save: (value: boolean) => void) {
     try {
@@ -54,9 +58,9 @@ export function SettingsPage() {
   return (
     <section className="settings-page" aria-labelledby="settings-heading">
       <header className="stats-header">
-        <h2 id="settings-heading">Settings</h2>
+        <h2 id="settings-heading">{title}</h2>
         {player ? <PlayerTag player={player} className="stats-player" /> : <p className="stats-player stats-note">This browser</p>}
-        <a className="stats-link" href="./">Back to lobby</a>
+        {action}
       </header>
       <fieldset>
         <legend>Sound</legend>
@@ -68,12 +72,44 @@ export function SettingsPage() {
         <legend>Display options</legend>
         {!player?.grade && <Preference id="settings-most-played" name="Most played"
           description="Put your most played games first in the lobby."
-          enabled={display.mostPlayed.enabled} onChange={(next) => changeDisplay('mostPlayed', next, saveMostPlayedFlight)} />}
+          enabled={display.mostPlayed.enabled}
+          onChange={(next) => changeDisplay('mostPlayed', next, (value) => saveMostPlayedFlight(value, storage))} />}
         <Preference id="settings-previews" name="Animated game previews"
           description="Show a short, silent demo in the lobby when reduced motion is off."
-          enabled={display.previews.enabled} onChange={(next) => changeDisplay('previews', next, saveAnimatedPreviews)} />
+          enabled={display.previews.enabled}
+          onChange={(next) => changeDisplay('previews', next, (value) => saveAnimatedPreviews(value, storage))} />
         {warning && <p className="lobby-save-warning" role="status">{warning}</p>}
       </fieldset>
     </section>
   );
+}
+
+export function SettingsPage() {
+  return <SettingsPanel title="Settings" player={currentPlayer()}
+    action={<a className="stats-link" href="./">Back to lobby</a>} />;
+}
+
+export function ParentSettings({ player }: { player: SettingsPlayer }) {
+  const opener = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const storage = useMemo(() => playerStorage(undefined, player), [player]);
+
+  useLayoutEffect(() => {
+    if (open && !dialog.current?.open) dialog.current?.showModal();
+  }, [open]);
+
+  return <>
+    <button ref={opener} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>Parent settings</button>
+    <dialog className="stats-dialog parent-settings-dialog" ref={dialog} aria-labelledby="settings-heading"
+      onClose={() => {
+        setOpen(false);
+        opener.current?.focus({ preventScroll: true });
+      }}>
+      {open && <GameSoundProvider storage={storage}>
+        <SettingsPanel title="Parent settings" player={player} storage={storage}
+          action={<button type="button" onClick={() => dialog.current?.close()}>Close</button>} />
+      </GameSoundProvider>}
+    </dialog>
+  </>;
 }
