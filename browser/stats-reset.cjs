@@ -71,12 +71,16 @@ async function checkOwnership(page, home) {
   await warning.waitFor();
   assert.equal(await reset.isDisabled(), true);
 
+  await page.goto(`${home}?view=stats&player=guest&run=${runs.at(-1).id}`);
+  await page.getByRole('status').filter({ hasText: 'This player is no longer available.' }).waitFor();
+  assert.deepEqual(await snapshot(), damaged, 'an explicit Guest link cannot use or change history with unverified ownership');
+
   await page.evaluate(([key, value]) => {
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem(key, value);
   }, [statsKey, legacy]);
-  await page.reload();
+  await page.goto(url);
   assert.equal(await page.locator('#stats-player-name').textContent(), 'Guest');
   await review.click();
   await setRoster(JSON.stringify({ players: [tiger], current: tiger.id }));
