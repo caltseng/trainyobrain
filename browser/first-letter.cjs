@@ -68,15 +68,18 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       assert.equal(await group.locator('button[data-correct=true]').textContent(), 'A');
       await checkRound('acorn');
       await activate(group.getByRole('button', { name: 'A', exact: true }));
+      const sound = page.getByRole('switch', { name: 'Sound' });
       if (width === 1440) {
         await feedback.getByText('Correct!').waitFor();
         await page.keyboard.press('Shift+Tab');
         assert(await hint.evaluate((el) => el.matches(':focus')));
+        await page.keyboard.press('Shift+Tab');
+        assert(await sound.evaluate((el) => el.matches(':focus')));
       }
       const summary = page.getByRole('heading', { name: /^Arcade complete!/ });
       await summary.waitFor();
-      if (width === 1440) assert(!(await summary.evaluate((el) => el.matches(':focus'))),
-        'Arcade completion should not move focus from a player-selected control to the summary');
+      if (width === 1440) assert(await sound.evaluate((el) => el.matches(':focus')),
+        'Arcade completion should retain keyboard focus on the visible Sound switch');
       await activate(page.getByRole('link', { name: 'Show stats', exact: true }));
       await activate(page.getByRole('button', { name: 'Parent', exact: true }));
       await activate(page.getByRole('button', { name: 'Progress', exact: true }));

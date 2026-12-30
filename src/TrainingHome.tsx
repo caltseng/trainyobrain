@@ -194,7 +194,8 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   const [paused, setPaused] = useState(false);
   const [handoffGame, setHandoffGame] = useState<GameId | null>(null);
   const summary = useRef<HTMLHeadingElement>(null);
-  const focusArcadeSummary = useRef(false);
+  const arcadeSummaryFocus = useRef<'heading' | 'sound' | null>(null);
+  const summaryActions = useRef<HTMLDivElement>(null);
   const handoffHeading = useRef<HTMLHeadingElement>(null);
   const lobbyHeading = useRef<HTMLHeadingElement>(null);
   const setupHeading = useRef<HTMLHeadingElement>(null);
@@ -248,14 +249,22 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   // A best run gets one combined celebration without advancing the ordinary rotation.
   useEffect(() => {
     if (paused || !summaryDue || !result || summaryCelebration) return;
-    focusArcadeSummary.current = document.activeElement?.matches(`.play-area[data-game="${game}"] .frame-feedback`) ?? false;
+    const active = document.activeElement;
+    const board = `.play-area[data-game="${game}"]`;
+    arcadeSummaryFocus.current = active?.matches(`${board} .frame-feedback`) ? 'heading'
+      : active?.matches(`${board} button[role="switch"].sound-toggle`) ? 'sound' : null;
     setSummaryCelebration(result.best ? 'best' : nextArcadeCelebration());
   }, [paused, summaryDue, result, summaryCelebration, game]);
 
   useLayoutEffect(() => {
     if (summaryCelebration && result) {
       if (game !== 'quicksum' && game !== 'wordmix' && game !== 'firstletter' && game !== 'picturepick') summary.current?.focus();
-      else if (focusArcadeSummary.current && isInGameViewport(summary.current)) summary.current.focus({ preventScroll: true });
+      else if (document.activeElement === document.body) {
+        const target = arcadeSummaryFocus.current === 'heading' ? summary.current
+          : arcadeSummaryFocus.current === 'sound' ? summaryActions.current?.querySelector<HTMLButtonElement>('.sound-toggle') ?? null : null;
+        if (isInGameViewport(target)) target.focus({ preventScroll: true });
+      }
+      arcadeSummaryFocus.current = null;
     }
     else if (handoffGame) handoffHeading.current?.focus();
     else if (!playing && returnFocus.current) {
@@ -439,7 +448,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
           <p>Correct on the first try: <strong>{countFirstTries(run.current.firstTries)} of {rounds}</strong></p>}
         {result.warning && <p role="status">{result.warning}</p>}
         <GameSoundWarning />
-        <div className="arcade-summary-actions">
+        <div className="arcade-summary-actions" ref={summaryActions}>
           <button type="button" className="primary" onClick={() => {
             startArcade();
             setSummaryCelebration(null);
