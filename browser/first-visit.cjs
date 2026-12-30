@@ -174,6 +174,7 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
         const edit = panel.locator('.player-edit');
         await edit.getByRole('combobox', { name: 'Grade', exact: true }).selectOption('Adult');
         await edit.getByRole('button', { name: 'Save', exact: true }).click();
+        await panel.getByText('Profile saved.', { exact: true }).waitFor();
         await page.keyboard.press('Escape');
         assert(await page.getByRole('radio', { name: 'GridSum', exact: true }).isChecked());
         await page.goto(direct);
@@ -185,6 +186,7 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
         await panel.getByRole('button', { name: 'Edit Player', exact: true }).click();
         await edit.getByRole('combobox', { name: 'Grade', exact: true }).selectOption('');
         await edit.getByRole('button', { name: 'Save', exact: true }).click();
+        await panel.getByText('Profile saved.', { exact: true }).waitFor();
         await page.keyboard.press('Escape');
         assert(await multiply.isChecked());
       }
