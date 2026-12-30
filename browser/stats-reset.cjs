@@ -23,6 +23,54 @@ const categories = Object.fromEntries([...new Set(runs.map((run) => run.category
 }));
 const legacy = JSON.stringify({ categories, recent: runs.slice().reverse() });
 
+async function checkOwnership(page, home) {
+  const url = `${home}?view=stats&audience=grownups&tab=History`;
+  await page.goto(url);
+  const setRoster = (value) => page.evaluate(([key, value]) => localStorage.setItem(key, value), [rosterKey, value]);
+  const roster = JSON.stringify({ players: [rocket], current: rocket.id });
+  await setRoster(roster);
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [statsKey, legacy]);
+  const snapshot = () => page.evaluate(() => Object.keys(localStorage).sort().map((key) => [key, localStorage.getItem(key)]));
+  const reset = page.getByRole('button', { name: 'Reset stats', exact: true });
+  const update = page.getByRole('button', { name: 'Update saved history' });
+  const warning = page.getByRole('status').filter({ hasText: 'player ownership could not be verified' });
+
+  await page.reload();
+  assert.equal(await reset.isEnabled(), true);
+  assert.equal(await update.isEnabled(), true);
+  await setRoster('{broken');
+  const before = await snapshot();
+  await update.click();
+  await warning.waitFor();
+  assert.deepEqual(await snapshot(), before, 'a stale retention control leaves all storage intact');
+  page.once('dialog', (dialog) => dialog.accept());
+  await reset.click();
+  await warning.waitFor();
+  assert.deepEqual(await snapshot(), before, 'a stale reset leaves all storage intact');
+  await page.reload();
+  await warning.waitFor();
+  assert.equal(await page.locator('#stats-player-name').textContent(), 'Unverified player');
+  assert.equal(await reset.isDisabled(), true);
+  assert.equal(await update.isDisabled(), true);
+  const stars = page.locator('.stats-star');
+  assert.equal(await stars.count(), 10);
+  assert.equal(await page.locator('.stats-star[aria-disabled="true"]').count(), 10);
+  assert.deepEqual(await snapshot(), before, 'opening Stats with an unreadable roster leaves all storage intact');
+
+  await page.evaluate(([key, value]) => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem(key, value);
+  }, [statsKey, legacy]);
+  await page.reload();
+  assert.equal(await page.locator('#stats-player-name').textContent(), 'Guest');
+  page.once('dialog', (dialog) => dialog.accept());
+  await reset.click();
+  await page.getByRole('status').filter({ hasText: 'Arcade stats reset.' }).waitFor();
+  assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), statsKey), { categories: {}, recent: [] });
+  await page.evaluate(() => localStorage.clear());
+}
+
 module.exports = async function checkStatsReset(browser, base, screenshots, rootHome) {
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
     const context = await browser.newContext({
@@ -32,6 +80,7 @@ module.exports = async function checkStatsReset(browser, base, screenshots, root
     try {
       const page = await context.newPage();
       const home = width === 1440 ? rootHome : `${base}/trainyobrain/`;
+      if (width === 1440) await checkOwnership(page, home);
       await page.goto(`${home}?view=stats&audience=grownups`);
       await page.evaluate(({ statsKey, rosterKey, tigerKey, rocket, tiger, owl, legacy, category, first }) => {
         localStorage.setItem(rosterKey, JSON.stringify({ players: [rocket, tiger, owl], current: rocket.id }));

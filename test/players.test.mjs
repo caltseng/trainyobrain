@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resetArcadeHistory } from '../src/arcade-stats.ts';
+import { resetArcadeHistory, updateArcadeStars } from '../src/arcade-stats.ts';
 import { defaultArcadeRounds } from '../src/arcade.ts';
 import { arrayProfileKey } from '../src/array-multiply.ts';
 import { playerSettings } from '../src/player-settings.ts';
@@ -25,6 +25,7 @@ import {
   removePlayer,
   renamePlayer,
   resetPlayerSession,
+  statsWriteStorage,
 } from '../src/players.ts';
 
 const statsKey = 'trainyobrain.arcade-stats.v1';
@@ -424,6 +425,32 @@ test('a player removed in another tab cannot be saved to', () => {
   disk.setItem(playersKey, JSON.stringify({ players: other.players.filter(({ id }) => id !== ada.player.id), current: null }));
   assert.throws(() => playerStorage(disk).setItem(statsKey, 'lost'));
   assert.equal([...disk.stored.keys()].filter((key) => key.includes(ada.player.id)).length, 0);
+});
+
+test('destructive Stats operations reverify the selected scope after waiting for the lock', async () => {
+  const disk = fresh({ [statsKey]: '{"recent":[],"categories":{}}' });
+  const { player } = addPlayer('Rocket', true, disk);
+  let enterLock;
+  const locks = { request: (_name, _options, callback) => new Promise((resolve) => {
+    enterLock = () => resolve(Promise.resolve().then(callback));
+  }) };
+  const target = () => statsWriteStorage(player, disk);
+  const reset = resetArcadeHistory(target, locks);
+  disk.setItem(playersKey, '{invalid');
+  const before = [...disk.stored];
+  enterLock();
+  assert.match((await reset).warning, /ownership could not be verified/);
+  assert.deepEqual([...disk.stored], before);
+
+  const update = updateArcadeStars(target, undefined, locks);
+  disk.setItem(playersKey, JSON.stringify({ players: [{ ...player, existing: false }], current: player.id }));
+  const reassigned = [...disk.stored];
+  enterLock();
+  assert.match((await update).warning, /ownership could not be verified/);
+  assert.deepEqual([...disk.stored], reassigned);
+
+  disk.setItem(playersKey, JSON.stringify({ players: [player, { id: 'd'.repeat(32) }], current: player.id }));
+  assert.throws(target, /ownership could not be verified/, 'do not infer ownership from a partial roster');
 });
 
 test('another tab choosing a player does not redirect this tab', () => {

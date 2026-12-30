@@ -104,16 +104,26 @@ function readPlayer(value: unknown, index: number): Player | undefined {
 
 // Throws when the roster cannot be read; callers then leave it untouched.
 export function readRoster(storage: ReadStorage = localStorage): Roster {
+  return parseRoster(storage, false);
+}
+
+function parseRoster(storage: ReadStorage, verifyOwnership: boolean): Roster {
   const raw = storage.getItem(playersKey);
   if (raw === null) return { players: [], current: null };
   const data: unknown = JSON.parse(raw);
   if (!isObject(data) || !Array.isArray(data.players)) throw new Error('Invalid players');
+  if (verifyOwnership && data.players.length > playerLimit) throw new Error('Too many players');
   const players: Player[] = [];
   data.players.forEach((value, index) => {
     const player = readPlayer(value, index);
-    if (!player || players.some(({ id }) => id === player.id)) return;
+    const duplicate = player && players.some(({ id }) => id === player.id);
+    const duplicateClaim = player?.existing && players.some(({ existing }) => existing);
+    if (verifyOwnership && (!player || duplicate || duplicateClaim || !isObject(value) || typeof value.existing !== 'boolean')) {
+      throw new Error('Invalid player ownership');
+    }
+    if (!player || duplicate) return;
     // Only one player can own the earlier data.
-    if (player.existing && players.some(({ existing }) => existing)) player.existing = false;
+    if (duplicateClaim) player.existing = false;
     players.push(player);
   });
   const current = players.find(({ id }) => id === data.current)?.id ?? players[0]?.id ?? null;
@@ -204,11 +214,30 @@ export function currentPlayer() {
 }
 
 export const guestStatsId = 'guest';
+export const statsOwnershipWarning = 'Stats changes are unavailable because player ownership could not be verified.';
+export class StatsOwnershipError extends Error {}
+
+export function statsWriteStorage(player: Player | null, storage?: WriteStorage): WriteStorage {
+  function verify() {
+    try {
+      const disk = storage ?? localStorage;
+      const { players } = parseRoster(disk, true);
+      const valid = player
+        ? players.some(({ id, existing }) => id === player.id && existing === player.existing)
+        : !players.some(({ existing }) => existing);
+      if (!valid) throw new Error('Stats player or storage scope changed');
+      return disk;
+    } catch (cause) {
+      throw new StatsOwnershipError(statsOwnershipWarning, { cause });
+    }
+  }
+  return scopedStorage(player, verify(), verify);
+}
 
 export function statsPlayers() {
   const active = currentPlayer();
   try {
-    const { players } = readRoster();
+    const { players } = parseRoster(localStorage, true);
     return {
       active,
       players,
@@ -233,20 +262,23 @@ export function resetPlayerSession(tabStore: Pick<Storage, 'getItem' | 'setItem'
 
 // Bind saves to the current player, and don't recreate removed data or write into claimed guest data.
 export function playerStorage(storage?: WriteStorage, player = currentPlayer()): WriteStorage {
-  function writableDisk(key: string) {
-      const disk = storage ?? localStorage;
-      let roster: Roster | null = null;
-      try {
-        roster = readRoster(disk);
-      } catch (error) {
-        if (key === gameSettingsKey || profileOnlyKeys.some((candidate) => key === candidate)) throw error;
-        // An unreadable roster keeps saving as before rather than stopping the game.
-      }
-      if (roster && (player ? !roster.players.some(({ id }) => id === player.id) : roster.players.some(({ existing }) => existing))) {
-        throw new Error('The current player is no longer available');
-      }
-      return disk;
-  }
+  return scopedStorage(player, storage, (key) => {
+    const disk = storage ?? localStorage;
+    let roster: Roster | null = null;
+    try {
+      roster = readRoster(disk);
+    } catch (error) {
+      if (key === gameSettingsKey || profileOnlyKeys.some((candidate) => key === candidate)) throw error;
+      // An unreadable roster keeps saving as before rather than stopping the game.
+    }
+    if (roster && (player ? !roster.players.some(({ id }) => id === player.id) : roster.players.some(({ existing }) => existing))) {
+      throw new Error('The current player is no longer available');
+    }
+    return disk;
+  });
+}
+
+function scopedStorage(player: Player | null, storage: WriteStorage | undefined, writableDisk: (key: string) => WriteStorage): WriteStorage {
   return {
     getItem: (key) => (storage ?? localStorage).getItem(scopedKey(key, player)),
     setItem: (key, value) => writableDisk(key).setItem(scopedKey(key, player), value),

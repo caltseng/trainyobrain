@@ -2,7 +2,7 @@ import { validArcadeRounds } from './arcade.ts';
 import { levels, modes } from './board.ts';
 import { isKey, isObject } from './guards.ts';
 import { validBondSettings } from './number-bonds.ts';
-import { arcadeArchiveKey, arcadeStarsKey, fractionStatsKey, picturePickStatsKey, playerStorage } from './players.ts';
+import { arcadeArchiveKey, arcadeStarsKey, currentPlayer, fractionStatsKey, picturePickStatsKey, playerStorage, StatsOwnershipError, statsWriteStorage } from './players.ts';
 import { picturePickCategory } from './picture-pick.ts';
 import { addendCounts, validQuicksumMaximum } from './quicksum.ts';
 import { frameModes, isFrameMode } from './ten-frame.ts';
@@ -94,6 +94,8 @@ interface ArcadeHistory {
 
 type ReadStorage = Pick<Storage, 'getItem'>;
 type WriteStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+// Resolve the Stats target inside the lock, not while the action is waiting for it.
+type StatsWriteTarget = WriteStorage | (() => WriteStorage);
 
 export function describeCategory(category: string): { game: GameId; label: string } | undefined {
   if (category === missingNumberCategory) return { game: 'missing', label: 'Numbers 1 to 10' };
@@ -448,13 +450,14 @@ function writeRetained(target: WriteStorage, runs: ArcadeRun[], starred: Readonl
 }
 
 export async function updateArcadeStars(
-  target: WriteStorage,
+  storage: StatsWriteTarget,
   change?: { id: string; starred: boolean; allowDrop?: boolean },
   locks: Pick<LockManager, 'request'> | undefined = globalThis.navigator?.locks,
 ) {
   try {
     if (!locks) throw new Error('Arcade storage locking is unavailable');
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
+      const target = typeof storage === 'function' ? storage() : storage;
       const { runs, stars, incomplete } = readStats(target);
       if (incomplete) throw new Error('Cannot update incomplete arcade history');
       const starred = new Set(stars.map(({ id }) => id));
@@ -475,19 +478,21 @@ export async function updateArcadeStars(
         : kept, starred);
       return { needsConfirmation: false, warning: '' };
     });
-  } catch {
-    return { needsConfirmation: false, warning: 'This browser could not update your saved arcade runs. Please try again.' };
+  } catch (error) {
+    return { needsConfirmation: false, warning: error instanceof StatsOwnershipError
+      ? error.message : 'This browser could not update your saved arcade runs. Please try again.' };
   }
 }
 
 export async function resetArcadeHistory(
-  storage?: WriteStorage,
+  storage?: StatsWriteTarget,
   locks: Pick<LockManager, 'request'> | undefined = globalThis.navigator?.locks,
 ) {
   try {
     if (!locks) throw new Error('Arcade storage locking is unavailable');
-    const target = storage ?? playerStorage();
+    const player = storage === undefined ? currentPlayer() : null;
     return await locks.request(arcadeStatsKey, { signal: AbortSignal.timeout(2000) }, () => {
+      const target = typeof storage === 'function' ? storage() : storage ?? statsWriteStorage(player);
       const values = new Map([[arcadeStatsKey, JSON.stringify({ categories: {}, recent: [] })]]);
       for (const key of [...historyKeys.slice(1), arcadeArchiveKey, arcadeStarsKey]) {
         if (target.getItem(key) !== null) {
@@ -498,8 +503,9 @@ export async function resetArcadeHistory(
       writeStats(target, values);
       return { warning: '' };
     });
-  } catch {
-    return { warning: 'This browser could not reset your arcade stats. Please try again.' };
+  } catch (error) {
+    return { warning: error instanceof StatsOwnershipError
+      ? error.message : 'This browser could not reset your arcade stats. Please try again.' };
   }
 }
 
