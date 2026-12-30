@@ -380,23 +380,55 @@ test('renaming keeps a player\'s data and two players may share a name', () => {
   assert.notEqual(first.player.id, second.player.id);
 });
 
-test('removing a player erases only that player\'s data', () => {
+test('removing a player erases only that player\'s data', (t) => {
   const disk = fresh({ [statsKey]: 'earlier', [gridKey]: 'earlier grid', [arcadeArchiveKey]: 'earlier archive' });
   const ada = addPlayer('Ada', true, disk);
+  playerStorage(disk).setItem(playHistoryKey, 'ada history');
   const bo = addPlayer('Bo', false, disk);
   playerStorage(disk).setItem(statsKey, 'bo');
   playerStorage(disk).setItem(arcadeArchiveKey, 'bo archive');
+  playerStorage(disk).setItem(playHistoryKey, 'bo history');
+  const removals = t.mock.method(disk, 'removeItem');
   const removed = removePlayer(bo.player.id, disk);
   assert.equal(removed.ok, true);
+  assert.equal(removed.warning, '');
+  const keys = removals.mock.calls.map(({ arguments: [key] }) => key);
+  assert.deepEqual(keys, [...new Set(keys)], 'each key is removed once');
+  assert(keys.every((key) => key.startsWith(`trainyobrain.player.${bo.player.id}.`)));
   assert.equal(currentPlayer().id, ada.player.id, 'the tab falls back to a remaining player');
   assert.equal(disk.getItem(statsKey), 'earlier');
   assert.equal(disk.getItem(arcadeArchiveKey), 'earlier archive');
+  assert.equal(playerStorage(disk).getItem(playHistoryKey), 'ada history');
   assert(![...disk.stored.keys()].some((key) => key.includes(bo.player.id)));
 
   removePlayer(ada.player.id, disk);
   assert.equal(disk.getItem(statsKey), null, 'the owner of the earlier times takes them along');
   assert.equal(disk.getItem(arcadeArchiveKey), null);
   assert.equal(disk.getItem(gridKey), null);
+  assert(![...disk.stored.keys()].some((key) => key.includes(ada.player.id)));
+  assert.deepEqual(readRoster(disk), { players: [], current: null });
+});
+
+test('a failed removal warns without retrying the key or stopping cleanup', (t) => {
+  const disk = fresh({ [statsKey]: 'earlier' });
+  const { player } = addPlayer('Ada', true, disk);
+  playerStorage(disk).setItem(playHistoryKey, 'ada history');
+  const failedKey = `trainyobrain.player.${player.id}.play-history.v1`;
+  const laterKey = `trainyobrain.player.${player.id}.first-letter-play-history.v1`;
+  disk.setItem(laterKey, 'first letter history');
+  const removeItem = disk.removeItem;
+  const removals = t.mock.method(disk, 'removeItem', (key) => {
+    if (key === failedKey) throw new Error('Storage unavailable for this key');
+    return removeItem(key);
+  });
+
+  const result = removePlayer(player.id, disk);
+  assert.equal(result.ok, true);
+  assert.equal(result.warning, "Some of Ada's saved data could not be erased.");
+  assert.equal(removals.mock.calls.filter(({ arguments: [key] }) => key === failedKey).length, 1);
+  assert.equal(disk.getItem(failedKey), 'ada history');
+  assert.equal(disk.getItem(laterKey), null);
+  assert.equal(disk.getItem(statsKey), null);
   assert.deepEqual(readRoster(disk), { players: [], current: null });
 });
 

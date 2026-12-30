@@ -94,7 +94,7 @@ Look at the picture and pick its name from four words. Try again if you miss; yo
 
 ## Choose how to play
 
-In the lobby, pick any of the nine games. Games with adjustable difficulty offer **Easy**, **Medium**, and **Hard**. Open **Customize** to adjust individual settings, switch to unlimited **Practice**, or choose the number of **Arcade** rounds. Select **Done** to save, then **Let's play**. Arcade shows your average time per question at the end.
+Pick a game in the lobby. Games with adjustable difficulty offer **Easy**, **Medium**, and **Hard**. Open **Customize** to adjust individual settings, switch to **Practice**, or choose the number of **Arcade** rounds. Select **Done** to save, then **Let's play**. Practice is unlimited except for Picture Pick, which ends after a 10-picture set. Arcade shows your average time per question at the end.
 
 On phones, **Let's play** stays at the bottom while you browse games or adjust settings.
 
@@ -106,7 +106,7 @@ When you keep earlier guest data, some older saves include difficulty settings e
 
 **Menu → Settings** holds general preferences, separate from each game's **Customize** controls. Change **Game sounds** there or use the quick sound button in the lobby or a game.
 
-**Most played** is on by default for guests and General profiles. After three play sessions in the past 28 days, it reorders the full game picker for that player. A finished Arcade run counts once; in Practice, only the first solved puzzle per visit counts. Turn it off under **Settings → Display options**. It doesn't replace grade suggestions.
+**Most played** is on by default for guests and General profiles. After three play sessions in the past 28 days, it reorders the full game picker for that player. A finished Arcade run counts once. Practice counts once per visit, after the first solved puzzle or, in Picture Pick, after the first completed set. Turn it off under **Settings → Display options**. It doesn't replace grade suggestions.
 
 By default, the selected game's lobby artwork demonstrates a move once, without sound. Turn off **Animated game previews** under **Settings → Display options** to keep the artwork still. Reduced-motion settings always keep the artwork still. The choice is saved in this browser for the current player and does not affect **How to play**.
 
@@ -122,7 +122,7 @@ In **Parent** view, open **Parent settings** to change sound and display prefere
 
 Progress compares first-try accuracy at the selected game's exact settings. Best scores use the highest first-try percentage; ties favor longer runs. Older runs without first-try results don't count toward accuracy. Switch to **Parent** and choose **Timing** in Progress to compare saved times. Open a run for question times and answer review. **Let's practice** and **Suggest practice** offer an editable, untimed setup without changing saved preferences.
 
-History keeps each player's **10 latest unstarred runs plus all starred runs** across games. Search History and use the star on a run to keep it. Removing a star asks for confirmation if it would delete the run. If older history exceeds the limit, open **Review older runs before updating** to view or star runs before **Update saved history** permanently removes the remaining older runs. **Reset stats** in Parent deletes that player's runs and stars, not practice records or settings. Reset, saved history updates and star changes are unavailable when the browser cannot verify who owns the records. If the saved player list changes while Stats is open, reload Stats before changing records. If the saved player list is damaged, you can still switch to a readable profile for this tab, but profile changes won't overwrite the saved list. All records stay in this browser.
+History keeps each player's **10 latest unstarred runs plus all starred runs** across games. Search History and use the star on a run to keep it. Removing a star asks for confirmation if it would delete the run. If older saved history exceeds the limit, open **Review older runs before updating** to view or star runs before **Update saved history** permanently removes the rest outside the limit. **Reset stats** in Parent clears that player's Arcade history, including stars and older saved runs, without changing Practice records or settings. Reset, saved history updates and star changes are unavailable when the browser cannot verify who owns the records. If the saved player list changes while Stats is open, reload Stats before changing records. If the saved player list is damaged, you can still switch to a readable profile for this tab, but profile changes won't overwrite the saved list. All records stay in this browser.
 
 Click a saved date or choose **Games by day** to see retained runs for that player and game filter on a local calendar day. Date links (`?view=stats&day=YYYY-MM-DD`) work on reload and with browser Back and Forward. Use **Earlier day**, **Later day**, or **Pick a date** to switch days. Streaks count consecutive local days with a retained run, ending today or yesterday.
 
