@@ -578,6 +578,49 @@ test('a reload or link in this tab keeps its player even after another tab switc
   assert.equal(currentPlayer().id, bo.player.id, 'a removed player falls back to the remembered one');
 });
 
+test('an unclaimed Guest stays selected on refresh and reload after another tab starts fresh', () => {
+  const guestTab = memory();
+  const disk = memory({ [statsKey]: 'guest history' });
+  resetPlayerSession(guestTab);
+  loadPlayers(disk);
+  assert.equal(currentPlayer(), null);
+
+  const otherTab = memory();
+  resetPlayerSession(otherTab);
+  loadPlayers(disk);
+  const { player } = addPlayer('Ada', false, disk);
+  const adaKey = `trainyobrain.player.${player.id}.arcade-stats.v1`;
+  disk.setItem(adaKey, 'ada history');
+
+  resetPlayerSession(guestTab);
+  loadPlayers(disk);
+  assert.equal(currentPlayer(), null, 'reload keeps the saved Guest selection');
+  loadPlayers(disk);
+  assert.equal(currentPlayer(), null, 'refresh keeps Guest selected');
+  playerStorage(disk).setItem(statsKey, 'updated guest history');
+  assert.equal(disk.getItem(statsKey), 'updated guest history');
+  assert.equal(disk.getItem(adaKey), 'ada history');
+
+  resetPlayerSession(memory());
+  loadPlayers(disk);
+  assert.equal(currentPlayer().id, player.id, 'a new tab follows the roster');
+});
+
+test('a remembered Guest falls back to the roster once another tab claims Guest data', () => {
+  const guestTab = memory();
+  const disk = memory({ [statsKey]: 'guest history' });
+  resetPlayerSession(guestTab);
+  loadPlayers(disk);
+
+  resetPlayerSession(memory());
+  const { player: owner } = addPlayer('Ada', true, disk);
+  const { player: current } = addPlayer('Bo', false, disk);
+  assert.equal(owner.existing, true);
+  resetPlayerSession(guestTab);
+  loadPlayers(disk);
+  assert.equal(currentPlayer().id, current.id, 'fallback uses the roster selection, not the claimant');
+});
+
 test('a damaged roster is left alone and play continues on the original keys', () => {
   const disk = fresh({ [playersKey]: '{broken', [statsKey]: 'earlier' });
   assert.equal(loadPlayers(disk).roster, null);
