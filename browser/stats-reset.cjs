@@ -33,9 +33,11 @@ async function checkOwnership(page, home) {
   const snapshot = () => page.evaluate(() => Object.keys(localStorage).sort().map((key) => [key, localStorage.getItem(key)]));
   const reset = page.getByRole('button', { name: 'Reset stats', exact: true });
   const update = page.getByRole('button', { name: 'Update saved history' });
+  const review = page.getByText('Review older runs before updating', { exact: true });
   const warning = page.getByRole('status').filter({ hasText: 'player ownership could not be verified' });
 
   await page.reload();
+  await review.click();
   assert.equal(await reset.isEnabled(), true);
   assert.equal(await update.isEnabled(), true);
   await setRoster('{broken');
@@ -51,6 +53,7 @@ async function checkOwnership(page, home) {
   await warning.waitFor();
   assert.equal(await page.locator('#stats-player-name').textContent(), 'Unverified player');
   assert.equal(await reset.isDisabled(), true);
+  await review.click();
   assert.equal(await update.isDisabled(), true);
   const stars = page.locator('.stats-star');
   assert.equal(await stars.count(), 10);
@@ -75,6 +78,7 @@ async function checkOwnership(page, home) {
   }, [statsKey, legacy]);
   await page.reload();
   assert.equal(await page.locator('#stats-player-name').textContent(), 'Guest');
+  await review.click();
   await setRoster(JSON.stringify({ players: [tiger], current: tiger.id }));
   const changed = await snapshot();
   const stale = page.getByRole('status').filter({ hasText: 'The saved player list changed.' });
