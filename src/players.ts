@@ -377,12 +377,12 @@ export function removePlayer(id: string, storage?: WriteStorage): Result {
     } catch {
       warning = `Some of ${player.name}'s saved times could not be erased.`;
     }
-    for (const key of profileOnlyKeys) {
-      try {
-        disk.removeItem(scopedKey(key, player));
-      } catch {
-        warning = `Some of ${player.name}'s saved data could not be erased.`;
-      }
+  }
+  for (const key of profileOnlyKeys) {
+    try {
+      disk.removeItem(scopedKey(key, player));
+    } catch {
+      warning = `Some of ${player.name}'s saved data could not be erased.`;
     }
   }
   return { ok: true, player, warning };
