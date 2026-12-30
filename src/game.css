@@ -527,6 +527,9 @@
 .quicksum-problem strong { font-size: 28px; line-height: 1.15; }
 .quicksum-problem[data-size=default] strong { font-size: clamp(32px, calc(11.5vw - 3.125px), 40px); }
 .quicksum-problem[data-size=medium] strong { font-size: 32px; }
+@media (min-width: 390px) {
+  .quicksum-problem[data-size=default] strong { font-size: 40px; }
+}
 @media (min-width: 721px) {
   .quicksum-problem[data-size=default] strong { font-size: 44px; }
 }
