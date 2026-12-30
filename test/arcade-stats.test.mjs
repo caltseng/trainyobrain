@@ -376,8 +376,14 @@ test('previews legacy trim without writing and migrates archive only after updat
   assert.equal(preview.history.categories[quicksum].bestAverage, 26);
   assert.deepEqual([disk.getItem(arcadeStatsKey), disk.getItem(arcadeArchiveKey)], before);
   assert.match((await saveArcadeRun(run(36, [40], 'wordmix:3'), disk, immediateLock)).warning, /review the new history limit/);
-  assert.equal(loadArcadeHistory(disk).trimCount, 26);
-  assert.equal((await updateArcadeStars(disk, undefined, immediateLock)).warning, '');
+  const keys = [arcadeStatsKey, arcadeArchiveKey, arcadeStarsKey, 'trainyobrain.wordmix-arcade.v1'];
+  const afterSave = keys.map((key) => disk.getItem(key));
+  const refreshed = loadArcadeHistory(disk).pendingRuns.map(({ id }) => id);
+  const stale = await updateArcadeStars(disk, { reviewedIds: preview.pendingRuns.map(({ id }) => id) }, immediateLock);
+  assert.equal(refreshed.length, 26);
+  assert.deepEqual(stale.review.map(({ id }) => id), refreshed);
+  assert.deepEqual(keys.map((key) => disk.getItem(key)), afterSave);
+  assert.deepEqual(await updateArcadeStars(disk, { reviewedIds: refreshed }, immediateLock), { review: null, warning: '' });
   assert.deepEqual(JSON.parse(disk.getItem(arcadeArchiveKey)), { runs: [] });
   assert.equal(loadArcadeHistory(disk).trimCount, 0);
   assert.deepEqual(savedRuns(loadArcadeHistory(disk)).map(({ id }) => id),
@@ -393,9 +399,9 @@ test('star survives legacy pruning and destructive unstar requires confirmation'
   for (let i = 2; i <= 11; i++) await saveArcadeRun(run(i, [100]), disk, immediateLock);
   assert.deepEqual(savedRuns(loadArcadeHistory(disk)).at(-1), old);
   const change = { id: old.id, starred: false };
-  assert.equal((await updateArcadeStars(disk, change, immediateLock)).needsConfirmation, true);
+  assert.deepEqual((await updateArcadeStars(disk, change, immediateLock)).review, [old]);
   assert.equal(loadArcadeHistory(disk).starred.has(old.id), true);
-  assert.equal((await updateArcadeStars(disk, { ...change, allowDrop: true }, immediateLock)).warning, '');
+  assert.deepEqual(await updateArcadeStars(disk, { ...change, reviewedIds: [old.id] }, immediateLock), { review: null, warning: '' });
   assert.equal(savedRuns(loadArcadeHistory(disk)).some(({ id }) => id === old.id), false);
   const latest = run(11, [100]);
   await updateArcadeStars(disk, { id: latest.id, starred: true }, immediateLock);
@@ -407,6 +413,33 @@ test('star survives legacy pruning and destructive unstar requires confirmation'
   assert.deepEqual(savedRuns(loadArcadeHistory(other)), [old]);
 });
 
+test('unstar reviews the displaced run and rejects a different removal after another save', async () => {
+  const disk = storage();
+  for (let i = 1; i <= 11; i++) {
+    await saveArcadeRun(run(i, [i]), disk, immediateLock);
+    if (i === 4) await updateArcadeStars(disk, { id: run(i, [i]).id, starred: true }, immediateLock);
+  }
+  const change = { id: run(4, [4]).id, starred: false };
+  const keys = [arcadeStatsKey, arcadeStarsKey];
+  const raw = () => keys.map((key) => disk.getItem(key));
+  const before = raw();
+  const preview = await updateArcadeStars(disk, change, immediateLock);
+  assert.deepEqual(preview.review, [run(1, [1])]);
+  assert.deepEqual(raw(), before);
+
+  await saveArcadeRun(run(12, [12]), disk, immediateLock);
+  const afterSave = raw();
+  const stale = await updateArcadeStars(disk, { ...change, reviewedIds: preview.review.map(({ id }) => id) }, immediateLock);
+  assert.deepEqual(stale.review, [run(2, [2])]);
+  assert.deepEqual(raw(), afterSave);
+
+  assert.deepEqual(await updateArcadeStars(disk, { ...change, reviewedIds: [run(2, [2]).id] }, immediateLock),
+    { review: null, warning: '' });
+  assert.deepEqual(JSON.parse(disk.getItem(arcadeStatsKey)).recent,
+    Array.from({ length: 10 }, (_, i) => run(12 - i, [12 - i])));
+  assert.deepEqual(JSON.parse(disk.getItem(arcadeStarsKey)), { runs: [] });
+});
+
 test('starring and confirmed unstar leave unrelated legacy runs pending migration', async () => {
   const disk = legacyStorage();
   const oldest = run(1, [1]);
@@ -415,8 +448,8 @@ test('starring and confirmed unstar leave unrelated legacy runs pending migratio
   assert.equal(loadArcadeHistory(disk).trimCount, 24);
   await updateArcadeStars(disk, { id: oldest.id, starred: true }, immediateLock);
   const change = { id: oldest.id, starred: false };
-  assert.equal((await updateArcadeStars(disk, change, immediateLock)).needsConfirmation, true);
-  assert.equal((await updateArcadeStars(disk, { ...change, allowDrop: true }, immediateLock)).warning, '');
+  assert.deepEqual((await updateArcadeStars(disk, change, immediateLock)).review, [oldest]);
+  assert.deepEqual(await updateArcadeStars(disk, { ...change, reviewedIds: [oldest.id] }, immediateLock), { review: null, warning: '' });
   const after = loadArcadeHistory(disk);
   assert.equal(after.trimCount, 23);
   assert.deepEqual([...after.starred], [recent.id]);

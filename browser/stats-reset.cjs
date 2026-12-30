@@ -33,9 +33,11 @@ async function checkOwnership(page, home) {
   const snapshot = () => page.evaluate(() => Object.keys(localStorage).sort().map((key) => [key, localStorage.getItem(key)]));
   const reset = page.getByRole('button', { name: 'Reset stats', exact: true });
   const update = page.getByRole('button', { name: 'Update saved history' });
+  const review = page.getByText('Review older runs before updating', { exact: true });
   const warning = page.getByRole('status').filter({ hasText: 'player ownership could not be verified' });
 
   await page.reload();
+  await review.click();
   assert.equal(await reset.isEnabled(), true);
   assert.equal(await update.isEnabled(), true);
   await setRoster('{broken');
@@ -51,6 +53,7 @@ async function checkOwnership(page, home) {
   await warning.waitFor();
   assert.equal(await page.locator('#stats-player-name').textContent(), 'Unverified player');
   assert.equal(await reset.isDisabled(), true);
+  await review.click();
   assert.equal(await update.isDisabled(), true);
   const stars = page.locator('.stats-star');
   assert.equal(await stars.count(), 10);
@@ -79,6 +82,7 @@ async function checkOwnership(page, home) {
   }, [statsKey, legacy]);
   await page.goto(url);
   assert.equal(await page.locator('#stats-player-name').textContent(), 'Guest');
+  await review.click();
   await setRoster(JSON.stringify({ players: [tiger], current: tiger.id }));
   const changed = await snapshot();
   const stale = page.getByRole('status').filter({ hasText: 'The saved player list changed.' });
@@ -256,15 +260,47 @@ module.exports = async function checkStatsReset(browser, base, screenshots, root
         await deepLink.close();
       }
       assert.equal(await saved(statsKey), legacy, 'Stats browsing only previews the migration');
+      const update = page.getByRole('button', { name: 'Update saved history' });
+      const review = page.getByText('Review older runs before updating', { exact: true });
+      assert.equal(await update.isVisible(), false, 'history update requires opening the review');
+      await press(review);
       if (width === 1440) {
-        await page.getByText('Review older runs before updating', { exact: true }).click();
         const older = page.getByRole('list', { name: 'Older runs' });
         assert.equal(await older.getByRole('listitem').count(), 2);
-        await older.getByRole('button', { name: 'Star run' }).first().click();
-        await page.getByRole('region', { name: 'Saved history update' }).getByText(/permanently removes 1 run/).waitFor();
-        assert.equal(JSON.parse(await saved(statsKey)).recent.length, 12, 'starring an older run does not remove any legacy run');
+        async function saveInOtherTab(runNumber) {
+          const migrated = JSON.parse(await saved(statsKey));
+          migrated.recent.unshift({ ...runs.at(-1), id: id(runNumber), date: runs.at(-1).date + (runNumber - 12) * 86_400_000 });
+          migrated.categories[category].count += 1;
+          const value = JSON.stringify(migrated);
+          const other = await context.newPage();
+          try {
+            await other.goto(home);
+            await other.evaluate(({ key, value }) => navigator.locks.request(key,
+              () => localStorage.setItem(key, value)), { key: statsKey, value });
+          } finally {
+            await other.close();
+          }
+          await page.bringToFront();
+          return value;
+        }
+        const beforeUpdate = await saveInOtherTab(13);
+        await press(update);
+        await page.getByRole('status').filter({ hasText: 'No runs were removed' }).waitFor();
+        assert.equal(await saved(statsKey), beforeUpdate, 'stale update does not write to storage');
+        assert.equal(await update.isVisible(), false, 'refreshed review must be reopened');
+        await page.waitForFunction(() => document.activeElement === document.querySelector('.stats-retention summary'));
+        await press(review);
+        assert.equal(await older.getByRole('listitem').count(), 3);
+        const beforeStar = await saveInOtherTab(14);
+        await press(older.getByRole('button', { name: 'Star run' }).first());
+        await update.waitFor({ state: 'hidden' });
+        await page.waitForFunction(() => document.activeElement === document.querySelector('.stats-retention summary'));
+        assert.deepEqual(JSON.parse(await saved(statsKey)).recent, JSON.parse(beforeStar).recent,
+          'starring an older run does not remove any legacy run');
+        await press(review);
+        assert.equal(await older.getByRole('listitem').count(), 3);
       }
-      await page.getByRole('button', { name: 'Update saved history' }).click();
+      await press(update);
       await page.getByRole('status').filter({ hasText: 'Updated saved history' }).waitFor();
       assert.equal(JSON.parse(await saved(statsKey)).recent.length, width === 1440 ? 11 : 10);
       await press(prev);

@@ -499,7 +499,7 @@ test('destructive Stats operations reverify the selected scope after waiting for
   assert.match((await reset).warning, /ownership could not be verified/);
   assert.deepEqual([...disk.stored], before);
 
-  const update = updateArcadeStars(target, undefined, locks);
+  const update = updateArcadeStars(target, { reviewedIds: [] }, locks);
   disk.setItem(playersKey, JSON.stringify({ players: [{ ...player, existing: false }], current: player.id }));
   const reassigned = [...disk.stored];
   enterLock();
