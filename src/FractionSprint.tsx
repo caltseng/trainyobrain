@@ -13,9 +13,15 @@ import { advanceDelay, preventRepeatActivation, timeSince } from './timing.ts';
 
 export function FractionSprint({ arcade, initialLevel }: { arcade?: ArcadePlay<FractionLevel>; initialLevel?: FractionLevel }) {
   const [store] = useState(playerSettings);
-  const [profile] = useState(() => initialLevel === undefined ? store.read().game('fraction') : { value: initialLevel, warning: '' });
+  const [profile] = useState(() => {
+    if (initialLevel !== undefined) return { value: initialLevel, warning: '' };
+    const saved = store.read();
+    const game = saved.game('fraction');
+    return { value: game.value, warning: saved.warning || game.warning };
+  });
   const [level, setLevel] = useState(arcade?.settings ?? profile.value);
-  const [warning, setWarning] = useState(profile.warning);
+  const [saveWarning, setSaveWarning] = useState('');
+  const warning = [profile.warning, saveWarning].filter(Boolean).join(' ');
   const [puzzle, setPuzzle] = useState(() => arcade || initialLevel !== undefined ? generateFractionSprint(level) : null);
   const [solved, setSolved] = useState(false);
   const [wrongAnswer, retry, clearRetry] = useWrongAnswer<Fraction>(arcade?.onWrongAnswer);
@@ -98,9 +104,8 @@ export function FractionSprint({ arcade, initialLevel }: { arcade?: ArcadePlay<F
         </div>
       </> : <div className="settings">
         <FractionLevelSettings value={level} onChange={(next) => {
-          const error = store.saveGame('fraction', () => next);
-          setWarning(error);
-          if (!error) setLevel(next);
+          setLevel(next);
+          setSaveWarning(store.saveGame('fraction', () => next));
         }} />
         <button type="button" className="primary" onClick={() => {
           prepare();
