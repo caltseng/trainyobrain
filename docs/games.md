@@ -50,7 +50,7 @@ Several people can share one browser, each with their own settings, personal bes
 
 New players can open **Headband color** to preview and choose a look, or leave it on **Auto** for the usual assignment. For an existing player, use the palette icon next to their name and save the new look. Colors are paired with symbols (star, moon, lightning bolt, heart, flower, or diamond) so color isn't the only visual cue. The badge and arcade progress runner use the saved look. Changing it does not switch players or change their names, settings, or times.
 
-The player list uses a pencil to rename, a bin to remove, a check to save and a cross to cancel. The **Add player** button keeps its label beside a plus icon. Each icon-only button keeps its name for screen readers and as a tooltip. Renaming keeps the player's times; removal asks for confirmation and erases only that player's times and stats. Players and their times stay in this browser. Stats and practice links carry only opaque player and run IDs in the page address, never names, grades or records.
+The player list uses a pencil to rename, a bin to remove, a check to save and a cross to cancel. The **Add player** button keeps its label beside a plus icon. Each icon-only button keeps its name for screen readers and as a tooltip. Renaming keeps the player's times; removal asks for confirmation and erases only that player's times and stats. Players and their times stay in this browser. Stats and practice links put opaque player and run IDs in the page address, never names, grades or records.
 
 To add the first player, type a name in the Players dialog and select **Add player**. To add another, select **Add a player** to open the form first. A name made only of spaces cannot be saved.
 
