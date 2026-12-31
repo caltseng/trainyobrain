@@ -503,9 +503,17 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
     returnTo.current = opener;
     setFinishId(run.id);
     const url = new URL(window.location.href);
+    const gameSlug = game === 'all' ? game : gameCatalog[game].slug;
+    if (selected && day === null && tab === 'Progress' && panel.current?.contains(opener)) {
+      url.searchParams.set('run', selected.id);
+      url.searchParams.set('player', selectedPlayerId);
+      url.searchParams.set('game', gameSlug);
+      window.history.replaceState(window.history.state, '', url);
+      setLinkedRunId(selected.id);
+    }
     url.searchParams.set('detail', run.id);
     url.searchParams.set('player', selectedPlayerId);
-    url.searchParams.set('game', game === 'all' ? game : gameCatalog[game].slug);
+    url.searchParams.set('game', gameSlug);
     window.history.pushState({ fromStats: true }, '', url);
     setLocation({ detailId: run.id, playerId: selectedPlayerId, grownups, day });
   }

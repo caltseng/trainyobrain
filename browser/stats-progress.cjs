@@ -167,6 +167,26 @@ async function checkStatsProgress(browser, base, screenshots) {
       await page.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
       assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), before, 'browsing both pages never rewrites saved stats');
 
+      for (const closeReview of [() => page.keyboard.press('Escape'), () => page.goBack()]) {
+        await page.goto(`${home}?view=stats&run=${recent[0].id}&player=guest&game=all`);
+        assert.equal(await score.innerText(), '1 / 10');
+        await first.click();
+        assert.equal(await score.innerText(), '8 / 10');
+        await opener.click();
+        await modal.waitFor();
+        await closeReview();
+        await modal.waitFor({ state: 'detached' });
+        const origin = new URL(page.url()).searchParams;
+        assert.equal(origin.get('run'), recent.at(-1).id);
+        assert.equal(origin.get('player'), 'guest');
+        await assertGame('all');
+        assert.equal(await first.getAttribute('aria-pressed'), 'true');
+        assert.equal(await score.innerText(), '8 / 10');
+        const suggestion = new URL(await practice.getAttribute('href'), page.url()).searchParams;
+        assert.equal(suggestion.get('practice'), recent.at(-1).id);
+        assert.equal(suggestion.get('player'), 'guest');
+      }
+
       await page.evaluate(({ statsKey, category }) => {
         const run = (id, date, gameCategory, times, firstTries) => ({
           id: id.repeat(32), date, category: gameCategory, times, ...(firstTries ? { firstTries } : {}),
