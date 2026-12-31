@@ -519,17 +519,51 @@ test('failed star migration rolls back legacy writes and corrupt archives are no
   disk.setItem(arcadeArchiveKey, '{"runs":[{"id":"broken"}]}');
   const existingStars = JSON.stringify({ runs: [run(1, [1])] });
   disk.setItem(arcadeStarsKey, existingStars);
+  const existingHistory = disk.getItem(arcadeStatsKey);
   const newest = { ...run(36, [1000]), answers: [[{ prompt: '2 + 3', submitted: '5' }]] };
-  assert.match((await saveArcadeRun(newest, disk, immediateLock)).warning, /times were saved.*oldest run in this history was replaced/);
+  assert.match((await saveArcadeRun(newest, disk, immediateLock)).warning, /could not save/);
+  assert.equal(disk.getItem(arcadeStatsKey), existingHistory);
   assert.equal(disk.getItem(arcadeArchiveKey), '{"runs":[{"id":"broken"}]}');
   assert.equal(disk.getItem(arcadeStarsKey), existingStars);
   const loaded = loadArcadeHistory(disk);
   assert.equal(loaded.warning, '');
   assert.ok(loaded.archiveWarning);
   assert.equal(loaded.history.recent.length, 31);
-  assert.deepEqual(loaded.history.recent[0], newest);
+  assert.deepEqual(loaded.history.recent[0], run(35, [35]));
   assert.equal(loaded.history.recent.at(-1).id, run(1, [1]).id);
   assert.deepEqual([...loaded.starred], [run(1, [1]).id]);
+});
+
+test('an archive read failure blocks displacement without changing saved runs and allows retry', async () => {
+  const disk = storage();
+  const blocked = { ...disk, getItem: (key) => {
+    if (key === arcadeArchiveKey) throw new Error('Blocked archive read');
+    return disk.getItem(key);
+  } };
+  const runs = Array.from({ length: 31 }, (_, i) => ({
+    ...run(i + 1, [1000 + i]),
+    firstTries: [i % 2 === 0],
+    answers: [[{ prompt: '2 + 3', submitted: i % 2 === 0 ? '5' : '4' }]],
+  }));
+  disk.setItem(arcadeArchiveKey, '{"runs": []}');
+  for (const entry of runs.slice(0, 30)) {
+    assert.match((await saveArcadeRun(entry, blocked, immediateLock)).warning, /times were saved/);
+  }
+  const keys = [arcadeStatsKey, arcadeArchiveKey, arcadeStarsKey];
+  const before = keys.map((key) => disk.getItem(key));
+  const newest = runs.at(-1);
+  assert.deepEqual(await saveArcadeRun(newest, blocked, immediateLock),
+    { best: false, warning: 'This browser could not save your arcade run.' });
+  assert.deepEqual(keys.map((key) => disk.getItem(key)), before);
+  const loaded = loadArcadeHistory(blocked);
+  assert.ok(loaded.archiveWarning);
+  assert.deepEqual(savedRuns(loaded), runs.slice(0, 30).reverse());
+
+  assert.match((await saveArcadeRun(newest, disk, immediateLock)).warning, /review the new history limit/);
+  const recovered = loadArcadeHistory(disk);
+  assert.equal(recovered.archiveWarning, '');
+  assert.deepEqual([...savedRuns(recovered), ...recovered.pendingRuns], runs.slice().reverse());
+  assert.deepEqual(JSON.parse(disk.getItem(arcadeArchiveKey)).runs, runs.slice(0, 1));
 });
 
 test('an unreadable game history does not block saves to another game', async () => {
