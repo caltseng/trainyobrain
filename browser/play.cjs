@@ -816,6 +816,13 @@ async function checkGridColors(browser, base, screenshots) {
   }
 }
 
+function waitForGridSoundSave(page, enabled) {
+  return page.waitForFunction((enabled) => {
+    const preferences = JSON.parse(localStorage.getItem('trainyobrain.make-10.v1'))?.preferences;
+    return preferences?.soundChosen === true && preferences.sound === enabled;
+  }, enabled, { polling: 50 });
+}
+
 async function play(page, screenshots) {
   const board = page.getByRole('group', { name: 'Number board' });
   const tile = (index) => board.locator(`[data-tile="${index}"]`);
@@ -948,6 +955,7 @@ async function play(page, screenshots) {
   await stale.getByText('Game settings', { exact: true }).click();
   await stale.getByLabel('Play style').selectOption('timed');
   await stale.getByRole('switch', { name: 'Sound' }).click();
+  await waitForGridSoundSave(stale, false);
   await stale.close();
   await page.reload();
   await page.getByText('Game settings', { exact: true }).click();
@@ -963,6 +971,7 @@ async function play(page, screenshots) {
   const best = page.getByText('Fastest grand-total answer', { exact: true }).locator('xpath=following-sibling::dd');
   assert.match(await best.textContent(), /^\d+\.\ds$/);
   await sound.click();
+  await waitForGridSoundSave(page, true);
 }
 
 async function playTenFrame(page, touch, screenshots, width) {
@@ -3784,9 +3793,6 @@ async function checkGridSound(browser, base, screenshots) {
     assert.equal(await page.evaluate(() => innerWidth - document.documentElement.clientWidth), 17);
     const chooseGrid = () => page.getByRole('radio', { name: 'GridSum', exact: true }).check({ force: true });
     const sound = page.getByRole('switch', { name: 'Sound', exact: true });
-    const waitForSoundSave = (enabled) => page.waitForFunction((enabled) => (
-      JSON.parse(localStorage.getItem('trainyobrain.make-10.v1'))?.preferences.sound === enabled
-    ), enabled);
     const assertSound = async (enabled) => {
       await sound.waitFor();
       assert.equal(await sound.isChecked(), enabled);
@@ -3882,6 +3888,7 @@ async function checkGridSound(browser, base, screenshots) {
     await setLobbyMode(page, 'Practice');
     await page.getByRole('button', { name: "Let's play" }).click();
     await assertSound(false);
+    await waitForGridSoundSave(page, false);
     await page.goto(`${home}?game=grid-sum`);
     await assertSound(false);
     await page.reload();
@@ -3892,7 +3899,7 @@ async function checkGridSound(browser, base, screenshots) {
     await assertSound(false);
     await sound.click();
     await assertSound(true);
-    await waitForSoundSave(true);
+    await waitForGridSoundSave(page, true);
     await page.goto(`${home}?game=quicksum`);
     await assertSound(true);
     assert.equal(await notesPlayed(page), 0, 'direct links are quiet with sound on');
@@ -3903,7 +3910,7 @@ async function checkGridSound(browser, base, screenshots) {
     await page.goto(home);
     await chooseGrid();
     await sound.click();
-    await waitForSoundSave(false);
+    await waitForGridSoundSave(page, false);
     await page.reload();
     await chooseGrid();
     await assertSound(false);
