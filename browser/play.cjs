@@ -3114,7 +3114,8 @@ async function checkGuestHandoff(browser, home) {
     statsUrl.searchParams.set('run', firstRunId);
     await stats.goto(statsUrl.href);
     await stats.getByRole('heading', { name: 'A past game', exact: true }).waitFor();
-    await stats.getByRole('button', { name: 'Review run #1', exact: true }).waitFor();
+    assert.equal(await stats.getByRole('button', { name: 'See all 1 answer, Quicksum run #1', exact: true }).innerText(),
+      'See all 1 answer');
 
     await guest.getByRole('button', { name: 'Play again', exact: true }).click();
     await guest.evaluate(() => {

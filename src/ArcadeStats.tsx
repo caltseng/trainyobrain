@@ -196,6 +196,7 @@ function RunHistory({ runs, numbers, starred, busy, toggleStar, openRun, openDay
     {visible.length ? <ol className="stats-history-cards" role="list" aria-label={onlyStarred ? 'Starred runs' : 'Recent runs'}>
       {visible.map(({ run, description, gameName, played, number }) => {
         const isStarred = starred.has(run.id);
+        const runAction = 'View run';
         return <li key={run.id}>
           <header><span className="stats-game-icon" aria-hidden="true">{gameIcons[description.game]}</span>
             <strong>{gameName}</strong>
@@ -211,7 +212,8 @@ function RunHistory({ runs, numbers, starred, busy, toggleStar, openRun, openDay
             <span className="stats-note"> first try</span></p>
           <button type="button" className="stats-date" aria-label={`Games played on ${dayLabel.format(run.date)}, ${played}`}
             onClick={(event) => openDay(run.date, event.currentTarget)}><time dateTime={new Date(run.date).toISOString()}>{played}</time></button>
-          <button type="button" aria-label={`View ${gameName} run #${number}`} onClick={(event) => openRun(run, event.currentTarget)}>View run</button>
+          <button type="button" aria-label={`${runAction}, ${gameName} run #${number}`}
+            onClick={(event) => openRun(run, event.currentTarget)}>{runAction}</button>
         </li>;
       })}
     </ol> : <p className="stats-note" role="status">{query ? 'No runs match your search.' : onlyStarred ? 'No starred runs yet.' : 'No saved runs yet.'}</p>}
@@ -285,6 +287,7 @@ function DayStats({ day, allRuns, days, numbers, playerName, grownups, incomplet
       {gameIds.map((id) => {
         const dailyRuns = runs.filter((run) => describeCategory(run.category)?.game === id);
         if (!dailyRuns.length) return null;
+        const runAction = grownups ? 'More Stats' : 'See answers';
         return <section key={id} className="stats-day-game" data-game={id} aria-label={`${gameCatalog[id].name} on ${label}`}>
           <h4>{gameCatalog[id].name}</h4>
           {summary(dailyRuns)}
@@ -296,8 +299,8 @@ function DayStats({ day, allRuns, days, numbers, playerName, grownups, incomplet
                 <p className="stats-note">First try: {run.firstTries
                   ? scoreLabel(countFirstTries(run.firstTries), run.firstTries.length) : 'Not recorded'}</p>
               </div>
-              <button type="button" aria-label={`Review ${gameCatalog[id].name} game #${numbers.get(run.id)}`}
-                onClick={(event) => openRun(run, event.currentTarget)}>{grownups ? 'More Stats' : 'See answers'}</button>
+              <button type="button" aria-label={`${runAction}, ${gameCatalog[id].name} game #${numbers.get(run.id)}`}
+                onClick={(event) => openRun(run, event.currentTarget)}>{runAction}</button>
             </li>)}
           </ol>
         </section>;

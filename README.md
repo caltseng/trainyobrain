@@ -126,6 +126,8 @@ History keeps each player's **10 latest unstarred runs plus all starred runs** a
 
 Click a saved date or choose **Games by day** to see retained runs for that player and game filter on a local calendar day. Date links (`?view=stats&day=YYYY-MM-DD`) work on reload and with browser Back and Forward. Use **Earlier day**, **Later day**, or **Pick a date** to switch days. Streaks count consecutive local days with a retained run, ending today or yesterday.
 
+Stats run buttons can be identified by their visible wording, such as **See answers** in Kid view or **More Stats** in Parent view. Their accessible names start with that wording and include the game and run number to distinguish repeated actions.
+
 ## Contribute
 
 Use Node.js 24 or later. Run `npm ci` and `npm run dev` from the repository root. See the [game rules and design guide](docs/games.md) or [share feedback](https://github.com/caltseng/trainyobrain/issues).
