@@ -20,7 +20,7 @@ import {
   type FrameMode,
   type FrameSize,
 } from './ten-frame.ts';
-import { cannotSave } from './storage-warnings.ts';
+import { createPracticeProgress, mergeBestTimes } from './practice-progress.ts';
 import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, type BestTimes } from './timing.ts';
 import { bestLabel } from './players.ts';
 import { useGameSettings } from './use-game-settings.ts';
@@ -36,6 +36,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   const preferences = useGameSettings('frame');
   const pendingSettings = useRef<Partial<FrameSettingsValue>>({});
   const [profile, setProfile] = useState(() => ({ ...readFrameProfile(), ...preferences.value, ...settings }));
+  const [saveProgress] = useState(() => createPracticeProgress({}, mergeBestTimes, (update) => updateFrameProfile({}, update)));
   const [frame, setFrame] = useState<Frame | null>(() => settings ? generateFrame(profile.mode, profile.size) : null);
   const [answer, setAnswer] = useState<CorrectAnswer | null>(null);
   const [feedback, setFeedback] = useState('');
@@ -72,16 +73,9 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   }, [paused, answer, frame, profile.mode, profile.size, arcade?.finished]);
 
   function persist(updateBest: (best: BestTimes) => BestTimes) {
-    // After a failed write, this tab's best times hold progress the save is missing.
-    const unsaved = profile.warning === cannotSave;
-    const result = updateFrameProfile({}, (latest) => updateBest(unsaved ? profile.best : latest));
-    if (result.status === 'unreadable') {
-      // Keep playing from memory; never replace an unreadable save with these records.
-      setProfile({ ...profile, best: updateBest(profile.best), warning: result.warning });
-      return profile.best;
-    }
-    setProfile({ ...profile, best: result.profile.best, warning: result.status === 'saved' ? '' : cannotSave });
-    return unsaved ? profile.best : result.previous;
+    const { previous, records, warning } = saveProgress(profile.best, updateBest);
+    setProfile({ ...profile, best: records, warning });
+    return previous;
   }
 
   function resetAnswer() {

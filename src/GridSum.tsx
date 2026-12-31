@@ -12,6 +12,7 @@ import type { ArcadePlay } from './arcade.ts';
 import { focusGameControl, isInGameViewport } from './focus.ts';
 import { clearSelection, createGame, findGroup, groupedTotal, groupTotal, selectTile, submitAnswer, sum, undoGroup } from './game.ts';
 import {
+  initialRecords,
   readProfile,
   recordAnswer,
   recordBoard,
@@ -22,7 +23,7 @@ import {
 } from './profile.ts';
 import { advanceDelay, beatsBest, clock, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
 import { bestLabel } from './players.ts';
-import { cannotSave } from './storage-warnings.ts';
+import { createPracticeProgress, mergeBestTimes } from './practice-progress.ts';
 import { useGameSettings } from './use-game-settings.ts';
 
 function newBoard(prefs: BoardSettings) {
@@ -46,6 +47,11 @@ export function GridSum({ arcade, initialSettings }: {
   const [prefs, setPrefs] = useState(arcade?.settings ?? initialSettings ?? settings.value);
   const pendingSettings = useRef<Partial<BoardSettings>>({});
   const [records, setRecords] = useState(profile.records);
+  const [saveProgress] = useState(() => createPracticeProgress(initialRecords, (latest, pending) => ({
+    boards: latest.boards + pending.boards,
+    groups: latest.groups + pending.groups,
+    best: mergeBestTimes(latest.best, pending.best),
+  }), (update) => saveBoardProfile({}, update)));
   const [game, setGame] = useState(() => newBoard(prefs));
   const [boardVersion, setBoardVersion] = useState(0);
   const [hint, setHint] = useState<number[]>([]);
@@ -116,18 +122,10 @@ export function GridSum({ arcade, initialSettings }: {
   }, [game]);
 
   function persist(updateRecords: (latest: Records) => Records) {
-    // After a failed write, this tab's records hold progress the save is missing.
-    const unsaved = storageWarning === cannotSave;
-    const result = saveBoardProfile({}, (latest) => updateRecords(unsaved ? records : latest));
-    if (result.status === 'unreadable') {
-      // Keep playing from memory; never replace an unreadable save with these records.
-      setRecords(updateRecords(records));
-      setStorageWarning(result.warning);
-      return records;
-    }
+    const result = saveProgress(records, updateRecords);
     setRecords(result.records);
-    setStorageWarning(result.status === 'saved' ? '' : cannotSave);
-    return unsaved ? records : result.previous;
+    setStorageWarning(result.warning);
+    return result.previous;
   }
 
   function start(settings: BoardSettings, focusBoard = false) {

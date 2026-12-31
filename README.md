@@ -100,6 +100,8 @@ When opened directly from a Play link, Fraction Sprint and Array Multiply let yo
 
 On phones, **Let's play** stays at the bottom while you browse games or adjust settings.
 
+If your browser temporarily cannot save a Practice result in Ten Frame, Number Bonds, or GridSum, keep playing in the same game. The next eligible save retries the unsaved progress without replacing faster records or settings saved in another tab.
+
 On your first lobby visit, you can choose a nickname, a headband, and a grade, or skip setup and play as a guest. Guest data and [player profiles](docs/games.md#players) stay in this browser; there are no accounts or cross-device sync. Profiles keep players' settings and records separate. Stats and practice links put opaque player and run IDs in the page address, which the site host receives like any address; names, grades and records are not sent.
 
 When adding or editing a player, choose a grade for suggested games and starting settings, **Adult** for more challenging puzzles, or **General** to play without grade suggestions. The picker puts your last-played game and grade suggestions first, with the rest of the catalog still visible. Settings you save for a player override their grade defaults.

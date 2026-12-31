@@ -1,0 +1,31 @@
+import { cannotSave } from './storage-warnings.ts';
+import { keepBest, type BestTimes } from './timing.ts';
+
+type SaveStatus = { status: 'saved' | 'failed' } | { status: 'unreadable'; warning: string };
+
+export function mergeBestTimes(latest: BestTimes, pending: BestTimes) {
+  for (const [category, time] of Object.entries(pending)) latest = keepBest(latest, category, time);
+  return latest;
+}
+
+export function createPracticeProgress<T>(
+  empty: T,
+  merge: (latest: T, pending: T) => T,
+  save: (update: (latest: T) => T) => SaveStatus,
+) {
+  // Keep only this game's unsaved progress, never a copy of another tab's records.
+  let pending = empty;
+  return (displayed: T, update: (records: T) => T) => {
+    const next = update(pending);
+    let previous = displayed;
+    let records = displayed;
+    const result = save((latest) => {
+      previous = merge(latest, pending);
+      records = merge(latest, next);
+      return records;
+    });
+    pending = result.status === 'saved' ? empty : next;
+    if (result.status === 'unreadable') return { previous, records: update(displayed), warning: result.warning };
+    return { previous, records, warning: result.status === 'failed' ? cannotSave : '' };
+  };
+}

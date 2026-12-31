@@ -4184,6 +4184,140 @@ async function checkTwoTabGridMute(browser, base) {
   }
 }
 
+async function checkPracticeSaveRetries(browser, home, screenshots) {
+  const id = 'a'.repeat(32);
+  const otherId = 'b'.repeat(32);
+  const rosterKey = 'trainyobrain.players.v1';
+  const player = { id, name: 'Practice Tester', look: 0, existing: false };
+  const other = { id: otherId, name: 'Other Tester', look: 1, existing: false };
+  for (const [name, suffix, category, unrelated, newer] of [
+    ['Ten Frame', 'ten-frame', '10:count', '5:missing', { mode: 'missing', size: 5 }],
+    ['Number Bonds', 'number-bonds', '5:10', '4:5', { settings: { tiles: 5, maximum: 10, layout: 'rows' } }],
+    ['GridSum', 'make-10', 'easy:leftovers:board', 'medium:leftovers:board', {
+      preferences: { level: 'medium', mode: 'leftovers', timed: true, sound: false, soundChosen: true },
+    }],
+  ]) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    try {
+      const key = `trainyobrain.player.${id}.${suffix}.v1`;
+      const grid = name === 'GridSum';
+      const disk = (best, boards = 0, groups = 0) => grid
+        ? { ...newer, records: { boards, groups, best } }
+        : { ...newer, best };
+      const fresh = await context.newPage();
+      await fresh.goto(home);
+      await fresh.evaluate(([rosterKey, player, other]) => {
+        localStorage.setItem(rosterKey, JSON.stringify({ current: player.id, players: [player, other] }));
+      }, [rosterKey, player, other]);
+      const write = (raw) => fresh.evaluate(([key, raw]) => localStorage.setItem(key, raw), [key, raw]);
+      const read = () => fresh.evaluate((key) => localStorage.getItem(key), key);
+      const stale = await context.newPage();
+      await stale.goto(home);
+      await stale.clock.install({ time: new Date('2026-12-22T12:00:00Z') });
+      await stale.clock.pauseAt(new Date('2026-12-22T12:00:01Z'));
+      await stale.getByRole('radio', { name, exact: true }).check({ force: true });
+      await setLobbyMode(stale, 'Practice');
+      await stale.getByRole('button', { name: "Let's play" }).click();
+      const original = await read();
+      await stale.evaluate((key) => {
+        window.failPracticeSaves = true;
+        const setItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (name, value) {
+          if (name === key && window.failPracticeSaves) throw new DOMException('Storage full', 'QuotaExceededError');
+          return setItem.call(this, name, value);
+        };
+      }, key);
+      const fail = (on) => stale.evaluate((on) => { window.failPracticeSaves = on; }, on);
+      const warning = stale.getByText('This browser cannot save your progress.', { exact: true });
+      let localGroups = 0;
+      async function solve(duration) {
+        if (grid) {
+          const board = stale.getByRole('group', { name: 'Number board' });
+          const values = (await board.locator('[data-tile]').allTextContents()).map(Number);
+          const remaining = [...values];
+          for (let group; (group = findGroup(remaining, 10)); localGroups++) {
+            for (const index of group) {
+              await board.locator(`[data-tile="${index}"]`).click();
+              remaining[index] = null;
+            }
+          }
+          await stale.clock.runFor(duration);
+          await numberPicker(stale, totalLabel).selectOption(String(values.reduce((a, b) => a + b, 0)));
+        } else if (name === 'Ten Frame') {
+          const count = await stale.locator('.dot-frame .frame-dot:not(.missing)').count();
+          await stale.clock.runFor(duration);
+          await stale.getByRole('group', { name: 'Number choices' }).getByRole('button', { name: String(count), exact: true }).click();
+        } else {
+          const board = stale.getByRole('group', { name: 'Number bond tiles' });
+          const values = (await board.getByRole('button').allTextContents()).map(Number);
+          await stale.clock.runFor(duration);
+          for (const index of findBonds(values)[0]) await board.locator(`[data-tile="${index}"]`).click();
+        }
+      }
+      const advance = () => stale.clock.runFor(900);
+      const best = (saved) => grid ? saved.records.best : saved.best;
+
+      await solve(1000);
+      await warning.waitFor();
+      assert.equal(await read(), original);
+      const newerBest = { [category]: 700, [unrelated]: 2300 };
+      const concurrent = JSON.stringify(disk(newerBest, 7, 9));
+      await write(concurrent);
+      await advance();
+      await solve(1200);
+      await warning.waitFor();
+      assert.equal(await read(), concurrent);
+      await advance();
+      await fail(false);
+      await solve(1100);
+      await warning.waitFor({ state: 'hidden' });
+      if (name === 'Ten Frame') await stale.screenshot({ path: path.join(screenshots, 'practice-retry.png') });
+      const recovered = JSON.parse(await read());
+      assert.equal(best(recovered)[category], 700, `${name}: keep the faster time`);
+      assert.equal(best(recovered)[unrelated], 2300, `${name}: keep the unrelated category`);
+      for (const field of Object.keys(newer)) assert.deepEqual(recovered[field], newer[field], `${name}: keep ${field}`);
+      if (grid) {
+        assert.equal(recovered.records.boards, 10);
+        assert.equal(recovered.records.groups, 9 + localGroups);
+      }
+
+      const unreadable = grid ? '' : '{';
+      await write(unreadable);
+      await advance();
+      await solve(650);
+      await stale.getByText('Saved progress could not be loaded.', { exact: true }).waitFor();
+      assert.equal(await read(), unreadable, `${name}: do not overwrite unreadable saves`);
+      await write(JSON.stringify(recovered));
+      await advance();
+      await solve(1300);
+      const afterRepair = JSON.parse(await read());
+      assert.equal(best(afterRepair)[category], 650, `${name}: save in-memory progress once the profile is readable`);
+      assert.equal(best(afterRepair)[unrelated], 2300);
+      if (grid) {
+        assert.equal(afterRepair.records.boards, 12, 'prior pending boards are not replayed again');
+        assert.equal(afterRepair.records.groups, 9 + localGroups, 'prior pending groups are not replayed again');
+      }
+
+      await advance();
+      await fail(true);
+      await solve(600);
+      await warning.waitFor();
+      await fresh.evaluate(([rosterKey, key, other]) => {
+        localStorage.setItem(rosterKey, JSON.stringify({ current: other.id, players: [other] }));
+        localStorage.removeItem(key);
+      }, [rosterKey, key, other]);
+      await advance();
+      await fail(false);
+      await solve(500);
+      assert.equal(await read(), null, `${name}: retry does not resurrect the removed player`);
+      const otherKey = key.replace(id, otherId);
+      assert.equal(await fresh.evaluate((key) => localStorage.getItem(key), otherKey), null);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 async function run() {
   const headerOnly = process.argv.includes('--header-only');
   const hostingOnly = process.argv.includes('--hosting-only');
@@ -4227,6 +4361,11 @@ async function run() {
       newPage: (options) => actualBrowser.newPage({ storageState, ...options }),
       newContext: (options) => actualBrowser.newContext({ storageState, ...options }),
     };
+    if (process.argv.includes('--practice-retry-only')) {
+      await checkPracticeSaveRetries(browser, home, screenshots);
+      console.log('Practice save retry checks passed.');
+      return;
+    }
     if (process.argv.includes('--advance-focus-only')) {
       await require('./advance-focus.cjs')(browser, home, screenshots, process.argv.includes('--baseline'));
       console.log('Automatic advance focus checks passed.');
@@ -4368,6 +4507,7 @@ async function run() {
       await checkGridColors(browser, base, screenshots);
       await checkGridControls(browser, base, screenshots);
       await checkGridSound(browser, base, screenshots);
+      await checkPracticeSaveRetries(browser, home, screenshots);
       await checkQuit(browser, base, screenshots);
     }
 
