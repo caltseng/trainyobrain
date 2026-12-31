@@ -400,12 +400,43 @@ test('previews legacy trim without writing and migrates archive only after updat
     Array.from({ length: 10 }, (_, i) => run(36 - i, [1]).id));
 });
 
-test('star survives legacy pruning and destructive unstar requires confirmation', async () => {
+test('an older build reset stays reset after upgrade and another save', async () => {
+  const raw = storage();
+  const first = { id: 'a'.repeat(32), name: 'Tiger', look: 1, existing: false };
+  const second = { id: 'b'.repeat(32), name: 'Panda', look: 2, existing: false };
+  raw.setItem(playersKey, JSON.stringify({ players: [first, second], current: first.id }));
+  const disk = playerStorage(raw, first);
+  const other = playerStorage(raw, second);
+  const starred = run(1, [100]);
+  for (const target of [disk, other]) {
+    assert.equal((await saveArcadeRun(starred, target, immediateLock)).warning, '');
+    assert.equal((await saveArcadeRun(run(2, [200]), target, immediateLock)).warning, '');
+    assert.deepEqual(await updateArcadeStars(target, { id: starred.id, starred: true }, immediateLock),
+      { review: null, warning: '' });
+  }
+  // The older build resets the history key but doesn't know about the star list.
+  disk.setItem(arcadeStatsKey, JSON.stringify({ categories: {}, recent: [] }));
+
+  const assertHistory = (target, expected, stars) => {
+    const loaded = loadArcadeHistory(target);
+    assert.deepEqual(savedRuns(loaded), expected);
+    assert.deepEqual(loaded.starred, new Set(stars));
+    assert.equal(loaded.history.categories[quicksum]?.count ?? 0, expected.length);
+    assert.equal(summarizeArcadeRuns(savedRuns(loaded)).rounds, expected.length);
+  };
+  assertHistory(disk, [], []);
+  const fresh = run(3, [300]);
+  assert.deepEqual(await saveArcadeRun(fresh, disk, immediateLock), { best: false, warning: '' });
+  assertHistory(disk, [fresh], []);
+  assert.deepEqual(JSON.parse(disk.getItem(arcadeStarsKey)), { runs: [] });
+  assertHistory(other, [run(2, [200]), starred], [starred.id]);
+});
+
+test('a supported star survives pruning and destructive unstar requires confirmation', async () => {
   const disk = storage();
   const old = { ...run(1, [10]), answers: [[{ prompt: '2+2', submitted: '4' }]] };
   await saveArcadeRun(old, disk, immediateLock);
   await updateArcadeStars(disk, { id: old.id, starred: true }, immediateLock);
-  disk.setItem(arcadeStatsKey, JSON.stringify({ categories: {}, recent: [] }));
   for (let i = 2; i <= 11; i++) await saveArcadeRun(run(i, [100]), disk, immediateLock);
   assert.deepEqual(savedRuns(loadArcadeHistory(disk)).at(-1), old);
   const change = { id: old.id, starred: false };
