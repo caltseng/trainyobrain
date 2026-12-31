@@ -114,7 +114,7 @@ export const firstLetterWords: readonly (readonly [word: string, ambiguousInitia
   ['mouse', 'R'],
   ['mushroom'],
   ['nest', 'E'],
-  ['net'],
+  ['net', 'F'],
   ['noodles', 'PR'],
   ['octopus'],
   ['orange', 'F'],
