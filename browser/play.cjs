@@ -3082,8 +3082,8 @@ async function checkLocalStats(browser, dist, base, screenshots) {
   }
 }
 
-async function checkGuestHandoff(browser, home) {
-  const context = await browser.newContext({ reducedMotion: 'reduce' });
+async function checkGuestHandoff(browser, home, screenshots) {
+  const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
   try {
     const guest = await context.newPage();
     await guest.goto(home);
@@ -3100,6 +3100,11 @@ async function checkGuestHandoff(browser, home) {
     await recap.waitFor();
     const showStats = guest.getByRole('link', { name: 'Show stats', exact: true });
     const firstRunId = new URL(await showStats.getAttribute('href'), guest.url()).searchParams.get('run');
+
+    const guestLobby = await context.newPage();
+    await guestLobby.goto(home);
+    const lobbyToggle = guestLobby.locator('#player-toggle');
+    await lobbyToggle.getByText('Add player').waitFor({ state: 'attached' });
 
     const otherTab = await context.newPage();
     await otherTab.goto(home);
@@ -3122,16 +3127,16 @@ async function checkGuestHandoff(browser, home) {
     await answer.click();
     await recap.waitFor();
     assert.equal(await guest.locator('.summary-player').count(), 0, 'a guest replay must not adopt the other tab player');
-    const records = await guest.evaluate(() => {
+    const records = (page) => page.evaluate(() => {
       const { current } = JSON.parse(localStorage.getItem('trainyobrain.players.v1'));
       const prefix = `trainyobrain.player.${current}.`;
       return {
         guestRuns: JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1')).recent.length,
         guestPlays: JSON.parse(localStorage.getItem('trainyobrain.play-history.v1')).length,
-        other: ['arcade-stats.v1', 'play-history.v1'].map((key) => localStorage.getItem(`${prefix}${key}`)),
+        other: Object.keys(localStorage).filter((key) => key.startsWith(prefix)),
       };
     });
-    assert.deepEqual(records, { guestRuns: 2, guestPlays: 2, other: [null, null] }, 'both runs belong only to the guest');
+    assert.deepEqual(await records(guest), { guestRuns: 2, guestPlays: 2, other: [] }, 'both runs belong only to the guest');
 
     const statsUrl = new URL(await showStats.getAttribute('href'), guest.url());
     assert.equal(statsUrl.searchParams.get('player'), 'guest');
@@ -3144,6 +3149,25 @@ async function checkGuestHandoff(browser, home) {
     await stats.getByRole('heading', { name: 'A past game', exact: true }).waitFor();
     assert.equal(await stats.getByRole('button', { name: 'See all 1 answer, Quicksum run #1', exact: true }).innerText(),
       'See all 1 answer');
+
+    await lobbyToggle.press('Enter');
+    const lobbyPicker = guestLobby.getByRole('dialog', { name: 'Players', exact: true });
+    const newPlayer = lobbyPicker.getByRole('button', { name: 'New player', exact: true });
+    await newPlayer.waitFor();
+    await guestLobby.screenshot({ path: path.join(screenshots, 'guest-tab-picker.png') });
+    assert.equal(await newPlayer.getAttribute('aria-pressed'), 'false', 'opening the lobby picker does not switch Guest');
+    await guestLobby.keyboard.press('Escape');
+    await lobbyPicker.waitFor({ state: 'hidden' });
+    assert.equal(await lobbyToggle.evaluate((element) => element === document.activeElement), true);
+    assert.equal(await lobbyToggle.textContent(), 'Players', 'closing the picker leaves Guest active');
+
+    await guestLobby.reload();
+    await lobbyToggle.getByText('Players', { exact: true }).waitFor({ state: 'attached' });
+    await guestLobby.getByRole('button', { name: "Let's play", exact: true }).click();
+    await guestLobby.getByRole('group', { name: 'Answer choices' }).getByRole('button', { name: '2', exact: true }).click();
+    await guestLobby.locator('#arcade-summary').waitFor();
+    assert.equal(await guestLobby.locator('.summary-player').count(), 0, 'the reloaded tab plays as Guest');
+    assert.deepEqual(await records(guestLobby), { guestRuns: 3, guestPlays: 3, other: [] }, 'the reloaded tab saves only to Guest storage');
 
     await guest.getByRole('button', { name: 'Play again', exact: true }).click();
     await guest.evaluate(() => {
@@ -4159,7 +4183,7 @@ async function run() {
       return;
     }
     if (process.argv.includes('--guest-handoff-only')) {
-      await checkGuestHandoff(browser, home);
+      await checkGuestHandoff(browser, home, screenshots);
       console.log('Guest handoff checks passed.');
       return;
     }
@@ -4277,7 +4301,7 @@ async function run() {
       await checkQuit(browser, base, screenshots);
     }
 
-    await checkGuestHandoff(browser, home);
+    await checkGuestHandoff(browser, home, screenshots);
     for (const [width, height, scale, touch] of lobbyViewports) {
       const options = {
         viewport: { width, height },
