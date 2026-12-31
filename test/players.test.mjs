@@ -657,6 +657,25 @@ test('Practice started without a verified selection cannot save to Guest after r
   }
 });
 
+test('Practice does not turn a missing remembered player into Guest on refresh or reload', () => {
+  const tab = memory();
+  const disk = memory({ [gridKey]: 'guest' });
+  resetPlayerSession(tab);
+  const { player } = addPlayer('Ada', false, disk);
+  const roster = disk.getItem(playersKey);
+  disk.removeItem(playersKey);
+  resetPlayerSession(tab);
+  loadPlayers(disk);
+  loadPlayers(disk);
+  resetPlayerSession(tab);
+  const unavailable = practiceWriteStorage(disk);
+  disk.setItem(playersKey, roster);
+  loadPlayers(disk);
+  assert.throws(() => unavailable.setItem(gridKey, 'unverified progress'), /could not be loaded/);
+  assert.equal(disk.getItem(gridKey), 'guest');
+  assert.equal(currentPlayer().id, player.id, 'a new game after roster recovery sees the remembered player');
+});
+
 test('a damaged roster is left alone and play continues on the original keys', () => {
   const disk = fresh({ [playersKey]: '{broken', [statsKey]: 'earlier' });
   assert.equal(loadPlayers(disk).roster, null);
