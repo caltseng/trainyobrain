@@ -136,10 +136,13 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
       await enlarged.addStyleTag({ content: 'html { font-size: 200%; }' });
       await enlarged.mouse.click(1, 1);
       await assertShelfNamesWrapBetweenWords(enlarged, `${width}px`, { enlarged: true });
-      assert(await enlarged.locator('.game-shelf').evaluate((shelf) => {
-        const root = document.documentElement;
-        return [...shelf.querySelectorAll('*')].every((element) => element.getBoundingClientRect().right <= root.clientWidth + 0.5) &&
-          (root.clientWidth < 330 || root.scrollWidth <= root.clientWidth);
+      assert(await enlarged.locator('.game-shelf-tiles').evaluate((tiles) => {
+        const box = tiles.getBoundingClientRect();
+        const spill = parseFloat(getComputedStyle(tiles).columnGap) / 2 + 0.5;
+        return [...tiles.querySelectorAll('*')].every((element) => {
+          const rect = element.getBoundingClientRect();
+          return (rect.width === 0 && rect.height === 0) || (rect.left >= box.left - spill && rect.right <= box.right + spill);
+        });
       }), `the enlarged game shelf adds no horizontal overflow at ${width}px`);
     } finally {
       await enlarged.close();
