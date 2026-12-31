@@ -514,6 +514,7 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
     const url = new URL(window.location.href);
     if (next === null) url.searchParams.delete('day');
     else url.searchParams.set('day', dayParam(next));
+    if (game !== 'all') url.searchParams.set('game', gameCatalog[game].slug);
     url.searchParams.set('player', selectedPlayerId);
     window.history.pushState(null, '', url);
     setLocation({ detailId: null, playerId: selectedPlayerId, grownups, day: next });

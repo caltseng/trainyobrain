@@ -194,6 +194,45 @@ async function checkStatsProgress(browser, base, screenshots) {
           recent: [run('f', Date.UTC(2026, 11, 25, 4), 'picturepick', [2000], [true])],
         }));
       }, { statsKey, category });
+      const linkedDay = page.getByRole('region', { name: 'Games on December 24, 2026', exact: true });
+      const linkedTotals = async () => (await linkedDay.locator(':scope > .stats-times dd').allTextContents()).slice(0, 3);
+      const runLink = `${home}?view=stats&run=${'a'.repeat(32)}&player=guest&audience=grownups`;
+      await page.goto(runLink);
+      assert.equal(await game.inputValue(), 'quicksum');
+      const openLatestDay = page.getByRole('button', { name: 'Games by day', exact: true });
+      const dayButtonBox = await openLatestDay.boundingBox();
+      assert(dayButtonBox && dayButtonBox.width >= 44 && dayButtonBox.height >= 44);
+      if (width < 500) await openLatestDay.tap();
+      else await openLatestDay.press('Enter');
+      await linkedDay.waitFor();
+      await page.waitForFunction(() => document.activeElement?.id === 'stats-day-heading');
+      assert.deepEqual(await linkedTotals(), ['2', '4', '1/2']);
+      await page.reload();
+      await linkedDay.waitFor();
+      if (width === 1440) await page.screenshot({ path: path.join(screenshots, 'stats-linked-day-1440.png') });
+      const assertLinkedDay = async () => {
+        await linkedDay.waitFor();
+        await assertGame('quicksum');
+        const params = new URL(page.url()).searchParams;
+        assert.equal(params.get('player'), 'guest');
+        assert.equal(params.get('audience'), 'grownups');
+        assert.equal(await audience('Parent').getAttribute('aria-pressed'), 'true');
+        assert.deepEqual(await linkedTotals(), ['2', '4', '1/2']);
+        assert.equal(await linkedDay.getByRole('region').count(), 1);
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'filtered day fits the viewport');
+      };
+      await assertLinkedDay();
+      await page.goBack();
+      await tab('Progress').waitFor();
+      assert.equal(page.url(), runLink);
+      assert.equal(await game.inputValue(), 'quicksum');
+      await page.goForward();
+      await assertLinkedDay();
+      await page.goto(`${home}?view=stats&day=2026-12-24`);
+      await linkedDay.waitFor();
+      assert.equal(await game.inputValue(), 'all');
+      assert.deepEqual(await linkedTotals(), ['4', '6', '3/4']);
+
       await page.goto(`${home}?view=stats&run=${'a'.repeat(32)}`);
       assert.equal(await game.inputValue(), 'quicksum');
       await audience('Parent').click();
