@@ -182,7 +182,9 @@ export function playerSettings(disk?: Parameters<typeof playerStorage>[0]) {
     const { value: fallback, warning, customized } = rule.legacy?.(storage)
       ?? { value: rule.defaults, warning: '', customized: false };
     // Combined legacy records can contain untouched defaults just from playing or changing sound.
-    if (grade === 'Adult' && customized && !warning && rule.valid(fallback)) return { value: fallback, warning };
+    if ((id === 'grid' || grade === 'Adult') && customized && !warning && rule.valid(fallback)) {
+      return { value: fallback, warning };
+    }
     return { value: grade && rule.gradeDefault ? rule.gradeDefault(fallback, grade) : fallback, warning };
   }
 

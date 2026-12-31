@@ -136,6 +136,31 @@ test('claiming earlier data as Adult preserves legacy settings without freezing 
   assert.equal(game('bonds').value.maximum, 50);
 });
 
+test('claiming Guest GridSum data preserves custom levels and leaves untouched levels grade-based', () => {
+  for (const [grade, legacy, expectedLevel] of [
+    ['First Grade', { level: 'hard', mode: 'perfect', timed: true }, 'hard'],
+    ['Second Grade', { level: 'medium', mode: 'perfect', timed: true }, 'medium'],
+    ['Second Grade', { level: 'easy', mode: 'leftovers', timed: false }, 'hard'],
+    ['Adult', { level: 'medium', mode: 'perfect', timed: true }, 'medium'],
+  ]) {
+    const disk = fresh({
+      [gridKey]: JSON.stringify({ preferences: legacy, records: { boards: 1, groups: 3, best: {} } }),
+    });
+    assert.equal(addPlayer('Ada', true, disk, undefined, grade).ok, true);
+    const expected = { ...legacy, level: expectedLevel };
+    assert.deepEqual(playerSettings(disk).read().game('grid').value, expected);
+    resetPlayerSession();
+    loadPlayers(disk);
+    assert.deepEqual(playerSettings(disk).read().game('grid').value, expected);
+
+    const newer = { level: 'advanced', mode: 'leftovers', timed: false };
+    assert.equal(playerSettings(disk).saveGame('grid', () => newer), '');
+    resetPlayerSession();
+    loadPlayers(disk);
+    assert.deepEqual(playerSettings(disk).read().game('grid').value, newer);
+  }
+});
+
 test('an ambiguous older Number Bonds save can use the Adult challenge without losing best times', () => {
   const disk = fresh();
   const best = { '5:20': 125 };
