@@ -35,6 +35,18 @@ test('chooses whole opening combos, preferring longer ones, and keeps ordinary i
   }
 });
 
+test('the net picture does not offer F for the plausible name fishing net', () => {
+  const excluded = new Set(firstLetterWords.map(([name]) => name).filter((name) => name !== 'net'));
+  for (const value of [0, 0.17, 0.5, 0.99]) {
+    const { word, answer, choices } = drawFirstLetter(excluded, () => value);
+    assert.equal(word, 'net');
+    assert.equal(answer, 'N');
+    assert.equal(new Set(choices).size, 3);
+    assert(choices.includes('N'));
+    assert(!choices.includes('F'), `net offered ${choices} at ${value}`);
+  }
+});
+
 test('every prompt can be drawn without repeats and has three unambiguous choices', () => {
   const used = new Set();
   const positions = new Set();
