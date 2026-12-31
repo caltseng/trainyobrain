@@ -96,6 +96,8 @@ Look at the picture and pick its name. Choose **Easy** (2 words), **Medium** (3 
 
 In the lobby, filter the game picker with **All**, **Numbers**, or **Reading**. Changing filters selects a visible game if the current game is outside that group. Games with adjustable difficulty offer **Easy**, **Medium**, and **Hard**. Open **Customize** to adjust individual settings, switch to **Practice**, or choose the number of **Arcade** rounds. Select **Done** to save, then **Let's play**. Practice is unlimited except for Picture Pick, which ends after a 10-picture set. Arcade shows your average time per question at the end.
 
+When opened directly from a Play link, Fraction Sprint and Array Multiply let you start Practice with the settings you picked even if the browser can't save them. A warning tells you when your settings could not be saved.
+
 On phones, **Let's play** stays at the bottom while you browse games or adjust settings.
 
 On your first lobby visit, you can choose a nickname, a headband, and a grade, or skip setup and play as a guest. Guest data and [player profiles](docs/games.md#players) stay in this browser; there are no accounts or cross-device sync. Profiles keep players' settings and records separate.
