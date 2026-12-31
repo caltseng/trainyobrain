@@ -16,6 +16,7 @@ import { LivingArtwork } from './LivingArtwork.tsx';
 import { LobbyMenu } from './LobbyMenu.tsx';
 import { flightWarning, historyWarning, mixedRow, mostPlayed, playSession, saveMostPlayedFlight } from './most-played.ts';
 import { NumberBonds } from './NumberBonds.tsx';
+import { bondSettingsError } from './number-bonds.ts';
 import { Quicksum } from './Quicksum.tsx';
 import { TenFrame } from './TenFrame.tsx';
 import { WordMix } from './WordMix.tsx';
@@ -560,13 +561,17 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
       </div>
       <form className="lobby-form" noValidate onChange={() => setError('')} onSubmit={(event) => {
         event.preventDefault();
-        if (mode === 'arcade' && !validArcadeRounds(rounds)) {
-          const problem = 'Choose a whole number of rounds from 1 to 99 in Customize.';
-          setError(problem);
-          if (problem === error) alert.current?.focus();
-          return;
+        if (mode === 'arcade') {
+          const invalidBoard = game === 'bonds' && bondSettingsError(bonds);
+          const problem = !validArcadeRounds(rounds) ? 'Choose a whole number of rounds from 1 to 99 in Customize.'
+            : invalidBoard ? `${invalidBoard} Open Customize to make that change.` : '';
+          if (problem) {
+            setError(problem);
+            if (problem === error) alert.current?.focus();
+            return;
+          }
+          startArcade();
         }
-        if (mode === 'arcade') startArcade();
         prepare();
         setPlayerMessage('');
         setPlaying(true);

@@ -1731,7 +1731,77 @@ async function playLobby(page, touch, screenshots, width) {
   } else await closeCustomize(page, 'Cancel');
 }
 
+async function checkLegacyBondsArcade(browser, base, screenshots) {
+  const legacyKey = 'trainyobrain.number-bonds.v1';
+  const legacy = JSON.stringify({ settings: { tiles: 8, maximum: 3 }, best: { '5:10': 500 } });
+  const home = new URL('/trainyobrain/', base);
+  for (const [width, height, deviceScaleFactor, hasTouch] of lobbyViewports) {
+    const page = await browser.newPage({
+      viewport: { width, height }, deviceScaleFactor, hasTouch,
+      storageState: { cookies: [], origins: [{ origin: home.origin, localStorage: [
+        { name: legacyKey, value: legacy },
+        { name: checkFirstVisit.dismissalKey, value: 'done' },
+      ] }] },
+    });
+    try {
+      await page.goto(home.href);
+      await page.addStyleTag({ content: 'html::-webkit-scrollbar { width: 17px; } body { min-height: calc(100vh + 1px); }' });
+      const bonds = page.getByRole('radio', { name: 'Number Bonds', exact: true });
+      if (hasTouch) await bonds.locator('..').tap();
+      else await bonds.press('Space');
+      const saved = () => page.evaluate(() => ({ ...localStorage }));
+      const before = await saved();
+      const play = page.getByRole('button', { name: "Let's play", exact: true });
+      if (hasTouch) await play.tap();
+      else await play.press('Enter');
+      const alert = page.getByRole('alert').filter({ hasText: /8 different tiles.*at least 13.*Open Customize/ });
+      await alert.waitFor({ timeout: 5000 });
+      assert(await alert.evaluate((element) => element.matches(':focus')), 'focus moves to the recovery message');
+      if (!hasTouch) {
+        await page.keyboard.press('Tab');
+        assert(await play.evaluate((button) => button.matches(':focus-visible')), 'the next Tab returns to play');
+      }
+      const progress = page.locator('.arcade-progress');
+      const tiles = page.getByRole('group', { name: 'Number bond tiles' }).getByRole('button');
+      assert.equal(await progress.count(), 0, 'invalid settings never mount an Arcade run');
+      assert.equal(await tiles.count(), 0, 'invalid settings never mount a board');
+      assert.deepEqual(await saved(), before, 'blocked start leaves legacy settings, records, and history untouched');
+      await assertFits(page, 'Number Bonds recovery');
+      await page.screenshot({ path: path.join(screenshots, `legacy-bonds-after-${width}.png`), fullPage: true });
+
+      const edit = page.getByRole('button', { name: 'Customize', exact: true });
+      assert((await edit.boundingBox()).height >= 44, 'Customize remains touch accessible');
+      if (hasTouch) await edit.tap();
+      else await edit.press('Enter');
+      const dialog = await openCustomize(page);
+      assert.equal(await dialog.getByLabel('Tiles to show').inputValue(), '8');
+      assert.equal(await bondMaximum(dialog), 3);
+      await setBondMaximum(dialog, 20);
+      await assertFits(page, 'Number Bonds Customize');
+      await closeCustomize(page);
+      assert.equal(await alert.count(), 0);
+      assert(await edit.evaluate((button) => button.matches(':focus')), 'Customize restores focus');
+      await play.click();
+      await progress.getByRole('status').getByText(/0 of \d+ rounds completed/).waitFor();
+      assert.equal(await tiles.count(), 8, 'corrected Arcade starts an eight-tile board');
+      assert.equal(findBonds((await tiles.allTextContents()).map(Number)).length, 1);
+
+      await page.getByRole('button', { name: 'Quit', exact: true }).click();
+      await page.getByRole('button', { name: 'Quit game', exact: true }).click();
+      await setLobbyMode(page, 'Practice');
+      await play.click();
+      await tiles.last().waitFor();
+      assert.equal(await tiles.count(), 8, 'valid Practice still starts');
+      assert.equal(await progress.count(), 0);
+      assert.equal((await saved())[legacyKey], legacy, 'saving the correction preserves legacy records');
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function checkArcadeRounds(browser, base, screenshots) {
+  await checkLegacyBondsArcade(browser, base, screenshots);
   for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
     const touch = width < 500;
     const page = await browser.newPage({
