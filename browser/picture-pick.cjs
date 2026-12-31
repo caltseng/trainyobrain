@@ -2,7 +2,44 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { customize } = require('./customize.cjs');
 
+async function checkPracticeSummaryFocus(browser, home, screenshots) {
+  for (const [width, height] of [[1440, 900], [390, 320]]) {
+    const short = height === 320;
+    const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
+    try {
+      await page.goto(new URL('?game=picture-pick', home).href);
+      await page.addStyleTag({ content: 'html::-webkit-scrollbar { width: 17px; }' });
+      if (short) await page.getByText('Game settings', { exact: true }).press('Enter');
+      const choices = page.getByRole('group', { name: 'Word choices' });
+      const picture = page.locator('.picture-pick-image img');
+      const feedback = page.locator('.picture-pick .frame-feedback');
+      for (let round = 1; round <= 10; round++) {
+        await page.getByText(`Picture ${round} of 10`, { exact: true }).waitFor();
+        await choices.locator('button:enabled').first().waitFor();
+        const word = path.posix.basename(await picture.getAttribute('src'), '.svg');
+        await choices.getByRole('button', { name: word, exact: true }).press('Enter');
+        await page.waitForFunction(() => document.activeElement?.matches('.picture-pick .frame-feedback'));
+      }
+      if (short) {
+        await page.keyboard.press('End');
+        assert(await feedback.evaluate((el) => el === document.activeElement), 'Scrolling should leave focus on feedback');
+      }
+      const heading = page.getByRole('heading', { name: 'Practice complete!' });
+      await heading.waitFor();
+      await page.screenshot({ path: path.join(screenshots, `picture-pick-summary-focus-${width}x${height}.png`) });
+      const target = short ? page.getByRole('button', { name: 'Play again' }) : heading;
+      assert(await target.evaluate((el) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return el.matches(':focus-visible') && top >= 0 && bottom <= innerHeight;
+      }), `Practice completion should visibly focus the ${short ? 'replay button' : 'heading'} at ${width}x${height}`);
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 module.exports = async function checkPicturePick(browser, home, screenshots) {
+  await checkPracticeSummaryFocus(browser, home, screenshots);
   for (const [width, height, deviceScaleFactor] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
     const touch = width < 500;
     const page = await browser.newPage({
