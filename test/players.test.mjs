@@ -23,6 +23,7 @@ import {
   playHistoryKey,
   playersKey,
   playerStorage,
+  practiceWriteStorage,
   readRoster,
   removePlayer,
   renamePlayer,
@@ -611,14 +612,49 @@ test('a remembered Guest falls back to the roster once another tab claims Guest 
   const disk = memory({ [statsKey]: 'guest history' });
   resetPlayerSession(guestTab);
   loadPlayers(disk);
+  const guestProgress = practiceWriteStorage(disk);
 
   resetPlayerSession(memory());
   const { player: owner } = addPlayer('Ada', true, disk);
   const { player: current } = addPlayer('Bo', false, disk);
   assert.equal(owner.existing, true);
+  assert.throws(() => guestProgress.setItem(statsKey, 'overwrite claimed records'), /scope changed/);
+  assert.equal(disk.getItem(statsKey), 'guest history');
   resetPlayerSession(guestTab);
   loadPlayers(disk);
   assert.equal(currentPlayer().id, current.id, 'fallback uses the roster selection, not the claimant');
+});
+
+test('Practice writes keep the originating Guest or player across selection changes', () => {
+  const disk = fresh({ [gridKey]: 'guest' });
+  const guest = practiceWriteStorage(disk);
+  const { player: ada } = addPlayer('Ada', false, disk);
+  const adaKey = `trainyobrain.player.${ada.id}.make-10.v1`;
+  const captured = practiceWriteStorage(disk);
+  const { player: bo } = addPlayer('Bo', false, disk);
+  const boKey = `trainyobrain.player.${bo.id}.make-10.v1`;
+  resetPlayerSession(memory());
+  const freshTab = practiceWriteStorage(disk);
+
+  guest.setItem(gridKey, 'still guest');
+  captured.setItem(gridKey, 'still Ada');
+  freshTab.setItem(gridKey, 'fresh tab is Bo');
+  assert.equal(disk.getItem(gridKey), 'still guest');
+  assert.equal(disk.getItem(adaKey), 'still Ada');
+  assert.equal(disk.getItem(boKey), 'fresh tab is Bo');
+});
+
+test('Practice started without a verified selection cannot save to Guest after roster recovery', () => {
+  for (const raw of ['{broken', '{"players":[{"id":"not-a-valid-id","existing":true}]}']) {
+    const disk = fresh({ [playersKey]: raw, [gridKey]: 'guest' });
+    const unavailable = practiceWriteStorage(disk);
+    disk.removeItem(playersKey);
+    loadPlayers(disk);
+    assert.throws(() => unavailable.setItem(gridKey, 'unverified progress'), /could not be loaded/);
+    assert.equal(disk.getItem(gridKey), 'guest');
+    practiceWriteStorage(disk).setItem(gridKey, 'verified Guest progress');
+    assert.equal(disk.getItem(gridKey), 'verified Guest progress');
+  }
 });
 
 test('a damaged roster is left alone and play continues on the original keys', () => {

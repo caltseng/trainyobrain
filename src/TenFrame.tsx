@@ -22,7 +22,7 @@ import {
 } from './ten-frame.ts';
 import { createPracticeProgress, mergeBestTimes } from './practice-progress.ts';
 import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, type BestTimes } from './timing.ts';
-import { bestLabel } from './players.ts';
+import { bestLabel, practiceWriteStorage } from './players.ts';
 import { useGameSettings } from './use-game-settings.ts';
 
 type FrameSettingsValue = { mode: FrameMode; size: FrameSize };
@@ -36,7 +36,10 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   const preferences = useGameSettings('frame');
   const pendingSettings = useRef<Partial<FrameSettingsValue>>({});
   const [profile, setProfile] = useState(() => ({ ...readFrameProfile(), ...preferences.value, ...settings }));
-  const [saveProgress] = useState(() => createPracticeProgress({}, mergeBestTimes, (update) => updateFrameProfile({}, update)));
+  const [saveProgress] = useState(() => {
+    const storage = practiceWriteStorage();
+    return createPracticeProgress({}, mergeBestTimes, (update) => updateFrameProfile({}, update, storage));
+  });
   const [frame, setFrame] = useState<Frame | null>(() => settings ? generateFrame(profile.mode, profile.size) : null);
   const [answer, setAnswer] = useState<CorrectAnswer | null>(null);
   const [feedback, setFeedback] = useState('');

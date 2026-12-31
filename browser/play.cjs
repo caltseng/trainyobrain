@@ -4269,15 +4269,23 @@ async function checkPracticeSaveRetries(browser, home, screenshots) {
       assert.equal(await read(), concurrent);
       await advance();
       await fail(false);
+      const originalRoster = await fresh.evaluate((key) => localStorage.getItem(key), rosterKey);
+      const setRoster = (raw) => fresh.evaluate(([key, value]) => localStorage.setItem(key, value), [rosterKey, raw]);
+      await setRoster('{');
+      await solve(675);
+      assert.equal(await read(), concurrent, `${name}: do not write Practice records with unreadable ownership`);
+      await warning.waitFor();
+      await setRoster(originalRoster);
+      await advance();
       await solve(1100);
       await warning.waitFor({ state: 'hidden' });
       if (name === 'Ten Frame') await stale.screenshot({ path: path.join(screenshots, 'practice-retry.png') });
       const recovered = JSON.parse(await read());
-      assert.equal(best(recovered)[category], 700, `${name}: keep the faster time`);
+      assert.equal(best(recovered)[category], 675, `${name}: save the faster time retained while ownership was unreadable`);
       assert.equal(best(recovered)[unrelated], 2300, `${name}: keep the unrelated category`);
       for (const field of Object.keys(newer)) assert.deepEqual(recovered[field], newer[field], `${name}: keep ${field}`);
       if (grid) {
-        assert.equal(recovered.records.boards, 10);
+        assert.equal(recovered.records.boards, 11);
         assert.equal(recovered.records.groups, 9 + localGroups);
       }
 
@@ -4294,7 +4302,7 @@ async function checkPracticeSaveRetries(browser, home, screenshots) {
       assert.equal(best(afterRepair)[category], 650, `${name}: save in-memory progress once the profile is readable`);
       assert.equal(best(afterRepair)[unrelated], 2300);
       if (grid) {
-        assert.equal(afterRepair.records.boards, 12, 'prior pending boards are not replayed again');
+        assert.equal(afterRepair.records.boards, 13, 'prior pending boards are not replayed again');
         assert.equal(afterRepair.records.groups, 9 + localGroups, 'prior pending groups are not replayed again');
       }
 
