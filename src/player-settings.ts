@@ -6,7 +6,7 @@ import { defaultFractionLevel, isFractionLevel, type FractionLevel } from './fra
 import type { Grade } from './grades.ts';
 import { isKey, isObject } from './guards.ts';
 import { bondSettingsError, defaultBondSettings, isBondLayout, readBondProfile, validBondSettings, type BondSettings } from './number-bonds.ts';
-import { currentPlayer, gameSettingsKey, playerStorage } from './players.ts';
+import { currentPlayer, gameSettingsKey, verifiedPlayerStorage } from './players.ts';
 import { defaultPicturePickChoices, isPicturePickChoices, type PicturePickChoices } from './picture-pick.ts';
 import { initialPreferences, readProfile, type BoardSettings } from './profile.ts';
 import { addendCounts, defaultQuicksumSettings, largestMaximum, validQuicksumMaximum } from './quicksum.ts';
@@ -37,7 +37,7 @@ export interface GameSettings {
   fraction: FractionLevel;
 }
 
-type StorageView = ReturnType<typeof playerStorage>;
+type StorageView = ReturnType<typeof verifiedPlayerStorage>;
 type Setting<T> = { value: T; warning: string };
 type Rule<T> = {
   defaults: T;
@@ -172,9 +172,9 @@ function readSaved(storage: StorageView) {
   return { ...data, mode, rounds, games };
 }
 
-export function playerSettings(disk?: Parameters<typeof playerStorage>[0]) {
+export function playerSettings(disk?: Parameters<typeof verifiedPlayerStorage>[0]) {
   const { id: playerId, grade } = currentPlayer() ?? {};
-  const storage = playerStorage(disk);
+  const storage = verifiedPlayerStorage(disk);
 
   function game<K extends GameId>(id: K, value: unknown): Setting<GameSettings[K]> {
     const rule = rules[id];

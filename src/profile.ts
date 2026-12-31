@@ -1,6 +1,6 @@
 import { levels, modes, type Level, type Mode } from './board.ts';
 import { isKey, isObject } from './guards.ts';
-import { arcadeStatsKey, playerStorage } from './players.ts';
+import { arcadeStatsKey, playerStorage, verifiedPlayerStorage } from './players.ts';
 import { cannotLoad, cannotSave } from './storage-warnings.ts';
 import { keepBest, type BestTimes } from './timing.ts';
 
@@ -155,7 +155,7 @@ export function saveBoardProfile(
 }
 
 export async function saveSoundPreference(sound: boolean, storage?: Pick<Storage, 'getItem' | 'setItem'>) {
-  const boundStorage = storage ?? playerStorage();
+  const boundStorage = storage ?? verifiedPlayerStorage();
   const result = await withGridProfileWrite(() => {
     const saved = readProfile(boundStorage);
     if (saved.warning) return `${saved.warning} The sound setting was not saved.`;

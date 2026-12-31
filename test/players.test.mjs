@@ -682,6 +682,35 @@ test('Practice started without a verified selection cannot save to Guest after r
   }
 });
 
+test('game settings reject an unresolved player and still save for explicit Guest and named players', () => {
+  const id = 'a'.repeat(32);
+  const tabKey = 'trainyobrain.tab-player.v1';
+  const namedKey = `trainyobrain.player.${id}.game-settings.v1`;
+  const validRoster = JSON.stringify({ players: [{ id, name: 'Ada', look: 0, existing: false }], current: id });
+  const saved = JSON.stringify({ rounds: {}, games: {} });
+  for (const raw of ['{broken', '{"players":[{"id":"invalid","existing":true}]}']) {
+    const disk = memory({ [playersKey]: raw, [gameSettingsKey]: saved, [namedKey]: saved });
+    resetPlayerSession(memory({ [tabKey]: id }));
+    loadPlayers(disk);
+    const unresolved = playerSettings(disk);
+    assert.equal(unresolved.saveMode('regular'), cannotSave);
+    disk.setItem(playersKey, validRoster);
+    assert.equal(unresolved.saveMode('regular'), cannotSave, 'a captured unresolved scope stays unwritable');
+    assert.equal(disk.getItem(gameSettingsKey), saved);
+    assert.equal(disk.getItem(namedKey), saved);
+
+    loadPlayers(disk);
+    assert.equal(playerSettings(disk).saveMode('regular'), '');
+    assert.equal(JSON.parse(disk.getItem(namedKey)).mode, 'regular');
+    assert.equal(disk.getItem(gameSettingsKey), saved);
+    resetPlayerSession(memory({ [tabKey]: '' }));
+    loadPlayers(disk);
+    assert.equal(playerSettings(disk).saveMode('arcade'), '');
+    assert.equal(JSON.parse(disk.getItem(gameSettingsKey)).mode, 'arcade');
+    assert.equal(JSON.parse(disk.getItem(namedKey)).mode, 'regular');
+  }
+});
+
 test('an unreadable first load keeps the tab selection for later loads', () => {
   const tabKey = 'trainyobrain.tab-player.v1';
   const disk = fresh({ [gridKey]: 'guest' });
