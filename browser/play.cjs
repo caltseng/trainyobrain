@@ -970,7 +970,33 @@ async function playTenFrame(page, touch, screenshots, width) {
   await page.getByRole('heading', { name: 'TrainYoBrain · Ten Frame', exact: true }).waitFor();
   assert.equal(await page.locator('h1').count(), 1);
   const frame = page.locator('.dot-frame');
-  const count = () => frame.locator('.frame-dot:not(.missing)').count();
+  const filledDots = frame.locator('.frame-dot:not(.missing)');
+  const emptySpaces = frame.locator('.frame-dot.missing');
+  const count = () => filledDots.count();
+  const assertFrameOutlines = async (hasDots, hasEmptySpaces) => {
+    const dotStyle = () => filledDots.first().evaluate((dot) => {
+      const { outlineStyle, outlineWidth, outlineColor, backgroundColor } = getComputedStyle(dot);
+      return { outlineStyle, outlineWidth, outlineColor, backgroundColor };
+    });
+    if (hasDots) assert.equal((await dotStyle()).outlineStyle, 'none');
+    await page.emulateMedia({ forcedColors: 'active' });
+    try {
+      if (hasDots) {
+        const style = await dotStyle();
+        assert.equal(style.outlineStyle, 'solid');
+        assert.equal(style.outlineWidth, '2px');
+        assert.notEqual(style.outlineColor, style.backgroundColor, 'the filled dot must contrast with its background');
+      }
+      if (hasEmptySpaces) {
+        assert.deepEqual(await emptySpaces.first().evaluate((space) => {
+          const { borderTopStyle, outlineStyle } = getComputedStyle(space);
+          return [borderTopStyle, outlineStyle];
+        }), ['dashed', 'none']);
+      }
+    } finally {
+      await page.emulateMedia({ forcedColors: 'none' });
+    }
+  };
   const answers = page.getByRole('group', { name: 'Number choices' });
   const choices = answers.getByRole('button');
   const status = page.locator('.frame-feedback');
@@ -1027,7 +1053,8 @@ async function playTenFrame(page, touch, screenshots, width) {
         Array.from({ length: size }, (_, index) => index < initial),
         'dots must fill top row first, from left to right',
       );
-      assert.equal(await frame.locator('.frame-dot.missing').count(), mode === 'missing' ? size - initial : 0);
+      assert.equal(await emptySpaces.count(), mode === 'missing' ? size - initial : 0);
+      await assertFrameOutlines(initial > 0, mode === 'missing');
       await assertFits(page);
       await page.screenshot({
         path: path.join(screenshots, `after-frame-${size}-${mode}-${width}.png`),
@@ -1070,6 +1097,7 @@ async function playTenFrame(page, touch, screenshots, width) {
         await page.keyboard.up(key(correct));
       }
       const following = await count();
+      if (initial === 0) await assertFrameOutlines(true, false);
       const nextAnswer = mode === 'missing' ? size - following : following;
       await page.clock.runFor(200);
       if (touch) await choice(nextAnswer).tap();
