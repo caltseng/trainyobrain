@@ -6,8 +6,13 @@ export function focusGameControl(control: HTMLElement | null | undefined) {
 export function isInGameViewport(control: HTMLElement | null | undefined): control is HTMLElement {
   if (!control) return false;
   const { top, right, bottom, left, width, height } = control.getBoundingClientRect();
-  return width > 0 && height > 0 && top >= 0 && bottom <= window.innerHeight
-    && left >= 0 && right <= document.documentElement.clientWidth;
+  const viewport = window.visualViewport;
+  const viewportLeft = viewport?.offsetLeft ?? 0;
+  const viewportTop = viewport?.offsetTop ?? 0;
+  const viewportRight = viewportLeft + (viewport?.width ?? document.documentElement.clientWidth);
+  const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+  return width > 0 && height > 0 && top >= viewportTop && bottom <= viewportBottom
+    && left >= viewportLeft && right <= viewportRight;
 }
 
 export function focusVisibleGameControl(group: HTMLElement | null, from = group) {

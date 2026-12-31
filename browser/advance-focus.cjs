@@ -45,8 +45,13 @@ module.exports = async function checkAdvanceFocus(browser, home, screenshots, ba
   for (const [width, height, deviceScaleFactor] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
     if (baseline && width !== 390) continue;
     for (const [game, spec] of Object.entries(games)) {
-      for (const scenario of baseline ? ['left'] : ['left', 'retained', 'offscreen']) {
-        const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, reducedMotion: 'reduce' });
+      const scenarios = baseline ? ['left'] : ['left', 'retained', 'offscreen'];
+      if (!baseline && game === 'quicksum' && width === 390) scenarios.push('zoomed');
+      for (const scenario of scenarios) {
+        const zoomed = scenario === 'zoomed';
+        const page = await browser.newPage({
+          viewport: { width, height }, deviceScaleFactor, reducedMotion: 'reduce', isMobile: zoomed, hasTouch: zoomed,
+        });
         page.setDefaultTimeout(4000);
         const label = `${game}, ${width}px, ${scenario}`;
         try {
@@ -75,8 +80,12 @@ module.exports = async function checkAdvanceFocus(browser, home, screenshots, ba
               document.body.style.paddingBottom = '100vh';
               window.scrollTo(0, document.documentElement.scrollHeight);
             });
+          } else if (zoomed) {
+            const cdp = await page.context().newCDPSession(page);
+            await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 4 });
+            assert.equal(await page.evaluate(() => visualViewport.scale), 4);
           }
-          const position = await page.evaluate(() => [scrollX, scrollY]);
+          const position = await page.evaluate(() => [scrollX, scrollY, visualViewport.pageLeft, visualViewport.pageTop]);
           await page.clock.runFor(950);
           await page.clock.resume();
           await feedback.locator('strong').first().waitFor({ state: 'detached', timeout: 3000 });
@@ -92,10 +101,18 @@ module.exports = async function checkAdvanceFocus(browser, home, screenshots, ba
               return top >= 0 && bottom <= innerHeight && left >= 0 && right <= document.documentElement.clientWidth;
             }));
             if (scenario === 'offscreen') assert.equal(visible, -1, 'choices should be offscreen');
-            if (visible === -1) assert(await feedback.evaluate((el) => el.matches(':focus')), 'offscreen options took focus');
+            if (zoomed) {
+              assert.notEqual(visible, -1, 'at least one choice should fit in the layout viewport');
+              assert(await buttons.evaluateAll((elements) => elements.every((el) => {
+                const { bottom, right } = el.getBoundingClientRect();
+                return bottom > visualViewport.height || right > visualViewport.width;
+              })), 'no choice should fit in the zoomed viewport');
+            }
+            if (visible === -1 || zoomed) assert(await feedback.evaluate((el) => el.matches(':focus')), 'offscreen options took focus');
             else assert(await buttons.nth(visible).evaluate((el) => el.matches(':focus-visible')), 'visible choice did not receive keyboard focus');
           }
-          assert.deepEqual(await page.evaluate(() => [scrollX, scrollY]), position, 'advance scrolled the page');
+          assert.deepEqual(await page.evaluate(() => [scrollX, scrollY, visualViewport.pageLeft, visualViewport.pageTop]),
+            position, 'advance scrolled the page');
           assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'page overflowed horizontally');
         } catch (error) {
           failures.push(`${label}: ${error.message}`);
