@@ -103,6 +103,35 @@ module.exports = async function checkPicturePick(browser, home, screenshots) {
       assert.deepEqual(await firstQuestion.locator('dd').allTextContents(), [alt, wrong, first]);
       assert.match(await firstQuestion.textContent(), /Needed a retry/);
 
+      if (width === 1440 || width === 320) {
+        await page.goto(home);
+        await choosePicturePick();
+        await customize(page, (dialog) => dialog.getByRole('combobox', { name: 'Rounds' }).selectOption('1'));
+        await activate(play);
+        const only = await answer();
+        const onlyAlt = await picture.getAttribute('alt');
+        const onlyWrong = (await buttons.allTextContents()).find((word) => word !== only);
+        await activate(choice(onlyWrong));
+        await page.getByText('Try again!', { exact: true }).waitFor();
+        await activate(choice(only));
+        await page.getByRole('heading', { name: /^Arcade complete!/ }).waitFor();
+        assert.match(await page.locator('.arcade-summary').textContent(), /Correct on the first try: 0 of 1/);
+        await activate(page.getByRole('link', { name: 'Show stats' }));
+        await activate(button('Look at your answers'));
+        const reviewOnly = async () => {
+          const questions = page.locator('.stats-round-times details');
+          await questions.first().waitFor();
+          assert.equal(await questions.count(), 1);
+          await activate(questions.first().locator('summary'));
+          assert.deepEqual(await questions.first().locator('dd').allTextContents(), [onlyAlt, onlyWrong, only]);
+          assert.match(await questions.first().textContent(), /Needed a retry/);
+        };
+        await reviewOnly();
+        assert.match(page.url(), /[?&]detail=/);
+        await page.reload();
+        await reviewOnly();
+      }
+
       if (width === 320) {
         await page.goto(new URL('?game=picture-pick', home).href);
         await page.addStyleTag({ content: scrollbar });
