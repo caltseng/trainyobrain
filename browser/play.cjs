@@ -4506,7 +4506,13 @@ async function checkPracticeSaveRetries(browser, home, screenshots) {
       await fresh.evaluate(([rosterKey, player, other]) => {
         localStorage.setItem(rosterKey, JSON.stringify({ current: player.id, players: [player, other] }));
       }, [rosterKey, player, other]);
-      const write = (raw) => fresh.evaluate(([key, raw]) => localStorage.setItem(key, raw), [key, raw]);
+      // These writes bypass the app's storage fence, so wait until the playing tab can see them.
+      const visible = (storageKey, raw) => stale.waitForFunction(
+        ([storageKey, raw]) => localStorage.getItem(storageKey) === raw, [storageKey, raw]);
+      const write = async (raw) => {
+        await fresh.evaluate(([key, raw]) => localStorage.setItem(key, raw), [key, raw]);
+        await visible(key, raw);
+      };
       const read = () => fresh.evaluate((key) => localStorage.getItem(key), key);
       const stale = await context.newPage();
       await stale.goto(home);
@@ -4560,7 +4566,10 @@ async function checkPracticeSaveRetries(browser, home, screenshots) {
       await advance();
       await fail(false);
       const originalRoster = await fresh.evaluate((key) => localStorage.getItem(key), rosterKey);
-      const setRoster = (raw) => fresh.evaluate(([key, value]) => localStorage.setItem(key, value), [rosterKey, raw]);
+      const setRoster = async (raw) => {
+        await fresh.evaluate(([key, value]) => localStorage.setItem(key, value), [rosterKey, raw]);
+        await visible(rosterKey, raw);
+      };
       await setRoster('{');
       await solve(675);
       assert.equal(await read(), concurrent, `${name}: do not write Practice records with unreadable ownership`);
