@@ -1,10 +1,28 @@
 import { levels, modes, type Level, type Mode } from './board.ts';
 import { isKey, isObject } from './guards.ts';
-import { playerStorage } from './players.ts';
+import { arcadeStatsKey, playerStorage } from './players.ts';
 import { cannotLoad, cannotSave } from './storage-warnings.ts';
 import { keepBest, type BestTimes } from './timing.ts';
 
 const key = 'trainyobrain.make-10.v1';
+
+export async function withGridProfileWrite<T>(write: () => T): Promise<T | undefined> {
+  const locks = globalThis.navigator?.locks;
+  if (!locks) return undefined;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 2000);
+  try {
+    // Claims and removals use this same lock; a writer must recheck ownership after waiting.
+    return await locks.request(arcadeStatsKey, { signal: controller.signal }, write);
+  } catch (error) {
+    if (!controller.signal.aborted || error !== controller.signal.reason) {
+      console.warn('Could not save the GridSum profile.', error);
+    }
+    return undefined;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 const splits = ['board', 'leftovers', 'total'] as const;
 type Split = (typeof splits)[number];
 
@@ -112,12 +130,16 @@ export function saveBoardProfile(
   return { status: written ? 'saved' : 'failed', previous: saved.records, records };
 }
 
-export function saveSoundPreference(sound: boolean, storage?: Pick<Storage, 'getItem' | 'setItem'>) {
-  const saved = readProfile(storage);
-  if (saved.warning) return `${saved.warning} The sound setting was not saved.`;
-  return saveProfile({ ...saved.preferences, sound, soundChosen: true }, saved.records, storage)
-    ? ''
-    : cannotSave;
+export async function saveSoundPreference(sound: boolean, storage?: Pick<Storage, 'getItem' | 'setItem'>) {
+  const boundStorage = storage ?? playerStorage();
+  const result = await withGridProfileWrite(() => {
+    const saved = readProfile(boundStorage);
+    if (saved.warning) return `${saved.warning} The sound setting was not saved.`;
+    return saveProfile({ ...saved.preferences, sound, soundChosen: true }, saved.records, boundStorage)
+      ? ''
+      : cannotSave;
+  });
+  return result ?? cannotSave;
 }
 
 export function recordBoard(records: Records, preferences: BoardSettings, groups: number, elapsed: number): Records {
