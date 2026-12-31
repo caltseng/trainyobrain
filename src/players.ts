@@ -181,7 +181,9 @@ export function hasGuestData(storage: ReadStorage = localStorage) {
 // The player for this tab is chosen once and changes only here, so another tab switching players
 // never redirects saves from a game in progress. The tab also remembers it in sessionStorage, so
 // following a link or reloading keeps this tab's player instead of the one last chosen elsewhere.
-let session: { player: Player | null; warning: string; unverified?: true; unresolvedPlayerId?: string } | undefined;
+// `selection` keeps the tab's remembered choice (a player ID, '' for Guest or null for a fresh tab)
+// while the roster cannot resolve it, so a later load never mistakes it for another choice.
+let session: { player: Player | null; warning: string; unverified?: true; selection?: string | null } | undefined;
 const tabKey = 'trainyobrain.tab-player.v1';
 let tab: Pick<Storage, 'getItem' | 'setItem'> | null | undefined;
 
@@ -228,21 +230,23 @@ export function readPlayerRoster(storage?: ReadStorage) {
 
 export function loadPlayers(storage?: ReadStorage) {
   const { roster, warning, raw } = readRosterSnapshot(storage);
-  if (!roster) session ??= { player: null, warning, unverified: true };
+  if (!roster) session ??= { player: null, warning, unverified: true, selection: tabPlayerId() };
   else {
     const find = (id: string | null | undefined) => (id ? roster.players.find((player) => player.id === id) : undefined);
     // An empty selection is Guest, not a new tab, unless another player now owns the Guest data.
-    const id = session ? session.player?.id ?? session.unresolvedPlayerId ?? (session.warning ? null : '') : tabPlayerId();
+    const id = !session ? tabPlayerId() : session.selection !== undefined ? session.selection : session.player?.id ?? '';
     const guest = id === '' && !roster.players.some(({ existing }) => existing);
     const player = guest ? null : find(id) ?? find(roster.current) ?? null;
-    const unresolvedPlayerId = !player && id ? id : undefined;
-    session = { player, warning: '', unresolvedPlayerId };
+    // A remembered player missing from the roster is not a Guest choice.
+    const unresolved = !player && !!id;
+    session = { player, warning: '' };
+    if (unresolved) session.selection = id;
     try {
       verifyPlayerScope(raw, player);
     } catch {
       session.unverified = true;
     }
-    if (!unresolvedPlayerId) rememberTab(player);
+    if (!unresolved) rememberTab(player);
   }
   return { roster, warning };
 }
@@ -314,10 +318,10 @@ export function resetPlayerSession(tabStore: Pick<Storage, 'getItem' | 'setItem'
 
 export function practiceWriteStorage(storage?: WriteStorage): WriteStorage {
   if (!session) loadPlayers(storage);
-  const { player, unverified, unresolvedPlayerId } = session!;
+  const { player, unverified, selection } = session!;
   return scopedStorage(player, storage, () => {
     // An unavailable selection at launch is not a Guest session, even if the roster recovers.
-    if (unverified || unresolvedPlayerId) throw new Error(unreadable);
+    if (unverified || selection) throw new Error(unreadable);
     const disk = storage ?? localStorage;
     verifyPlayerScope(disk.getItem(playersKey), player);
     return disk;

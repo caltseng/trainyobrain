@@ -657,6 +657,46 @@ test('Practice started without a verified selection cannot save to Guest after r
   }
 });
 
+test('an unreadable first load keeps the tab selection for later loads', () => {
+  const tabKey = 'trainyobrain.tab-player.v1';
+  const disk = fresh({ [gridKey]: 'guest' });
+  const { player: ada } = addPlayer('Ada', false, disk);
+  const adaKey = `trainyobrain.player.${ada.id}.make-10.v1`;
+  const roster = disk.getItem(playersKey);
+
+  const adaTab = memory({ [tabKey]: ada.id });
+  resetPlayerSession(adaTab);
+  disk.setItem(playersKey, '{broken');
+  loadPlayers(disk);
+  disk.removeItem(playersKey);
+  loadPlayers(disk);
+  loadPlayers(disk);
+  resetPlayerSession(adaTab);
+  const missingAda = practiceWriteStorage(disk);
+  disk.setItem(playersKey, roster);
+  assert.throws(() => missingAda.setItem(gridKey, 'Ada progress'), /could not be loaded/);
+  assert.equal(disk.getItem(gridKey), 'guest');
+  assert.equal(adaTab.getItem(tabKey), ada.id);
+
+  const guestTab = memory({ [tabKey]: '' });
+  resetPlayerSession(guestTab);
+  disk.setItem(playersKey, '{broken');
+  loadPlayers(disk);
+  disk.setItem(playersKey, roster);
+  loadPlayers(disk);
+  assert.equal(currentPlayer(), null, 'explicit Guest survives roster recovery');
+  practiceWriteStorage(disk).setItem(gridKey, 'Guest progress');
+  assert.equal(disk.getItem(gridKey), 'Guest progress');
+  assert.equal(disk.getItem(adaKey), null);
+
+  resetPlayerSession(memory());
+  disk.setItem(playersKey, '{broken');
+  loadPlayers(disk);
+  disk.setItem(playersKey, roster);
+  loadPlayers(disk);
+  assert.equal(currentPlayer().id, ada.id, 'a fresh tab still follows the roster');
+});
+
 test('Practice does not turn a missing remembered player into Guest on refresh or reload', () => {
   const tab = memory();
   const disk = memory({ [gridKey]: 'guest' });
