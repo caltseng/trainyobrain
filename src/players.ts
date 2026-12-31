@@ -198,7 +198,7 @@ function tabStorage() {
 
 function tabPlayerId() {
   try {
-    return tabStorage()?.getItem(tabKey) || null;
+    return tabStorage()?.getItem(tabKey) ?? null;
   } catch {
     return null;
   }
@@ -226,7 +226,10 @@ export function loadPlayers(storage?: ReadStorage) {
   if (!roster) session ??= { player: null, warning: loaded.warning };
   else {
     const find = (id: string | null | undefined) => (id ? roster.players.find((player) => player.id === id) : undefined);
-    const player = (session ? find(session.player?.id) : find(tabPlayerId())) ?? find(roster.current) ?? null;
+    // An empty selection is Guest, not a new tab, unless another player now owns the Guest data.
+    const id = session ? session.player?.id ?? (session.warning ? null : '') : tabPlayerId();
+    const guest = id === '' && !roster.players.some(({ existing }) => existing);
+    const player = guest ? null : find(id) ?? find(roster.current) ?? null;
     session = { player, warning: '' };
     rememberTab(player);
   }
@@ -284,7 +287,8 @@ export function statsPlayers() {
 
 export function statsPlayer(id: string | null, roster = statsPlayers()) {
   if (id === null) return roster.active;
-  return id === guestStatsId && roster.guest ? null : roster.players.find((player) => player.id === id);
+  if (id === guestStatsId) return roster.warning || roster.players.some(({ existing }) => existing) ? undefined : null;
+  return roster.players.find((player) => player.id === id);
 }
 
 // For tests: forget this tab's player, as a fresh page load would, with an optional sessionStorage.

@@ -1,16 +1,13 @@
-import { useState } from 'react';
 import { countFirstTries, describeCategory, gameCatalog, summarizeArcadeRuns, type ArcadeRun } from './arcade-stats.ts';
 import { suggestPractice } from './practice-suggestion.ts';
 import { DayButton, FirstTryChart, ProgressMetrics } from './StatsProgress.tsx';
 
-export function MyProgress({ runs, allGames, numbers, initialRunId, playerId, chooseRun, openRun, openDay }: {
-  runs: ArcadeRun[]; allGames: boolean; numbers: ReadonlyMap<string, number>; initialRunId: string | null; playerId: string;
+export function MyProgress({ runs, allGames, numbers, selected, playerId, chooseRun, openRun, openDay }: {
+  runs: ArcadeRun[]; allGames: boolean; numbers: ReadonlyMap<string, number>; selected: ArcadeRun | undefined; playerId: string;
   chooseRun: (id: string) => void;
   openRun: (run: ArcadeRun, opener: HTMLButtonElement) => void;
   openDay: (date: number, opener: HTMLButtonElement) => void;
 }) {
-  const [selectedId, setSelectedId] = useState(initialRunId);
-  const selected = runs.find(({ id }) => id === selectedId) ?? runs.at(-1);
   if (!selected) return <section className="card progress-empty">
     <h3>Your progress starts here</h3>
     <p>Finish an Arcade game to see your score here.</p>
@@ -27,6 +24,10 @@ export function MyProgress({ runs, allGames, numbers, initialRunId, playerId, ch
   const previousAccuracy = previous.recorded ? previous.firstTry / previous.recorded : undefined;
   const accuracy = firstTries ? countFirstTries(firstTries) / firstTries.length : undefined;
   const answerPreview = selected.answers?.slice(0, 2);
+  const questionCount = selected.times.length;
+  const reviewAction = answerPreview
+    ? `See all ${questionCount} ${questionCount === 1 ? 'answer' : 'answers'}` : 'See this game';
+  const runContext = `${description ? `${gameCatalog[description.game].name} ` : ''}run #${selectedNumber}`;
 
   return <div className="progress-content" data-game={description?.game}>
     <ProgressMetrics runs={runs} allGames={allGames} selected={selected} />
@@ -60,17 +61,14 @@ export function MyProgress({ runs, allGames, numbers, initialRunId, playerId, ch
       {suggestion && <section className="card progress-next" aria-labelledby="progress-next-heading">
         <div>
           <p className="progress-eyebrow">A small next step</p>
-          <h3 id="progress-next-heading">Try it without the timer.</h3>
+          <h3 id="progress-next-heading">Try it with no time limit.</h3>
           <p>Practice {gameCatalog[suggestion.game].name}. Take as long as you need.</p>
-          <p className="stats-note">{suggestion.label} · Untimed Practice</p>
+          <p className="stats-note">{suggestion.label} · Practice, no time limit</p>
         </div>
         <a className="progress-practice" href={`./?practice=${selected.id}&player=${playerId}`}>Let's practice</a>
       </section>}
     </div>
-    <FirstTryChart runs={runs} selected={selected} chooseRun={(id) => {
-      setSelectedId(id);
-      chooseRun(id);
-    }} openDay={openDay}>
+    <FirstTryChart runs={runs} selected={selected} chooseRun={chooseRun} openDay={openDay}>
       {accuracy !== undefined && previousAccuracy !== undefined && <p className="stats-note progress-comparison">
         {accuracy < previousAccuracy ? 'A smaller share right on the first try than in earlier games at these settings.'
           : accuracy > previousAccuracy ? 'A bigger share right on the first try than in earlier games at these settings.'
@@ -89,10 +87,8 @@ export function MyProgress({ runs, allGames, numbers, initialRunId, playerId, ch
             </div>)}
           </li>)}
         </ol> : <p className="stats-note">Answer details were not saved for this game.</p>}
-        <button type="button" className="progress-text-button" aria-label={`Review run #${selectedNumber}`}
-          onClick={(event) => openRun(selected, event.currentTarget)}>
-          {answerPreview ? `See all ${selected.times.length} ${selected.times.length === 1 ? 'answer' : 'answers'}` : 'See this game'}
-        </button>
+        <button type="button" className="progress-text-button" aria-label={`${reviewAction}, ${runContext}`}
+          onClick={(event) => openRun(selected, event.currentTarget)}>{reviewAction}</button>
       </section>
       <section className="card progress-recent" aria-labelledby="progress-recent-heading">
         <h3 id="progress-recent-heading">Recent play</h3>

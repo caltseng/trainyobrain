@@ -223,6 +223,17 @@ module.exports = async function checkArrayMultiply(browser, base, screenshots) {
         await page.goto(new URL('?game=array-multiply', home).href);
         assert.equal(await setting.inputValue(), '12', 'the Arcade maximum is saved for direct Practice');
         assert.equal(await countSetting.inputValue(), String(count), 'the Arcade choice count is saved for direct Practice');
+        const settingsKey = 'trainyobrain.game-settings.v1';
+        const malformed = '{"games":';
+        const loadWarning = 'Saved progress could not be loaded.';
+        await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [settingsKey, malformed]);
+        await page.reload();
+        await game.getByText(loadWarning, { exact: true }).waitFor();
+        await countSetting.selectOption('8');
+        await activate(game.getByRole('button', { name: 'Start', exact: true }));
+        await game.getByText(`${loadWarning} This browser cannot save your progress.`, { exact: true }).waitFor();
+        assert.equal(await buttons.count(), 8, 'direct Practice uses the edited settings even when saving fails');
+        assert.equal(await page.evaluate((key) => localStorage.getItem(key), settingsKey), malformed);
       } else {
         if (width === 1440) {
           const raw = await page.evaluate(() => localStorage.getItem('trainyobrain.game-settings.v1'));

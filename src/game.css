@@ -600,6 +600,7 @@
 .first-letter-picture img { display: block; width: 83%; height: auto; }
 .first-letter-fallback { margin: 12px; color: #2a1b36; }
 .first-letter-name { display: grid; justify-items: center; gap: 4px; margin-bottom: 8px; }
+.game .first-letter-name button[aria-disabled=true] { cursor: default; opacity: .53; }
 .first-letter-name span { min-height: 1.5em; font-weight: 750; }
 .first-letter-choices { max-width: 22rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .game .first-letter-choices button { min-height: 64px; font-size: 2rem; }
@@ -627,7 +628,7 @@
   background: var(--tyb-accent);
 }
 @media (forced-colors: active) {
-  .array-dot { outline: 2px solid CanvasText; outline-offset: -2px; }
+  .array-dot, .frame-dot:not(.missing) { outline: 2px solid CanvasText; outline-offset: -2px; }
 }
 .array-equation {
   display: flex;

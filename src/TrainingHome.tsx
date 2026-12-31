@@ -31,8 +31,9 @@ import { playerSettings, type GameSettings, type PlayMode } from './player-setti
 import type { PracticeSuggestion } from './practice-suggestion.ts';
 import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, secondsLabel } from './timing.ts';
+import { isInGameViewport } from './focus.ts';
 import { PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
-import { currentPlayer, newId, playerStorage } from './players.ts';
+import { currentPlayer, guestStatsId, newId, playerStorage } from './players.ts';
 
 const games = {
   grid: { tiles: ['7', '2', '5', '3', '8', '1', '9', '4', '6'], hint: 'Find 10s to lock in' },
@@ -41,7 +42,7 @@ const games = {
   quicksum: { tiles: ['1', '+', '4', '?'], hint: 'Add fast, pick the total' },
   wordmix: { tiles: ['X', 'M', 'I'], hint: 'Use the clue to make a word' },
   missing: { tiles: ['3', '?', '5'], hint: 'Find the missing number' },
-  firstletter: { tiles: ['A', 'B', 'C'], hint: 'Match a picture to its first letter' },
+  firstletter: { tiles: ['A', 'B', 'C'], hint: 'Match a picture to its first letter or combo' },
   picturepick: { tiles: [], hint: 'Match a picture to the right word' },
   multiply: { tiles: ['', '', '', '', '', ''], hint: 'Match the dots to a multiplication' },
   fraction: { tiles: ['+', ''], hint: 'Add or subtract fractions' },
@@ -177,7 +178,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   const [saveWarning, setSaveWarning] = useState('');
   const [playerMessage, setPlayerMessage] = useState('');
   const [completed, setCompleted] = useState<number | null>(null);
-  const [result, setResult] = useState<{ id: string; average: number; best: boolean; warning: string } | null>(null);
+  const [result, setResult] = useState<{ id: string; playerId: string; average: number; best: boolean; warning: string } | null>(null);
   const run = useRef<{
     category: string;
     times: number[];
@@ -193,6 +194,8 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   const [paused, setPaused] = useState(false);
   const [handoffGame, setHandoffGame] = useState<GameId | null>(null);
   const summary = useRef<HTMLHeadingElement>(null);
+  const arcadeSummaryFocus = useRef<'heading' | 'sound' | null>(null);
+  const summaryActions = useRef<HTMLDivElement>(null);
   const handoffHeading = useRef<HTMLHeadingElement>(null);
   const lobbyHeading = useRef<HTMLHeadingElement>(null);
   const setupHeading = useRef<HTMLHeadingElement>(null);
@@ -245,11 +248,24 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
 
   // A best run gets one combined celebration without advancing the ordinary rotation.
   useEffect(() => {
-    if (!paused && summaryDue && result && !summaryCelebration) setSummaryCelebration(result.best ? 'best' : nextArcadeCelebration());
-  }, [paused, summaryDue, result, summaryCelebration]);
+    if (paused || !summaryDue || !result || summaryCelebration) return;
+    const active = document.activeElement;
+    const board = `.play-area[data-game="${game}"]`;
+    arcadeSummaryFocus.current = active?.matches(`${board} .frame-feedback`) ? 'heading'
+      : active?.matches(`${board} button[role="switch"].sound-toggle`) ? 'sound' : null;
+    setSummaryCelebration(result.best ? 'best' : nextArcadeCelebration());
+  }, [paused, summaryDue, result, summaryCelebration, game]);
 
   useLayoutEffect(() => {
-    if (summaryCelebration && result) summary.current?.focus();
+    if (summaryCelebration && result) {
+      if (game !== 'quicksum' && game !== 'wordmix' && game !== 'firstletter' && game !== 'picturepick') summary.current?.focus();
+      else if (document.activeElement === document.body) {
+        const target = arcadeSummaryFocus.current === 'heading' ? summary.current
+          : arcadeSummaryFocus.current === 'sound' ? summaryActions.current?.querySelector<HTMLButtonElement>('.sound-toggle') ?? null : null;
+        if (isInGameViewport(target)) target.focus({ preventScroll: true });
+      }
+      arcadeSummaryFocus.current = null;
+    }
     else if (handoffGame) handoffHeading.current?.focus();
     else if (!playing && returnFocus.current) {
       if (returnFocus.current === 'setup') setupHeading.current?.focus();
@@ -296,7 +312,8 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
       ]).then(([saved, warning]) => {
         document.removeEventListener('click', deferLink);
         window.removeEventListener('beforeunload', warnBeforeLeaving);
-        setResult({ id, average, best: saved.best, warning: [saved.warning, warning].filter(Boolean).join(' ') });
+        setResult({ id, playerId: current.player?.id ?? guestStatsId, average, best: saved.best,
+          warning: [saved.warning, warning].filter(Boolean).join(' ') });
         if (destination && !saved.warning) window.location.assign(destination);
       });
     }
@@ -432,7 +449,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
           <p>Correct on the first try: <strong>{countFirstTries(run.current.firstTries)} of {rounds}</strong></p>}
         {result.warning && <p role="status">{result.warning}</p>}
         <GameSoundWarning />
-        <div className="arcade-summary-actions">
+        <div className="arcade-summary-actions" ref={summaryActions}>
           <button type="button" className="primary" onClick={() => {
             startArcade();
             setSummaryCelebration(null);
@@ -440,7 +457,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
             setResult(null);
           }}>Play again</button>
           <button type="button" onClick={() => backToLobby()}>Pick another game</button>
-          <a className="stats-link" href={`?view=stats&game=${gameCatalog[game].slug}&run=${result.id}`}>Show stats</a>
+          <a className="stats-link" href={`?view=stats&game=${gameCatalog[game].slug}&run=${result.id}&player=${result.playerId}`}>Show stats</a>
           <GameSoundToggle />
         </div>
         <div className="switch-player">

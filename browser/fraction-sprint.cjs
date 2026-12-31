@@ -2,6 +2,47 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { customize } = require('./customize.cjs');
 
+const settingsKey = 'trainyobrain.game-settings.v1';
+const loadWarning = 'Saved progress could not be loaded.';
+const saveWarning = 'This browser cannot save your progress.';
+const hardAddition = '1 and 1 over 2 plus 1 and 1 over 3';
+
+async function checkRejectedPracticeSave(page, home, screenshots, width) {
+  await page.addInitScript((key) => {
+    Math.random = () => .1;
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (name === key) throw new DOMException('Synthetic rejection', 'QuotaExceededError');
+      return setItem.call(this, name, value);
+    };
+  }, settingsKey);
+  await page.goto(new URL('?game=fraction-sprint', home).href);
+  const game = page.locator('[data-game=fraction].play-area');
+  const difficulty = game.getByRole('combobox', { name: 'Difficulty' });
+  const start = game.getByRole('button', { name: 'Start', exact: true });
+  const warning = game.getByRole('status').filter({ hasText: saveWarning });
+  await difficulty.selectOption('hard');
+  await warning.waitFor();
+  assert.equal(await difficulty.inputValue(), 'hard');
+  assert.equal(await page.evaluate((key) => localStorage.getItem(key), settingsKey), null);
+  if (width === 320) await page.screenshot({ path: path.join(screenshots, 'practice-after.png'), fullPage: true });
+  if (width < 500) {
+    for (const control of [difficulty, start]) {
+      const { width, height } = await control.boundingBox();
+      assert(width >= 44 && height >= 44);
+    }
+    await start.tap();
+  } else {
+    await difficulty.focus();
+    await page.keyboard.press('Tab');
+    assert(await start.evaluate((button) => button.matches(':focus-visible')));
+    await page.keyboard.press('Enter');
+  }
+  await game.getByRole('img', { name: hardAddition, exact: true }).waitFor();
+  await warning.waitFor();
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+}
+
 async function checkLivingArtwork(page, home, screenshots, width) {
   await page.goto(home);
   const game = page.getByRole('radio', { name: 'Fraction Sprint', exact: true }).locator('..');
@@ -60,6 +101,12 @@ module.exports = async function checkFractionSprint(browser, home, screenshots) 
     } finally {
       await animated.close();
     }
+    const rejected = await browser.newPage({ ...options, reducedMotion: 'reduce' });
+    try {
+      await checkRejectedPracticeSave(rejected, home, screenshots, width);
+    } finally {
+      await rejected.close();
+    }
     const page = await browser.newPage({ ...options, reducedMotion: touch ? 'reduce' : 'no-preference' });
     page.setDefaultTimeout(10000);
     try {
@@ -72,7 +119,7 @@ module.exports = async function checkFractionSprint(browser, home, screenshots) 
       const answer = (name) => answers.and(page.getByRole('button', { name, exact: true }));
       const button = (name) => page.getByRole('button', { name, exact: true });
       const difficulty = () => page.getByRole('group', { name: 'Difficulty' });
-      const addition = '1 and 1 over 2 plus 1 and 1 over 3';
+      const addition = hardAddition;
       const subtraction = '1 and 1 over 2 minus 1 and 1 over 3';
       const sum = '2 and 5 over 6';
 
@@ -173,6 +220,17 @@ module.exports = async function checkFractionSprint(browser, home, screenshots) 
       assert.equal(await game.getByRole('combobox', { name: 'Difficulty' }).inputValue(), 'hard');
       await activate(button('Start'));
       await game.getByRole('img', { name: addition, exact: true }).waitFor();
+
+      const malformed = '{"games":';
+      await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [settingsKey, malformed]);
+      await page.reload();
+      await game.getByText(loadWarning, { exact: true }).waitFor();
+      await game.getByRole('combobox', { name: 'Difficulty' }).selectOption('hard');
+      await game.getByText(`${loadWarning} ${saveWarning}`, { exact: true }).waitFor();
+      await activate(button('Start'));
+      await game.getByRole('img', { name: addition, exact: true }).waitFor();
+      await game.getByText(`${loadWarning} ${saveWarning}`, { exact: true }).waitFor();
+      assert.equal(await page.evaluate((key) => localStorage.getItem(key), settingsKey), malformed);
     } finally {
       await page.close();
     }

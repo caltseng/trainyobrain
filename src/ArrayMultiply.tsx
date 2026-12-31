@@ -14,7 +14,12 @@ type ChoicePress = { puzzle: ReturnType<typeof generateArrayMultiply>; step: num
 
 export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay<ArraySettings>; initialSettings?: ArraySettings }) {
   const [store] = useState(playerSettings);
-  const [profile] = useState(() => initialSettings === undefined ? store.read().game('multiply') : { value: initialSettings, warning: '' });
+  const [profile] = useState(() => {
+    if (initialSettings !== undefined) return { value: initialSettings, warning: '' };
+    const saved = store.read();
+    const game = saved.game('multiply');
+    return { value: game.value, warning: saved.warning || game.warning };
+  });
   const [settings, setSettings] = useState(arcade?.settings ?? profile.value);
   const [warning, setWarning] = useState(profile.warning);
   const [puzzle, setPuzzle] = useState(() => arcade || initialSettings !== undefined ? generateArrayMultiply(settings) : null);
@@ -161,7 +166,7 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
           const saved = store.read();
           const latest = saved.game('multiply');
           const applied = saveWarning ? settings : latest.value;
-          setWarning(saveWarning || saved.warning || latest.warning);
+          setWarning([saved.warning || latest.warning, saveWarning].filter(Boolean).join(' '));
           setSettings(applied);
           prepare();
           setPuzzle(generateArrayMultiply(applied));

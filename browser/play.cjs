@@ -248,7 +248,7 @@ async function checkGameRules(browser, base, screenshots) {
     ['Number Bonds', 'number-bonds', /Rows.*Petals/],
     ['WordMix', 'wordmix', /pick letter tiles in order/i],
     ['Missing Number', 'missing-number', /count up by one/i],
-    ['First Letter', 'first-letter', /pick the letter the word starts with/i],
+    ['First Letter', 'first-letter', /pick the letter or letter combo the word starts with/i],
     ['Array Multiply', 'array-multiply', /pick the total number of dots/i],
   ];
   const home = new URL('/trainyobrain/', base).href;
@@ -970,7 +970,33 @@ async function playTenFrame(page, touch, screenshots, width) {
   await page.getByRole('heading', { name: 'TrainYoBrain · Ten Frame', exact: true }).waitFor();
   assert.equal(await page.locator('h1').count(), 1);
   const frame = page.locator('.dot-frame');
-  const count = () => frame.locator('.frame-dot:not(.missing)').count();
+  const filledDots = frame.locator('.frame-dot:not(.missing)');
+  const emptySpaces = frame.locator('.frame-dot.missing');
+  const count = () => filledDots.count();
+  const assertFrameOutlines = async (hasDots, hasEmptySpaces) => {
+    const dotStyle = () => filledDots.first().evaluate((dot) => {
+      const { outlineStyle, outlineWidth, outlineColor, backgroundColor } = getComputedStyle(dot);
+      return { outlineStyle, outlineWidth, outlineColor, backgroundColor };
+    });
+    if (hasDots) assert.equal((await dotStyle()).outlineStyle, 'none');
+    await page.emulateMedia({ forcedColors: 'active' });
+    try {
+      if (hasDots) {
+        const style = await dotStyle();
+        assert.equal(style.outlineStyle, 'solid');
+        assert.equal(style.outlineWidth, '2px');
+        assert.notEqual(style.outlineColor, style.backgroundColor, 'the filled dot must contrast with its background');
+      }
+      if (hasEmptySpaces) {
+        assert.deepEqual(await emptySpaces.first().evaluate((space) => {
+          const { borderTopStyle, outlineStyle } = getComputedStyle(space);
+          return [borderTopStyle, outlineStyle];
+        }), ['dashed', 'none']);
+      }
+    } finally {
+      await page.emulateMedia({ forcedColors: 'none' });
+    }
+  };
   const answers = page.getByRole('group', { name: 'Number choices' });
   const choices = answers.getByRole('button');
   const status = page.locator('.frame-feedback');
@@ -1027,7 +1053,8 @@ async function playTenFrame(page, touch, screenshots, width) {
         Array.from({ length: size }, (_, index) => index < initial),
         'dots must fill top row first, from left to right',
       );
-      assert.equal(await frame.locator('.frame-dot.missing').count(), mode === 'missing' ? size - initial : 0);
+      assert.equal(await emptySpaces.count(), mode === 'missing' ? size - initial : 0);
+      await assertFrameOutlines(initial > 0, mode === 'missing');
       await assertFits(page);
       await page.screenshot({
         path: path.join(screenshots, `after-frame-${size}-${mode}-${width}.png`),
@@ -1070,6 +1097,7 @@ async function playTenFrame(page, touch, screenshots, width) {
         await page.keyboard.up(key(correct));
       }
       const following = await count();
+      if (initial === 0) await assertFrameOutlines(true, false);
       const nextAnswer = mode === 'missing' ? size - following : following;
       await page.clock.runFor(200);
       if (touch) await choice(nextAnswer).tap();
@@ -2971,7 +2999,7 @@ async function checkHosting(browser, home, expectWelcome = false) {
 async function checkGameGuides(browser, home) {
   const canonical = 'https://trainyobrain.com/';
   const games = [
-    ['First Letter', 'first-letter', 'firstletter', /sun starts with S/],
+    ['First Letter', 'first-letter', 'firstletter', /S for sun, Tr for trumpet, Sh for ship, or Th for thumb/],
     ['Ten Frame', 'ten-frame', 'frame', /six spaces have dots/],
     ['Array Multiply', 'array-multiply', 'multiply', /three rows with four dots/],
   ];
@@ -3054,8 +3082,8 @@ async function checkLocalStats(browser, dist, base, screenshots) {
   }
 }
 
-async function checkGuestHandoff(browser, home) {
-  const context = await browser.newContext({ reducedMotion: 'reduce' });
+async function checkGuestHandoff(browser, home, screenshots) {
+  const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
   try {
     const guest = await context.newPage();
     await guest.goto(home);
@@ -3070,6 +3098,13 @@ async function checkGuestHandoff(browser, home) {
     await answer.click();
     const recap = guest.locator('#arcade-summary');
     await recap.waitFor();
+    const showStats = guest.getByRole('link', { name: 'Show stats', exact: true });
+    const firstRunId = new URL(await showStats.getAttribute('href'), guest.url()).searchParams.get('run');
+
+    const guestLobby = await context.newPage();
+    await guestLobby.goto(home);
+    const lobbyToggle = guestLobby.locator('#player-toggle');
+    await lobbyToggle.getByText('Add player').waitFor({ state: 'attached' });
 
     const otherTab = await context.newPage();
     await otherTab.goto(home);
@@ -3092,16 +3127,78 @@ async function checkGuestHandoff(browser, home) {
     await answer.click();
     await recap.waitFor();
     assert.equal(await guest.locator('.summary-player').count(), 0, 'a guest replay must not adopt the other tab player');
-    const records = await guest.evaluate(() => {
+    const records = (page) => page.evaluate(() => {
       const { current } = JSON.parse(localStorage.getItem('trainyobrain.players.v1'));
       const prefix = `trainyobrain.player.${current}.`;
       return {
         guestRuns: JSON.parse(localStorage.getItem('trainyobrain.arcade-stats.v1')).recent.length,
         guestPlays: JSON.parse(localStorage.getItem('trainyobrain.play-history.v1')).length,
-        other: ['arcade-stats.v1', 'play-history.v1'].map((key) => localStorage.getItem(`${prefix}${key}`)),
+        other: Object.keys(localStorage).filter((key) => key.startsWith(prefix)),
       };
     });
-    assert.deepEqual(records, { guestRuns: 2, guestPlays: 2, other: [null, null] }, 'both runs belong only to the guest');
+    assert.deepEqual(await records(guest), { guestRuns: 2, guestPlays: 2, other: [] }, 'both runs belong only to the guest');
+
+    const statsUrl = new URL(await showStats.getAttribute('href'), guest.url());
+    assert.equal(statsUrl.searchParams.get('player'), 'guest');
+    const stats = await context.newPage();
+    await stats.goto(statsUrl.href);
+    assert.equal(await stats.locator('#stats-player-name').textContent(), 'Guest');
+    await stats.getByRole('heading', { name: 'Your latest game', exact: true }).waitFor();
+    statsUrl.searchParams.set('run', firstRunId);
+    await stats.goto(statsUrl.href);
+    await stats.getByRole('heading', { name: 'A past game', exact: true }).waitFor();
+    assert.equal(await stats.getByRole('button', { name: 'See all 1 answer, Quicksum run #1', exact: true }).innerText(),
+      'See all 1 answer');
+
+    await lobbyToggle.press('Enter');
+    const lobbyPicker = guestLobby.getByRole('dialog', { name: 'Players', exact: true });
+    const newPlayer = lobbyPicker.getByRole('button', { name: 'New player', exact: true });
+    await newPlayer.waitFor();
+    await guestLobby.screenshot({ path: path.join(screenshots, 'guest-tab-picker.png') });
+    assert.equal(await newPlayer.getAttribute('aria-pressed'), 'false', 'opening the lobby picker does not switch Guest');
+    await guestLobby.keyboard.press('Escape');
+    await lobbyPicker.waitFor({ state: 'hidden' });
+    assert.equal(await lobbyToggle.evaluate((element) => element === document.activeElement), true);
+    assert.equal(await lobbyToggle.textContent(), 'Players', 'closing the picker leaves Guest active');
+
+    await guestLobby.reload();
+    await lobbyToggle.getByText('Players', { exact: true }).waitFor({ state: 'attached' });
+    await guestLobby.getByRole('button', { name: "Let's play", exact: true }).click();
+    await guestLobby.getByRole('group', { name: 'Answer choices' }).getByRole('button', { name: '2', exact: true }).click();
+    await guestLobby.locator('#arcade-summary').waitFor();
+    assert.equal(await guestLobby.locator('.summary-player').count(), 0, 'the reloaded tab plays as Guest');
+    assert.deepEqual(await records(guestLobby), { guestRuns: 3, guestPlays: 3, other: [] }, 'the reloaded tab saves only to Guest storage');
+
+    await guest.getByRole('button', { name: 'Play again', exact: true }).click();
+    await guest.evaluate(() => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'trainyobrain.arcade-stats.v1') throw new DOMException('Storage full', 'QuotaExceededError');
+        return setItem.call(this, key, value);
+      };
+    });
+    await answer.click();
+    await recap.waitFor();
+    await guest.getByText('This browser could not save your arcade run.', { exact: true }).waitFor();
+    const failedUrl = new URL(await showStats.getAttribute('href'), guest.url());
+    assert.equal(failedUrl.searchParams.get('player'), 'guest');
+    await stats.goto(failedUrl.href);
+    await stats.reload();
+    const unavailable = stats.getByRole('heading', { name: 'This run is unavailable', exact: true });
+    await unavailable.waitFor();
+    assert.equal(await stats.locator('#stats-player-name').textContent(), 'Guest');
+    assert.equal(await stats.getByRole('heading', { name: 'Your latest game', exact: true }).count(), 0);
+    await stats.getByRole('button', { name: 'Parent', exact: true }).click();
+    await unavailable.waitFor();
+    const noRunUrl = new URL(failedUrl);
+    noRunUrl.searchParams.delete('run');
+    noRunUrl.searchParams.set('tab', 'Progress');
+    await stats.goto(noRunUrl.href);
+    await stats.getByRole('heading', { name: 'Your latest game', exact: true }).waitFor();
+    failedUrl.searchParams.set('player', 'missing-player');
+    await stats.goto(failedUrl.href);
+    await stats.getByText('This player is no longer available.', { exact: true }).waitFor();
+    await stats.close();
 
     await switchPlayer.press('Enter');
     await picker.getByRole('button', { name: 'New player', exact: true }).click();
@@ -4199,6 +4296,11 @@ async function run() {
       console.log('Practice save retry checks passed.');
       return;
     }
+    if (process.argv.includes('--advance-focus-only')) {
+      await require('./advance-focus.cjs')(browser, home, screenshots, process.argv.includes('--baseline'));
+      console.log('Automatic advance focus checks passed.');
+      return;
+    }
     if (process.argv.includes('--gameplay-layout-only')) {
       await checkGameplayLayout(browser, home, process.env.TYB_GAMEPLAY_SCREENSHOTS);
       console.log('Gameplay layout checks passed.');
@@ -4217,6 +4319,11 @@ async function run() {
     if (process.argv.includes('--retry-only')) {
       await checkRetryCue(browser, home);
       console.log('Wrong-answer cue checks passed.');
+      return;
+    }
+    if (process.argv.includes('--guest-handoff-only')) {
+      await checkGuestHandoff(browser, home, screenshots);
+      console.log('Guest handoff checks passed.');
       return;
     }
     if (process.argv.includes('--array-multiply-only')) {
@@ -4309,6 +4416,7 @@ async function run() {
     if (!playersOnly) {
       await checkHeaderAndQuicksum(browser, base);
       if (headerOnly) return;
+      await require('./advance-focus.cjs')(browser, home);
       await checkLobbyPlayBar(browser, home);
       await checkGameplayLayout(browser, home);
       await checkRetryCue(browser, home);
@@ -4333,7 +4441,7 @@ async function run() {
       await checkQuit(browser, base, screenshots);
     }
 
-    await checkGuestHandoff(browser, home);
+    await checkGuestHandoff(browser, home, screenshots);
     for (const [width, height, scale, touch] of lobbyViewports) {
       const options = {
         viewport: { width, height },

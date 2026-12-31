@@ -43,6 +43,7 @@ async function checkParentSettings(page, home, screenshots, width, hasTouch) {
   const tiger = { id: 'b'.repeat(32), name: 'Tiger', look: 1, existing: false };
   await page.evaluate(({ rocket, tiger }) => {
     localStorage.setItem('trainyobrain.players.v1', JSON.stringify({ players: [rocket, tiger], current: rocket.id }));
+    sessionStorage.setItem('trainyobrain.tab-player.v1', rocket.id);
   }, { rocket, tiger });
   await page.goto(new URL(`?view=stats&audience=grownups&player=${tiger.id}&tab=History&game=quicksum&day=2026-01-01`, home).href);
   const statsUrl = page.url();
