@@ -15,9 +15,9 @@ async function guestState(page) {
   }));
 }
 
-async function assertShelfNamesWrapBetweenWords(page, context) {
-  const problems = await page.locator('.game-shelf-tiles > label').evaluateAll((tiles) => tiles.flatMap((tile) => {
-    const name = [...tile.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+async function assertShelfNamesWrapBetweenWords(page, context, { enlarged = false } = {}) {
+  const problems = await page.locator('.game-shelf-tiles > label').evaluateAll((tiles, enlarged) => tiles.flatMap((tile) => {
+    const name = tile.querySelector('.shelf-name').firstChild;
     const gap = parseFloat(getComputedStyle(tile.parentElement).columnGap);
     const box = tile.getBoundingClientRect();
     const range = document.createRange();
@@ -27,12 +27,12 @@ async function assertShelfNamesWrapBetweenWords(page, context) {
       range.setEnd(name, match.index + match[0].length);
       const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
       const word = range.getBoundingClientRect();
-      if (lines.size !== 1) found.push(`${match[0]} splits across lines`);
+      if (!enlarged && lines.size !== 1) found.push(`${match[0]} splits across lines`);
       if (word.left < box.left - gap / 2 || word.right > box.right + gap / 2) found.push(`${match[0]} reaches the next tile`);
     }
     return found;
-  }));
-  assert.deepEqual(problems, [], `game names wrap only between words at ${context}`);
+  }), enlarged);
+  assert.deepEqual(problems, [], enlarged ? `enlarged game names stay off neighboring tiles at ${context}` : `game names wrap only between words at ${context}`);
 }
 
 module.exports = async function checkFirstVisit(browser, home, screenshots) {
@@ -122,6 +122,25 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
         return root.scrollWidth <= root.clientWidth && element.scrollWidth <= element.clientWidth &&
           (heading.right <= form.left || heading.bottom <= form.top);
       }), `enlarged headline fits without overlapping the form at ${width}px`);
+    } finally {
+      await enlarged.close();
+    }
+  }
+
+  for (const width of [320, 390]) {
+    const enlarged = await browser.newPage({ viewport: { width, height: 900 } });
+    try {
+      await enlarged.goto(home);
+      await skip(enlarged).click();
+      await enlarged.locator('#training-lobby').waitFor();
+      await enlarged.addStyleTag({ content: 'html { font-size: 200%; }' });
+      await enlarged.mouse.click(1, 1);
+      await assertShelfNamesWrapBetweenWords(enlarged, `${width}px`, { enlarged: true });
+      assert(await enlarged.locator('.game-shelf').evaluate((shelf) => {
+        const root = document.documentElement;
+        return [...shelf.querySelectorAll('*')].every((element) => element.getBoundingClientRect().right <= root.clientWidth + 0.5) &&
+          (root.clientWidth < 330 || root.scrollWidth <= root.clientWidth);
+      }), `the enlarged game shelf adds no horizontal overflow at ${width}px`);
     } finally {
       await enlarged.close();
     }

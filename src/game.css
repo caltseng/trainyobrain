@@ -1377,8 +1377,9 @@ svg.arcade-runner { width: 28px; height: 28px; }
   font-weight: 750;
   line-height: 1.15;
 }
-/* Names wrap only between words; a word slightly wider than its tile stays centered over the gap. */
+/* Names wrap between words and may spill into half of each gap; only a word wider than that (enlarged text) breaks. */
 .game-shelf label > .shelf-art { justify-self: stretch; }
+.shelf-name { max-width: calc(100% + 8px); margin-inline: -4px; overflow-wrap: anywhere; }
 .game-shelf small { color: var(--tyb-muted); font-size: .6875rem; }
 .shelf-art {
   position: relative;
