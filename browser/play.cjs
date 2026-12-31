@@ -1648,9 +1648,14 @@ async function playLobby(page, touch, screenshots, width) {
     assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
     boxes.push(box);
   }
-  assert(boxes.slice(0, 5).every((box) => box.y === boxes[0].y));
-  assert(boxes[5].y > boxes[0].y && boxes.slice(5).every((box) => box.y === boxes[5].y),
-    'all nine games fit in two compact rows');
+  // Below a 330px lobby, five columns are too narrow for one-word names, so the shelf uses four.
+  const controlsWidth = await page.locator('.lobby-controls').evaluate((element) => element.clientWidth);
+  const columns = controlsWidth < 330 ? 4 : 5;
+  const rows = [];
+  for (let start = 0; start < boxes.length; start += columns) rows.push(boxes.slice(start, start + columns));
+  assert(rows.every((row) => row.every((box) => box.y === row[0].y)), `the shelf keeps ${columns} games per row`);
+  assert(rows.every((row, index) => index === 0 || row[0].y > rows[index - 1][0].y),
+    `all games fit in ${rows.length} compact rows`);
   assert.equal(await shelf.locator('.shelf-selected:visible').count(), 1);
   assert(await pick('Quicksum').locator('..').locator('.shelf-selected').isVisible());
   const viewport = page.viewportSize();

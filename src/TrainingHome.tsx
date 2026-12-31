@@ -611,7 +611,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
                       <GameArt game={id} />
                       <span className="shelf-selected" aria-hidden="true">&#10003;</span>
                     </span>
-                    {gameCatalog[id].name}
+                    <span className="shelf-name">{gameCatalog[id].name}</span>
                     {note && <small id={`shelf-note-${id}`}>{note}</small>}
                   </label>
                 );

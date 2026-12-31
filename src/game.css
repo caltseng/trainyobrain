@@ -1358,12 +1358,17 @@ svg.arcade-runner { width: 28px; height: 28px; }
   gap: 10px 8px;
 }
 .game-shelf-tiles:has(> label:nth-child(9)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* Below this width, five columns are narrower than one-word game names in wide fallback fonts. */
+@container (width < 330px) {
+  .game-shelf-tiles:has(> label:nth-child(9)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .game-shelf-heading { margin: 0 0 8px; font-size: 1rem; }
 .game-shelf label {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
+  justify-items: center;
   gap: 6px;
   min-height: 44px;
   cursor: pointer;
@@ -1371,8 +1376,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
   font-size: clamp(.75rem, 3.3cqi, .9rem);
   font-weight: 750;
   line-height: 1.15;
-  overflow-wrap: anywhere;
 }
+/* Names wrap between words and may spill into half of each gap; only a word wider than that (enlarged text) breaks. */
+.game-shelf label > .shelf-art { justify-self: stretch; }
+.shelf-name { max-width: calc(100% + 8px); margin-inline: -4px; overflow-wrap: anywhere; }
 .game-shelf small { color: var(--tyb-muted); font-size: .6875rem; }
 .shelf-art {
   position: relative;
