@@ -23,7 +23,7 @@ import { createPracticeProgress, mergeBestTimes } from './practice-progress.ts';
 import { mergeEditedSettings } from './player-settings.ts';
 import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
-import { bestLabel } from './players.ts';
+import { bestLabel, practiceWriteStorage } from './players.ts';
 import { useGameSettings } from './use-game-settings.ts';
 
 function newRound(values: number[] | undefined): BondRound | null {
@@ -38,7 +38,10 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   const settings = arcade?.settings ?? initialSettings;
   const preferences = useGameSettings('bonds');
   const [profile, setProfile] = useState(() => ({ ...readBondProfile(), settings: settings ?? preferences.value }));
-  const [saveProgress] = useState(() => createPracticeProgress({}, mergeBestTimes, (update) => updateBondProfile(undefined, update)));
+  const [saveProgress] = useState(() => {
+    const storage = practiceWriteStorage();
+    return createPracticeProgress({}, mergeBestTimes, (update) => updateBondProfile(undefined, update, storage));
+  });
   const [draft, setDraft] = useState(profile.settings);
   const savedDraftBase = useRef(profile.settings);
   const [round, setRound] = useState(() => settings ? newRound(generateBonds(profile.settings).values) : null);

@@ -181,7 +181,9 @@ export function hasGuestData(storage: ReadStorage = localStorage) {
 // The player for this tab is chosen once and changes only here, so another tab switching players
 // never redirects saves from a game in progress. The tab also remembers it in sessionStorage, so
 // following a link or reloading keeps this tab's player instead of the one last chosen elsewhere.
-let session: { player: Player | null; warning: string } | undefined;
+// `selection` keeps the tab's remembered choice (a player ID, '' for Guest or null for a fresh tab)
+// while the roster cannot resolve it, so a later load never mistakes it for another choice.
+let session: { player: Player | null; warning: string; unverified?: true; selection?: string | null } | undefined;
 const tabKey = 'trainyobrain.tab-player.v1';
 let tab: Pick<Storage, 'getItem' | 'setItem'> | null | undefined;
 
@@ -212,28 +214,41 @@ function rememberTab(player: Player | null) {
   }
 }
 
-export function readPlayerRoster(storage?: ReadStorage) {
+function readRosterSnapshot(storage?: ReadStorage) {
   try {
-    return { roster: readRoster(storage ?? localStorage), warning: '' };
+    const raw = (storage ?? localStorage).getItem(playersKey);
+    return { roster: parseRoster(raw, false), warning: '', raw };
   } catch {
-    return { roster: null, warning: unreadable };
+    return { roster: null, warning: unreadable, raw: null };
   }
 }
 
+export function readPlayerRoster(storage?: ReadStorage) {
+  const { roster, warning } = readRosterSnapshot(storage);
+  return { roster, warning };
+}
+
 export function loadPlayers(storage?: ReadStorage) {
-  const loaded = readPlayerRoster(storage);
-  const { roster } = loaded;
-  if (!roster) session ??= { player: null, warning: loaded.warning };
+  const { roster, warning, raw } = readRosterSnapshot(storage);
+  if (!roster) session ??= { player: null, warning, unverified: true, selection: tabPlayerId() };
   else {
     const find = (id: string | null | undefined) => (id ? roster.players.find((player) => player.id === id) : undefined);
     // An empty selection is Guest, not a new tab, unless another player now owns the Guest data.
-    const id = session ? session.player?.id ?? (session.warning ? null : '') : tabPlayerId();
+    const id = !session ? tabPlayerId() : session.selection !== undefined ? session.selection : session.player?.id ?? '';
     const guest = id === '' && !roster.players.some(({ existing }) => existing);
     const player = guest ? null : find(id) ?? find(roster.current) ?? null;
+    // A remembered player missing from the roster is not a Guest choice.
+    const unresolved = !player && !!id;
     session = { player, warning: '' };
-    rememberTab(player);
+    if (unresolved) session.selection = id;
+    try {
+      verifyPlayerScope(raw, player);
+    } catch {
+      session.unverified = true;
+    }
+    if (!unresolved) rememberTab(player);
   }
-  return loaded;
+  return { roster, warning };
 }
 
 export function currentPlayer() {
@@ -245,6 +260,14 @@ export const guestStatsId = 'guest';
 export const statsOwnershipWarning = 'Stats changes are unavailable because player ownership could not be verified.';
 export class StatsOwnershipError extends Error {}
 
+function verifyPlayerScope(raw: string | null, player: Player | null) {
+  const { players } = parseRoster(raw, true);
+  const valid = player
+    ? players.some(({ id, existing }) => id === player.id && existing === player.existing)
+    : !players.some(({ existing }) => existing);
+  if (!valid) throw new Error('Player or storage scope changed');
+}
+
 export function statsWriteStorage(player: Player | null, storage?: WriteStorage, expectedRoster?: string | null): WriteStorage {
   function verify() {
     let disk: WriteStorage;
@@ -252,11 +275,7 @@ export function statsWriteStorage(player: Player | null, storage?: WriteStorage,
     try {
       disk = storage ?? localStorage;
       raw = disk.getItem(playersKey);
-      const { players } = parseRoster(raw, true);
-      const valid = player
-        ? players.some(({ id, existing }) => id === player.id && existing === player.existing)
-        : !players.some(({ existing }) => existing);
-      if (!valid) throw new Error('Stats player or storage scope changed');
+      verifyPlayerScope(raw, player);
     } catch (cause) {
       throw new StatsOwnershipError(statsOwnershipWarning, { cause });
     }
@@ -295,6 +314,18 @@ export function statsPlayer(id: string | null, roster = statsPlayers()) {
 export function resetPlayerSession(tabStore: Pick<Storage, 'getItem' | 'setItem'> | null = null) {
   session = undefined;
   tab = tabStore;
+}
+
+export function practiceWriteStorage(storage?: WriteStorage): WriteStorage {
+  if (!session) loadPlayers(storage);
+  const { player, unverified, selection } = session!;
+  return scopedStorage(player, storage, () => {
+    // An unavailable selection at launch is not a Guest session, even if the roster recovers.
+    if (unverified || selection) throw new Error(unreadable);
+    const disk = storage ?? localStorage;
+    verifyPlayerScope(disk.getItem(playersKey), player);
+    return disk;
+  });
 }
 
 // Bind saves to the current player, and don't recreate removed data or write into claimed guest data.

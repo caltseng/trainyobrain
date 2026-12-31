@@ -22,7 +22,7 @@ import {
   type Records,
 } from './profile.ts';
 import { advanceDelay, beatsBest, clock, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
-import { bestLabel } from './players.ts';
+import { bestLabel, practiceWriteStorage } from './players.ts';
 import { createPracticeProgress, mergeBestTimes } from './practice-progress.ts';
 import { useGameSettings } from './use-game-settings.ts';
 
@@ -47,11 +47,14 @@ export function GridSum({ arcade, initialSettings }: {
   const [prefs, setPrefs] = useState(arcade?.settings ?? initialSettings ?? settings.value);
   const pendingSettings = useRef<Partial<BoardSettings>>({});
   const [records, setRecords] = useState(profile.records);
-  const [saveProgress] = useState(() => createPracticeProgress(initialRecords, (latest, pending) => ({
-    boards: latest.boards + pending.boards,
-    groups: latest.groups + pending.groups,
-    best: mergeBestTimes(latest.best, pending.best),
-  }), (update) => saveBoardProfile({}, update)));
+  const [saveProgress] = useState(() => {
+    const storage = practiceWriteStorage();
+    return createPracticeProgress(initialRecords, (latest, pending) => ({
+      boards: latest.boards + pending.boards,
+      groups: latest.groups + pending.groups,
+      best: mergeBestTimes(latest.best, pending.best),
+    }), (update) => saveBoardProfile({}, update, storage));
+  });
   const [game, setGame] = useState(() => newBoard(prefs));
   const [boardVersion, setBoardVersion] = useState(0);
   const [hint, setHint] = useState<number[]>([]);
