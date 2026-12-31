@@ -48,7 +48,7 @@ export function ArrayMultiply({ arcade, initialSettings }: { arcade?: ArcadePlay
     else if (advancing.current) focusVisibleGameControl(choices.current);
     else focusGameControl(choices.current?.querySelector('button'));
     advancing.current = false;
-  }, [puzzle, solved, step]);
+  }, [puzzle, solved]);
 
   useEffect(() => {
     if (!puzzle || !solved || paused || arcade?.finished) return;

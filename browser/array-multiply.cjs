@@ -2,8 +2,49 @@ const assert = require('node:assert/strict');
 const { openCustomize, closeCustomize } = require('./customize.cjs');
 const path = require('node:path');
 
+async function checkReusableFactor(browser, home, screenshots) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.addInitScript(() => { Math.random = () => 0.99; });
+    await page.goto(new URL('?game=array-multiply', home).href);
+    await page.getByRole('button', { name: 'Start', exact: true }).press('Enter');
+    const bank = page.locator('.array-choices');
+    const buttons = bank.getByRole('button');
+    const five = bank.getByRole('button', { name: '5', exact: true });
+    const total = bank.getByRole('button', { name: '25', exact: true });
+    const keyboardFocus = (button) => button.evaluate((el) => el.matches(':focus-visible'));
+    assert(await keyboardFocus(buttons.first()), 'starting the game focuses the first choice');
+    for (const button of await buttons.all()) {
+      if (await keyboardFocus(five)) break;
+      assert(await keyboardFocus(button), 'Tab moves through the choice bank in order');
+      await page.keyboard.press('Tab');
+    }
+    assert(await keyboardFocus(five), 'Tab reaches 5');
+    await page.keyboard.press('Enter');
+    await page.getByRole('group', { name: 'Second factor', exact: true }).waitFor();
+    await page.screenshot({ path: path.join(screenshots, 'array-multiply-reusable-factor.png') });
+    const retained = await keyboardFocus(five);
+    await page.keyboard.press('Enter');
+    assert.equal(await bank.getAttribute('aria-label'), 'Total', 'two separate Enter presses on 5 reach the total');
+    assert(retained && await keyboardFocus(five), 'both factor steps keep visible focus on 5');
+    assert.equal(await page.locator('.array-choices [data-retry]').count(), 0);
+    for (let i = 0; i < await buttons.count() && !(await keyboardFocus(total)); i++) {
+      await page.keyboard.press('Tab');
+    }
+    assert(await keyboardFocus(total), 'Tab can deliberately move focus to the total');
+    await page.keyboard.press('Enter');
+    await page.getByRole('group', { name: 'Round complete', exact: true }).waitFor();
+    assert(await bank.evaluate((el) => el === document.activeElement), 'the completed round focuses the bank');
+    await page.getByRole('group', { name: 'First factor', exact: true }).waitFor();
+    assert(await keyboardFocus(buttons.first()), 'round advance focuses the first visible choice');
+  } finally {
+    await page.close();
+  }
+}
+
 module.exports = async function checkArrayMultiply(browser, base, screenshots) {
   const home = new URL('/trainyobrain/', base).href;
+  await checkReusableFactor(browser, home, screenshots);
   const cases = [
     { width: 1440, height: 900, scale: 1, rows: 2, columns: 3, maximum: 5, order: [2, 3], screenshot: 'array-multiply-small-1440.png' },
     { width: 1440, height: 900, scale: 1, rows: 12, columns: 12, maximum: 12, order: [12, 12], count: 6 },
