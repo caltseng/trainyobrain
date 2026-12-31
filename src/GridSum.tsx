@@ -17,6 +17,7 @@ import {
   recordAnswer,
   recordBoard,
   saveBoardProfile,
+  trackGridProfileWrite,
   withGridProfileWrite,
   timeCategory,
   type BoardSettings,
@@ -79,7 +80,8 @@ export function GridSum({ arcade, initialSettings }: {
   const [storageWarning, setStorageWarning] = useState(profile.warning);
   const [started, setStarted] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
-  const [newBest, setNewBest] = useState<number | null>();
+  const [newBest, setNewBest] = useState<number | null>(null);
+  const [lateBest, setLateBest] = useState('');
   const answerStart = useRef<number | null>(null);
   const keyboardStep = useRef(false);
   const pendingAnswer = useRef<string | null>(null);
@@ -155,7 +157,8 @@ export function GridSum({ arcade, initialSettings }: {
     popupRetry.current = null;
     setStarted(null);
     setElapsed(0);
-    setNewBest(undefined);
+    setNewBest(null);
+    setLateBest('');
   }
 
   function changeBoardSettings(changes: Partial<BoardSettings>) {
@@ -228,22 +231,26 @@ export function GridSum({ arcade, initialSettings }: {
     practiceComplete?.();
     if (arcade) {
       arcade.onComplete(duration);
-      setNewBest(null);
-      play('correct');
     } else {
       const finishedRound = round.current;
-      void saveProgress((latest) => recordBoard(recordTime(latest), prefs, next.groups.length, duration)).then((result) => {
+      setLateBest('');
+      trackGridProfileWrite(saveProgress((latest) => recordBoard(recordTime(latest), prefs, next.groups.length, duration)).then((result) => {
         setRecords(result.records);
         setStorageWarning(result.warning);
-        if (round.current !== finishedRound) return;
         const personalBest = beatsBest(result.previous.best, timeCategory(prefs, 'board'), duration);
-        setNewBest(personalBest ? duration : null);
         if (personalBest) {
-          setFeedback(`${message} ★ ${bestLabel()}${quick}`);
+          if (round.current === finishedRound) {
+            setNewBest(duration);
+            setFeedback(`${message} ★ ${bestLabel()}${quick}`);
+          } else if (!result.warning && round.current === finishedRound + 1) {
+            setLateBest(`${bestLabel()} ${clock(duration)}`);
+          }
+          if (round.current === finishedRound) play('best');
         }
-        play(personalBest ? 'best' : 'correct');
-      });
+        return result.warning;
+      }));
     }
+    play('correct');
     setElapsed(duration);
     setFeedback(`${message}${quick}`);
     if (focusFeedback) pendingFocus.current = 'feedback';
@@ -477,6 +484,7 @@ export function GridSum({ arcade, initialSettings }: {
             </div>
           </dl>
         </details>
+        {lateBest && <p role="status">{lateBest}</p>}
         {(storageWarning || settings.warning) && <p role="status">{storageWarning || settings.warning}</p>}
       </aside>
     </>

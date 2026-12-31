@@ -5,6 +5,26 @@ import { cannotLoad, cannotSave } from './storage-warnings.ts';
 import { keepBest, type BestTimes } from './timing.ts';
 
 const key = 'trainyobrain.make-10.v1';
+const pendingWrites = new Set<Promise<string>>();
+
+function confirmPendingWrites(event: BeforeUnloadEvent) {
+  event.preventDefault();
+  event.returnValue = true;
+}
+
+export function trackGridProfileWrite(write: Promise<string>) {
+  if (!pendingWrites.size) window.addEventListener('beforeunload', confirmPendingWrites);
+  pendingWrites.add(write);
+  const settled = () => {
+    pendingWrites.delete(write);
+    if (!pendingWrites.size) window.removeEventListener('beforeunload', confirmPendingWrites);
+  };
+  void write.then(settled, settled);
+}
+
+export function pendingGridProfileWrites() {
+  return [...pendingWrites];
+}
 
 export async function withGridProfileWrite<T>(write: () => T): Promise<T | undefined> {
   const locks = globalThis.navigator?.locks;

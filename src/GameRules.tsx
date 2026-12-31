@@ -2,6 +2,7 @@ import { createContext, useContext, useId, useRef, useState, type ReactNode } fr
 import { playSession } from './most-played.ts';
 import { gameCatalog, type GameId } from './arcade-stats.ts';
 import { PlayerTag } from './PlayerProfiles.tsx';
+import { pendingGridProfileWrites } from './profile.ts';
 
 const rules: Record<GameId, readonly string[]> = {
   quicksum: [
@@ -186,12 +187,16 @@ export function GameWithRules({ game, children, onPauseChange, arcade = false, f
   }
   function quit() {
     const save = practiceSave.current;
-    if (!save) {
+    const profileWrites = pendingGridProfileWrites();
+    if (!save && !profileWrites.length) {
       onQuit();
       return;
     }
     setQuitting(true);
-    void save.then(() => onQuit());
+    void Promise.all([save, Promise.all(profileWrites)]).then(([, warnings]) => {
+      if (warnings.some(Boolean)) setQuitting(false);
+      else onQuit();
+    });
   }
   return (
     <GameClock.Provider value={now.current}>

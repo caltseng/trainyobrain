@@ -4191,7 +4191,7 @@ async function checkTwoTabGridMute(browser, base) {
 }
 
 async function checkOverlappingGridSaves(browser, home) {
-  const player = { id: 'c'.repeat(32), name: 'Concurrent Grid Tester', look: 0, existing: false };
+  const player = { id: 'c'.repeat(32), name: 'Concurrent Tester', look: 0, existing: false };
   const key = `trainyobrain.player.${player.id}.make-10.v1`;
   const lock = 'trainyobrain.arcade-stats.v1';
   const category = 'easy:leftovers:board';
@@ -4266,8 +4266,10 @@ async function checkOverlappingGridSaves(browser, home) {
     await waitForWriters(3);
     assert.deepEqual(await holder.evaluate((key) => JSON.parse(localStorage.getItem(key)), key), initial);
 
+    await fast.clock.runFor(900);
     await holder.evaluate(() => window.releaseGridWrites());
     await holder.evaluate((lock) => navigator.locks.request(lock, () => {}), lock);
+    await fast.getByRole('status').filter({ hasText: `Personal best for ${player.name}!` }).waitFor();
     const observer = await context.newPage();
     await observer.goto(home);
     const read = () => observer.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
@@ -4301,6 +4303,26 @@ async function checkOverlappingGridSaves(browser, home) {
       records: {
         boards: 11,
         groups: saved.records.groups + timedOutGroups + recoveredGroups,
+        best: { ...best, [category]: 600 },
+      },
+    });
+
+    const leaving = await openGrid();
+    await holdWrites();
+    const leavingGroups = await solve(leaving, 800);
+    await leaving.getByRole('switch', { name: 'Sound', exact: true }).click();
+    await waitForWriters(2);
+    const quit = leaving.getByRole('button', { name: 'Quit', exact: true });
+    await quit.click();
+    await leaving.getByRole('button', { name: 'Quit game', exact: true }).click();
+    await leaving.getByRole('button', { name: 'Quit', exact: true, disabled: true }).waitFor();
+    await holder.evaluate(() => window.releaseGridWrites());
+    await leaving.waitForURL(home);
+    assert.deepEqual(await leaving.evaluate((key) => JSON.parse(localStorage.getItem(key)), key), {
+      preferences: { ...saved.preferences, sound: true },
+      records: {
+        boards: 12,
+        groups: saved.records.groups + timedOutGroups + recoveredGroups + leavingGroups,
         best: { ...best, [category]: 600 },
       },
     });
@@ -4443,6 +4465,10 @@ async function checkPracticeSaveRetries(browser, home, screenshots) {
       await advance();
       await fail(false);
       await solve(500);
+      if (grid) {
+        await stale.getByText(/Final answer:/).waitFor();
+        await stale.evaluate(() => navigator.locks.request('trainyobrain.arcade-stats.v1', () => {}));
+      }
       assert.equal(await read(), null, `${name}: retry does not resurrect the removed player`);
       const otherKey = key.replace(id, otherId);
       assert.equal(await fresh.evaluate((key) => localStorage.getItem(key), otherKey), null);

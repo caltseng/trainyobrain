@@ -34,6 +34,8 @@ Exactly-once retry here means an increment isn't replayed after a confirmed writ
 
 **GridSum overlapping saves follow-through.** Practice progress and Sound both take the existing player-data Web Lock before reading and updating the shared record, so roster claims and removals cannot interleave with either write. Difficulty, mode and timed settings already save to a separate key. Without a lock, or if acquisition times out, GridSum keeps playing, shows the existing save warning and retains Practice updates for the next eligible save rather than risking an unlocked write. The focused Practice runner queues two boards and a sound change from separate tabs, then checks exact totals, best time, unrelated categories and sound from a fresh tab.
 
+GridSum still gives immediate correct-answer feedback and advances on schedule; a personal best confirmed after advancement is announced on the next board. Quit waits for in-flight profile writes and stays in the game if a write reports a warning.
+
 For any TY1 proposal, compare cold lobby JS transfer and the production import/module graph on the same route before and after; record raw and compressed sizes and repeat under the same cache and browser conditions. Do not ship a catalog move solely for architectural symmetry.
 
 ## Prevent the regression
