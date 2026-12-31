@@ -3,10 +3,10 @@ import { gameFilters, loadAnimatedPreviews, loadMostPlayed, loadPreferredGameFil
 import { GameSoundProvider, GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { flightWarning, saveMostPlayedFlight } from './most-played.ts';
 import { PlayerTag } from './PlayerProfiles.tsx';
-import { currentPlayer, playerStorage } from './players.ts';
+import { currentPlayer, verifiedPlayerStorage } from './players.ts';
 
 type SettingsPlayer = ReturnType<typeof currentPlayer>;
-type SettingsStorage = ReturnType<typeof playerStorage>;
+type SettingsStorage = ReturnType<typeof verifiedPlayerStorage>;
 
 function Preference({ id, name, description, enabled, onChange }: {
   id: string;
@@ -104,11 +104,11 @@ export function SettingsPage({ panel = false }: { panel?: boolean }) {
     action={panel ? undefined : <a className="stats-link" href="./">Back to lobby</a>} />;
 }
 
-export function ParentSettings({ player }: { player: SettingsPlayer }) {
+export function ParentSettings({ player, explicitPlayer }: { player: SettingsPlayer; explicitPlayer: boolean }) {
   const opener = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const storage = useMemo(() => playerStorage(undefined, player), [player]);
+  const storage = useMemo(() => verifiedPlayerStorage(undefined, explicitPlayer ? player : undefined), [player, explicitPlayer]);
 
   useLayoutEffect(() => {
     if (open && !dialog.current?.open) dialog.current?.showModal();

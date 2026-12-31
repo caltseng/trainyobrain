@@ -693,7 +693,8 @@ export function ArcadeStats({ initialRunId }: { initialRunId: string | null }) {
           <button type="button" aria-pressed={!grownups} onClick={() => { if (grownups) chooseAudience(false); }}>Kid</button>
           <button type="button" aria-pressed={grownups} onClick={() => { if (!grownups) chooseAudience(true); }}>Parent</button>
         </div>
-        {grownups && player !== undefined && !roster.warning && <ParentSettings key={selectedPlayerId} player={player} />}
+        {grownups && player !== undefined && !roster.warning &&
+          <ParentSettings key={selectedPlayerId} player={player} explicitPlayer={playerId !== null} />}
         <a className="stats-link stats-back-lobby" href="./"><span aria-hidden="true">←</span> Back to lobby</a>
       </header>
       <div className="stats-filters stats-top-controls">

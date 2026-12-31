@@ -1,7 +1,7 @@
 import { gameIds, type GameId } from './arcade-stats.ts';
 import { gradeSuggestions, type Grade } from './grades.ts';
 import { isObject } from './guards.ts';
-import { arrayMultiplyPlayHistoryKey, firstLetterPlayHistoryKey, fractionPlayHistoryKey, mostPlayedFlightKey, picturePickPlayHistoryKey, playerStorage, playHistoryKey } from './players.ts';
+import { arrayMultiplyPlayHistoryKey, firstLetterPlayHistoryKey, fractionPlayHistoryKey, mostPlayedFlightKey, picturePickPlayHistoryKey, playerStorage, playHistoryKey, verifiedPlayerStorage } from './players.ts';
 
 type ProfileStorage = ReturnType<typeof playerStorage>;
 type Session = { game: GameId; date: number };
@@ -18,7 +18,7 @@ export function readMostPlayedFlight(storage = playerStorage(), defaultEnabled =
   throw new Error('Invalid Most played setting');
 }
 
-export function saveMostPlayedFlight(enabled: boolean, storage = playerStorage()) {
+export function saveMostPlayedFlight(enabled: boolean, storage = verifiedPlayerStorage()) {
   storage.setItem(mostPlayedFlightKey, enabled ? 'on' : 'off');
 }
 

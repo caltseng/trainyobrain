@@ -317,11 +317,16 @@ export function resetPlayerSession(tabStore: Pick<Storage, 'getItem' | 'setItem'
 }
 
 export function practiceWriteStorage(storage?: WriteStorage): WriteStorage {
-  if (!session) loadPlayers(storage);
-  const { player, unverified, selection } = session!;
+  return verifiedPlayerStorage(storage);
+}
+
+export function verifiedPlayerStorage(storage?: WriteStorage, target?: Player | null): WriteStorage {
+  if (target === undefined && !session) loadPlayers(storage);
+  const captured = target === undefined ? session : undefined;
+  const player = target === undefined ? captured!.player : target;
   return scopedStorage(player, storage, () => {
     // An unavailable selection at launch is not a Guest session, even if the roster recovers.
-    if (unverified || selection) throw new Error(unreadable);
+    if (captured?.unverified || captured?.selection) throw new Error(unreadable);
     const disk = storage ?? localStorage;
     verifyPlayerScope(disk.getItem(playersKey), player);
     return disk;

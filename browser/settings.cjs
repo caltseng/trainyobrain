@@ -73,9 +73,57 @@ async function checkParentSettings(page, home, screenshots, width, hasTouch) {
   assert.equal(await settings.getByRole('combobox', { name: 'Preferred lobby category' }).inputValue(), 'All');
 }
 
+async function checkUnavailableSettings(page, home, screenshots, width, hasTouch) {
+  const id = 'a'.repeat(32);
+  const failures = [];
+  for (const [name, roster] of [
+    ['unreadable', '{broken'],
+    ['claimant', JSON.stringify({ players: [{ id: 'invalid', existing: true }], current: id })],
+  ]) {
+    const url = new URL('?view=settings', home).href;
+    await page.goto(url);
+    const original = await page.evaluate(({ id, roster }) => {
+      localStorage.clear();
+      localStorage.setItem('trainyobrain.players.v1', roster);
+      sessionStorage.setItem('trainyobrain.tab-player.v1', id);
+      for (const prefix of ['trainyobrain.', `trainyobrain.player.${id}.`]) {
+        localStorage.setItem(`${prefix}preferred-game-filter.v1`, 'Numbers');
+      }
+      return { ...localStorage };
+    }, { id, roster });
+    await page.reload();
+    const settings = page.getByRole('region', { name: 'Settings', exact: true });
+    const sound = settings.getByRole('checkbox', { name: 'Game sounds' });
+    if (hasTouch) await sound.tap();
+    else await sound.press('Space');
+    await page.evaluate(() => navigator.locks.request('trainyobrain.arcade-stats.v1', () => {}));
+    await settings.getByRole('combobox', { name: 'Preferred lobby category' }).selectOption('Reading');
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.screenshot({ path: path.join(screenshots, `unavailable-settings-${name}-${width}.png`) });
+    if (!await settings.getByText('This browser cannot save your progress.', { exact: true }).isVisible()) {
+      failures.push(`${name}: no Sound warning`);
+    }
+    if (!await settings.getByText('The preferred lobby category could not be loaded or saved.', { exact: true }).isVisible()) {
+      failures.push(`${name}: no category warning`);
+    }
+    if (JSON.stringify(await page.evaluate(() => ({ ...localStorage }))) !== JSON.stringify(original)) {
+      failures.push(`${name}: player storage changed`);
+    }
+  }
+  return failures;
+}
+
 module.exports = async function checkSettings(browser, home, screenshots) {
+  const failures = [];
   for (const [width, height, deviceScaleFactor] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 720, 1]]) {
     const hasTouch = width < 721;
+    const unavailablePage = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch });
+    try {
+      failures.push(...(await checkUnavailableSettings(unavailablePage, home, screenshots, width, hasTouch))
+        .map((failure) => `${width}px: ${failure}`));
+    } finally {
+      await unavailablePage.close();
+    }
     const parentPage = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch });
     try {
       await checkParentSettings(parentPage, home, screenshots, width, hasTouch);
@@ -163,4 +211,5 @@ module.exports = async function checkSettings(browser, home, screenshots) {
       await page.close();
     }
   }
+  assert.deepEqual(failures, []);
 };

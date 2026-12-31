@@ -40,4 +40,6 @@ For any TY1 proposal, compare cold lobby JS transfer and the production import/m
 
 ## Prevent the regression
 
+Sound, display preferences, and game settings share Practice's strict player ownership check for writes. If the roster cannot verify the selected player, settings report a save failure without changing Guest or named-player data.
+
 At **TY2 retry review**, use the [browser runner](../browser/play.cjs): build, then run `node browser/play.cjs --practice-retry-only`. Require fresh observer readback of the faster and unrelated records and exact counts, with no writes while ownership is unavailable. `players.ts` owns scope verification; the three game callers pass their captured storage adapter to their save codecs and pass operations to `practice-progress.ts`. Persistence must not import game components or reconstruct a save from their display state. Replacing the scoped adapter with the default, or replacing a fresh read with cached bests after failure, breaks the same check without a new lint rule.

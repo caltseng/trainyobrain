@@ -1,5 +1,5 @@
 import { flightWarning, readMostPlayedFlight } from './most-played.ts';
-import { animatedPreviewsFlightKey, currentPlayer, playerStorage, preferredGameFilterKey } from './players.ts';
+import { animatedPreviewsFlightKey, currentPlayer, playerStorage, preferredGameFilterKey, verifiedPlayerStorage } from './players.ts';
 
 export const gameFilters = ['All', 'Numbers', 'Reading'] as const;
 export type GameFilter = (typeof gameFilters)[number];
@@ -29,7 +29,7 @@ export function loadPreferredGameFilter(storage = playerStorage()): { value: Gam
   return { value: 'All', warning: categoryWarning };
 }
 
-export function savePreferredGameFilter(value: GameFilter, storage = playerStorage()) {
+export function savePreferredGameFilter(value: GameFilter, storage = verifiedPlayerStorage()) {
   try {
     storage.setItem(preferredGameFilterKey, value);
     return '';
@@ -47,6 +47,6 @@ export function loadAnimatedPreviews(storage = playerStorage()) {
   });
 }
 
-export function saveAnimatedPreviews(enabled: boolean, storage = playerStorage()) {
+export function saveAnimatedPreviews(enabled: boolean, storage = verifiedPlayerStorage()) {
   storage.setItem(animatedPreviewsFlightKey, enabled ? 'on' : 'off');
 }
