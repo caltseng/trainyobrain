@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { SoundToggle } from './GameSettings.tsx';
-import { readProfile, saveSoundPreference, trackGridProfileWrite } from './profile.ts';
+import { readProfile, saveSoundPreference, trackPlayerDataWrite } from './profile.ts';
 
 const cues = {
   tile: [],
@@ -121,7 +121,7 @@ export function GameSoundProvider({ children, storage }: {
     soundOn.current = next;
     setEnabled(next);
     const request = ++soundSave.current;
-    trackGridProfileWrite(saveSoundPreference(next, storage).then((warning) => {
+    trackPlayerDataWrite(saveSoundPreference(next, storage).then((warning) => {
       if (soundSave.current === request) setWarning(warning);
       return warning;
     }));

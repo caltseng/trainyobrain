@@ -4364,6 +4364,119 @@ async function checkOverlappingGridSaves(browser, home) {
   }
 }
 
+async function solveBestTimeRound(page, frame, tick) {
+  if (frame) {
+    const count = await page.locator('.dot-frame .frame-dot:not(.missing)').count();
+    await tick();
+    await page.getByRole('group', { name: 'Number choices' }).getByRole('button', { name: String(count), exact: true }).click();
+  } else {
+    const board = page.getByRole('group', { name: 'Number bond tiles' });
+    const values = (await board.getByRole('button').allTextContents()).map(Number);
+    await tick();
+    for (const index of findBonds(values)[0]) await board.locator(`[data-tile="${index}"]`).click();
+  }
+}
+
+async function checkOverlappingBestTimeSaves(browser, home) {
+  const player = { id: 'd'.repeat(32), name: 'Concurrent Tester', look: 0, existing: false };
+  const rosterKey = 'trainyobrain.players.v1';
+  const lock = 'trainyobrain.arcade-stats.v1';
+  for (const [name, suffix, category, different, unrelated, legacy] of [
+    ['Ten Frame', 'ten-frame', '10:count', '5:count', '5:missing', { mode: 'count', size: 10 }],
+    ['Number Bonds', 'number-bonds', '5:10', '5:20', '4:5', { settings: { tiles: 5, maximum: 10, layout: 'rows' } }],
+  ]) {
+    const frame = name === 'Ten Frame';
+    const key = `trainyobrain.player.${player.id}.${suffix}.v1`;
+    const initial = { ...legacy, best: { [unrelated]: 2300 } };
+    const context = await browser.newContext({ reducedMotion: 'reduce' });
+    try {
+      const holder = await context.newPage();
+      await holder.goto(home);
+      await holder.evaluate(({ rosterKey, player, key, initial }) => {
+        localStorage.setItem(rosterKey, JSON.stringify({ current: player.id, players: [player] }));
+        localStorage.setItem(key, JSON.stringify(initial));
+      }, { rosterKey, player, key, initial });
+      await holder.clock.install({ time: new Date('2026-12-22T12:00:00Z') });
+      async function openGame() {
+        const page = await context.newPage();
+        await page.goto(home);
+        // Playwright's timer clock is context-wide; keep each tab's elapsed game time independent.
+        await page.evaluate(() => {
+          window.bestTimeNow = 0;
+          Object.defineProperty(performance, 'now', { value: () => window.bestTimeNow });
+        });
+        await page.getByRole('radio', { name, exact: true }).check({ force: true });
+        await setLobbyMode(page, 'Practice');
+        await page.getByRole('button', { name: "Let's play" }).click();
+        await page.locator(frame ? '.dot-frame' : '.bond-board').waitFor();
+        return page;
+      }
+      const fast = await openGame();
+      const slow = await openGame();
+      const hold = () => holder.evaluate((lock) => new Promise((acquired) => {
+        void navigator.locks.request(lock, () => new Promise((release) => {
+          window.releaseBestTimeWrites = release;
+          acquired();
+        }));
+      }), lock);
+      const release = () => holder.evaluate(() => window.releaseBestTimeWrites());
+      const drain = () => holder.evaluate((lock) => navigator.locks.request(lock, () => {}), lock);
+      const waitForWriters = (count) => holder.waitForFunction(async ({ lock, count }) => (
+        (await navigator.locks.query()).pending.filter(({ name }) => name === lock).length === count
+      ), { lock, count }, { polling: 50, timeout: 5000 });
+      const read = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+      async function queue(page, duration, count) {
+        await page.bringToFront();
+        await solveBestTimeRound(page, frame, () => page.evaluate((ms) => { window.bestTimeNow += ms; }, duration));
+        await waitForWriters(count);
+      }
+
+      await hold();
+      await queue(fast, 700, 1);
+      await queue(slow, 1000, 2);
+      assert.deepEqual(await read(holder), initial, `${name}: neither tab writes while the lock is held`);
+      await release();
+      await drain();
+      assert.deepEqual(await read(holder), { ...legacy, best: { [unrelated]: 2300, [category]: 700 } });
+
+      await fast.waitForFunction(() => !document.querySelector('.correct-celebration'));
+      await slow.getByText('Game settings', { exact: true }).click();
+      if (frame) {
+        await slow.getByLabel('Frame size').selectOption('5');
+        await slow.getByRole('button', { name: 'Start', exact: true }).click();
+      } else {
+        await setBondMaximum(slow, 20);
+        await slow.getByRole('button', { name: 'Apply settings', exact: true }).click();
+      }
+      await hold();
+      await queue(fast, 650, 1);
+      await queue(slow, 800, 2);
+      await release();
+      await drain();
+      const observer = await context.newPage();
+      await observer.goto(home);
+      assert.deepEqual(await read(observer), { ...legacy, best: { [unrelated]: 2300, [category]: 650, [different]: 800 } });
+
+      await fast.waitForFunction(() => !document.querySelector('.correct-celebration, .personal-best'));
+      await hold();
+      await queue(fast, 500, 1);
+      await holder.evaluate(({ rosterKey, key }) => {
+        localStorage.setItem(rosterKey, JSON.stringify({ current: null, players: [] }));
+        localStorage.removeItem(key);
+      }, { rosterKey, key });
+      // App removals publish a storage revision under the lock; this direct removal waits for delivery instead.
+      await fast.waitForFunction((key) => localStorage.getItem(key) === null, key);
+      await release();
+      await fast.getByText('This browser cannot save your progress.', { exact: true }).waitFor();
+      await observer.reload();
+      assert.equal(await read(observer), null, `${name}: queued save cannot resurrect a removed player's record`);
+      assert.equal(await observer.evaluate((suffix) => localStorage.getItem(`trainyobrain.${suffix}.v1`), suffix), null);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 async function checkPracticeSaveRetries(browser, home, screenshots) {
   const id = 'a'.repeat(32);
   const otherId = 'b'.repeat(32);
@@ -4423,15 +4536,8 @@ async function checkPracticeSaveRetries(browser, home, screenshots) {
           }
           await stale.clock.runFor(duration);
           await numberPicker(stale, totalLabel).selectOption(String(values.reduce((a, b) => a + b, 0)));
-        } else if (name === 'Ten Frame') {
-          const count = await stale.locator('.dot-frame .frame-dot:not(.missing)').count();
-          await stale.clock.runFor(duration);
-          await stale.getByRole('group', { name: 'Number choices' }).getByRole('button', { name: String(count), exact: true }).click();
         } else {
-          const board = stale.getByRole('group', { name: 'Number bond tiles' });
-          const values = (await board.getByRole('button').allTextContents()).map(Number);
-          await stale.clock.runFor(duration);
-          for (const index of findBonds(values)[0]) await board.locator(`[data-tile="${index}"]`).click();
+          await solveBestTimeRound(stale, name === 'Ten Frame', () => stale.clock.runFor(duration));
         }
       }
       const advance = () => stale.clock.runFor(900);
@@ -4555,6 +4661,7 @@ async function run() {
       newContext: (options) => actualBrowser.newContext({ storageState, ...options }),
     };
     if (process.argv.includes('--practice-retry-only')) {
+      await checkOverlappingBestTimeSaves(browser, home);
       await checkOverlappingGridSaves(browser, home);
       await checkPracticeSaveRetries(browser, home, screenshots);
       console.log('Practice save retry checks passed.');
@@ -4701,6 +4808,7 @@ async function run() {
       await checkGridColors(browser, base, screenshots);
       await checkGridControls(browser, base, screenshots);
       await checkGridSound(browser, base, screenshots);
+      await checkOverlappingBestTimeSaves(browser, home);
       await checkOverlappingGridSaves(browser, home);
       await checkPracticeSaveRetries(browser, home, screenshots);
       await checkQuit(browser, base, screenshots);

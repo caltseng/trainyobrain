@@ -21,7 +21,8 @@ import {
   type FrameSize,
 } from './ten-frame.ts';
 import { createPracticeProgress, mergeBestTimes } from './practice-progress.ts';
-import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, type BestTimes } from './timing.ts';
+import { trackPlayerDataWrite } from './profile.ts';
+import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel } from './timing.ts';
 import { bestLabel, practiceWriteStorage } from './players.ts';
 import { useGameSettings } from './use-game-settings.ts';
 
@@ -38,7 +39,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   const [profile, setProfile] = useState(() => ({ ...readFrameProfile(), ...preferences.value, ...settings }));
   const [saveProgress] = useState(() => {
     const storage = practiceWriteStorage();
-    return createPracticeProgress({}, mergeBestTimes, (update) => updateFrameProfile({}, update, storage));
+    return createPracticeProgress({}, profile.best, mergeBestTimes, (update) => updateFrameProfile({}, update, storage));
   });
   const [frame, setFrame] = useState<Frame | null>(() => settings ? generateFrame(profile.mode, profile.size) : null);
   const [answer, setAnswer] = useState<CorrectAnswer | null>(null);
@@ -49,6 +50,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
   const firstChoice = useRef<HTMLButtonElement>(null);
   const choicesRef = useRef<HTMLDivElement>(null);
   const pressedFrame = useRef<Frame | null>(null);
+  const round = useRef(0);
   const advancing = useRef(false);
 
   useLayoutEffect(() => {
@@ -75,13 +77,8 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
     return () => window.clearTimeout(timer);
   }, [paused, answer, frame, profile.mode, profile.size, arcade?.finished]);
 
-  function persist(updateBest: (best: BestTimes) => BestTimes) {
-    const { previous, records, warning } = saveProgress(profile.best, updateBest);
-    setProfile({ ...profile, best: records, warning });
-    return previous;
-  }
-
   function resetAnswer() {
+    round.current++;
     cancel();
     setAnswer(null);
     setFeedback('');
@@ -102,16 +99,22 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
     clearRetry();
     setAnswer(result);
     practiceComplete?.();
-    let best = false;
     if (arcade) arcade.onComplete(result.elapsed);
     else if (result.firstTry) {
-      const previous = persist((times) => recordFrameAnswer(times, frame, result));
-      best = beatsBest(previous, `${frame.size}:${frame.mode}`, result.elapsed);
+      const finishedRound = round.current;
+      trackPlayerDataWrite(saveProgress((times) => recordFrameAnswer(times, frame, result)).then(({ previous, records, warning }) => {
+        setProfile((current) => ({ ...current, best: records, warning }));
+        if (round.current === finishedRound && beatsBest(previous, `${frame.size}:${frame.mode}`, result.elapsed)) {
+          setNewBest(result.elapsed);
+          setFeedback((current) => `${current} \u2605 ${bestLabel()}`);
+          play('best');
+        }
+        return warning;
+      }));
     }
-    if (best) setNewBest(result.elapsed);
-    play(best ? 'best' : 'correct');
+    play('correct');
     setFeedback(
-      `Nice! ${secondsLabel(result.elapsed)}${result.quick ? ' \u2605 Quick answer!' : ''}${best ? ` \u2605 ${bestLabel()}` : ''}`,
+      `Nice! ${secondsLabel(result.elapsed)}${result.quick ? ' \u2605 Quick answer!' : ''}`,
     );
   }
 
@@ -245,7 +248,7 @@ export function TenFrame({ arcade, initialSettings }: { arcade?: ArcadePlay<Fram
                 return applied;
               });
               pendingSettings.current = warning ? edits : {};
-              setProfile({ ...profile, ...(warning ? edits : applied) });
+              setProfile((current) => ({ ...current, ...(warning ? edits : applied) }));
               setFrame(null);
               resetAnswer();
             }} />

@@ -36,6 +36,8 @@ Exactly-once retry here means an increment isn't replayed after a confirmed writ
 
 GridSum still gives immediate correct-answer feedback and advances on schedule; a personal best confirmed after advancement is announced on the next board. Quit waits for in-flight profile writes and stays in the game if a write reports a warning.
 
+**TY3 Ten Frame and Number Bonds overlapping saves.** Both games now queue best-time saves under the same player-data Web Lock, so a slower time or a different category from another tab cannot overwrite a faster record. In Edge and Chromium a tab can be granted the lock before another tab's `localStorage` write reaches it, so the lock alone still lost records in real tabs. Every player-data and roster write now also passes through `storage-fence.ts`: under the lock it waits until the local revision counter catches up with the committed revision in IndexedDB, writes, then publishes the next revision to both. If IndexedDB is unavailable or the wait times out after one second, the write proceeds unfenced as before. A personal best is announced only if the round is unchanged when the save confirms. The focused Practice runner overlaps saves from separate tabs and checks the faster time, both categories after a settings change, and that a removed player is not recreated.
+
 For any TY1 proposal, compare cold lobby JS transfer and the production import/module graph on the same route before and after; record raw and compressed sizes and repeat under the same cache and browser conditions. Do not ship a catalog move solely for architectural symmetry.
 
 ## Prevent the regression

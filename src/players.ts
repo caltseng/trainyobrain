@@ -3,6 +3,7 @@
 
 import { isObject } from './guards.ts';
 import { isGrade, type Grade } from './grades.ts';
+import { withFreshStorage } from './storage-fence.ts';
 
 export const playersKey = 'trainyobrain.players.v1';
 export const gameSettingsKey = 'trainyobrain.game-settings.v1';
@@ -90,7 +91,7 @@ export async function withPlayerRosterWrite(
     if (controller.signal.aborted) throw controller.signal.reason;
     if (!locks) return write();
     timeout = setTimeout(() => controller.abort(), 2000);
-    return await locks.request(arcadeStatsKey, { signal: controller.signal }, write);
+    return await locks.request(arcadeStatsKey, { signal: controller.signal }, () => withFreshStorage(write));
   } catch {
     return { ok: false, warning: 'This browser could not save players right now. Please try again.' };
   } finally {

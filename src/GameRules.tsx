@@ -2,7 +2,7 @@ import { createContext, useContext, useId, useRef, useState, type ReactNode } fr
 import { playSession } from './most-played.ts';
 import { gameCatalog, type GameId } from './arcade-stats.ts';
 import { PlayerTag } from './PlayerProfiles.tsx';
-import { collectGridProfileWrites } from './profile.ts';
+import { collectPlayerDataWrites } from './profile.ts';
 import { cannotSave } from './storage-warnings.ts';
 
 const rules: Record<GameId, readonly string[]> = {
@@ -187,7 +187,7 @@ export function GameWithRules({ game, children, onPauseChange, arcade = false, f
     onPauseChange?.(false);
   }
   function quit() {
-    const { writes, stop } = collectGridProfileWrites();
+    const { writes, stop } = collectPlayerDataWrites();
     if (!practiceSave.current && !writes.size) {
       stop();
       onQuit();

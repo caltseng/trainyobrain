@@ -20,6 +20,7 @@ import {
   type BondSettings,
 } from './number-bonds.ts';
 import { createPracticeProgress, mergeBestTimes } from './practice-progress.ts';
+import { trackPlayerDataWrite } from './profile.ts';
 import { mergeEditedSettings } from './player-settings.ts';
 import { advanceDelay, beatsBest, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
@@ -40,7 +41,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
   const [profile, setProfile] = useState(() => ({ ...readBondProfile(), settings: settings ?? preferences.value }));
   const [saveProgress] = useState(() => {
     const storage = practiceWriteStorage();
-    return createPracticeProgress({}, mergeBestTimes, (update) => updateBondProfile(undefined, update, storage));
+    return createPracticeProgress({}, profile.best, mergeBestTimes, (update) => updateBondProfile(undefined, update, storage));
   });
   const [draft, setDraft] = useState(profile.settings);
   const savedDraftBase = useRef(profile.settings);
@@ -96,12 +97,6 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
     setRound(newRound(generated.values));
   }
 
-  function persist(solved: BondRound, duration: number) {
-    const { previous, records, warning } = saveProgress(profile.best, (best) => recordBond(best, profile.settings, solved, duration));
-    setProfile({ ...profile, best: records, warning });
-    return previous;
-  }
-
   function pick(index: number) {
     if (!round || currentRound.current !== round) return;
     const next = selectBondTile(round, index);
@@ -119,13 +114,18 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
       practiceComplete?.();
       if (arcade) {
         arcade.onComplete(duration);
-        play('correct', { tile });
       } else {
-        const previous = persist(next, duration);
-        const best = !next.retried && beatsBest(previous, bondCategory(profile.settings), duration);
-        setNewBest(best);
-        play(best ? 'best' : 'correct', { tile });
+        const settings = profile.settings;
+        trackPlayerDataWrite(saveProgress((best) => recordBond(best, settings, next, duration)).then(({ previous, records, warning }) => {
+          setProfile((current) => ({ ...current, best: records, warning }));
+          if (currentRound.current === next && !next.retried && beatsBest(previous, bondCategory(settings), duration)) {
+            setNewBest(true);
+            play('best', { tile });
+          }
+          return warning;
+        }));
       }
+      play('correct', { tile });
     } else if (next.selected.length === 3) {
       arcade?.onWrongAnswer();
       play('retry', { tile });
@@ -145,7 +145,7 @@ export function NumberBonds({ arcade, initialSettings }: { arcade?: ArcadePlay<B
       else savedDraftBase.current = applied;
     }
     setDraft(applied);
-    setProfile({ ...profile, settings: applied });
+    setProfile((current) => ({ ...current, settings: applied }));
     start(applied);
   }
 
