@@ -248,7 +248,7 @@ async function checkGameRules(browser, base, screenshots) {
     ['Number Bonds', 'number-bonds', /Rows.*Petals/],
     ['WordMix', 'wordmix', /pick letter tiles in order/i],
     ['Missing Number', 'missing-number', /count up by one/i],
-    ['First Letter', 'first-letter', /pick the letter the word starts with/i],
+    ['First Letter', 'first-letter', /pick the letter or letter combo the word starts with/i],
     ['Array Multiply', 'array-multiply', /pick the total number of dots/i],
   ];
   const home = new URL('/trainyobrain/', base).href;
@@ -2971,7 +2971,7 @@ async function checkHosting(browser, home, expectWelcome = false) {
 async function checkGameGuides(browser, home) {
   const canonical = 'https://trainyobrain.com/';
   const games = [
-    ['First Letter', 'first-letter', 'firstletter', /sun starts with S/],
+    ['First Letter', 'first-letter', 'firstletter', /S for sun, Tr for trumpet, Sh for ship, or Th for thumb/],
     ['Ten Frame', 'ten-frame', 'frame', /six spaces have dots/],
     ['Array Multiply', 'array-multiply', 'multiply', /three rows with four dots/],
   ];

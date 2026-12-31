@@ -81,7 +81,7 @@ Unscramble letters to spell a word. Use **Hint** to reveal a clue. [Play WordMix
 
 ### First Letter
 
-Look at a picture and choose the letter its name starts with. [Play First Letter](https://trainyobrain.com/?game=first-letter).
+Look at a picture and choose the letter or letter combo its name starts with. [Play First Letter](https://trainyobrain.com/?game=first-letter).
 
 <details>
 <summary>First Letter demo</summary>

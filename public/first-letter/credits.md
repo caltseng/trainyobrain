@@ -1,6 +1,8 @@
 # First Letter illustration credits
 
-Original illustrations were created for TrainYoBrain. Third-party artwork is copied locally; colors and backgrounds were adapted for the game.
+Original illustrations were created for TrainYoBrain. Third-party artwork is copied locally; some colors and backgrounds were adapted for the game.
+
+The 50 additional SVGs are unmodified graphics from [Twemoji v16.0.1](https://github.com/jdecked/twemoji/tree/50c7abfe6813680455781862f7b34305cd1eb9f5/assets/svg), copyright Twitter, Inc. and other contributors, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ([local license](twemoji-license.txt)). Only the filenames were changed.
 
 Game-icons.net illustrations are credited to the individual authors below and licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Links point to the original files in the [Game-icons repository](https://github.com/game-icons/icons/tree/82d948812bfe3f269ef8f731dcdb07b08160edc4).
 

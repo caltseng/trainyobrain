@@ -128,9 +128,9 @@ Click, tap, or use Tab and Enter to put the letter tiles into the slots from lef
 
 ## First Letter
 
-Open `?game=first-letter` for Practice, or choose Practice or Arcade from the lobby. Look at the picture and pick the first letter of its name from three choices. An incorrect answer leaves the picture in place so you can try again. A correct answer advances to a new picture.
+Open `?game=first-letter` for Practice, or choose Practice or Arcade from the lobby. Look at the picture and pick the letter or letter combo its name starts with: **C** for cat, **Tr** for trumpet, **Sh** for ship, or **Th** for thumb. An incorrect answer leaves the picture in place so you can try again. A correct answer advances to a new picture.
 
-**Show word** reveals the picture's name and announces it to screen readers without a network service. Picture names are hidden at the start of each round. Arcade uses a fresh draw without repeats and saves results in this browser. Pictures are bundled with the game; see the [illustration credits](../public/first-letter/credits.md).
+**Show word** reveals the picture's name and announces it to screen readers without a network service. Picture names are hidden at the start of each round. Arcade draws from 250 pictures without repeats and saves results in this browser. Pictures are bundled with the game; see the [illustration credits](../public/first-letter/credits.md).
 
 ## Picture Pick
 

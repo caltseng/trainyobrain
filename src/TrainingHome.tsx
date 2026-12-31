@@ -41,7 +41,7 @@ const games = {
   quicksum: { tiles: ['1', '+', '4', '?'], hint: 'Add fast, pick the total' },
   wordmix: { tiles: ['X', 'M', 'I'], hint: 'Use the clue to make a word' },
   missing: { tiles: ['3', '?', '5'], hint: 'Find the missing number' },
-  firstletter: { tiles: ['A', 'B', 'C'], hint: 'Match a picture to its first letter' },
+  firstletter: { tiles: ['A', 'B', 'C'], hint: 'Match a picture to its first letter or combo' },
   picturepick: { tiles: [], hint: 'Match a picture to the right word' },
   multiply: { tiles: ['', '', '', '', '', ''], hint: 'Match the dots to a multiplication' },
   fraction: { tiles: ['+', ''], hint: 'Add or subtract fractions' },
