@@ -6,6 +6,7 @@ import { keepBest, type BestTimes } from './timing.ts';
 
 const key = 'trainyobrain.make-10.v1';
 const pendingWrites = new Set<Promise<string>>();
+const writeCollectors = new Set<Set<Promise<string>>>();
 
 function confirmPendingWrites(event: BeforeUnloadEvent) {
   event.preventDefault();
@@ -15,6 +16,7 @@ function confirmPendingWrites(event: BeforeUnloadEvent) {
 export function trackGridProfileWrite(write: Promise<string>) {
   if (!pendingWrites.size) window.addEventListener('beforeunload', confirmPendingWrites);
   pendingWrites.add(write);
+  for (const writes of writeCollectors) writes.add(write);
   const settled = () => {
     pendingWrites.delete(write);
     if (!pendingWrites.size) window.removeEventListener('beforeunload', confirmPendingWrites);
@@ -22,8 +24,10 @@ export function trackGridProfileWrite(write: Promise<string>) {
   void write.then(settled, settled);
 }
 
-export function pendingGridProfileWrites() {
-  return [...pendingWrites];
+export function collectGridProfileWrites() {
+  const writes = new Set(pendingWrites);
+  writeCollectors.add(writes);
+  return { writes, stop: () => writeCollectors.delete(writes) };
 }
 
 export async function withGridProfileWrite<T>(write: () => T): Promise<T | undefined> {

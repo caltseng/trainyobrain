@@ -2,7 +2,8 @@ import { createContext, useContext, useId, useRef, useState, type ReactNode } fr
 import { playSession } from './most-played.ts';
 import { gameCatalog, type GameId } from './arcade-stats.ts';
 import { PlayerTag } from './PlayerProfiles.tsx';
-import { pendingGridProfileWrites } from './profile.ts';
+import { collectGridProfileWrites } from './profile.ts';
+import { cannotSave } from './storage-warnings.ts';
 
 const rules: Record<GameId, readonly string[]> = {
   quicksum: [
@@ -186,17 +187,36 @@ export function GameWithRules({ game, children, onPauseChange, arcade = false, f
     onPauseChange?.(false);
   }
   function quit() {
-    const save = practiceSave.current;
-    const profileWrites = pendingGridProfileWrites();
-    if (!save && !profileWrites.length) {
+    const { writes, stop } = collectGridProfileWrites();
+    if (!practiceSave.current && !writes.size) {
+      stop();
       onQuit();
       return;
     }
     setQuitting(true);
-    void Promise.all([save, Promise.all(profileWrites)]).then(([, warnings]) => {
-      if (warnings.some(Boolean)) setQuitting(false);
+    async function finishQuit() {
+      let history: Promise<string> | undefined;
+      let failed = false;
+      try {
+        // Play can continue while Quit waits, so include writes started during the wait.
+        while (writes.size || history !== practiceSave.current) {
+          const batch = [...writes];
+          writes.clear();
+          history = practiceSave.current;
+          const [, warnings] = await Promise.all([history, Promise.all(batch)]);
+          if (warnings.some(Boolean)) failed = true;
+        }
+      } catch (error) {
+        console.warn('Could not finish saving before returning to the lobby.', error);
+        setHistoryWarning(cannotSave);
+        failed = true;
+      } finally {
+        stop();
+      }
+      if (failed) setQuitting(false);
       else onQuit();
-    });
+    }
+    void finishQuit();
   }
   return (
     <GameClock.Provider value={now.current}>

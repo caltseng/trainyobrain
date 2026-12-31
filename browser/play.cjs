@@ -4309,20 +4309,41 @@ async function checkOverlappingGridSaves(browser, home) {
 
     const leaving = await openGrid();
     await holdWrites();
-    const leavingGroups = await solve(leaving, 800);
     await leaving.getByRole('switch', { name: 'Sound', exact: true }).click();
+    await waitForWriters(1);
+    const barrier = await context.newPage();
+    await barrier.goto(home);
+    await barrier.evaluate((lock) => {
+      void navigator.locks.request(lock, () => new Promise((release) => {
+        window.releaseQuitBarrier = release;
+      }));
+    }, lock);
     await waitForWriters(2);
     const quit = leaving.getByRole('button', { name: 'Quit', exact: true });
     await quit.click();
     await leaving.getByRole('button', { name: 'Quit game', exact: true }).click();
-    await leaving.getByRole('button', { name: 'Quit', exact: true, disabled: true }).waitFor();
+    const quitting = leaving.getByRole('button', { name: 'Quit', exact: true, disabled: true });
+    await quitting.waitFor();
+    const leavingGroups = await solve(leaving, 800);
+    await waitForWriters(3);
     await holder.evaluate(() => window.releaseGridWrites());
+    await barrier.waitForFunction(() => typeof window.releaseQuitBarrier === 'function');
+    await leaving.waitForFunction(() => window.gridWrites.length === 1, null, { polling: 50 });
+    await leaving.clock.runFor(2000);
+    await leaving.getByText('This browser cannot save your progress.', { exact: true }).waitFor();
+    await quitting.waitFor({ state: 'hidden' });
+    assert.equal(leaving.url(), `${home}?game=grid-sum`, 'a late failed save must keep Practice open');
+    await barrier.evaluate(() => window.releaseQuitBarrier());
+    const retriedGroups = await solve(leaving, 1100);
+    await leaving.getByText('This browser cannot save your progress.', { exact: true }).waitFor({ state: 'hidden' });
+    await quit.click();
+    await leaving.getByRole('button', { name: 'Quit game', exact: true }).click();
     await leaving.waitForURL(home);
     assert.deepEqual(await leaving.evaluate((key) => JSON.parse(localStorage.getItem(key)), key), {
       preferences: { ...saved.preferences, sound: true },
       records: {
-        boards: 12,
-        groups: saved.records.groups + timedOutGroups + recoveredGroups + leavingGroups,
+        boards: 13,
+        groups: saved.records.groups + timedOutGroups + recoveredGroups + leavingGroups + retriedGroups,
         best: { ...best, [category]: 600 },
       },
     });
