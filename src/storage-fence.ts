@@ -48,6 +48,16 @@ function localRevision() {
   return Number.isSafeInteger(revision) && revision > 0 ? revision : 0;
 }
 
+// Saved data is small and fenced writes follow user actions, so comparing it whole is cheap.
+function snapshot() {
+  const entries: string[] = [];
+  for (let index = 0; index < localStorage.length; index++) {
+    const key = localStorage.key(index);
+    if (key !== null && key !== revisionKey) entries.push(key, localStorage.getItem(key) ?? '');
+  }
+  return JSON.stringify(entries);
+}
+
 function caughtUp(revision: number) {
   return new Promise<void>((resolve) => {
     const check = () => {
@@ -72,14 +82,17 @@ export async function withFreshStorage<T>(write: () => T): Promise<T> {
   const fence = await openFence();
   if (!fence) return write();
   let committed = 0;
+  let before = '';
   try {
     committed = (await settle(fence.transaction(storeName).objectStore(storeName).get(revisionKey))) ?? 0;
     if (localRevision() < committed) await caughtUp(committed);
+    before = snapshot();
   } catch (error) {
     console.warn('Could not confirm the latest saved data.', error);
   }
   const result = write();
   try {
+    if (before && snapshot() === before) return result;
     const next = Math.max(committed, localRevision()) + 1;
     localStorage.setItem(revisionKey, String(next));
     const transaction = fence.transaction(storeName, 'readwrite');

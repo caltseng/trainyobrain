@@ -1114,6 +1114,7 @@ async function playTenFrame(page, touch, screenshots, width) {
       const record = page
         .getByText(`${size}-frame · ${mode === 'count' ? 'Count dots' : `Missing from ${size}`}`, { exact: true })
         .locator('xpath=following-sibling::dd');
+      await record.filter({ hasText: /\d/ }).waitFor();
       assert.equal(await record.textContent(), '0.2s', 'next answer timing excludes the celebration');
       await choices.first().dispatchEvent('pointerdown', { pointerId: 1, pointerType: 'mouse' });
       await page.clock.runFor(900);
@@ -1270,12 +1271,14 @@ async function playNumberBonds(page, touch, screenshots, width) {
   assert(await tile(0).evaluate((element) => element.matches(':focus')));
   const record = () => page.locator('.records dd');
   await page.getByText('My records', { exact: true }).click();
+  await record().filter({ hasText: /\d/ }).waitFor();
   assert.equal(await record().textContent(), '0.5s');
   values = await numbers();
   const nextBond = findBonds(values)[0];
   await page.clock.runFor(200);
   const bestPosition = await playPosition(page, '.bond-board');
   for (const index of nextBond) await pick(index);
+  await status.filter({ hasText: 'Personal best!' }).waitFor();
   assert.match(await status.textContent(), /0.2s.*Personal best!/, 'timing must exclude celebration');
   assert.equal(await record().textContent(), '0.2s');
   const personalBest = page.locator('.personal-best');
@@ -3012,6 +3015,7 @@ async function checkQuit(browser, base, screenshots) {
         .getByRole('button', { name: String(await dots.count()), exact: true }).click();
       const frameBest = page.getByRole('region', { name: 'My best times' }).locator('dl > div')
         .filter({ hasText: /^10-frame.*Count dots/s }).locator('dd');
+      await frameBest.filter({ hasText: /^\d/ }).waitFor();
       const recordedBest = await frameBest.textContent();
       assert.match(recordedBest, /^\d/);
 
