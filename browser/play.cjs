@@ -248,7 +248,7 @@ async function checkGameRules(browser, base, screenshots) {
     ['Number Bonds', 'number-bonds', /Rows.*Petals/],
     ['WordMix', 'wordmix', /pick letter tiles in order/i],
     ['Missing Number', 'missing-number', /count up by one/i],
-    ['First Letter', 'first-letter', /pick the letter the word starts with/i],
+    ['First Letter', 'first-letter', /pick the letter or letter combo the word starts with/i],
     ['Array Multiply', 'array-multiply', /pick the total number of dots/i],
   ];
   const home = new URL('/trainyobrain/', base).href;

@@ -22,12 +22,16 @@ test('all 250 First Letter words have distinct local, text-free SVG artwork', ()
 });
 
 test('chooses whole opening combos, preferring longer ones, and keeps ordinary initials', () => {
-  const examples = { trumpet: 'Tr', ship: 'Sh', thumb: 'Th', sloth: 'Sl', strawberry: 'Str', thread: 'Thr', apple: 'A', scissors: 'S', cat: 'C' };
-  for (const [word, expected] of Object.entries(examples)) {
+  const examples = [
+    ['shrimp', 'Shr'], ['trumpet', 'Tr'], ['ship', 'Sh'], ['thumb', 'Th'], ['sloth', 'Sl'],
+    ['strawberry', 'Str'], ['thread', 'Thr'], ['apple', 'A'], ['scissors', 'S'], ['cat', 'C'],
+    ['shrimp', 'Shr'], ['strawberry', 'Str'], ['thread', 'Thr'],
+  ];
+  for (const [word, expected] of examples) {
     const excluded = new Set(firstLetterWords.map(([name]) => name).filter((name) => name !== word));
     const prompt = drawFirstLetter(excluded, () => 0);
     assert.equal(prompt.word, word);
-    assert.equal(prompt.answer, expected);
+    assert.equal(prompt.answer, expected, word);
   }
 });
 
