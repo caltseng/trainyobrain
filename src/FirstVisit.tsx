@@ -118,7 +118,7 @@ export function FirstVisitLobby({ onActiveGame }: { onActiveGame: (id?: string) 
             <option value="">Choose a grade</option>
             {grades.map((option) => <option key={option}>{option}</option>)}
           </select>
-          <p id="first-visit-help">Grade helps us suggest starter games. No account needed. No data leaves your device.</p>
+          <p id="first-visit-help">Grade helps us suggest starter games. No account needed. Names, grades and records stay in this browser.</p>
           {error && <p role="alert">{error}</p>}
           <div className="first-visit-actions">
             <button className="primary" type="submit">Let's play</button>

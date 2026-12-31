@@ -61,9 +61,9 @@ export function MyProgress({ runs, allGames, numbers, selected, playerId, choose
       {suggestion && <section className="card progress-next" aria-labelledby="progress-next-heading">
         <div>
           <p className="progress-eyebrow">A small next step</p>
-          <h3 id="progress-next-heading">Try it without the timer.</h3>
+          <h3 id="progress-next-heading">Try it with no time limit.</h3>
           <p>Practice {gameCatalog[suggestion.game].name}. Take as long as you need.</p>
-          <p className="stats-note">{suggestion.label} · Untimed Practice</p>
+          <p className="stats-note">{suggestion.label} · Practice, no time limit</p>
         </div>
         <a className="progress-practice" href={`./?practice=${selected.id}&player=${playerId}`}>Let's practice</a>
       </section>}
