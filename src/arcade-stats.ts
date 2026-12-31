@@ -567,14 +567,13 @@ export async function saveArcadeRun(
         const archive = archives[archiveIndex];
         const savedIds = new Set([...(archive ?? []), ...stars].map(({ id }) => id));
         const displaced = overflow.filter(({ id }) => !savedIds.has(id));
-        if (!archive && displaced.some(({ id }) => id === run.id)) throw new Error('Cannot archive this older arcade run');
-        if (archive && displaced.length) {
+        if (displaced.length) {
+          if (!archive) throw new Error('Cannot archive displaced arcade runs');
           values.set(archiveKeys[archiveIndex], JSON.stringify({ runs: [...archive, ...displaced] }));
         }
         writeStats(target, values);
         return { best: previous !== undefined && average < previous.bestAverage,
-          warning: `Arcade times were saved, but older history could not be updated.${!archive && displaced.length
-            ? ' The oldest run in this history was replaced.' : ''}${reviewMissing ? ' Answer review is unavailable for this run.' : ''}` };
+          warning: `Arcade times were saved, but older history could not be updated.${reviewMissing ? ' Answer review is unavailable for this run.' : ''}` };
       }
       const starred = new Set(stars.map(({ id }) => id));
       const retainedBefore = retainRuns(runs, starred);
