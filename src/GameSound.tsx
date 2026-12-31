@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { SoundToggle } from './GameSettings.tsx';
-import { readProfile, saveSoundPreference } from './profile.ts';
+import { readProfile, saveSoundPreference, trackGridProfileWrite } from './profile.ts';
 
 const cues = {
   tile: [],
@@ -45,6 +45,7 @@ export function GameSoundProvider({ children, storage }: {
   const [enabled, setEnabled] = useState(() => readProfile(storage).preferences.sound);
   const [warning, setWarning] = useState('');
   const soundOn = useRef(enabled);
+  const soundSave = useRef(0);
   const audio = useRef<{ context: AudioContext | null; feedback: CueChannel; tile: CueChannel }>({
     context: null,
     feedback: { output: null, request: 0 },
@@ -119,12 +120,17 @@ export function GameSoundProvider({ children, storage }: {
   function changeSound(next: boolean) {
     soundOn.current = next;
     setEnabled(next);
-    setWarning(saveSoundPreference(next, storage));
+    const request = ++soundSave.current;
+    trackGridProfileWrite(saveSoundPreference(next, storage).then((warning) => {
+      if (soundSave.current === request) setWarning(warning);
+      return warning;
+    }));
     if (next) void play();
     else cancel();
   }
 
   const reset = useCallback(() => {
+    soundSave.current++;
     release();
     const next = readProfile(storage).preferences.sound;
     soundOn.current = next;

@@ -816,6 +816,13 @@ async function checkGridColors(browser, base, screenshots) {
   }
 }
 
+function waitForGridSoundSave(page, enabled) {
+  return page.waitForFunction((enabled) => {
+    const preferences = JSON.parse(localStorage.getItem('trainyobrain.make-10.v1'))?.preferences;
+    return preferences?.soundChosen === true && preferences.sound === enabled;
+  }, enabled, { polling: 50 });
+}
+
 async function play(page, screenshots) {
   const board = page.getByRole('group', { name: 'Number board' });
   const tile = (index) => board.locator(`[data-tile="${index}"]`);
@@ -948,6 +955,7 @@ async function play(page, screenshots) {
   await stale.getByText('Game settings', { exact: true }).click();
   await stale.getByLabel('Play style').selectOption('timed');
   await stale.getByRole('switch', { name: 'Sound' }).click();
+  await waitForGridSoundSave(stale, false);
   await stale.close();
   await page.reload();
   await page.getByText('Game settings', { exact: true }).click();
@@ -963,6 +971,7 @@ async function play(page, screenshots) {
   const best = page.getByText('Fastest grand-total answer', { exact: true }).locator('xpath=following-sibling::dd');
   assert.match(await best.textContent(), /^\d+\.\ds$/);
   await sound.click();
+  await waitForGridSoundSave(page, true);
 }
 
 async function playTenFrame(page, touch, screenshots, width) {
@@ -3879,6 +3888,7 @@ async function checkGridSound(browser, base, screenshots) {
     await setLobbyMode(page, 'Practice');
     await page.getByRole('button', { name: "Let's play" }).click();
     await assertSound(false);
+    await waitForGridSoundSave(page, false);
     await page.goto(`${home}?game=grid-sum`);
     await assertSound(false);
     await page.reload();
@@ -3889,6 +3899,7 @@ async function checkGridSound(browser, base, screenshots) {
     await assertSound(false);
     await sound.click();
     await assertSound(true);
+    await waitForGridSoundSave(page, true);
     await page.goto(`${home}?game=quicksum`);
     await assertSound(true);
     assert.equal(await notesPlayed(page), 0, 'direct links are quiet with sound on');
@@ -3899,6 +3910,7 @@ async function checkGridSound(browser, base, screenshots) {
     await page.goto(home);
     await chooseGrid();
     await sound.click();
+    await waitForGridSoundSave(page, false);
     await page.reload();
     await chooseGrid();
     await assertSound(false);
@@ -4144,6 +4156,7 @@ async function checkTwoTabGridMute(browser, base) {
     const sound = muting.getByRole('switch', { name: 'Sound', exact: true });
     await sound.click();
     assert.equal(await sound.isChecked(), false);
+    await muting.waitForFunction((key) => JSON.parse(localStorage.getItem(key)).preferences.sound === false, key);
     await muting.close();
 
     const saved = () => stale.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
@@ -4179,6 +4192,168 @@ async function checkTwoTabGridMute(browser, base) {
     await stale.goto(`${home}?game=grid-sum`);
     await stale.locator('.board [data-tile]').nth(24).waitFor();
     assert.equal(await stale.getByRole('switch', { name: 'Sound', exact: true }).isChecked(), false);
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkOverlappingGridSaves(browser, home) {
+  const player = { id: 'c'.repeat(32), name: 'Concurrent Tester', look: 0, existing: false };
+  const key = `trainyobrain.player.${player.id}.make-10.v1`;
+  const lock = 'trainyobrain.arcade-stats.v1';
+  const category = 'easy:leftovers:board';
+  const unrelated = { 'medium:leftovers:board': 2300, 'hard:perfect:total': 1200 };
+  const initial = {
+    preferences: { level: 'easy', mode: 'leftovers', timed: false, sound: true, soundChosen: true },
+    records: { boards: 7, groups: 9, best: unrelated },
+  };
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  try {
+    const holder = await context.newPage();
+    await holder.goto(home);
+    await holder.evaluate(({ player, key, initial }) => {
+      localStorage.setItem('trainyobrain.players.v1', JSON.stringify({ current: player.id, players: [player] }));
+      localStorage.setItem(key, JSON.stringify(initial));
+    }, { player, key, initial });
+
+    async function openGrid() {
+      const page = await context.newPage();
+      await page.goto(`${home}?game=grid-sum`);
+      await page.clock.install({ time: new Date('2026-12-22T12:00:00Z') });
+      await page.clock.pauseAt(new Date('2026-12-22T12:00:01Z'));
+      await page.evaluate((key) => {
+        const setItem = Storage.prototype.setItem;
+        window.gridWrites = [];
+        Storage.prototype.setItem = function (name, value) {
+          setItem.call(this, name, value);
+          if (name === key) window.gridWrites.push(JSON.parse(value));
+        };
+      }, key);
+      return page;
+    }
+    const slow = await openGrid();
+    const fast = await openGrid();
+    const settings = await openGrid();
+    const holdWrites = () => holder.evaluate((lock) => new Promise((acquired) => {
+      void navigator.locks.request(lock, () => new Promise((release) => {
+        window.releaseGridWrites = release;
+        acquired();
+      }));
+    }), lock);
+    await holdWrites();
+
+    async function solve(page, duration) {
+      await page.bringToFront();
+      const board = page.getByRole('group', { name: 'Number board' });
+      await board.locator('[data-tile]').first().waitFor();
+      const values = (await board.locator('[data-tile]').allTextContents()).map(Number);
+      const remaining = [...values];
+      let groups = 0;
+      for (let group; (group = findGroup(remaining, 10)); groups++) {
+        for (const index of group) {
+          await board.locator(`[data-tile="${index}"]`).click();
+          remaining[index] = null;
+        }
+      }
+      assert.ok(groups > 0);
+      await page.clock.runFor(duration);
+      await numberPicker(page, totalLabel).selectOption(String(values.reduce((a, b) => a + b, 0)));
+      await page.getByText(/Final answer:/).waitFor();
+      return groups;
+    }
+    const waitForWriters = (count) => holder.waitForFunction(async ({ lock, count }) => (
+      (await navigator.locks.query()).pending.filter(({ name }) => name === lock).length === count
+    ), { lock, count }, { polling: 50, timeout: 5000 });
+    const slowGroups = await solve(slow, 1000);
+    await waitForWriters(1);
+    await settings.bringToFront();
+    await settings.getByRole('switch', { name: 'Sound', exact: true }).click();
+    await waitForWriters(2);
+    const fastGroups = await solve(fast, 700);
+    await waitForWriters(3);
+    assert.deepEqual(await holder.evaluate((key) => JSON.parse(localStorage.getItem(key)), key), initial);
+
+    await fast.clock.runFor(900);
+    await holder.evaluate(() => window.releaseGridWrites());
+    await holder.evaluate((lock) => navigator.locks.request(lock, () => {}), lock);
+    await fast.getByRole('status').filter({ hasText: `Personal best for ${player.name}!` }).waitFor();
+    const observer = await context.newPage();
+    await observer.goto(home);
+    const read = () => observer.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+    const saved = await read();
+    const [slowWrites, soundWrites, fastWrites] = await Promise.all(
+      [slow, settings, fast].map((page) => page.evaluate(() => window.gridWrites)),
+    );
+    assert.deepEqual([slowWrites, soundWrites, fastWrites].map((writes) => writes.map((save) => save.records.boards)),
+      [[8], [8], [9]], JSON.stringify([slowWrites, soundWrites, fastWrites]));
+    assert.deepEqual(saved.preferences, { ...initial.preferences, sound: false });
+    assert.equal(saved.records.boards, 9, JSON.stringify(saved));
+    assert.equal(saved.records.groups, 9 + slowGroups + fastGroups);
+    const best = { ...unrelated, [category]: 700, 'easy:leftovers:total': 1 };
+    assert.deepEqual(saved.records.best, best);
+
+    await holdWrites();
+    await slow.bringToFront();
+    await slow.clock.runFor(900);
+    const timedOutGroups = await solve(slow, 600);
+    await waitForWriters(1);
+    await slow.clock.runFor(2000);
+    const warning = slow.getByText('This browser cannot save your progress.', { exact: true });
+    await warning.waitFor();
+    assert.deepEqual(await read(), saved, 'timing out must not write without the lock');
+
+    await holder.evaluate(() => window.releaseGridWrites());
+    const recoveredGroups = await solve(slow, 1100);
+    await warning.waitFor({ state: 'hidden' });
+    assert.deepEqual(await read(), {
+      preferences: saved.preferences,
+      records: {
+        boards: 11,
+        groups: saved.records.groups + timedOutGroups + recoveredGroups,
+        best: { ...best, [category]: 600 },
+      },
+    });
+
+    const leaving = await openGrid();
+    await holdWrites();
+    await leaving.getByRole('switch', { name: 'Sound', exact: true }).click();
+    await waitForWriters(1);
+    const barrier = await context.newPage();
+    await barrier.goto(home);
+    await barrier.evaluate((lock) => {
+      void navigator.locks.request(lock, () => new Promise((release) => {
+        window.releaseQuitBarrier = release;
+      }));
+    }, lock);
+    await waitForWriters(2);
+    const quit = leaving.getByRole('button', { name: 'Quit', exact: true });
+    await quit.click();
+    await leaving.getByRole('button', { name: 'Quit game', exact: true }).click();
+    const quitting = leaving.getByRole('button', { name: 'Quit', exact: true, disabled: true });
+    await quitting.waitFor();
+    const leavingGroups = await solve(leaving, 800);
+    await waitForWriters(3);
+    await holder.evaluate(() => window.releaseGridWrites());
+    await barrier.waitForFunction(() => typeof window.releaseQuitBarrier === 'function');
+    await leaving.waitForFunction(() => window.gridWrites.length === 1, null, { polling: 50 });
+    await leaving.clock.runFor(2000);
+    await leaving.getByText('This browser cannot save your progress.', { exact: true }).waitFor();
+    await quitting.waitFor({ state: 'hidden' });
+    assert.equal(leaving.url(), `${home}?game=grid-sum`, 'a late failed save must keep Practice open');
+    await barrier.evaluate(() => window.releaseQuitBarrier());
+    const retriedGroups = await solve(leaving, 1100);
+    await leaving.getByText('This browser cannot save your progress.', { exact: true }).waitFor({ state: 'hidden' });
+    await quit.click();
+    await leaving.getByRole('button', { name: 'Quit game', exact: true }).click();
+    await leaving.waitForURL(home);
+    assert.deepEqual(await leaving.evaluate((key) => JSON.parse(localStorage.getItem(key)), key), {
+      preferences: { ...saved.preferences, sound: true },
+      records: {
+        boards: 13,
+        groups: saved.records.groups + timedOutGroups + recoveredGroups + leavingGroups + retriedGroups,
+        best: { ...best, [category]: 600 },
+      },
+    });
   } finally {
     await context.close();
   }
@@ -4298,6 +4473,7 @@ async function checkPracticeSaveRetries(browser, home, screenshots) {
       await write(JSON.stringify(recovered));
       await advance();
       await solve(1300);
+      await stale.getByText('Saved progress could not be loaded.', { exact: true }).waitFor({ state: 'hidden' });
       const afterRepair = JSON.parse(await read());
       assert.equal(best(afterRepair)[category], 650, `${name}: save in-memory progress once the profile is readable`);
       assert.equal(best(afterRepair)[unrelated], 2300);
@@ -4317,6 +4493,10 @@ async function checkPracticeSaveRetries(browser, home, screenshots) {
       await advance();
       await fail(false);
       await solve(500);
+      if (grid) {
+        await stale.getByText(/Final answer:/).waitFor();
+        await stale.evaluate(() => navigator.locks.request('trainyobrain.arcade-stats.v1', () => {}));
+      }
       assert.equal(await read(), null, `${name}: retry does not resurrect the removed player`);
       const otherKey = key.replace(id, otherId);
       assert.equal(await fresh.evaluate((key) => localStorage.getItem(key), otherKey), null);
@@ -4370,6 +4550,7 @@ async function run() {
       newContext: (options) => actualBrowser.newContext({ storageState, ...options }),
     };
     if (process.argv.includes('--practice-retry-only')) {
+      await checkOverlappingGridSaves(browser, home);
       await checkPracticeSaveRetries(browser, home, screenshots);
       console.log('Practice save retry checks passed.');
       return;
@@ -4515,6 +4696,7 @@ async function run() {
       await checkGridColors(browser, base, screenshots);
       await checkGridControls(browser, base, screenshots);
       await checkGridSound(browser, base, screenshots);
+      await checkOverlappingGridSaves(browser, home);
       await checkPracticeSaveRetries(browser, home, screenshots);
       await checkQuit(browser, base, screenshots);
     }

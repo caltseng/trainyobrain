@@ -154,6 +154,9 @@ module.exports = async function checkSettings(browser, home, screenshots) {
       await page.goto(new URL('?game=quicksum', home).href);
       assert(await quickSound.isChecked());
       await quickSound.click();
+      await page.waitForFunction(() => (
+        JSON.parse(localStorage.getItem('trainyobrain.make-10.v1'))?.preferences.sound === false
+      ));
       await page.goto(url);
       assert.equal(await sound.isChecked(), false);
     } finally {

@@ -15,8 +15,12 @@ export function createPracticeProgress<T>(
 ) {
   // Keep only this game's unsaved progress, never a copy of another tab's records.
   let pending = empty;
-  return (displayed: T, update: (records: T) => T) => {
+  return (displayed: T, update: (records: T) => T, canSave = true) => {
     const next = update(pending);
+    if (!canSave) {
+      pending = next;
+      return { previous: displayed, records: update(displayed), warning: cannotSave };
+    }
     let previous = displayed;
     let records = displayed;
     const result = save((latest) => {
