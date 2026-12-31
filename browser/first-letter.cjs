@@ -94,7 +94,18 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       await activate(hint);
       assert.equal(await word.textContent(), 'trumpet');
       await pick('Tr');
-      await page.getByRole('heading', { name: /^Arcade complete!/ }).waitFor();
+      const sound = page.getByRole('switch', { name: 'Sound' });
+      if (width === 1440) {
+        await feedback.getByText('Correct!').waitFor();
+        await page.keyboard.press('Shift+Tab');
+        assert(await hint.evaluate((el) => el.matches(':focus')));
+        await page.keyboard.press('Shift+Tab');
+        assert(await sound.evaluate((el) => el.matches(':focus')));
+      }
+      const summary = page.getByRole('heading', { name: /^Arcade complete!/ });
+      await summary.waitFor();
+      if (width === 1440) assert(await sound.evaluate((el) => el.matches(':focus')),
+        'Arcade completion should retain keyboard focus on the visible Sound switch');
       await activate(page.getByRole('link', { name: 'Show stats', exact: true }));
       await activate(page.getByRole('button', { name: 'Look at your answers', exact: true }));
       const question = page.locator('.stats-round-times details').nth(1);
@@ -139,7 +150,12 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
           await heldImage;
           await route.continue();
         });
-        await page.route('**/first-letter/acorn.svg', (route) => route.abort());
+        let releaseNext;
+        const nextImage = new Promise((resolve) => { releaseNext = resolve; });
+        await page.route('**/first-letter/acorn.svg', async (route) => {
+          await nextImage;
+          await route.abort();
+        });
         await page.goto(direct, { waitUntil: 'domcontentloaded' });
         try {
           await letters.first().waitFor();
@@ -149,7 +165,20 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
         }
         await checkRound('apple');
         await activate(group.getByRole('button', { name: 'A', exact: true }));
+        await feedback.getByText('Correct!').waitFor();
+        await page.keyboard.press('Shift+Tab');
+        assert(await hint.evaluate((el) => el.matches(':focus')));
+        try {
+          await picture.and(page.locator('img[src$="/acorn.svg"]')).waitFor();
+          assert.equal(await hint.getAttribute('aria-disabled'), 'true');
+          assert(await hint.evaluate((el) => el.matches(':focus')), 'loading the next picture dropped focus from Show word');
+          await page.keyboard.press('Enter');
+          assert.equal(await word.textContent(), '', 'Show word activated before the picture finished loading');
+        } finally {
+          releaseNext();
+        }
         await page.getByRole('status').filter({ hasText: 'Picture unavailable. The word is acorn.' }).waitFor();
+        assert(await hint.evaluate((el) => el.matches(':focus')), 'image failure dropped focus from Show word');
         await activate(group.getByRole('button', { name: 'A', exact: true }));
         await feedback.getByText('Correct!').waitFor();
       } else {

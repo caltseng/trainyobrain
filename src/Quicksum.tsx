@@ -9,6 +9,7 @@ import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from '
 import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.tsx';
 import { useGameSettings } from './use-game-settings.ts';
 import { mergeEditedSettings } from './player-settings.ts';
+import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 
 type QuicksumSettingsValue = typeof defaultQuicksumSettings;
 
@@ -25,9 +26,10 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
   const [wrongAnswer, retry, clearRetry] = useWrongAnswer<number>(arcade?.onWrongAnswer);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const started = useRef(0);
+  const choices = useRef<HTMLDivElement>(null);
   const firstChoice = useRef<HTMLButtonElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
-  const focusNext = useRef(Boolean(arcade || initialSettings));
+  const focusNext = useRef<'start' | 'advance' | null>(arcade || initialSettings ? 'start' : null);
   const pressedProblem = useRef<typeof problem | null>(null);
   const solved = elapsed !== null;
   const validMaximum = validQuicksumMaximum(draft.maximum);
@@ -35,17 +37,18 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
   useLayoutEffect(() => {
     pressedProblem.current = null;
     started.current = gameNow();
-    if (focusNext.current) firstChoice.current?.focus();
-    focusNext.current = false;
+    if (focusNext.current === 'advance') focusVisibleGameControl(choices.current, feedback.current);
+    else if (focusNext.current === 'start') focusGameControl(firstChoice.current);
+    focusNext.current = null;
   }, [problem, gameNow]);
 
   useLayoutEffect(() => {
-    if (solved) feedback.current?.focus();
+    if (solved) feedback.current?.focus({ preventScroll: true });
   }, [solved]);
 
-  function start(nextSettings: typeof settings) {
+  function start(nextSettings: typeof settings, focus: 'start' | 'advance' = 'start') {
     cancel();
-    focusNext.current = true;
+    focusNext.current = focus;
     setProblem(generateQuicksum(nextSettings));
     clearRetry();
     setElapsed(null);
@@ -53,7 +56,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
 
   useEffect(() => {
     if (paused || !solved || arcade?.finished) return;
-    const timer = window.setTimeout(() => start(settings), advanceDelay);
+    const timer = window.setTimeout(() => start(settings, 'advance'), advanceDelay);
     return () => window.clearTimeout(timer);
   }, [paused, solved, settings, arcade?.finished]);
 
@@ -73,7 +76,7 @@ export function Quicksum({ arcade, initialSettings }: { arcade?: ArcadePlay<Quic
           <strong>{problem.numbers.join(' + ')}</strong>
           {solved && <CorrectCelebration board="quicksum" />}
         </div>
-        <div className="frame-choices quicksum-choices" role="group" aria-label="Answer choices">
+        <div className="frame-choices quicksum-choices" role="group" aria-label="Answer choices" ref={choices}>
           {problem.choices.map((choice, index) => (
             <button
               key={index}

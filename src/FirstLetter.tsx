@@ -6,6 +6,7 @@ import { useGameClock, useGamePaused, usePracticeComplete } from './GameRules.ts
 import { GameSoundToggle, useGameSound } from './GameSound.tsx';
 import { drawFirstLetter } from './first-letter.ts';
 import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from './timing.ts';
+import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 
 type Play = Omit<ArcadePlay<never>, 'settings'>;
 const promptText = 'Pick the first letter or combo';
@@ -22,9 +23,10 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
   const [imageStatus, setImageStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const used = useRef(new Set<string>());
   const started = useRef(0);
+  const choices = useRef<HTMLDivElement>(null);
   const firstChoice = useRef<HTMLButtonElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
-  const focusNext = useRef(focusOnStart || Boolean(arcade));
+  const focusNext = useRef<'start' | 'advance' | null>(focusOnStart || arcade ? 'start' : null);
   const pressedPrompt = useRef<typeof prompt | null>(null);
   const solved = elapsed !== null;
   const ready = imageStatus !== 'loading';
@@ -36,13 +38,14 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
   }, [ready, gameNow]);
 
   useLayoutEffect(() => {
-    if (!ready || paused || !focusNext.current) return;
-    firstChoice.current?.focus();
-    focusNext.current = false;
+    if (!ready || paused) return;
+    if (focusNext.current === 'advance') focusVisibleGameControl(choices.current, feedback.current);
+    else if (focusNext.current === 'start') focusGameControl(firstChoice.current);
+    focusNext.current = null;
   }, [ready, paused]);
 
   useLayoutEffect(() => {
-    if (solved) feedback.current?.focus();
+    if (solved) feedback.current?.focus({ preventScroll: true });
   }, [solved]);
 
   useEffect(() => {
@@ -50,7 +53,7 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
     const timer = window.setTimeout(() => {
       cancel();
       if (arcade) used.current.add(prompt.word);
-      focusNext.current = true;
+      focusNext.current = 'advance';
       setPrompt(drawFirstLetter(arcade ? used.current : new Set([prompt.word])));
       setElapsed(null);
       setRevealed(false);
@@ -75,11 +78,13 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
         {solved && <CorrectCelebration board="firstletter" />}
       </div>
       <div className="first-letter-name">
-        <button type="button" disabled={imageStatus !== 'loaded'} onClick={() => setRevealed(true)}
+        <button type="button" aria-disabled={imageStatus !== 'loaded'} onClick={() => {
+          if (imageStatus === 'loaded') setRevealed(true);
+        }}
           aria-controls="first-letter-word">Show word</button>
         <span id="first-letter-word" role="status">{revealed ? prompt.word : ''}</span>
       </div>
-      <div className="frame-choices first-letter-choices" role="group" aria-label="Letter choices">
+      <div className="frame-choices first-letter-choices" role="group" aria-label="Letter choices" ref={choices}>
         {prompt.choices.map((choice, index) => (
           <button key={index} type="button" ref={index === 0 ? firstChoice : undefined}
             disabled={!ready || solved} data-correct={solved && choice === prompt.answer}
