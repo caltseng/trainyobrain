@@ -2971,7 +2971,7 @@ async function checkHosting(browser, home, expectWelcome = false) {
 async function checkGameGuides(browser, home) {
   const canonical = 'https://trainyobrain.com/';
   const games = [
-    ['First Letter', 'first-letter', 'firstletter', /sun starts with S/],
+    ['First Letter', 'first-letter', 'firstletter', /S for sun, Tr for trumpet, Sh for ship, or Th for thumb/],
     ['Ten Frame', 'ten-frame', 'frame', /six spaces have dots/],
     ['Array Multiply', 'array-multiply', 'multiply', /three rows with four dots/],
   ];
