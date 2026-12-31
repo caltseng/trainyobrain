@@ -61,6 +61,7 @@ Each tab keeps its own player, including after a reload or a link such as **Stat
 **Stats** opens **My progress** (`?view=stats`) at **All games**, or at the game and run requested by a finish-screen link. Use the **Game** dropdown or a Game mix slice to filter across **Overview**, **Progress**, and **History**. **Clear game filter** returns to **All games**. Both Stats pages show the number of questions solved, saved runs, and first-try accuracy for the selected scope. The first-try chart shows up to seven saved runs at the selected run's exact settings; bars represent accuracy, not speed. Best saved scores rank by the fraction correct, then by the number of questions on a tie. Unknown first-try results stay unknown and do not count toward accuracy or best scores. Runs over 12 questions use a compact score track.
 
 Each player's Arcade history keeps the **10 latest unstarred runs plus all starred runs** across games. Removing a star asks for confirmation if it would delete the run. If older saved history exceeds the limit, open **Review older runs before updating** to view or star runs before **Update saved history** permanently removes the rest outside the limit. **Reset stats** in Parent clears the selected player's Arcade history, including stars and older saved runs, without changing Practice records or settings.
+Runs cleared by an older build's reset do not return from its leftover star list when you upgrade.
 
 If the browser cannot read older history, Arcade warns when it cannot save a new run without losing an existing one.
 

@@ -212,14 +212,15 @@ function readRunList(storage: ReadStorage, key: string): ArcadeRun[] {
   throw new Error(`Invalid arcade run list: ${key}`);
 }
 
-// An archived run only counts while its settings' saved count still covers it, so a reset made by an
-// older build, which cannot clear the archive, hides pre-reset runs instead of mixing them back in.
-function visibleArchive(archive: readonly ArcadeRun[], history: ArcadeHistory) {
+// Overflow only counts while the saved category count still covers it. Older builds can reset
+// history without clearing either side list, so stars and archive runs share the same allowance.
+function visibleOverflow(overflow: readonly ArcadeRun[], history: ArcadeHistory) {
   const ids = new Set(history.recent.map(({ id }) => id));
   const room = new Map<string, number>();
   for (const [category, { count }] of Object.entries(history.categories)) room.set(category, count);
   for (const { category } of history.recent) room.set(category, (room.get(category) ?? 0) - 1);
-  return archive.filter(({ id }) => !ids.has(id)).sort((a, b) => b.date - a.date).filter(({ category }) => {
+  return overflow.filter(({ id, category }) => {
+    if (ids.has(id)) return false;
     const left = room.get(category) ?? 0;
     room.set(category, left - 1);
     return left > 0;
@@ -342,10 +343,17 @@ function readStats(target: ReadStorage) {
     categories: Object.assign({}, ...histories.map(({ categories }) => categories)),
     recent: uniqueRuns(histories.flatMap(({ recent }) => recent)),
   };
-  const stars = starKeys.flatMap((key) => read(() => readRunList(target, key)) ?? []);
+  const savedStars = starKeys.flatMap((key) => read(() => readRunList(target, key)) ?? []);
   const archives = archiveKeys.map((key) => read(() => readRunList(target, key)));
-  const archived = visibleArchive(archives.flatMap((archive) => archive ?? []), history);
-  return { history, stars, archives, byKey, incomplete, runs: uniqueRuns([...stars, ...history.recent, ...archived]) };
+  const overflow = visibleOverflow(uniqueRuns([...savedStars, ...archives.flatMap((archive) => archive ?? [])]), history);
+  const supported = new Set([...history.recent, ...overflow].map(({ id }) => id));
+  const stars = savedStars.filter(({ id, category }) => {
+    if (supported.has(id)) return true;
+    // Unreadable history is not evidence of a reset. Keep its readable stars in the partial view.
+    const description = describeCategory(category);
+    return description !== undefined && !byKey.has(historyKey(description.game, category));
+  });
+  return { history, stars, archives, byKey, incomplete, runs: uniqueRuns([...stars, ...history.recent, ...overflow]) };
 }
 
 export function loadArcadeHistory(storage?: ReadStorage) {
