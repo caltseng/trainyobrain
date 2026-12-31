@@ -1358,6 +1358,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
   gap: 10px 8px;
 }
 .game-shelf-tiles:has(> label:nth-child(9)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* Below this width, five columns are narrower than one-word game names in wide fallback fonts. */
+@container (width < 330px) {
+  .game-shelf-tiles:has(> label:nth-child(9)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .game-shelf-heading { margin: 0 0 8px; font-size: 1rem; }
 .game-shelf label {
   position: relative;
