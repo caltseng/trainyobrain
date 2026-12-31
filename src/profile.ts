@@ -1,6 +1,7 @@
 import { levels, modes, type Level, type Mode } from './board.ts';
 import { isKey, isObject } from './guards.ts';
 import { arcadeStatsKey, playerStorage, verifiedPlayerStorage } from './players.ts';
+import { withFreshStorage } from './storage-fence.ts';
 import { cannotLoad, cannotSave } from './storage-warnings.ts';
 import { keepBest, type BestTimes } from './timing.ts';
 
@@ -13,7 +14,7 @@ function confirmPendingWrites(event: BeforeUnloadEvent) {
   event.returnValue = true;
 }
 
-export function trackGridProfileWrite(write: Promise<string>) {
+export function trackPlayerDataWrite(write: Promise<string>) {
   if (!pendingWrites.size) window.addEventListener('beforeunload', confirmPendingWrites);
   pendingWrites.add(write);
   for (const writes of writeCollectors) writes.add(write);
@@ -24,23 +25,23 @@ export function trackGridProfileWrite(write: Promise<string>) {
   void write.then(settled, settled);
 }
 
-export function collectGridProfileWrites() {
+export function collectPlayerDataWrites() {
   const writes = new Set(pendingWrites);
   writeCollectors.add(writes);
   return { writes, stop: () => writeCollectors.delete(writes) };
 }
 
-export async function withGridProfileWrite<T>(write: () => T): Promise<T | undefined> {
+export async function withPlayerDataWrite<T>(write: () => T): Promise<T | undefined> {
   const locks = globalThis.navigator?.locks;
   if (!locks) return undefined;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 2000);
   try {
     // Claims and removals use this same lock; a writer must recheck ownership after waiting.
-    return await locks.request(arcadeStatsKey, { signal: controller.signal }, write);
+    return await locks.request(arcadeStatsKey, { signal: controller.signal }, () => withFreshStorage(write));
   } catch (error) {
     if (!controller.signal.aborted || error !== controller.signal.reason) {
-      console.warn('Could not save the GridSum profile.', error);
+      console.warn('Could not save player data.', error);
     }
     return undefined;
   } finally {
@@ -156,7 +157,7 @@ export function saveBoardProfile(
 
 export async function saveSoundPreference(sound: boolean, storage?: Pick<Storage, 'getItem' | 'setItem'>) {
   const boundStorage = storage ?? verifiedPlayerStorage();
-  const result = await withGridProfileWrite(() => {
+  const result = await withPlayerDataWrite(() => {
     const saved = readProfile(boundStorage);
     if (saved.warning) return `${saved.warning} The sound setting was not saved.`;
     return saveProfile({ ...saved.preferences, sound, soundChosen: true }, saved.records, boundStorage)

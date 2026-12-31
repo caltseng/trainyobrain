@@ -17,8 +17,7 @@ import {
   recordAnswer,
   recordBoard,
   saveBoardProfile,
-  trackGridProfileWrite,
-  withGridProfileWrite,
+  trackPlayerDataWrite,
   timeCategory,
   type BoardSettings,
   type Records,
@@ -51,22 +50,11 @@ export function GridSum({ arcade, initialSettings }: {
   const [records, setRecords] = useState(profile.records);
   const [saveProgress] = useState(() => {
     const storage = practiceWriteStorage();
-    const save = createPracticeProgress(initialRecords, (latest, pending) => ({
+    return createPracticeProgress(initialRecords, profile.records, (latest, pending) => ({
       boards: latest.boards + pending.boards,
       groups: latest.groups + pending.groups,
       best: mergeBestTimes(latest.best, pending.best),
     }), (update) => saveBoardProfile({}, update, storage));
-    let displayed = profile.records;
-    let queue = Promise.resolve();
-    return (update: (latest: Records) => Records) => {
-      const result = queue.then(async () => {
-        const saved = await withGridProfileWrite(() => save(displayed, update)) ?? save(displayed, update, false);
-        displayed = saved.records;
-        return saved;
-      });
-      queue = result.then(() => {});
-      return result;
-    };
   });
   const [game, setGame] = useState(() => newBoard(prefs));
   const [boardVersion, setBoardVersion] = useState(0);
@@ -234,7 +222,7 @@ export function GridSum({ arcade, initialSettings }: {
     } else {
       const finishedRound = round.current;
       setLateBest('');
-      trackGridProfileWrite(saveProgress((latest) => recordBoard(recordTime(latest), prefs, next.groups.length, duration)).then((result) => {
+      trackPlayerDataWrite(saveProgress((latest) => recordBoard(recordTime(latest), prefs, next.groups.length, duration)).then((result) => {
         setRecords(result.records);
         setStorageWarning(result.warning);
         const personalBest = beatsBest(result.previous.best, timeCategory(prefs, 'board'), duration);
