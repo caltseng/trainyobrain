@@ -1364,6 +1364,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
+  justify-items: center;
   gap: 6px;
   min-height: 44px;
   cursor: pointer;
@@ -1371,8 +1372,9 @@ svg.arcade-runner { width: 28px; height: 28px; }
   font-size: clamp(.75rem, 3.3cqi, .9rem);
   font-weight: 750;
   line-height: 1.15;
-  overflow-wrap: anywhere;
 }
+/* Names wrap only between words; a word slightly wider than its tile stays centered over the gap. */
+.game-shelf label > .shelf-art { justify-self: stretch; }
 .game-shelf small { color: var(--tyb-muted); font-size: .6875rem; }
 .shelf-art {
   position: relative;

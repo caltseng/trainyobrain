@@ -15,6 +15,26 @@ async function guestState(page) {
   }));
 }
 
+async function assertShelfNamesWrapBetweenWords(page, context) {
+  const problems = await page.locator('.game-shelf-tiles > label').evaluateAll((tiles) => tiles.flatMap((tile) => {
+    const name = [...tile.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+    const gap = parseFloat(getComputedStyle(tile.parentElement).columnGap);
+    const box = tile.getBoundingClientRect();
+    const range = document.createRange();
+    const found = [];
+    for (const match of name.textContent.matchAll(/\S+/g)) {
+      range.setStart(name, match.index);
+      range.setEnd(name, match.index + match[0].length);
+      const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+      const word = range.getBoundingClientRect();
+      if (lines.size !== 1) found.push(`${match[0]} splits across lines`);
+      if (word.left < box.left - gap / 2 || word.right > box.right + gap / 2) found.push(`${match[0]} reaches the next tile`);
+    }
+    return found;
+  }));
+  assert.deepEqual(problems, [], `game names wrap only between words at ${context}`);
+}
+
 module.exports = async function checkFirstVisit(browser, home, screenshots) {
   const welcome = (page) => page.locator('#first-visit-heading')
     .and(page.getByRole('heading', { name: 'Better, Faster, Smarter', exact: true }));
@@ -74,7 +94,16 @@ module.exports = async function checkFirstVisit(browser, home, screenshots) {
         document.documentElement.scrollWidth <= document.documentElement.clientWidth
       ), `lobby tagline fits on one line without horizontal overflow at ${width}px`);
       await page.mouse.click(1, 1);
+      await assertShelfNamesWrapBetweenWords(page, `${width}px`);
       await page.screenshot({ path: path.join(screenshots, `standard-lobby-${width}.png`) });
+      if (width === 320) {
+        await page.getByRole('button', { name: 'Menu', exact: true }).click();
+        await page.getByRole('link', { name: 'Stats', exact: true }).click();
+        await page.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
+        await page.goBack();
+        await page.locator('#training-lobby').waitFor();
+        await assertShelfNamesWrapBetweenWords(page, `${width}px after Stats`);
+      }
     } finally {
       await page.close();
     }
