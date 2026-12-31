@@ -11,7 +11,7 @@
 ## Game rules
 
 - Follow the [shared game convention](docs/games.md#shared-game-convention) and the [design system](docs/games.md#design-system): celebrate a correct answer briefly, advance automatically, keep the play area steady, honor reduced motion, keep 44px touch targets and use no web fonts, raster art or runtime dependencies.
-- Keep every URL in the build relative. The same build must work at the standalone site root and at `/trainyobrain/` on Main Branch and GitHub Pages.
+- Keep internal navigation and asset references used by the site relative to the page or asset that uses them, so the same build works at the standalone site root and at `/trainyobrain/` on Main Branch and GitHub Pages. Preserve intentional absolute public URLs in canonical links, Open Graph and Twitter sharing metadata, and crawler metadata (sitemap entries and the `Sitemap` directive in `robots.txt`).
 - Saved records and settings live in players' browsers. Never rename storage keys or change the saved record format without migrating existing data, and keep rollbacks to earlier builds safe.
 - No filler on the surface: keep instructions and explanations out of the play area unless the game needs them.
 

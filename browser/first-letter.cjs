@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { customize } = require('./customize.cjs');
 const path = require('node:path');
+const { firstLetterWords } = require('../src/first-letter-words.ts');
 
 module.exports = async function checkFirstLetter(browser, base, screenshots) {
   const home = new URL('/trainyobrain/', base).href;
@@ -37,6 +38,13 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       const feedback = page.locator('.first-letter .frame-feedback');
       const word = page.locator('#first-letter-word');
       const hint = page.getByRole('button', { name: 'Show word' });
+      const pick = (answer) => activate(group.getByRole('button', { name: answer, exact: true }));
+      const drawNext = async (next, current) => {
+        const words = firstLetterWords.filter(([word]) => word !== current);
+        const index = words.findIndex(([word]) => word === next);
+        assert(index >= 0);
+        await page.evaluate((draw) => { Math.random = () => draw; }, (index + 0.5) / words.length);
+      };
       const checkRound = async (filename) => {
         await picture.waitFor();
         await page.waitForFunction((name) => {
@@ -46,7 +54,10 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
         assert.equal(await word.textContent(), '');
         const choices = await letters.allTextContents();
         assert.equal(choices.length, 3);
-        assert.equal(new Set(choices).size, 3);
+        assert.equal(new Set(choices.map((choice) => choice[0])).size, 3);
+        for (const button of await letters.all()) {
+          assert(await button.evaluate((el) => el.scrollWidth <= el.clientWidth), 'tile text fits');
+        }
         for (const button of [...await letters.all(), hint]) {
           const box = await button.boundingBox();
           assert(box && box.width >= 44 && box.height >= 44);
@@ -55,19 +66,34 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       };
       await checkRound('apple');
       assert.equal(await letters.first().evaluate((el) => el === document.activeElement), true);
-      await page.screenshot({ path: path.join(screenshots, `first-letter-play-${width}.png`), fullPage: true });
+      await page.getByRole('heading', { name: 'Pick the first letter or combo', exact: true }).waitFor();
       if (touch) await activate(letters.first());
-      else await page.keyboard.press('Enter');
+      else {
+        await page.keyboard.press('Tab');
+        assert.equal(await letters.nth(1).evaluate((el) => el === document.activeElement), true);
+        await page.keyboard.press('Shift+Tab');
+        assert.equal(await letters.first().evaluate((el) => el.matches(':focus-visible')), true);
+        await page.keyboard.press('Enter');
+      }
       await feedback.getByText('Try again!', { exact: true }).waitFor();
       assert.equal(await letters.first().getAttribute('data-retry'), 'true');
       assert.equal(await group.locator('button:disabled').count(), 0);
       await activate(hint);
       assert.equal(await word.textContent(), 'apple');
-      await activate(group.getByRole('button', { name: 'A', exact: true }));
+      await drawNext('trumpet', 'apple');
+      await pick('A');
       await feedback.getByText('Correct!').waitFor();
       assert.equal(await group.locator('button[data-correct=true]').textContent(), 'A');
-      await checkRound('acorn');
-      await activate(group.getByRole('button', { name: 'A', exact: true }));
+      await checkRound('trumpet');
+      await page.screenshot({ path: path.join(screenshots, `first-letter-play-${width}.png`), fullPage: true });
+      const wrongCombo = letters.filter({ hasNotText: /^Tr$/ }).first();
+      const submitted = await wrongCombo.textContent();
+      await activate(wrongCombo);
+      await feedback.getByText('Try again!', { exact: true }).waitFor();
+      assert.equal(await wrongCombo.getAttribute('data-retry'), 'true');
+      await activate(hint);
+      assert.equal(await word.textContent(), 'trumpet');
+      await pick('Tr');
       const sound = page.getByRole('switch', { name: 'Sound' });
       if (width === 1440) {
         await feedback.getByText('Correct!').waitFor();
@@ -81,6 +107,12 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       if (width === 1440) assert(await sound.evaluate((el) => el.matches(':focus')),
         'Arcade completion should retain keyboard focus on the visible Sound switch');
       await activate(page.getByRole('link', { name: 'Show stats', exact: true }));
+      await activate(page.getByRole('button', { name: 'Look at your answers', exact: true }));
+      const question = page.locator('.stats-round-times details').nth(1);
+      await activate(question.locator('summary'));
+      assert.deepEqual(await question.locator('dd').allTextContents(),
+        ['Pick the first letter or combo: trumpet', submitted, 'Tr']);
+      await activate(page.getByRole('button', { name: 'Back to Stats', exact: true }));
       await activate(page.getByRole('button', { name: 'Parent', exact: true }));
       await activate(page.getByRole('button', { name: 'Progress', exact: true }));
       await activate(page.getByRole('button', { name: 'Timing', exact: true }));
@@ -93,8 +125,14 @@ module.exports = async function checkFirstLetter(browser, base, screenshots) {
       await customize(page, (dialog) => activate(dialog.getByRole('radio', { name: 'Practice' }).locator('..')));
       await activate(play);
       await checkRound('apple');
-      await activate(group.getByRole('button', { name: 'A', exact: true }));
-      await checkRound('acorn');
+      await drawNext('ship', 'apple');
+      await pick('A');
+      await checkRound('ship');
+      await drawNext('thumb', 'ship');
+      await pick('Sh');
+      await checkRound('thumb');
+      await pick('Th');
+      await feedback.getByText('Correct!').waitFor();
       await activate(page.getByRole('button', { name: /^Quit/ }));
       await activate(page.getByRole('button', { name: 'Quit game', exact: true }));
       await page.locator('.training-home').waitFor();

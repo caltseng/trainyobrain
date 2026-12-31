@@ -9,6 +9,7 @@ import { advanceDelay, preventRepeatActivation, secondsLabel, timeSince } from '
 import { focusGameControl, focusVisibleGameControl } from './focus.ts';
 
 type Play = Omit<ArcadePlay<never>, 'settings'>;
+const promptText = 'Pick the first letter or combo';
 
 export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; focusOnStart?: boolean }) {
   const { play, cancel } = useGameSound();
@@ -65,7 +66,7 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
     <section className="play-area first-letter" data-game="firstletter"
       aria-labelledby="first-letter-prompt" onKeyDown={preventRepeatActivation}>
       <div className="game-prompt">
-        <h2 id="first-letter-prompt">Pick the first letter</h2>
+        <h2 id="first-letter-prompt">{promptText}</h2>
         <GameSoundToggle />
       </div>
       <div className="first-letter-picture correct-host">
@@ -91,7 +92,7 @@ export function FirstLetter({ arcade, focusOnStart = false }: { arcade?: Play; f
             onPointerDown={() => { pressedPrompt.current = prompt; }}
             onClick={(event) => {
               if (!ready || solved || paused || (event.detail !== 0 && pressedPrompt.current !== prompt)) return;
-              arcade?.onAnswer(`Pick the first letter: ${prompt.word}`, choice, prompt.answer);
+              arcade?.onAnswer(`${promptText}: ${prompt.word}`, choice, prompt.answer);
               if (choice !== prompt.answer) {
                 retry(choice);
                 play('retry');

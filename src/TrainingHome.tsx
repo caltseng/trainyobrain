@@ -33,7 +33,7 @@ import { cannotSave } from './storage-warnings.ts';
 import { advanceDelay, secondsLabel } from './timing.ts';
 import { isInGameViewport } from './focus.ts';
 import { PlayerBadge, PlayerBar, PlayerTag } from './PlayerProfiles.tsx';
-import { currentPlayer, newId, playerStorage } from './players.ts';
+import { currentPlayer, guestStatsId, newId, playerStorage } from './players.ts';
 
 const games = {
   grid: { tiles: ['7', '2', '5', '3', '8', '1', '9', '4', '6'], hint: 'Find 10s to lock in' },
@@ -42,7 +42,7 @@ const games = {
   quicksum: { tiles: ['1', '+', '4', '?'], hint: 'Add fast, pick the total' },
   wordmix: { tiles: ['X', 'M', 'I'], hint: 'Use the clue to make a word' },
   missing: { tiles: ['3', '?', '5'], hint: 'Find the missing number' },
-  firstletter: { tiles: ['A', 'B', 'C'], hint: 'Match a picture to its first letter' },
+  firstletter: { tiles: ['A', 'B', 'C'], hint: 'Match a picture to its first letter or combo' },
   picturepick: { tiles: [], hint: 'Match a picture to the right word' },
   multiply: { tiles: ['', '', '', '', '', ''], hint: 'Match the dots to a multiplication' },
   fraction: { tiles: ['+', ''], hint: 'Add or subtract fractions' },
@@ -178,7 +178,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
   const [saveWarning, setSaveWarning] = useState('');
   const [playerMessage, setPlayerMessage] = useState('');
   const [completed, setCompleted] = useState<number | null>(null);
-  const [result, setResult] = useState<{ id: string; average: number; best: boolean; warning: string } | null>(null);
+  const [result, setResult] = useState<{ id: string; playerId: string; average: number; best: boolean; warning: string } | null>(null);
   const run = useRef<{
     category: string;
     times: number[];
@@ -312,7 +312,8 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
       ]).then(([saved, warning]) => {
         document.removeEventListener('click', deferLink);
         window.removeEventListener('beforeunload', warnBeforeLeaving);
-        setResult({ id, average, best: saved.best, warning: [saved.warning, warning].filter(Boolean).join(' ') });
+        setResult({ id, playerId: current.player?.id ?? guestStatsId, average, best: saved.best,
+          warning: [saved.warning, warning].filter(Boolean).join(' ') });
         if (destination && !saved.warning) window.location.assign(destination);
       });
     }
@@ -456,7 +457,7 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
             setResult(null);
           }}>Play again</button>
           <button type="button" onClick={() => backToLobby()}>Pick another game</button>
-          <a className="stats-link" href={`?view=stats&game=${gameCatalog[game].slug}&run=${result.id}`}>Show stats</a>
+          <a className="stats-link" href={`?view=stats&game=${gameCatalog[game].slug}&run=${result.id}&player=${result.playerId}`}>Show stats</a>
           <GameSoundToggle />
         </div>
         <div className="switch-player">

@@ -130,6 +130,9 @@ async function checkStatsProgress(browser, base, screenshots) {
       assert.equal(await chart.locator('.progress-select').first().getAttribute('aria-pressed'), 'true');
       await audience('Kid').click();
       await chart.locator('.progress-select').last().click();
+      const reviewCard = page.getByRole('region', { name: "Let's look at this game", exact: true });
+      assert.equal(await reviewCard.getByRole('button', { name: 'See all 10 answers, Quicksum run #7', exact: true }).innerText(),
+        'See all 10 answers');
       const opener = page.getByRole('button', { name: 'Look at your answers', exact: true });
       await opener.click();
       await page.getByRole('heading', { name: 'Your answers', exact: true }).waitFor();
@@ -210,6 +213,8 @@ async function checkStatsProgress(browser, base, screenshots) {
       assert.equal(new URL(page.url()).searchParams.has('run'), false);
       assert.equal(await settings.inputValue(), 'frame:5:count', 'Forward selects the latest run after Clear removes the linked run');
       await page.goto(`${home}?view=stats&game=all&run=${'a'.repeat(32)}`);
+      assert.equal(await reviewCard.getByRole('button', { name: 'See this game, Quicksum run #3', exact: true }).innerText(),
+        'See this game');
       const dailyBefore = await page.evaluate(() => JSON.stringify(localStorage));
       const day = page.getByRole('region', { name: 'Games on December 24, 2026', exact: true });
       const date = page.locator('.progress-caption .stats-date');
@@ -236,7 +241,8 @@ async function checkStatsProgress(browser, base, screenshots) {
         url.searchParams.delete('game');
         history.replaceState(history.state, '', url);
       });
-      const review = day.getByRole('button', { name: 'Review Ten Frame game #1', exact: true });
+      const review = day.getByRole('button', { name: 'See answers, Ten Frame game #1', exact: true });
+      assert.equal(await review.innerText(), 'See answers');
       await review.click();
       await page.getByRole('heading', { name: 'Your answers', exact: true }).waitFor();
       if (width === 1440) {
@@ -253,7 +259,7 @@ async function checkStatsProgress(browser, base, screenshots) {
       }
       await page.getByRole('button', { name: 'Back to Stats', exact: true }).click();
       await day.waitFor();
-      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Review Ten Frame game #1');
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'See answers, Ten Frame game #1');
       if (width === 1440) await page.evaluate(() => {
         const url = new URL(location.href);
         url.searchParams.set('game', 'all');
@@ -333,7 +339,9 @@ async function checkStatsProgress(browser, base, screenshots) {
       }
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'grown-up day fits the viewport');
       await page.screenshot({ path: path.join(screenshots, `stats-day-grownups-${width}.png`), fullPage: true });
-      await day.getByRole('button', { name: 'Review Ten Frame game #1', exact: true }).click();
+      const parentReview = day.getByRole('button', { name: 'More Stats, Ten Frame game #1', exact: true });
+      assert.equal(await parentReview.innerText(), 'More Stats');
+      await parentReview.click();
       await page.getByRole('heading', { name: 'More Stats: Run #1', exact: true }).waitFor();
       await page.locator('.stats-run-summary').getByText('Avg. time per question', { exact: true }).waitFor();
       await page.getByRole('button', { name: 'Back to Stats', exact: true }).click();
@@ -354,7 +362,7 @@ async function checkStatsProgress(browser, base, screenshots) {
       await archivedDay.waitFor();
       assert.deepEqual((await archivedDay.locator(':scope > .stats-times dd').allTextContents()).slice(0, 3), ['1', '2', '2/2'],
         'runs beyond the recent-history window stay on their day');
-      await archivedDay.getByRole('button', { name: 'Review Quicksum game #1', exact: true }).click();
+      await archivedDay.getByRole('button', { name: 'More Stats, Quicksum game #1', exact: true }).click();
       await page.getByRole('heading', { name: 'More Stats: Run #1', exact: true }).waitFor();
       await page.getByRole('button', { name: 'Back to Stats', exact: true }).click();
       await archivedDay.waitFor();
@@ -377,6 +385,10 @@ async function checkStatsProgress(browser, base, screenshots) {
         localStorage.removeItem('trainyobrain.picture-pick-arcade.v1');
       }, { statsKey, sampleHistory });
       await page.reload();
+      await page.getByRole('heading', { name: 'This run is unavailable', exact: true }).waitFor();
+      const legacyProgress = new URL(page.url());
+      legacyProgress.searchParams.delete('run');
+      await page.goto(legacyProgress.href);
       await page.getByText('First-try scores were not saved for this game.', { exact: true }).waitFor();
       assert.equal(await score.count(), 0, 'legacy scores are unknown, not zero');
       assert.equal(await chart.locator('.progress-select').count(), 6, 'different settings are not mixed into progress');

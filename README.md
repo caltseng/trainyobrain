@@ -81,7 +81,7 @@ Unscramble letters to spell a word. Use **Hint** to reveal a clue. [Play WordMix
 
 ### First Letter
 
-Look at a picture and choose the letter its name starts with. [Play First Letter](https://trainyobrain.com/?game=first-letter).
+Look at a picture and choose the letter or letter combo its name starts with. [Play First Letter](https://trainyobrain.com/?game=first-letter).
 
 <details>
 <summary>First Letter demo</summary>
@@ -114,7 +114,7 @@ By default, the selected game's lobby artwork demonstrates a move once, without 
 
 After an Arcade run, **Play again** starts a fresh run with the same settings, and **Pick another game** returns to the lobby. Use **Switch player** to hand off the same game with the next player's settings or let them choose a different game.
 
-Beat your best average for the same game and settings to earn a personal-best crown. Use **Replay animation**, when available, to watch the celebration again without starting another run. Open [**Stats**](https://trainyobrain.com/?view=stats) from the lobby menu for **My progress**. See questions solved, games explored, first-try accuracy and your recorded-day streak for all games or one game. **Show stats** from the finish screen selects the run you just played. Use the **Change player** arrows to see another saved profile or Guest, when available, without switching the lobby player. If only one player is available, add another from the lobby.
+Beat your best average for the same game and settings to earn a personal-best crown. Use **Replay animation**, when available, to watch the celebration again without starting another run. Open [**Stats**](https://trainyobrain.com/?view=stats) from the lobby menu for **My progress**. See questions solved, games explored, first-try accuracy and your recorded-day streak for all games or one game. **Show stats** from the finish screen opens the exact run for the player or Guest who finished it. If that run is unavailable, Stats says so instead of showing another run. Use the **Change player** arrows to see another saved profile or Guest, when available, without switching the lobby player. If only one player is available, add another from the lobby.
 
 Stats opens in **Kid** view. Use the **Kid / Parent** switch and the **Overview**, **Progress**, and **History** sections in either view. In Overview, select a game in the pie or legend to filter the stats; the legend shows run counts and percentages. **Clear game filter** returns to all games.
 
@@ -125,6 +125,8 @@ Progress compares first-try accuracy at the selected game's exact settings. Best
 History keeps each player's **10 latest unstarred runs plus all starred runs** across games. Search History and use the star on a run to keep it. If removing a star would delete a run, the confirmation identifies which run would be deleted. If older saved history exceeds the limit, open **Review older runs before updating** to view or star runs before **Update saved history** permanently removes the listed runs. If another tab changes the removal list, Stats refreshes it without deleting any runs. Reopen the review to see the refreshed list after a stale update or a star change. **Reset stats** in Parent clears that player's Arcade history, including stars and older saved runs, without changing Practice records or settings. Reset, saved history updates and star changes are unavailable when the browser cannot verify who owns the records. If the saved player list changes while Stats is open, reload Stats before changing records. If the saved player list is damaged, you can still switch to a readable profile for this tab, but profile changes won't overwrite the saved list. All records stay in this browser.
 
 Click a saved date or choose **Games by day** to see retained runs for that player and game filter on a local calendar day. Date links (`?view=stats&day=YYYY-MM-DD`) work on reload and with browser Back and Forward. Use **Earlier day**, **Later day**, or **Pick a date** to switch days. Streaks count consecutive local days with a retained run, ending today or yesterday.
+
+Stats run buttons can be identified by their visible wording, such as **See answers** in Kid view or **More Stats** in Parent view. Their accessible names start with that wording and include the game and run number to distinguish repeated actions.
 
 ## Contribute
 

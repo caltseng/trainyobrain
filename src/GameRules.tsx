@@ -35,8 +35,8 @@ const rules: Record<GameId, readonly string[]> = {
   ],
   firstletter: [
     'Look at the picture and say its name.',
-    'Pick the letter the word starts with. Use Show word if you need a hint.',
-    'Example: For a picture of a cat, pick C.',
+    'Pick the letter or letter combo the word starts with. Use Show word if you need a hint.',
+    'Example: Pick C for cat, Tr for trumpet, Sh for ship, or Th for thumb.',
   ],
   picturepick: [
     'Pick the word that matches the picture.',

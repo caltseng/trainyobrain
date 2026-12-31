@@ -1,5 +1,7 @@
 # TrainYoBrain game rules and design
 
+See the [Practice save and runtime plan](practice-runtime-plan.md) for proposed changes and where to stop.
+
 ## Shared game convention
 
 **Every TrainYoBrain game must trigger a brief fun celebration for a correct completed answer or selection and automatically advance straight to the next problem, without a Next click.** The shared effect draws a lap of light around the play area, stamps a check as the lap closes, and lets Headband Brain peek over the board. It clears before the next problem. Guard inputs during the celebration and across problem boundaries, move keyboard focus to the next problem, and honor reduced-motion preferences without removing feedback or automatic advance. Stop solve timing on success; celebration time never counts toward the next problem. When a solve beats an earlier personal best in the same category, a short crowned Headband Brain overlay with `Personal best` and the time replaces the usual celebration; the board stays put, the art is hidden from screen readers (the status text announces the best), and play advances on the usual schedule. A first-ever time is not a personal best.
@@ -126,9 +128,9 @@ Click, tap, or use Tab and Enter to put the letter tiles into the slots from lef
 
 ## First Letter
 
-Open `?game=first-letter` for Practice, or choose Practice or Arcade from the lobby. Look at the picture and pick the first letter of its name from three choices. An incorrect answer leaves the picture in place so you can try again. A correct answer advances to a new picture.
+Open `?game=first-letter` for Practice, or choose Practice or Arcade from the lobby. Look at the picture and pick the letter or letter combo its name starts with: **C** for cat, **Tr** for trumpet, **Sh** for ship, or **Th** for thumb. An incorrect answer leaves the picture in place so you can try again. A correct answer advances to a new picture.
 
-**Show word** reveals the picture's name and announces it to screen readers without a network service. Picture names are hidden at the start of each round. Arcade uses a fresh draw without repeats and saves results in this browser. Pictures are bundled with the game; see the [illustration credits](../public/first-letter/credits.md).
+**Show word** reveals the picture's name and announces it to screen readers without a network service. Picture names are hidden at the start of each round. Arcade draws from 250 pictures without repeats and saves results in this browser. Pictures are bundled with the game; see the [illustration credits](../public/first-letter/credits.md).
 
 ## Picture Pick
 
