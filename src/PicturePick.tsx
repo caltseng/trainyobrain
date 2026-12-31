@@ -54,11 +54,15 @@ function PictureSet({ arcade, rounds, choiceCount, focusOnStart }: {
   const [replaying, setReplaying] = useState(false);
   const practiceComplete = usePracticeComplete();
   const heading = useRef<HTMLHeadingElement>(null);
+  const replay = useRef<HTMLButtonElement>(null);
   const focusSummary = useRef(false);
 
   useLayoutEffect(() => {
     if (index !== pictures.length) return;
-    if (focusSummary.current && isInGameViewport(heading.current)) heading.current.focus({ preventScroll: true });
+    if (focusSummary.current) {
+      if (isInGameViewport(heading.current)) heading.current.focus({ preventScroll: true });
+      else focusGameControl(replay.current);
+    }
     focusSummary.current = false;
   }, [index, pictures.length]);
 
@@ -75,7 +79,7 @@ function PictureSet({ arcade, rounds, choiceCount, focusOnStart }: {
       {complete ? <>
         <p>Correct on the first try: <strong>{firstTries} of {pictures.length}</strong></p>
         <div className="arcade-summary-actions">
-          <button type="button" className="primary" onClick={() => {
+          <button type="button" className="primary" ref={replay} onClick={() => {
             setPictures(picturePickSet(rounds, Math.random, choiceCount));
             setFirstTries(0);
             setReplaying(true);
