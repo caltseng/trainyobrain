@@ -1672,6 +1672,10 @@ svg.arcade-runner { width: 28px; height: 28px; }
 
 @media (max-width: 360px) {
   .game-hero { --preview-height: 148px; }
+  /* Taller artwork has to leave room for its result line in the shorter stage. */
+  .living-artwork .petal-board { width: min(100%, 112px); }
+  .living-artwork .first-letter-picture { width: min(70%, 78px); }
+  .living-artwork .first-letter-picture:has(+ .picture-pick-choices) { width: min(60%, 60px); }
   .lobby-options :is(.settings, .max-picker) > label { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   /* Wide system fonts can't fit the instruction beside the picker here, so the picker wraps below it.
      The prompt reserves its tallest common height so the board stays put. */

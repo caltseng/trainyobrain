@@ -327,7 +327,7 @@ async function checkGameRules(browser, base, screenshots) {
     ['Array Multiply', 'array-multiply', /pick the total number of dots/i],
   ];
   const home = new URL('/trainyobrain/', base).href;
-  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 740, 1]]) {
+  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [360, 740, 1], [320, 740, 1]]) {
     const touch = width < 500;
     const page = await browser.newPage({
       viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch,
