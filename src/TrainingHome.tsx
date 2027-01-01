@@ -10,9 +10,10 @@ import { lobbyDifficulty, type DifficultySettings } from './lobby-difficulty.ts'
 import { GameSoundToggle, GameSoundWarning, useGameSound } from './GameSound.tsx';
 import { GameRules, GameWithRules } from './GameRules.tsx';
 import { gradeSuggestions } from './grades.ts';
-import { gameFilters, loadAnimatedPreviews, loadMostPlayed, loadPreferredGameFilter, type GameFilter } from './display-preferences.ts';
+import { loadAnimatedPreviews, loadMostPlayed, loadPreferredGameFilter, type GameFilter } from './display-preferences.ts';
 import { GridSum } from './GridSum.tsx';
 import { LivingArtwork } from './LivingArtwork.tsx';
+import { LobbyFilter } from './LobbyFilter.tsx';
 import { LobbyMenu } from './LobbyMenu.tsx';
 import { flightWarning, historyWarning, mixedRow, mostPlayed, playSession, saveMostPlayedFlight } from './most-played.ts';
 import { NumberBonds } from './NumberBonds.tsx';
@@ -550,6 +551,11 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
           <h2 id="training-lobby" ref={lobbyHeading} tabIndex={-1}>Better, Faster, <span>Smarter</span></h2>
         </div>
         <PlayerBar onChange={loadPlayerSettings} message={playerMessage} />
+        <LobbyFilter value={gameFilter} onChange={(filter) => {
+          setError('');
+          setGameFilter(filter);
+          if (!matchesFilter(game, filter)) chooseGame(visibleGames.find((id) => matchesFilter(id, filter)) ?? firstGame(filter));
+        }} />
         <GameSoundToggle />
         <LobbyMenu onSettingsClose={() => {
           reloadPreferredFilter();
@@ -587,16 +593,6 @@ export function TrainingHome({ onActiveGame, initialMode, initialPractice, focus
           <GameRules game={game} />
         </div>
         <div className="lobby-controls">
-          <fieldset className="game-filter">
-            <legend className="visually-hidden">Filter games</legend>
-            {gameFilters.map((filter) => <label key={filter}>
-              <input type="radio" name="game-filter" checked={gameFilter === filter} onChange={() => {
-                setGameFilter(filter);
-                if (!matchesFilter(game, filter)) chooseGame(visibleGames.find((id) => matchesFilter(id, filter)) ?? firstGame(filter));
-              }} />
-              <span>{filter}</span>
-            </label>)}
-          </fieldset>
           <fieldset className="game-shelf" ref={gamePicker}>
             <legend className="visually-hidden">Choose a game</legend>
             <h3 className="game-shelf-heading">{!mixed && shelf.personalized ? 'Most played' : 'Pick a game'}</h3>

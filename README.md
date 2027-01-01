@@ -94,7 +94,7 @@ Look at the picture and pick its name. Choose **Easy** (2 words), **Medium** (3 
 
 ## Choose how to play
 
-In the lobby, filter the game picker with **All**, **Numbers**, or **Reading**. Changing filters selects a visible game if the current game is outside that group. Games with adjustable difficulty offer **Easy**, **Medium**, and **Hard**. Open **Customize** to adjust individual settings, switch to **Practice**, or choose the number of **Arcade** rounds. Select **Done** to save, then **Let's play**. Practice is unlimited except for Picture Pick, which ends after a 10-picture set. Arcade shows your average time per question at the end.
+In the lobby, open the filter button in the header to show **All**, **Numbers**, or **Reading** games. The button is highlighted while a filter other than All is active. Changing filters selects a visible game if the current game is outside that group. Games with adjustable difficulty offer **Easy**, **Medium**, and **Hard**. Open **Customize** to adjust individual settings, switch to **Practice**, or choose the number of **Arcade** rounds. Select **Done** to save, then **Let's play**. Practice is unlimited except for Picture Pick, which ends after a 10-picture set. Arcade shows your average time per question at the end.
 
 When opened directly from a Play link, Fraction Sprint and Array Multiply let you start Practice with the settings you picked even if the browser can't save them. A warning tells you when your settings could not be saved.
 

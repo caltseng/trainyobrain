@@ -5,6 +5,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const createServer = require('./server.cjs');
 const checkFirstVisit = require('./first-visit.cjs');
 const { openCustomize, closeCustomize, customize } = require('./customize.cjs');
+const { openFilters, filterGames } = require('./filter-games.cjs');
 const { findCombination } = require('../src/board.ts');
 const { findGroup } = require('../src/game.ts');
 const { findBonds } = require('../src/number-bonds.ts');
@@ -84,6 +85,80 @@ async function checkGameplayLayout(browser, home, screenshots) {
     }
   }
   assert.deepEqual(problems, [], 'gameplay stays centered and fits with accessible panels below');
+}
+
+async function checkLobbyFilter(browser, home) {
+  for (const [width, height, scale] of [[1440, 900, 1], [1227, 870, 1.5], [390, 844, 1], [320, 568, 1]]) {
+    const phone = width < 500;
+    const page = await browser.newPage({
+      viewport: { width, height }, deviceScaleFactor: scale, hasTouch: phone, isMobile: phone,
+    });
+    try {
+      await page.goto(home);
+      const toggle = page.locator('.training-intro').getByRole('button', { name: /^Filter games/ });
+      const filters = page.getByRole('group', { name: 'Filter games' });
+      const games = page.getByRole('group', { name: 'Choose a game' }).getByRole('radio');
+      const activate = (control) => (phone ? control.tap() : control.click());
+      const isFocused = () => toggle.evaluate((element) => element === document.activeElement);
+      const assertState = async (name, open) => {
+        assert.equal(await toggle.getAttribute('aria-label'), name);
+        assert.equal(await toggle.getAttribute('aria-expanded'), String(open));
+        assert.equal(await filters.isVisible(), open);
+      };
+      await toggle.waitFor();
+      await assertState('Filter games', false);
+      const idle = await toggle.evaluate((element) => getComputedStyle(element).color);
+      const toggleBox = await toggle.boundingBox();
+      const soundBox = await page.getByRole('switch', { name: 'Sound', exact: true }).boundingBox();
+      assert(toggleBox.width >= 44 && toggleBox.height >= 44 && Math.abs(toggleBox.y - soundBox.y) <= 2,
+        'the filter button shares the header row');
+
+      await activate(toggle);
+      await assertState('Filter games', true);
+      await assertFits(page, 'open lobby filters');
+      for (const radio of await filters.getByRole('radio').all()) {
+        const box = await radio.locator('..').boundingBox();
+        assert(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width, 'filters stay reachable');
+      }
+      await activate(toggle);
+      await assertState('Filter games', false);
+      assert(await isFocused(), 'the filter button keeps focus when it closes the panel');
+
+      await filterGames(page, 'Reading', activate);
+      await assertState('Filter games: Reading', false);
+      assert(await isFocused(), 'choosing a filter returns focus to the button');
+      assert.notEqual(await toggle.evaluate((element) => getComputedStyle(element).color), idle, 'an active filter is visible');
+      assert.equal(await games.count(), 3);
+
+      await toggle.press('Enter');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('ArrowLeft');
+      await assertState('Filter games: Numbers', true);
+      assert.equal(await games.count(), 7);
+      await page.keyboard.press('Escape');
+      await assertState('Filter games: Numbers', false);
+      assert(await isFocused(), 'Escape returns focus to the button');
+      await toggle.press('Space');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('Enter');
+      await assertState('Filter games', false);
+      assert(await isFocused(), 'Enter returns focus to the button');
+      assert.equal(await games.count(), 10);
+
+      await openFilters(page);
+      await activate(page.getByRole('radio', { name: 'GridSum', exact: true }).locator('..'));
+      await assertState('Filter games', false);
+      await openFilters(page);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await assertState('Filter games', false);
+      assert(await page.getByRole('switch', { name: 'Sound', exact: true }).evaluate((element) => element === document.activeElement),
+        'Tab leaves the filters for the next header control');
+    } finally {
+      await page.close();
+    }
+  }
 }
 
 async function checkLobbyPlayBar(browser, home) {
@@ -4040,17 +4115,18 @@ async function checkLobbyFeedback(browser, base, screenshots) {
       await page.goto(new URL('/trainyobrain/', base).href);
       await page.addStyleTag({ content: 'html::-webkit-scrollbar { width: 17px; } body { min-height: calc(100vh + 1px); }' });
       const player = page.getByRole('button', { name: `Player: ${nickname}`, exact: true });
+      const filter = page.getByRole('button', { name: 'Filter games', exact: true });
       const sound = page.getByRole('switch', { name: 'Sound', exact: true });
       const menu = page.getByRole('button', { name: 'Menu', exact: true });
       await player.waitFor();
-      const boxes = await Promise.all([player, sound, menu].map((control) => control.boundingBox()));
+      const boxes = await Promise.all([player, filter, sound, menu].map((control) => control.boundingBox()));
       const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
       const centerY = ({ y, height }) => y + height / 2;
       assert(boxes.every((box) => box && box.width >= 44 && box.height >= 44 && box.x >= 0
         && box.x + box.width <= viewportWidth && Math.abs(centerY(box) - centerY(boxes[0])) <= 1),
       `lobby controls fit on one row with 44px targets at ${width}px`);
-      assert(boxes[0].x + boxes[0].width <= boxes[1].x && boxes[1].x + boxes[1].width <= boxes[2].x,
-        'the player picker, sound and menu appear in order without overlap');
+      assert(boxes.every((box, index) => index === 0 || boxes[index - 1].x + boxes[index - 1].width <= box.x),
+        'the player picker, filter, sound and menu appear in order without overlap');
       if (width === 320) {
         assert(await player.locator('.player-toggle-name').evaluate((name) =>
           name.scrollWidth > name.clientWidth && getComputedStyle(name).textOverflow === 'ellipsis'),
@@ -4059,7 +4135,7 @@ async function checkLobbyFeedback(browser, base, screenshots) {
       await assertFits(page);
       await page.locator('.training-intro').screenshot({ path: path.join(screenshots, `lobby-header-${width}.png`) });
       await player.focus();
-      for (const control of [sound, menu]) {
+      for (const control of [filter, sound, menu]) {
         await page.keyboard.press('Tab');
         assert(await control.evaluate((button) => button.matches(':focus-visible')), 'Tab visibly focuses the next header control');
       }
@@ -4695,6 +4771,11 @@ async function run() {
       console.log('Settings checks passed.');
       return;
     }
+    if (process.argv.includes('--lobby-filter-only')) {
+      await checkLobbyFilter(browser, home);
+      console.log('Lobby filter checks passed.');
+      return;
+    }
     if (process.argv.includes('--lobby-play-bar-only')) {
       await checkLobbyPlayBar(browser, home);
       console.log('Lobby Play bar checks passed.');
@@ -4801,6 +4882,7 @@ async function run() {
       await checkHeaderAndQuicksum(browser, base);
       if (headerOnly) return;
       await require('./advance-focus.cjs')(browser, home);
+      await checkLobbyFilter(browser, home);
       await checkLobbyPlayBar(browser, home);
       await checkGameplayLayout(browser, home);
       await checkRetryCue(browser, home);
