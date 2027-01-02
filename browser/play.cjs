@@ -4524,9 +4524,13 @@ async function checkPracticeSaveRetries(browser, home, screenshots) {
       const original = await read();
       await stale.evaluate((key) => {
         window.failPracticeSaves = true;
+        window.failedPracticeSaves = 0;
         const setItem = Storage.prototype.setItem;
         Storage.prototype.setItem = function (name, value) {
-          if (name === key && window.failPracticeSaves) throw new DOMException('Storage full', 'QuotaExceededError');
+          if (name === key && window.failPracticeSaves) {
+            window.failedPracticeSaves++;
+            throw new DOMException('Storage full', 'QuotaExceededError');
+          }
           return setItem.call(this, name, value);
         };
       }, key);
@@ -4561,6 +4565,8 @@ async function checkPracticeSaveRetries(browser, home, screenshots) {
       await write(concurrent);
       await advance();
       await solve(1200);
+      // The first failure's warning is still showing, so wait for this save itself to fail.
+      await stale.waitForFunction(() => window.failedPracticeSaves === 2);
       await warning.waitFor();
       assert.equal(await read(), concurrent);
       await advance();
@@ -4572,6 +4578,8 @@ async function checkPracticeSaveRetries(browser, home, screenshots) {
       };
       await setRoster('{');
       await solve(675);
+      // Each solve queues one save; taking its lock afterward waits for that save to finish.
+      await stale.evaluate(() => navigator.locks.request('trainyobrain.arcade-stats.v1', () => {}));
       assert.equal(await read(), concurrent, `${name}: do not write Practice records with unreadable ownership`);
       await warning.waitFor();
       await setRoster(originalRoster);
