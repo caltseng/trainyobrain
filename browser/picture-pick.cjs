@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { customize } = require('./customize.cjs');
+const { filterGames } = require('./filter-games.cjs');
 
 async function checkPracticeSummaryFocus(browser, home, screenshots) {
   for (const [width, height] of [[1440, 900], [390, 320]]) {
@@ -73,9 +74,8 @@ module.exports = async function checkPicturePick(browser, home, screenshots) {
       const fits = async () => assert(await page.evaluate(() =>
         document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${width}px page overflowed`);
 
-      const filters = page.getByRole('group', { name: 'Filter games' });
       const picker = page.getByRole('group', { name: 'Choose a game' });
-      await activate(filters.getByRole('radio', { name: 'Reading', exact: true }).locator('..'));
+      await filterGames(page, 'Reading', activate);
       assert.deepEqual((await picker.getByRole('radio').evaluateAll((radios) => radios.map((radio) => radio.getAttribute('aria-label')))).sort(),
         ['First Letter', 'Picture Pick', 'WordMix']);
       await choosePicturePick();
@@ -89,11 +89,11 @@ module.exports = async function checkPicturePick(browser, home, screenshots) {
         await activate(difficulty.getByRole('radio', { name: label, exact: true }).locator('..'));
         assert.match(await page.locator('.lobby-setup-summary').textContent(), new RegExp(`${count} word choices`));
       }
-      await activate(filters.getByRole('radio', { name: 'Numbers', exact: true }).locator('..'));
+      await filterGames(page, 'Numbers', activate);
       assert.equal(await picker.getByRole('radio').count(), 7);
       assert.equal(await picker.getByRole('radio', { name: 'Picture Pick', exact: true }).count(), 0);
       assert(await picker.locator('input:checked').count(), 'changing filter keeps a visible game selected');
-      await activate(filters.getByRole('radio', { name: 'All', exact: true }).locator('..'));
+      await filterGames(page, 'All', activate);
       assert.equal(await picker.getByRole('radio').count(), 10);
       await choosePicturePick();
       assert(await difficulty.getByRole('radio', { name: 'Hard', exact: true }).isChecked());

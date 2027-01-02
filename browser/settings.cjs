@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const { openFilters, filterGames } = require('./filter-games.cjs');
 
 async function checkParentSettings(page, home, screenshots, width, hasTouch) {
   const parentUrl = new URL('?view=stats&audience=grownups', home).href;
@@ -192,11 +193,12 @@ module.exports = async function checkSettings(browser, home, screenshots) {
       await page.keyboard.press('Escape');
       await panel.waitFor({ state: 'hidden' });
       assert(await menu.evaluate((el) => el === document.activeElement), 'closing the panel restores Menu focus');
-      const filters = page.getByRole('group', { name: 'Filter games' });
+      const filters = await openFilters(page);
       assert(await filters.getByRole('radio', { name: 'Reading' }).isChecked());
       assert(await page.getByRole('group', { name: 'Choose a game' }).locator('input:checked').count());
-      await filters.getByRole('radio', { name: 'Numbers' }).locator('..').click();
+      await filterGames(page, 'Numbers');
       await page.reload();
+      await openFilters(page);
       assert(await filters.getByRole('radio', { name: 'Reading' }).isChecked(), 'a temporary filter does not overwrite the opening category');
       await page.waitForFunction(() => document.querySelector('.sound-toggle')?.getAttribute('aria-checked') === 'true');
       await page.goto(new URL('?game=quicksum', home).href);

@@ -1129,27 +1129,28 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .game:has(.training-home) { display: block; margin-block: 14px 28px; }
 .training-intro {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) auto auto;
-  grid-template-areas: "identity player sound menu";
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) auto auto auto;
+  grid-template-areas: "identity player filter sound menu";
   align-items: center;
   column-gap: 4px;
   margin-bottom: 12px;
 }
 .training-identity { grid-area: identity; }
 .training-intro > .player-toggle { grid-area: player; }
+.training-intro > .lobby-filter { grid-area: filter; }
 .training-intro > .sound-toggle { grid-area: sound; }
 .training-intro > .lobby-menu { grid-area: menu; }
 .training-intro > :is(.player-status, .lobby-save-warning) { grid-column: 1 / -1; }
 .training-brand { display: flex; align-items: center; gap: 4px; }
 .training-brand img { display: block; height: auto; }
-.training-brand-mark { flex: none; width: clamp(42px, 14vw, 52px); }
-.training-brand-wordmark { min-width: 0; width: 252px; }
+.training-brand-mark { flex: none; width: clamp(38px, 12.5vw, 46px); }
+.training-brand-wordmark { min-width: 0; width: 224px; }
 .training-intro h2 { margin: 0; font-size: clamp(1rem, 4vw, 1.25rem); line-height: 1.2; }
 .training-intro h2 span { display: inline-block; color: var(--tyb-lime); }
 .lobby-form, .lobby-controls { display: grid; min-width: 0; gap: 12px; align-content: start; }
 .lobby-controls { container-type: inline-size; }
 .lobby-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.visually-hidden, .lobby-form input[type=radio] {
+.visually-hidden, :is(.lobby-form, .game-filter) input[type=radio] {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1162,15 +1163,15 @@ svg.arcade-runner { width: 28px; height: 28px; }
 /* GridSum's 3x3 art shrinks so every hero and shelf tile shares one art size. */
 .lobby-form [data-game=grid] { --art-scale: .77; }
 .game-hero {
-  --preview-height: 200px;
+  --preview-height: 184px;
   display: grid;
   grid-template-rows: var(--preview-height) auto auto;
   justify-items: center;
   align-content: center;
   gap: 6px;
   box-sizing: border-box;
-  min-height: 220px;
-  padding: 18px 10px;
+  min-height: 196px;
+  padding: 14px 10px;
   border: 2px solid var(--tyb-accent);
   border-radius: var(--tyb-radius-l);
   background: radial-gradient(ellipse at 50% 0%, var(--tyb-accent-deep), var(--tyb-page) 95%);
@@ -1227,6 +1228,8 @@ svg.arcade-runner { width: 28px; height: 28px; }
 .living-artwork .missing-tiles { width: min(100%, 170px); margin-inline: auto; gap: 4px; }
 .living-artwork .missing-tiles > span { font-size: clamp(1rem, 16cqi, 2rem); }
 .living-artwork .first-letter-picture { width: min(70%, 96px); }
+/* Two rows of choices leave less height for the picture. */
+.living-artwork .first-letter-picture:has(+ .picture-pick-choices) { width: min(60%, 72px); }
 .living-artwork :is(.wordmix-answer, .wordmix-tiles) { width: min(100%, 180px); margin: 0 auto; box-sizing: border-box; }
 .living-artwork .wordmix-answer { padding: 6px; }
 .living-artwork .wordmix-slots { --wordmix-slot-width: min(40px, (100% - 10px) / 3); }
@@ -1336,7 +1339,29 @@ svg.arcade-runner { width: 28px; height: 28px; }
 [data-game=picturepick] .game-art { grid-template-columns: 2.6em; }
 [data-game=picturepick] .game-art img { width: 85%; height: auto; }
 
-.game-filter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.lobby-filter { position: relative; }
+.lobby-filter-toggle[aria-expanded=true] { border-color: var(--tyb-lime); }
+.game .lobby-filter-toggle[data-active=true] { border-color: var(--tyb-lime); color: var(--tyb-lime); }
+.game-filter {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: calc(100% + 6px);
+  /* Line up with the header's end, past the sound and menu buttons. */
+  inset-inline-end: -96px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  box-sizing: border-box;
+  width: min(20rem, calc(100vw - 48px));
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--tyb-border);
+  border-radius: var(--tyb-radius-m);
+  background: var(--tyb-surface);
+  box-shadow: 0 8px 24px #190e2599;
+}
+.game-filter[hidden] { display: none; }
 .game-filter label { position: relative; cursor: pointer; }
 .game-filter label > span {
   display: grid;
@@ -1406,7 +1431,7 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 .game-shelf input:checked + .shelf-art { outline: 2px solid var(--tyb-lime); outline-offset: 2px; }
 .game-shelf input:checked + .shelf-art .shelf-selected { display: grid; }
-.lobby-form input:focus-visible + span { outline: 2px dashed var(--tyb-ink); outline-offset: 4px; }
+:is(.lobby-form, .game-filter) input:focus-visible + span { outline: 2px dashed var(--tyb-ink); outline-offset: 4px; }
 .lobby-setup { display: grid; gap: 6px; }
 .lobby-setup-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .lobby-setup-heading h3 { margin: 0; font-size: 1rem; font-weight: 750; }
@@ -1585,11 +1610,11 @@ svg.arcade-runner { width: 28px; height: 28px; }
   .game:has(.training-home) { margin-top: clamp(24px, 7vh, 76px); }
   .training-intro { margin-bottom: 26px; }
   .lobby-form { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 26px; align-items: start; }
-  .game-hero { min-height: 348px; }
+  .game-hero { min-height: 324px; }
 }
 
 @media (max-width: 720px) {
-  .training-intro { grid-template-areas: "identity identity identity identity" ". player sound menu"; }
+  .training-intro { grid-template-areas: "identity identity identity identity identity" ". player filter sound menu"; }
   .training-identity { margin-bottom: 4px; }
   .tyb:has(.training-home) {
     --lobby-bar-row: max(44px, 2.5rem);
@@ -1646,7 +1671,11 @@ svg.arcade-runner { width: 28px; height: 28px; }
 }
 
 @media (max-width: 360px) {
-  .game-hero { --preview-height: 160px; }
+  .game-hero { --preview-height: 148px; }
+  /* Taller artwork has to leave room for its result line in the shorter stage. */
+  .living-artwork .petal-board { width: min(100%, 112px); }
+  .living-artwork .first-letter-picture { width: min(70%, 78px); }
+  .living-artwork .first-letter-picture:has(+ .picture-pick-choices) { width: min(60%, 60px); }
   .lobby-options :is(.settings, .max-picker) > label { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   /* Wide system fonts can't fit the instruction beside the picker here, so the picker wraps below it.
      The prompt reserves its tallest common height so the board stays put. */
